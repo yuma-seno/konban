@@ -281,6 +281,52 @@
     "runs": []
   },
   {
+    "path": "sessions/issue-10/archive/engineer-2.json",
+    "agent": "engineer",
+    "messages": 143,
+    "calls": 72,
+    "failed": 10,
+    "refused": 0,
+    "skills": [],
+    "reported": false,
+    "tools": {
+      "bash": 58,
+      "list": 1,
+      "read": 5,
+      "get_issue": 1,
+      "write": 7
+    },
+    "acts": {
+      "other": 36,
+      "edit": 22
+    },
+    "runs": [
+      {
+        "compactions": 0,
+        "ended": "2026-12-04T15:53:54Z",
+        "ended_because": "context_limit",
+        "iterations": 65,
+        "loop_recoveries": 0,
+        "messages": 141,
+        "seconds": 2070,
+        "server_calls": {
+          "files": {
+            "list": 1,
+            "read": 5,
+            "write": 7
+          },
+          "github": {
+            "get_issue": 1
+          },
+          "shell": {
+            "bash": 58
+          }
+        },
+        "started": "2026-12-04T15:19:24Z"
+      }
+    ]
+  },
+  {
     "path": "sessions/issue-10/atomaton.json",
     "agent": "atomaton",
     "messages": 14,
@@ -324,21 +370,21 @@
   {
     "path": "sessions/issue-10/engineer.json",
     "agent": "engineer",
-    "messages": 141,
-    "calls": 72,
+    "messages": 145,
+    "calls": 73,
     "failed": 10,
     "refused": 0,
     "skills": [],
     "reported": false,
     "tools": {
-      "bash": 58,
+      "bash": 59,
       "list": 1,
       "read": 5,
       "get_issue": 1,
       "write": 7
     },
     "acts": {
-      "other": 36,
+      "other": 37,
       "edit": 22
     },
     "runs": [
@@ -364,6 +410,21 @@
           }
         },
         "started": "2026-12-04T15:19:24Z"
+      },
+      {
+        "compactions": 0,
+        "ended": "2026-12-04T22:59:10Z",
+        "ended_because": "context_limit",
+        "iterations": 1,
+        "loop_recoveries": 0,
+        "messages": 145,
+        "seconds": 7,
+        "server_calls": {
+          "shell": {
+            "bash": 1
+          }
+        },
+        "started": "2026-12-04T22:59:03Z"
       }
     ]
   },
