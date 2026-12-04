@@ -417,5 +417,53 @@
         "started": "2026-12-04T14:42:38Z"
       }
     ]
+  },
+  {
+    "path": "sessions/issue-6/reviewer.json",
+    "agent": "reviewer",
+    "messages": 57,
+    "calls": 34,
+    "failed": 1,
+    "refused": 0,
+    "skills": [
+      "japanese"
+    ],
+    "reported": true,
+    "tools": {
+      "get_pr": 1,
+      "get_pr_diff": 1,
+      "get_pr_reviews": 1,
+      "list": 1,
+      "grep": 8,
+      "read": 20,
+      "get_check_runs": 1,
+      "load_skill": 1
+    },
+    "acts": {},
+    "runs": [
+      {
+        "compactions": 0,
+        "ended": "2026-12-04T14:48:07Z",
+        "ended_because": "completed",
+        "iterations": 14,
+        "loop_recoveries": 1,
+        "messages": 57,
+        "seconds": 189,
+        "server_calls": {
+          "files_readonly": {
+            "grep": 8,
+            "list": 1,
+            "read": 20
+          },
+          "github": {
+            "get_check_runs": 1,
+            "get_pr": 1,
+            "get_pr_diff": 1,
+            "get_pr_reviews": 1
+          }
+        },
+        "started": "2026-12-04T14:44:58Z"
+      }
+    ]
   }
 ]
