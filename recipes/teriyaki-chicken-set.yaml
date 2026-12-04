@@ -1,0 +1,25 @@
+# 鶏もも肉の照り焼き+白米+キャベツの千切り。夕食の定食型。
+id: teriyaki-chicken-set
+name: 鶏もも肉の照り焼き定食
+mealType: dinner
+prepMin: 25
+kcal: 565
+proteinG: 25.9
+fatG: 21.5
+carbsG: 66.9
+fiberG: 2.5
+saltG: 2.2
+tags: [鶏肉, 和食, 定食]
+ingredients:
+  - {name: 鶏もも肉, g: 120}
+  - {name: 白米, g: 150}
+  - {name: キャベツ, g: 100}
+  - {name: しょうゆ, g: 12}
+  - {name: みりん, g: 12}
+  - {name: 砂糖, g: 4}
+  - {name: サラダ油, g: 4}
+steps:
+  - 鶏もも肉は一口大に切り、フライパンで皮面から焼く。
+  - 焼き色がついたら裏返し、しょうゆ・みりん・砂糖を合わせて加えて煮からめる。
+  - キャベツは千切りにする。
+  - ごはんとキャベツを添えて皿に盛る。

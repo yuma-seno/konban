@@ -1,0 +1,26 @@
+# 牛肉と玉ねぎを煮て卵を添えた牛丼。夕食の丼型。
+id: gyudon
+name: 牛丼
+mealType: dinner
+prepMin: 25
+kcal: 586
+proteinG: 26.6
+fatG: 16.2
+carbsG: 83.5
+fiberG: 2.5
+saltG: 2.8
+tags: [牛肉, 卵, 和食, 丼]
+ingredients:
+  - {name: 牛こま切れ肉, g: 80}
+  - {name: 玉ねぎ, g: 80}
+  - {name: 白米, g: 200}
+  - {name: 卵, g: 40}
+  - {name: しょうゆ, g: 15}
+  - {name: みりん, g: 10}
+  - {name: 砂糖, g: 4}
+  - {name: 顆粒だし, g: 2}
+steps:
+  - 玉ねぎは薄切りにする。
+  - 水100mlにだし・しょうゆ・みりん・砂糖を溶かして沸かし、玉ねぎと牛肉を10分煮る。
+  - 卵はお湯で温めて温泉卵にする。
+  - ごはんに肉をのせ、卵を添える。

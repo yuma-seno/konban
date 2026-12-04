@@ -1,0 +1,24 @@
+# 肉と野菜の入った焼きそば。昼食の麺料理。
+id: yakisoba
+name: 焼きそば
+mealType: lunch
+prepMin: 15
+kcal: 349
+proteinG: 12.5
+fatG: 11.9
+carbsG: 47.9
+fiberG: 2.0
+saltG: 2.6
+tags: [豚肉, 和食, 麺]
+ingredients:
+  - {name: ゆで中華麺, g: 160}
+  - {name: 豚こま切れ肉, g: 40}
+  - {name: キャベツ, g: 60}
+  - {name: にんじん, g: 20}
+  - {name: ウスターソース, g: 25}
+  - {name: 青のり, g: 0.5}
+  - {name: サラダ油, g: 5}
+steps:
+  - 麺はほぐしておく。
+  - フライパンで肉と野菜を炒め、麺を加えて炒め合わせる。
+  - ウスターソースで味付けし、青のりをふる。

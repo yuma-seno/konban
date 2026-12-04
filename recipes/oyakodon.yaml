@@ -1,0 +1,26 @@
+# 鶏肉と卵の親子丼。夕食の丼型。
+id: oyakodon
+name: 親子丼
+mealType: dinner
+prepMin: 20
+kcal: 575
+proteinG: 25.2
+fatG: 17.0
+carbsG: 80.3
+fiberG: 1.8
+saltG: 2.6
+tags: [鶏肉, 卵, 和食, 丼]
+ingredients:
+  - {name: 鶏もも肉, g: 70}
+  - {name: 卵, g: 50}
+  - {name: 玉ねぎ, g: 50}
+  - {name: 白米, g: 200}
+  - {name: しょうゆ, g: 15}
+  - {name: みりん, g: 10}
+  - {name: 顆粒だし, g: 2}
+  - {name: サラダ油, g: 2}
+steps:
+  - 玉ねぎは薄切りにする。
+  - 水150mlにだし・しょうゆ・みりんを溶かして沸かし、玉ねぎと鶏肉を5分煮る。
+  - 溶き卵を2回に分けて落とし、半熟になったら火を止める。
+  - ごはんにのせる。

@@ -1,0 +1,28 @@
+# 豚肉と野菜の塩味炒め+白米+わかめの味噌汁。夕食の定食型。
+id: pork-veggie-stirfry-set
+name: 野菜と豚肉の炒め物定食
+mealType: dinner
+prepMin: 20
+kcal: 499
+proteinG: 20.5
+fatG: 16.1
+carbsG: 67.9
+fiberG: 4.0
+saltG: 2.3
+tags: [豚肉, 和食, 定食]
+ingredients:
+  - {name: 豚こま切れ肉, g: 60}
+  - {name: キャベツ, g: 100}
+  - {name: にんじん, g: 40}
+  - {name: ピーマン, g: 30}
+  - {name: もやし, g: 100}
+  - {name: 白米, g: 150}
+  - {name: 味噌, g: 15}
+  - {name: わかめ(乾燥), g: 3}
+  - {name: 鶏ガラスープの素, g: 2}
+  - {name: サラダ油, g: 6}
+steps:
+  - フライパンで豚肉を炒め、野菜を順に加えて炒める。
+  - 鶏ガラスープの素と塩こしょうで味付けする。
+  - わかめの味噌汁を作る。
+  - ごはんとともに皿に盛る。

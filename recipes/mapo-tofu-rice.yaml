@@ -1,0 +1,27 @@
+# 豚ひき肉と豆腐の麻婆丼。夕食の丼型。
+id: mapo-tofu-rice
+name: 麻婆豆腐丼
+mealType: dinner
+prepMin: 25
+kcal: 638
+proteinG: 32.5
+fatG: 27.8
+carbsG: 64.5
+fiberG: 2.5
+saltG: 3.2
+tags: [豚肉, 豆腐, 中華, 丼]
+ingredients:
+  - {name: 豚ひき肉, g: 80}
+  - {name: 木綿豆腐, g: 150}
+  - {name: 白米, g: 150}
+  - {name: ねぎ, g: 30}
+  - {name: しょうゆ, g: 10}
+  - {name: 酒, g: 10}
+  - {name: 豆板醤, g: 8}
+  - {name: 片栗粉, g: 5}
+  - {name: サラダ油, g: 8}
+steps:
+  - 豆腐は一口大に切り、熱湯でさっと下ゆでする。
+  - 油を熱してひき肉を炒め、豆板醤・しょうゆ・酒を加える。
+  - 水150mlと豆腐・ねぎを加えて3分煮る。
+  - 水溶き片栗粉でとろみをつけ、ごはんにのせる。

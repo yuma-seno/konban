@@ -1,0 +1,26 @@
+# 牛肉をタレにからめてレタスとトマトにのせる焼肉サラダ。夕食のサラダ型。
+id: beef-yakiniku-salad-set
+name: 焼肉サラダ定食
+mealType: dinner
+prepMin: 25
+kcal: 557
+proteinG: 24.5
+fatG: 20.6
+carbsG: 68.4
+fiberG: 2.8
+saltG: 2.5
+tags: [牛肉, 和食, 定食]
+ingredients:
+  - {name: 牛こま切れ肉, g: 100}
+  - {name: レタス, g: 150}
+  - {name: トマト, g: 100}
+  - {name: 白米, g: 150}
+  - {name: しょうゆ, g: 12}
+  - {name: みりん, g: 12}
+  - {name: 砂糖, g: 4}
+  - {name: サラダ油, g: 5}
+steps:
+  - しょうゆ・みりん・砂糖を合わせてタレを作る。
+  - フライパンで牛肉を焼き、タレにからめる。
+  - レタスとトマトを敷いた皿に肉をのせる。
+  - ごはんを添える。

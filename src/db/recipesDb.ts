@@ -6,7 +6,7 @@ import * as SQLite from 'expo-sqlite';
 import * as schema from './recipes/schema';
 import { RECIPES_DB_VERSION } from './recipes/version';
 
-/** `assets/db/recipes.sql` から `npm run db:recipes` が作る、アプリに焼きこむ DB。 */
+/** `recipes/*.yaml` から `npm run db:recipes` が作る、アプリに焼きこむ DB。 */
 const BUNDLED_RECIPES_DB = require('../../assets/db/recipes.db');
 
 const INSTALLED_RECIPES_DB = `recipes-${RECIPES_DB_VERSION}.db`;
