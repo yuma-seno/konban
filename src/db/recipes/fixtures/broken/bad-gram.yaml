@@ -1,0 +1,14 @@
+# 食材のグラムが負。
+id: bad-gram
+name: グラムが負のレシピ
+mealType: dinner
+prepMin: 10
+kcal: 290
+proteinG: 20
+fatG: 10
+carbsG: 30
+tags: [夕食]
+ingredients:
+  - {name: 白米, g: -5}
+steps:
+  - 盛り付ける。

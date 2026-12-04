@@ -19,7 +19,7 @@ base_branch: ""
 environment:
   setup_commands:
     - npm ci
-    # 同梱レシピDBは assets/db/recipes.sql から作る生成物(.gitignore 済み)。
+    # 同梱レシピDBは recipes/*.yaml から作る生成物(.gitignore 済み)。
     - npm run db:recipes
   # Rebuilds of the environment one piece of work may ask for. The refusal goes
   # to the agent, which carries on -- unlike the counters under `chain`.
@@ -51,6 +51,10 @@ checks:
       commands: ["npm run lint"]
     - name: test
       commands: ["npm test"]
+    # レシピYAMLの破綻チェック。db:recipes(検証つき生成)と同じ検証を名前付きで
+    # 出す。CI はここをデフォルトブランチから読むので、追加は次の PR から効く。
+    - name: recipes
+      commands: ["npm run db:validate"]
     # - name: test-macos
     #   runs_on: macos-latest
     #   commands: ["bun test"]

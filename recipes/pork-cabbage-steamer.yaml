@@ -1,0 +1,23 @@
+# 豚バラ肉と白菜を重ねて蒸し煮し、ポン酢で食べる。夕食の鍋型。
+id: pork-cabbage-steamer
+name: 豚バラ白菜の蒸し煮
+mealType: dinner
+prepMin: 25
+kcal: 549
+proteinG: 17.5
+fatG: 24.8
+carbsG: 63.9
+fiberG: 4.0
+saltG: 2.4
+tags: [豚肉, 和食]
+ingredients:
+  - {name: 豚バラ薄切り肉, g: 80}
+  - {name: 白菜, g: 200}
+  - {name: ポン酢, g: 15}
+  - {name: 白米, g: 150}
+  - {name: サラダ油, g: 2}
+steps:
+  - 白菜はざく切りにする。
+  - 鍋に豚肉と白菜を交互に重ね、油と水50mlを加えてふたをし、弱火で10分蒸し煮にする。
+  - 器に移してポン酢をかける。
+  - ごはんを添える。

@@ -1,0 +1,25 @@
+# 鶏むね肉の塩焼き+玄米ごはん+トマト+豆腐の味噌汁。高タンパク・低脂質の夕食。
+id: grilled-chicken-breast-set
+name: 鶏むね肉の塩焼き定食
+mealType: dinner
+prepMin: 20
+kcal: 462
+proteinG: 38.3
+fatG: 8.7
+carbsG: 57.6
+fiberG: 3.5
+saltG: 2.0
+tags: [鶏肉, 和食, 定食]
+ingredients:
+  - {name: 鶏むね肉, g: 120}
+  - {name: 玄米ごはん, g: 150}
+  - {name: トマト, g: 100}
+  - {name: オリーブオイル, g: 3}
+  - {name: 絹ごし豆腐, g: 50}
+  - {name: 味噌, g: 15}
+  - {name: 塩, g: 1}
+steps:
+  - 鶏むね肉は塩をふって10分置き、フライパンで両面を焼く。
+  - トマトはくし切りにしてオリーブオイルをかける。
+  - 豆腐の味噌汁を作る。
+  - 玄米ごはんとともに盛り付ける。

@@ -36,5 +36,6 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
-# generated: the bundled recipes database is built from assets/db/recipes.sql
+# generated: the bundled recipes database is built from recipes/*.yaml
+assets/db/recipes.sql
 assets/db/*.db

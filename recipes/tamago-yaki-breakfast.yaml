@@ -1,0 +1,25 @@
+# 卵焼き+白米+豆腐の味噌汁+のり。朝食の定食型。
+id: tamago-yaki-breakfast
+name: 卵焼き定食
+mealType: breakfast
+prepMin: 15
+kcal: 450
+proteinG: 18.1
+fatG: 14.1
+carbsG: 62.6
+fiberG: 1.8
+saltG: 2.4
+tags: [卵, 和食, 定食]
+ingredients:
+  - {name: 卵, g: 80}
+  - {name: 白米, g: 150}
+  - {name: 砂糖, g: 5}
+  - {name: しょうゆ, g: 5}
+  - {name: 絹ごし豆腐, g: 50}
+  - {name: 味噌, g: 15}
+  - {name: 焼きのり, g: 1}
+  - {name: サラダ油, g: 4}
+steps:
+  - 卵・砂糖・しょうゆを溶いて卵焼きを作る。
+  - 豆腐の味噌汁を作る。
+  - ごはんと焼きのりを添えて盛り付ける。

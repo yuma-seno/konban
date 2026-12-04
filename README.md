@@ -9,7 +9,8 @@
 
 ## いまの状態
 
-環境構築と基盤だけが入っています。献立生成・レシピDBの中身・課金・同期は未実装です。
+環境構築・基盤と、レシピデータの土台が入っています。献立生成・課金・同期・
+Supabase への配信は未実装です。
 
 | 層 | 選択 |
 | --- | --- |
@@ -17,6 +18,7 @@
 | 画面遷移 | Expo Router(`src/app/` 配下のファイルが画面) |
 | ローカルDB | expo-sqlite + Drizzle ORM |
 | LPソルバー | YALPS |
+| レシピデータ | `recipes/*.yaml`(正)→ `npm run db:recipes` で同梱DBを生成 |
 | 状態管理 / 課金 / 同期 | Zustand / RevenueCat / Supabase(いずれも未導入) |
 
 ## 開発の始め方
@@ -25,7 +27,7 @@ Node.js 22 以上が必要です(同梱DBの組み立てに `node:sqlite` を使
 
 ```sh
 npm ci
-npm run db:recipes   # assets/db/recipes.sql から同梱レシピDBを作る
+npm run db:recipes   # recipes/*.yaml から同梱レシピDBを作る
 npm start
 ```
 
@@ -39,12 +41,41 @@ npm start
 | `npm start` | 開発サーバーを立てる(`db:recipes` も自動で走る) |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | ESLint(`eslint-config-expo`) |
-| `npm test` | 単体テスト(Vitest) |
+| `npm test` | 単体テスト(Vitest。`db:recipes` も自動で走る) |
 | `npm run export` | iOS / Android のバンドルを書き出す(`db:recipes` も自動で走る) |
-| `npm run db:recipes` | 同梱レシピDBを作り直す |
+| `npm run db:validate` | `recipes/*.yaml` の検証だけ走らせる |
+| `npm run db:recipes` | YAML を検証し、`assets/db/recipes.sql` と `recipes.db` を作り直す |
 
 CI は `.github/atomaton/config.yaml` の `checks` が回します(`setup_commands` で
 `npm ci` と `npm run db:recipes` を先に実行)。
+
+## レシピデータ
+
+レシピDBの正は `recipes/*.yaml`(1ファイル1レシピ)。手で書く SQL はない。
+`npm run db:recipes` が YAML を検証して `assets/db/recipes.sql` と `assets/db/recipes.db`
+を作る。この2つは生成物で、コミットしない。
+
+YAML の項目:
+
+| キー | 必須 | 中身 |
+| --- | --- | --- |
+| `id` | する | 小文字英数字とハイフン。ファイル名と揃える |
+| `name` | する | レシピ名(一食ぶんの献立の名前) |
+| `mealType` | する | `breakfast` / `lunch` / `dinner` / `snack` |
+| `kcal` | する | 1食ぶんのエネルギー(kcal、整数) |
+| `proteinG` / `fatG` / `carbsG` | する | P/F/C(g、小数1位まで) |
+| `prepMin` | する | 調理時間(分) |
+| `fiberG` / `saltG` | しない | 食物繊維・塩分相当量(g) |
+| `tags` | する(空配列可) | 絞り込み用。将来の食べたい/避けたい食材フィルターもタグでやる |
+| `ingredients` | する | `{name, g}` の配列。食材名はレシピをまたいで同じ表記に揃える(買い物リストは名前一致で集計する) |
+| `steps` | する | 手順の配列 |
+
+検証は `scripts/validate-recipes.mjs`(`npm run db:validate`)。スキーマのほかに、
+PFC を 4-4-9 kcal 換算した値と `kcal` の照合をする。許容差は
+max(30 kcal, kcal の 8%)。成分表の丸め(0.1g 刻み)と食品表示の補正(食物繊維や
+アルコールの扱い)による小幅のずれを吸収しつつ、桁の読み違いのような粗い間違いを
+落とすのが狙い。`kcal` は原則、換算値を丸めた値を書く。破綻パターンのテストは
+`src/db/recipes/validate.test.ts` と `src/db/recipes/fixtures/broken/`。
 
 ## 構成
 
@@ -54,21 +85,22 @@ src/db/             DB への接続
   app.db            ... ユーザーデータ。src/db/app/ にスキーマとマイグレーション
   recipes.db        ... 同梱のレシピ。読み取り専用
 src/solver/         LP ソルバーのテスト
-assets/db/          recipes.sql(同梱DBの元)と、そこから作る recipes.db
-scripts/            db:recipes などの小さな道具
+recipes/            レシピDBの正(YAML。1ファイル1レシピ)
+assets/db/          recipes.sql と recipes.db(どちらも生成物)
+scripts/            db:validate / db:recipes などの小さな道具
 ```
 
 ## ローカルDBを2つに分ける理由
 
 | | `app.db` | `recipes.db` |
 | --- | --- | --- |
-| 中身 | プロフィール・献立・リカバリーの状態 | レシピと栄養素 |
+| 中身 | プロフィール・献立・リカバリーの状態 | レシピ・食材・手順と栄養素 |
 | 書き込み | する | しない(`PRAGMA query_only`) |
 | 置き場所 | 端末のドキュメント領域 | アプリに同梱し、初回に複製 |
 | 更新 | マイグレーション(`PRAGMA user_version`) | アプリの更新と一緒に差し替え |
 
 レシピはユーザーのデータではないので、バックアップ・削除・マイグレーションの対象に
-しません。差し替えは `assets/db/recipes.sql` を直して `npm run db:recipes` を走らせ、
+しません。差し替えは `recipes/*.yaml` を直して `npm run db:recipes` を走らせ、
 `src/db/recipes/version.ts` の版を上げるだけです。端末側は新しい版のファイルを展開し、
 古い版を消します。
 

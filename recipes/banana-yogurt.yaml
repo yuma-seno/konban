@@ -1,0 +1,19 @@
+# バナナとヨーグルトにはちみつをかけた間食。
+id: banana-yogurt
+name: バナナヨーグルト
+mealType: snack
+prepMin: 3
+kcal: 187
+proteinG: 4.4
+fatG: 3.5
+carbsG: 34.5
+fiberG: 2.5
+saltG: 0.2
+tags: [乳, 洋食, 間食]
+ingredients:
+  - {name: バナナ, g: 100}
+  - {name: 無糖ヨーグルト, g: 100}
+  - {name: はちみつ, g: 10}
+steps:
+  - バナナは一口大に切る。
+  - ヨーグルトにバナナをのせ、はちみつをかける。

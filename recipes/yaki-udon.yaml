@@ -1,0 +1,23 @@
+# 肉と野菜の入った焼きうどん。夕食の麺料理。
+id: yaki-udon
+name: 焼きうどん
+mealType: dinner
+prepMin: 15
+kcal: 427
+proteinG: 14.5
+fatG: 13.0
+carbsG: 62.9
+fiberG: 2.2
+saltG: 3.0
+tags: [豚肉, 和食, 麺]
+ingredients:
+  - {name: ゆでうどん, g: 200}
+  - {name: 豚こま切れ肉, g: 50}
+  - {name: キャベツ, g: 80}
+  - {name: にんじん, g: 20}
+  - {name: ウスターソース, g: 30}
+  - {name: サラダ油, g: 5}
+steps:
+  - キャベツとにんじんは細切りにする。
+  - フライパンで肉を炒め、野菜と麺を加えて炒め合わせる。
+  - ウスターソースで味付けする。
