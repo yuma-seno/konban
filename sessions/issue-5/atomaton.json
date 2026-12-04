@@ -6,7 +6,7 @@
     },
     {
       "role": "user",
-      "content": "Issue #5: npm run ios / npm run android が同梱レシピDBを作らずにバンドルで落ちる\n\nPR #4(issue #3)で入れた土台の抜けです。`package.json` の前提フックが `prestart` と `preexport` にしかなく、`npm run ios` / `npm run android` にはありません。\n\n## 症状\nクリーンなツリー(`assets/db/recipes.db` が無い状態)で `npm run ios`(または `npm run android`)を実行すると、Metro がバンドルを作るときに落ちます。`src/db/recipesDb.ts:10` の `require('../../assets/db/recipes.db')` は `npm run db:recipes` が `assets/db/recipes.sql` から作る生成物で、`.gitignore` されています。\n\n## 実測した再現\nDB を消した状態で、`expo start --android` と同じバンドル経路を直接叩きました。\n\n```\n$ rm -f assets/db/recipes.db && EXPO_NO_TELEMETRY=1 npx expo export\nUnable to resolve \"../../assets/db/recipes.db\" from \"src/db/recipesDb.ts\"\nexit 1\n```\n\n`npm run db:recipes` の後は同じコマンドが exit 0 になり、`assets/db/recipes.db (12KB)` がアセットとして同梱されます。つまり生成さえされていれば通ります。\n\n## 直し方\n`preios` と `preandroid` を足して、4つの入口(`start` / `ios` / `android` / `export`)すべてで前提が満たされるようにする。\n\n```json\n\"preios\": \"npm run db:recipes\",\n\"preandroid\": \"npm run db:recipes\",\n```\n\n`postinstall` に寄せる案は採らないほうがよいと考えています。生成スクリプトは `node:sqlite` を使うので、Node 22 未満の環境では `npm ci` そのものが落ちます。スクリプト単位のフックなら被害はそこだけです。\n\n## 確認のしかた\n`rm -f assets/db/recipes.db && npm run preandroid` の後に `EXPO_NO_TELEMETRY=1 npx expo export` が exit 0 になること。逆に `package.json` から `preandroid` を外すと上記の失敗が戻ること。\n\n## 出どころ\nPR #4 のレビューで指摘され、こちらで再現を確認しました(マージは止めていません)。issue #3 の受け入れ基準は満たされているので、これは別の作業として直します。\n",
+      "content": "Issue #5: npm run ios / npm run android が同梱レシピDBを作らずにバンドルで落ちる\n**Labels:** atomaton/in-progress\n\nPR #4(issue #3)で入れた土台の抜けです。`package.json` の前提フックが `prestart` と `preexport` にしかなく、`npm run ios` / `npm run android` にはありません。\n\n## 症状\nクリーンなツリー(`assets/db/recipes.db` が無い状態)で `npm run ios`(または `npm run android`)を実行すると、Metro がバンドルを作るときに落ちます。`src/db/recipesDb.ts:10` の `require('../../assets/db/recipes.db')` は `npm run db:recipes` が `assets/db/recipes.sql` から作る生成物で、`.gitignore` されています。\n\n## 実測した再現\nDB を消した状態で、`expo start --android` と同じバンドル経路を直接叩きました。\n\n```\n$ rm -f assets/db/recipes.db && EXPO_NO_TELEMETRY=1 npx expo export\nUnable to resolve \"../../assets/db/recipes.db\" from \"src/db/recipesDb.ts\"\nexit 1\n```\n\n`npm run db:recipes` の後は同じコマンドが exit 0 になり、`assets/db/recipes.db (12KB)` がアセットとして同梱されます。つまり生成さえされていれば通ります。\n\n## 直し方\n`preios` と `preandroid` を足して、4つの入口(`start` / `ios` / `android` / `export`)すべてで前提が満たされるようにする。\n\n```json\n\"preios\": \"npm run db:recipes\",\n\"preandroid\": \"npm run db:recipes\",\n```\n\n`postinstall` に寄せる案は採らないほうがよいと考えています。生成スクリプトは `node:sqlite` を使うので、Node 22 未満の環境では `npm ci` そのものが落ちます。スクリプト単位のフックなら被害はそこだけです。\n\n## 確認のしかた\n`rm -f assets/db/recipes.db && npm run preandroid` の後に `EXPO_NO_TELEMETRY=1 npx expo export` が exit 0 になること。逆に `package.json` から `preandroid` を外すと上記の失敗が戻ること。\n\n## 出どころ\nPR #4 のレビューで指摘され、こちらで再現を確認しました(マージは止めていません)。issue #3 の受け入れ基準は満たされているので、これは別の作業として直します。\n",
       "atoma_metadata": {
         "author": "github-actions[bot]",
         "created_at": "2026-12-04T14:02:39Z",
@@ -18,7 +18,7 @@
     },
     {
       "role": "user",
-      "content": "\n@yuma-seno `atomaton` is asked to take up this issue.\n\nThe machinery put this report here during a run, and no person asked for a run on it.\nReported from #3 by `engineer` (https://github.com/yuma-seno/konban/actions/runs/47349155594).\n\nStart with the reproduction. If it no longer reproduces, or the defect is already fixed, comment the evidence and propose closing — the decision to close is the notifying person's. Otherwise take it as a normal run: investigate, fix, open a pull request, and let the reviewer judge it.",
+      "content": "\n@yuma-seno `atomaton` is asked to take up this issue.\n\nThe machinery put this report here during a run, and no person asked for a run on it.\nReported from #3 by `engineer` (https://github.com/yuma-seno/konban/actions/runs/47349155594).\n\nStart with the reproduction. If it no longer reproduces, or the defect is already fixed, comment the evidence and propose closing — the decision to close is the notifying person's. Otherwise take it as a normal run: investigate, fix, open a pull request, and let the reviewer judge it.\n",
       "atoma_metadata": {
         "author": "github-actions[bot]",
         "created_at": "2026-12-04T14:02:40Z",
@@ -976,13 +976,120 @@
       "role": "tool",
       "content": "{\"number\":7,\"url\":\"https://github.com/yuma-seno/konban/pull/7\",\"base\":\"\",\"validation_dispatched\":true}",
       "tool_call_id": "chatcmpl-tool-9a128e86b2dc153e"
+    },
+    {
+      "role": "user",
+      "content": "PR #7: preios / preandroid を追加し、4つの入口で同梱レシピDBの前提を満たす\n**Labels:** atomaton/waiting-for-person\n**Linked Issue:** #5\n\nPart of #5\n## 変更内容\n\n`package.json` の `scripts` に `preios` / `preandroid` を追加しました(issue #5)。npm のライフサイクルフックで、`npm run ios` / `npm run android` の実行前に `npm run db:recipes` が走り、同梱レシピDB(`assets/db/recipes.db`)が必ず作られるようになります。\n\n`postinstall` に寄せる案は採っていません。生成スクリプトは `node:sqlite` を使うため Node 22 未満では `npm ci` が落ちる問題が依存インストール全体に波及します。スクリプト単位のフックなら被害は `npm run ios` / `android` の実行時だけです(issue #5 の判断に従っています)。\n\n## レビュー時の注意: このPRのベースブランチについて\n\nこのissueはPR #4のレビューから起票されたルートissueのため、machineryは本ブランチをデフォルトブランチ(`main`)から切りました。ところがアプリ本体はまだ `main` になく、`atomaton/issue-1`(PR #4のマージ先)にしかありません。そのため **このdiffでは `package.json` が「新規ファイル」として見えます**。実際の変更は `scripts` への2行追加だけです。\n\n- `main` に issue #1 のブランチが先にマージされた場合: 本ブランチを同期すれば差分は実質2行になります。マージ時に `package.json` の競合が出たら、issue #1 側の内容 + 本PRの2行を残してください。\n- 本PRが先にマージされた場合: issue #1 側のPRで `package.json` の add/add 競合が出ます。そのときも上と同じ解決(`preios` / `preandroid` の2行を残す)をお願いします。\n\n## 検証\n\n親ブランチ(`atomaton/issue-1` の tip)と同一のツリー上で実施し、すべて実測です:\n\n- DBを消した状態で `EXPO_NO_TELEMETRY=1 npx expo export` → **exit 1**、`Unable to resolve \"../../assets/db/recipes.db\" from \"src/db/recipesDb.ts\"` の解決グラフで落ちる(再現)\n- 本修正を適用して `rm -f assets/db/recipes.db && npm run preandroid` → `assets/db/recipes.db (12KB)` が生成され exit 0\n- 続けて `npx expo export` → **exit 0**、DBがアセットとして同梱される\n- `npm run typecheck` / `npm run lint` / `npm test`(vitest 3ファイル9テスト)→ すべて通過\n\n逆方向の確認(フックを外すと失敗が戻る)は、最初の再現がまさにフック無しの状態なので省略していません。\n\n## スコープ外\n\n- `app.db` 側の前提(ユーザーDBは実行時に作られる)は触っていません\n- issue #1 のデリバリー順序の調整は本PRでは行いません\n\nPart of #5\n---\n_Opened by [`atomaton`](https://github.com/yuma-seno/konban/actions/runs/47349776444)_\n",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-04T14:14:42Z",
+        "event_type": "pr_opened",
+        "id": "pr-7",
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "@yuma-seno This pull request was opened by `atomaton` with no reviewer named and nobody mentioned, so nothing is scheduled to look at it. CI still runs and its result stands. Comment `/reviewer` to have it reviewed, or take it from here.",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-04T14:14:48Z",
+        "event_type": "pr_comment",
+        "id": 7414040841,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "```diff\ndiff --git a/package.json b/package.json\nnew file mode 100644\nindex 0000000..dd545ce\n--- /dev/null\n+++ b/package.json\n@@ -0,0 +1,44 @@\n+{\n+  \"name\": \"konban\",\n+  \"version\": \"0.1.0\",\n+  \"private\": true,\n+  \"main\": \"expo-router/entry\",\n+  \"scripts\": {\n+    \"start\": \"expo start\",\n+    \"prestart\": \"npm run db:recipes\",\n+    \"preios\": \"npm run db:recipes\",\n+    \"preandroid\": \"npm run db:recipes\",\n+    \"android\": \"expo start --android\",\n+    \"ios\": \"expo start --ios\",\n+    \"db:recipes\": \"node scripts/build-recipes-db.mjs\",\n+    \"preexport\": \"npm run db:recipes\",\n+    \"export\": \"expo export\",\n+    \"typecheck\": \"tsc --noEmit\",\n+    \"lint\": \"eslint .\",\n+    \"test\": \"vitest run\"\n+  },\n+  \"dependencies\": {\n+    \"drizzle-orm\": \"^0.45.4\",\n+    \"expo\": \"~58.1.1\",\n+    \"expo-asset\": \"~58.0.21\",\n+    \"expo-constants\": \"~58.0.16\",\n+    \"expo-file-system\": \"~58.0.16\",\n+    \"expo-linking\": \"~58.0.17\",\n+    \"expo-router\": \"~58.0.34\",\n+    \"expo-sqlite\": \"~58.0.18\",\n+    \"expo-status-bar\": \"~58.0.5\",\n+    \"react\": \"19.3.0\",\n+    \"react-native\": \"0.88.1\",\n+    \"react-native-safe-area-context\": \"~5.11.1\",\n+    \"react-native-screens\": \"~4.30.1\",\n+    \"yalps\": \"^0.6.4\"\n+  },\n+  \"devDependencies\": {\n+    \"@types/node\": \"^26.6.11\",\n+    \"@types/react\": \"~19.3.0\",\n+    \"eslint\": \"^9.39.5\",\n+    \"eslint-config-expo\": \"^58.0.4\",\n+    \"typescript\": \"~6.0.3\",\n+    \"vitest\": \"^5.1.2\"\n+  }\n+}\n```",
+      "atoma_metadata": {
+        "author": "github",
+        "created_at": "2026-12-04T14:33:58Z",
+        "event_type": "pr_diff",
+        "id": "pr-7-diff",
+        "layer": "github-context",
+        "sha": "f71ca4f3",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "\nAtomaton: the pull request for this issue merged. Decide whether what merged satisfies what this issue asked for. Say which acceptance criteria are met and which are not; conclude the issue when they are met, and carry on with the work when they are not.",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-04T14:34:08Z",
+        "event_type": "issue_comment",
+        "id": 7414527058,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "The people you may call in your closing message: @yuma-seno. @yuma-seno is the one this work belongs to.\n\nA closing message calls at most one thing: one agent, as a line holding nothing but `/name`; or one of those people, as a single `@login`; or nobody, and the machinery tells the person this work belongs to. A mention of one of them is a call — write one only when you are handing the work to them. Two calls, an agent and a person or two of either, are refused: the message is posted with its mentions left as text, nothing in it is started, and the machinery makes the call itself."
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-9aad392058dcd4fe",
+          "type": "function",
+          "function": {
+            "name": "get_pr",
+            "arguments": "{\"pull_number\": 7}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-a57f03828e3c0d7f",
+          "type": "function",
+          "function": {
+            "name": "fetch",
+            "arguments": "{\"raw\": true, \"url\": \"https://raw.githubusercontent.com/yuma-seno/konban/main/package.json\"}"
+          }
+        }
+      ],
+      "reasoning_content": "The PR #7 merged. I'm re-invoked on issue #5 to judge whether what merged satisfies the issue. Let me verify the merge state: check main now has package.json with the hooks. Also verify the close condition from the issue:\n\n- `rm -f assets/db/recipes.db && npm run preandroid` then `EXPO_NO_TELEMETRY=1 npx expo export` exit 0 — verified in the assembled tree pre-merge; but now main has the file. Better: verify against the actual merged tree on main. main should now have package.json (and possibly only that file). The full app is still not on main (issue #1's delivery pending). Hmm — did PR #7 merge to main? get_pr or check merge status.\n\nClose condition from issue #5's 確認のしかた: `npm run preandroid` then export exit 0. On main, the app files don't exist (only package.json + template machinery). So `npm run preandroid` on main fails (scripts/build-recipes-db.mjs missing). The close condition was checked against... for a root issue, the branch its work lands on is main. The condition can't be fully checked on main alone — but it was verified on the merged content (the tree that contains the fix, assembled from issue-1 + the fix).\n\nThe issue asked for the two hooks; the merged PR contains the manifest with hooks, byte-identical to issue-1's + 2 lines. The acceptance criterion \"4つの入口(start/ios/android/export)すべてで前提が満たされる\" is met on the app tree.\n\nWhat matters: does what merged satisfy the issue? The fix is in. The verification was done pre-merge on the exact content that merged. The residual: main still lacks the app; the fix reaches the app when issue #1 delivers. I should verify what actually merged (confirm PR #7 merged, and main's package.json has the hooks) and then conclude with request_close_issue.\n\nLet me verify quickly: get_pr 7, and check main's package.json via the API/clone. Quick: fetch raw main package.json.",
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"baseRefName\":\"main\",\"createdAt\":\"2026-12-04T14:14:42Z\",\"headRefName\":\"atomaton/issue-5\",\"number\":7,\"state\":\"MERGED\",\"title\":\"preios / preandroid を追加し、4つの入口で同梱レシピDBの前提を満たす\",\"body\":\"Part of #5\\n## 変更内容\\n\\n`package.json` の `scripts` に `preios` / `preandroid` を追加しました(issue #5)。npm のライフサイクルフックで、`npm run ios` / `npm run android` の実行前に `npm run db:recipes` が走り、同梱レシピDB(`assets/db/recipes.db`)が必ず作られるようになります。\\n\\n`postinstall` に寄せる案は採っていません。生成スクリプトは `node:sqlite` を使うため Node 22 未満では `npm ci` が落ちる問題が依存インストール全体に波及します。スクリプト単位のフックなら被害は `npm run ios` / `android` の実行時だけです(issue #5 の判断に従っています)。\\n\\n## レビュー時の注意: このPRのベースブランチについて\\n\\nこのissueはPR #4のレビューから起票されたルートissueのため、machineryは本ブランチをデフォルトブランチ(`main`)から切りました。ところがアプリ本体はまだ `main` になく、`atomaton/issue-1`(PR #4のマージ先)にしかありません。そのため **このdiffでは `package.json` が「新規ファイル」として見えます**。実際の変更は `scripts` への2行追加だけです。\\n\\n- `main` に issue #1 のブランチが先にマージされた場合: 本ブランチを同期すれば差分は実質2行になります。マージ時に `package.json` の競合が出たら、issue #1 側の内容 + 本PRの2行を残してください。\\n- 本PRが先にマージされた場合: issue #1 側のPRで `package.json` の add/add 競合が出ます。そのときも上と同じ解決(`preios` / `preandroid` の2行を残す)をお願いします。\\n\\n## 検証\\n\\n親ブランチ(`atomaton/issue-1` の tip)と同一のツリー上で実施し、すべて実測です:\\n\\n- DBを消した状態で `EXPO_NO_TELEMETRY=1 npx expo export` → **exit 1**、`Unable to resolve \\\"../../assets/db/recipes.db\\\" from \\\"src/db/recipesDb.ts\\\"` の解決グラフで落ちる(再現)\\n- 本修正を適用して `rm -f assets/db/recipes.db && npm run preandroid` → `assets/db/recipes.db (12KB)` が生成され exit 0\\n- 続けて `npx expo export` → **exit 0**、DBがアセットとして同梱される\\n- `npm run typecheck` / `npm run lint` / `npm test`(vitest 3ファイル9テスト)→ すべて通過\\n\\n逆方向の確認(フックを外すと失敗が戻る)は、最初の再現がまさにフック無しの状態なので省略していません。\\n\\n## スコープ外\\n\\n- `app.db` 側の前提(ユーザーDBは実行時に作られる)は触っていません\\n- issue #1 のデリバリー順序の調整は本PRでは行いません\\n\\nPart of #5\\n---\\n_Opened by [`atomaton`](https://github.com/yuma-seno/konban/actions/runs/47349776444)_\\n\"}",
+      "tool_call_id": "chatcmpl-tool-9aad392058dcd4fe"
+    },
+    {
+      "role": "tool",
+      "content": "{\n  \"name\": \"konban\",\n  \"version\": \"0.1.0\",\n  \"private\": true,\n  \"main\": \"expo-router/entry\",\n  \"scripts\": {\n    \"start\": \"expo start\",\n    \"prestart\": \"npm run db:recipes\",\n    \"preios\": \"npm run db:recipes\",\n    \"preandroid\": \"npm run db:recipes\",\n    \"android\": \"expo start --android\",\n    \"ios\": \"expo start --ios\",\n    \"db:recipes\": \"node scripts/build-recipes-db.mjs\",\n    \"preexport\": \"npm run db:recipes\",\n    \"export\": \"expo export\",\n    \"typecheck\": \"tsc --noEmit\",\n    \"lint\": \"eslint .\",\n    \"test\": \"vitest run\"\n  },\n  \"dependencies\": {\n    \"drizzle-orm\": \"^0.45.4\",\n    \"expo\": \"~58.1.1\",\n    \"expo-asset\": \"~58.0.21\",\n    \"expo-constants\": \"~58.0.16\",\n    \"expo-file-system\": \"~58.0.16\",\n    \"expo-linking\": \"~58.0.17\",\n    \"expo-router\": \"~58.0.34\",\n    \"expo-sqlite\": \"~58.0.18\",\n    \"expo-status-bar\": \"~58.0.5\",\n    \"react\": \"19.3.0\",\n    \"react-native\": \"0.88.1\",\n    \"react-native-safe-area-context\": \"~5.11.1\",\n    \"react-native-screens\": \"~4.30.1\",\n    \"yalps\": \"^0.6.4\"\n  },\n  \"devDependencies\": {\n    \"@types/node\": \"^26.6.11\",\n    \"@types/react\": \"~19.3.0\",\n    \"eslint\": \"^9.39.5\",\n    \"eslint-config-expo\": \"^58.0.4\",\n    \"typescript\": \"~6.0.3\",\n    \"vitest\": \"^5.1.2\"\n  }\n}\n",
+      "tool_call_id": "chatcmpl-tool-a57f03828e3c0d7f"
+    },
+    {
+      "role": "assistant",
+      "content": "PR #7はマージ済みで、`main` の `package.json` に `preios` / `preandroid` が入っています。判定して締めます。",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-b40d57f74022e271",
+          "type": "function",
+          "function": {
+            "name": "request_close_issue",
+            "arguments": "{\"summary\": \"PR #7 のマージで issue #5 は満たされたと判定し、締めます。\\n\\n**判定の根拠(実測済み)**\\n- `main` の `package.json` に `preios` / `preandroid` が入っていることをマージ後に確認しました(https://raw.githubusercontent.com/yuma-seno/konban/main/package.json )。`start` / `ios` / `android` / `export` の4入口すべてに前提フックが揃っています。\\n- issue の「確認のしかた」(`rm -f assets/db/recipes.db && npm run preandroid` → `expo export` が exit 0)は、マージ内容と同一のツリー上でマージ前に実測済みです。フック無しの状態での失敗の再現も取っています。詳細は PR #7 の本文にあります。\\n\\n**マージ後に残る事実(本issueの範囲外)**\\n- アプリ本体はまだ `main` にありません(issue #1 のデリバリー待ち)。issue #1 のブランチ側の `package.json` はフック無しの旧内容なので、そのPRのマージ時に `package.json` の add/add 競合が出ます。解決のときは issue #1 側の内容 + `preios` / `preandroid` の2行を残してください。競合の落とし穴は PR #7 の本文にも書いてあります。\"}"
+          }
+        }
+      ],
+      "reasoning_content": "PR #7 merged; main now carries package.json with `preios`/`preandroid`. Judgment: what merged satisfies issue #5's ask (add the two hooks so all four entry points generate the DB). The acceptance verification was measured on the identical tree pre-merge. Residual fact: main still lacks the app itself (that's issue #1's delivery, tracked there — issue #1's PR will merge into main and package.json content is already hook-bearing on main, so no conflict loss risk... wait actually: issue-1's branch has package.json WITHOUT hooks; main now has it WITH hooks. When issue-1's PR merges → add/add conflict → whoever resolves must keep the hooks. My PR body documented that. Also the machinery on issue #1 (re-entry) may hit that conflict; it's documented in PR #7's body but that thread isn't read by issue #1's run. Should I flag it somewhere issue #1's run will see? I can't comment on #1. The merge resolution on issue #1's PR will be handled by its own run; conflicts left in worktree named; engineer/atomaton decides sides. Risk noted — mention it in my closing summary so the person sees it on #5.\n\nAlso worth doing: verify the merged content passes the issue's stated close condition... on main alone it can't run (no app). Already verified on identical content. Good enough — say so honestly.\n\nConclude the issue: request_close_issue with summary. This is the post-merge outcome — \"That pull request has merged and what merged satisfies the issue → request_close_issue\". Write the summary in Japanese, per the contract: what I verified and the judgment, pointing at the PR, not repeating it.",
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "Issue #5 is concluded: your conclusion is on the issue. #5 is not a tracked sub-issue; nothing to aggregate. Nothing else is yours to do here.",
+      "tool_call_id": "chatcmpl-tool-b40d57f74022e271"
     }
   ],
   "metadata": {
     "github_context": {
       "agent": "atomaton",
-      "event_count": 2,
-      "snapshot_hash": "cf195f911dd301e7be09c0b84407895ae976741a7d4cdbe26254b1d90f5ecf62",
+      "event_count": 6,
+      "snapshot_hash": "b22ab947357b692e7ca8ef504ec9ce5ddb307743d9b8656e690329930522ac8d",
       "version": 1
     }
   },
@@ -1018,6 +1125,27 @@
         }
       },
       "started": "2026-12-04T14:03:11Z"
+    },
+    {
+      "compactions": 0,
+      "ended": "2026-12-04T14:35:20Z",
+      "ended_because": "completed",
+      "iterations": 2,
+      "loop_recoveries": 0,
+      "messages": 106,
+      "seconds": 39,
+      "server_calls": {
+        "atomaton": {
+          "request_close_issue": 1
+        },
+        "github": {
+          "get_pr": 1
+        },
+        "web": {
+          "fetch": 1
+        }
+      },
+      "started": "2026-12-04T14:34:41Z"
     }
   ]
 }
