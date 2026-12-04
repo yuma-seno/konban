@@ -1,0 +1,24 @@
+# 鶏ささみと卵のおかゆ。朝から胃にやさしい和食。
+id: chicken-congee-breakfast
+name: 鶏ささみのおかゆ
+mealType: breakfast
+prepMin: 20
+kcal: 289
+proteinG: 21.4
+fatG: 5.6
+carbsG: 38.3
+fiberG: 1.4
+saltG: 1.6
+tags: [卵, 鶏肉, 和食]
+ingredients:
+  - {name: 白米, g: 100}
+  - {name: 鶏ささみ, g: 50}
+  - {name: 卵, g: 50}
+  - {name: ねぎ, g: 5}
+  - {name: しょうゆ, g: 5}
+  - {name: 顆粒だし, g: 2}
+  - {name: 塩, g: 1}
+steps:
+  - 鍋に水500mlと顆粒だしを沸かし、洗った白米を入れて弱火で15分炊く。
+  - 鶏ささみはそぎ切りにして加え、火が通るまで煮る。
+  - 溶き卵を回し入れ、塩としょうゆで味を調えて刻んだねぎを散らす。

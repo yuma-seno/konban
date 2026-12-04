@@ -1,0 +1,24 @@
+# ツナとアボカドの丼。火を使わない昼食。
+id: tuna-avocado-don
+name: ツナとアボカドの丼
+mealType: lunch
+prepMin: 8
+kcal: 401
+proteinG: 14.6
+fatG: 10.7
+carbsG: 61.6
+fiberG: 5.0
+saltG: 1.6
+tags: [魚, 丼, 洋食]
+ingredients:
+  - {name: 白米, g: 150}
+  - {name: ツナ缶(水煮), g: 50}
+  - {name: アボカド, g: 50}
+  - {name: きゅうり, g: 30}
+  - {name: しょうゆ, g: 8}
+  - {name: 白ごま, g: 2}
+  - {name: 焼きのり, g: 1}
+steps:
+  - アボカドときゅうりは1cm角に切る。
+  - ツナ缶(水煮)は汁気を切り、しょうゆと白ごまで和える。
+  - 温かい白米に具をのせ、刻んだ焼きのりを散らす。

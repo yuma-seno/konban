@@ -1,0 +1,26 @@
+# 納豆卵かけごはん+豆腐の味噌汁。朝食の和食。白米は炊いた重量。
+id: natto-egg-breakfast
+name: 納豆卵かけごはん
+mealType: breakfast
+prepMin: 8
+kcal: 333
+proteinG: 19.5
+fatG: 11.0
+carbsG: 39.0
+fiberG: 3.2
+saltG: 2.2
+tags: [卵, 和食, 定食]
+ingredients:
+  - {name: 白米, g: 120}
+  - {name: 納豆, g: 40}
+  - {name: 卵, g: 50}
+  - {name: しょうゆ, g: 8}
+  - {name: 絹ごし豆腐, g: 30}
+  - {name: 味噌, g: 15}
+  - {name: ねぎ, g: 5}
+  - {name: 顆粒だし, g: 2}
+  - {name: 焼きのり, g: 1}
+steps:
+  - 納豆はよく混ぜ、しょうゆを加えておく。
+  - 卵は溶いて白米に混ぜ、納豆と刻んだ焼きのりをのせる。
+  - 鍋に水200mlと顆粒だしを沸かし、絹ごし豆腐とねぎを入れて味噌を溶かす。

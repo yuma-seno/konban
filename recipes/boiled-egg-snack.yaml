@@ -1,0 +1,19 @@
+# ゆで卵とミックスナッツの間食。タンパク質を足したいときに。
+id: boiled-egg-snack
+name: ゆで卵とミックスナッツ
+mealType: snack
+prepMin: 12
+kcal: 196
+proteinG: 14.2
+fatG: 14.5
+carbsG: 2.2
+fiberG: 2.0
+saltG: 0.4
+tags: [卵, 間食]
+ingredients:
+  - {name: 卵, g: 100}
+  - {name: ミックスナッツ, g: 10}
+  - {name: 塩, g: 0.5}
+steps:
+  - 卵は水から12分ゆでて殻をむく。
+  - 半分に切って塩をふり、ミックスナッツを添える。
