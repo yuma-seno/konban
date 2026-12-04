@@ -115,6 +115,93 @@
     ]
   },
   {
+    "path": "sessions/issue-1/reviewer.json",
+    "agent": "reviewer",
+    "messages": 96,
+    "calls": 58,
+    "failed": 0,
+    "refused": 0,
+    "skills": [
+      "japanese"
+    ],
+    "reported": true,
+    "tools": {
+      "get_pr_diff": 2,
+      "get_pr": 1,
+      "get_pr_reviews": 1,
+      "list_pr_review_comments": 1,
+      "grep": 6,
+      "read": 37,
+      "list": 2,
+      "glob": 3,
+      "list_prs": 1,
+      "check_merge_readiness": 1,
+      "delegate_readonly": 1,
+      "delegate_readonly_large": 1,
+      "load_skill": 1
+    },
+    "acts": {},
+    "runs": [
+      {
+        "compactions": 0,
+        "ended": "2026-12-04T15:00:20Z",
+        "ended_because": "failed",
+        "iterations": 6,
+        "loop_abort": {
+          "arguments": "{\"pattern\":\"^diff --git\"}",
+          "call": 9,
+          "capped": false,
+          "count": 5,
+          "last_error": null,
+          "rule": "identical_answers",
+          "tool": "grep"
+        },
+        "loop_recoveries": 1,
+        "messages": 29,
+        "seconds": 9,
+        "server_calls": {
+          "files_readonly": {
+            "grep": 5
+          },
+          "github": {
+            "get_pr": 1,
+            "get_pr_diff": 1,
+            "get_pr_reviews": 1,
+            "list_pr_review_comments": 1
+          }
+        },
+        "started": "2026-12-04T15:00:11Z"
+      },
+      {
+        "compactions": 0,
+        "ended": "2026-12-04T15:04:17Z",
+        "ended_because": "completed",
+        "iterations": 17,
+        "loop_recoveries": 0,
+        "messages": 96,
+        "seconds": 237,
+        "server_calls": {
+          "delegate_readonly": {
+            "delegate_readonly": 1,
+            "delegate_readonly_large": 1
+          },
+          "files_readonly": {
+            "glob": 3,
+            "grep": 1,
+            "list": 2,
+            "read": 37
+          },
+          "github": {
+            "check_merge_readiness": 1,
+            "get_pr_diff": 1,
+            "list_prs": 1
+          }
+        },
+        "started": "2026-12-04T15:00:20Z"
+      }
+    ]
+  },
+  {
     "path": "sessions/issue-3/engineer.json",
     "agent": "engineer",
     "messages": 223,
