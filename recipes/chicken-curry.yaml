@@ -1,0 +1,26 @@
+# 鶏肉と野菜の手作りカレーライス。夕食のカレー型。
+id: chicken-curry
+name: チキンカレー
+mealType: dinner
+prepMin: 40
+kcal: 715
+proteinG: 24.5
+fatG: 29.3
+carbsG: 88.3
+fiberG: 4.5
+saltG: 2.4
+tags: [鶏肉, 和食, カレー]
+ingredients:
+  - {name: 鶏もも肉, g: 100}
+  - {name: カレールー, g: 20}
+  - {name: 玉ねぎ, g: 100}
+  - {name: にんじん, g: 50}
+  - {name: じゃがいも, g: 100}
+  - {name: 白米, g: 150}
+  - {name: 水, g: 400}
+  - {name: サラダ油, g: 5}
+steps:
+  - 玉ねぎ・にんじん・じゃがいもは一口大に切る。
+  - 鍋に油を熱して鶏肉と野菜を炒め、水を加えて15分煮る。
+  - 火を止めてルーを溶かし、弱火でとろみがつくまで5分煮る。
+  - ごはんにかける。

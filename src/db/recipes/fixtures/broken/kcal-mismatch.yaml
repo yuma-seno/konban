@@ -1,0 +1,14 @@
+# kcal が PFC(4-4-9 換算)の 290 から大きく外れている。
+id: kcal-mismatch
+name: カロリーが合わないレシピ
+mealType: dinner
+prepMin: 10
+kcal: 600
+proteinG: 20
+fatG: 10
+carbsG: 30
+tags: [夕食]
+ingredients:
+  - {name: 白米, g: 150}
+steps:
+  - 盛り付ける。

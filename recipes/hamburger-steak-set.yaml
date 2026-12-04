@@ -1,0 +1,26 @@
+# 手ごねハンバーグ+白米+ブロッコリー。夕食の洋食。
+id: hamburger-steak-set
+name: ハンバーグ定食
+mealType: dinner
+prepMin: 35
+kcal: 614
+proteinG: 26.9
+fatG: 27.9
+carbsG: 63.9
+fiberG: 3.2
+saltG: 2.7
+tags: [牛肉, 卵, 洋食, 定食]
+ingredients:
+  - {name: 牛豚合挽肉, g: 100}
+  - {name: 玉ねぎ, g: 30}
+  - {name: パン粉, g: 5}
+  - {name: 卵, g: 20}
+  - {name: 中濃ソース, g: 15}
+  - {name: 白米, g: 150}
+  - {name: ブロッコリー, g: 50}
+  - {name: サラダ油, g: 5}
+steps:
+  - みじん切りの玉ねぎを炒めて冷ます。
+  - 挽肉・パン粉・卵・玉ねぎをよくこねて小判形に成型する。
+  - フライパンで両面を焼き、ふたをして蒸し焼きにする。
+  - 中濃ソースをかけ、ゆでたブロッコリーとごはんを添える。

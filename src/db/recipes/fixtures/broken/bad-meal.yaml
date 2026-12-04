@@ -1,0 +1,14 @@
+# mealType は朝/昼/夕/間食の4種。
+id: bad-meal
+name: 食事タイプが間違っているレシピ
+mealType: midnight
+prepMin: 10
+kcal: 290
+proteinG: 20
+fatG: 10
+carbsG: 30
+tags: [夕食]
+ingredients:
+  - {name: 白米, g: 150}
+steps:
+  - 盛り付ける。

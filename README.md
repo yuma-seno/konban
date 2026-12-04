@@ -1,30 +1,113 @@
-# atomaton-template
+# コンバン
 
-atomaton（GitHub Actions で動くエージェント配布物）を導入済みのテンプレートリポジトリです。「Use this template」からリポジトリを作ると、atomaton が入った状態で始められます。
+食事最適化アプリ「コンバン」の iOS / Android アプリです。
 
-- 導入バージョン: v0.27.0
+1ヶ月ぶんの献立を栄養の制約から組み立て、外食や自炊レスで崩れた日は残りの日程で
+帳尻を合わせます。ユーザーに求めるのは記録ではなく、提案どおりに食べることだけです。
+プロダクトの背景と要求仕様は [Issue #1](https://github.com/yuma-seno/konban/issues/1)
+にあります。
 
-## 作った後にやること
+## いまの状態
 
-1. **シークレットを設定する**（Settings → Secrets and variables → Actions）
-   - `ORCAROUTER_API_KEY` — エージェントの実行に必須
-   - `ATOMATON_UPDATE_TOKEN` — 新リリースを自動で取り込む場合に必要（Contents / Pull requests の読み書き＋Workflows の書き込み権限を持つ PAT）
-2. **リポジトリ設定を合わせる**（テンプレートからは引き継がれません）
-   - Pull Requests: マージ方法は Merge commit のみ、Automatically delete head branches を有効化
-   - Actions → Workflow permissions: Read and write permissions ＋ Allow GitHub Actions to create and approve pull requests を有効化
-   - Actions → Actions policies: Enforcement を Active にして新しいポリシーを作る
-     - GitHub は 2026-12-02 から、public リポジトリで `pull_request_target` を既定でブロックします。設定しないと PR の入口ワークフローが起動しません
-     - 許可するイベント: `pull_request_target` のみ
-     - 対象ワークフロー: `.github/workflows/atomaton-pr-entry.yml` と `.github/workflows/atomaton-pr-closed.yml` の 2 ファイル。**全ワークフローへの許可にはしない**
-   - Rules → Rulesets → New ruleset → Import a ruleset で、同梱の `.github/atomaton/rulesets/main.json` を取り込む
-3. **エージェントに初期設定を頼む**
-   - 新しい Issue を作り、本文の先頭行に単独で `/atomaton` と書き、続けて「このプロジェクトに合わせて `environment.setup_commands` を設定して」など、やってほしいことを書く。エージェントが config を整えます
+環境構築・基盤と、レシピデータの土台が入っています。献立生成・課金・同期・
+Supabase への配信は未実装です。
 
-## LLM プロバイダーについて
+| 層 | 選択 |
+| --- | --- |
+| 言語 / UI | React Native + Expo + TypeScript |
+| 画面遷移 | Expo Router(`src/app/` 配下のファイルが画面) |
+| ローカルDB | expo-sqlite + Drizzle ORM |
+| LPソルバー | YALPS |
+| レシピデータ | `recipes/*.yaml`(正)→ `npm run db:recipes` で同梱DBを生成 |
+| 状態管理 / 課金 / 同期 | Zustand / RevenueCat / Supabase(いずれも未導入) |
 
-プロバイダーは OrcaRouter に限定されません。エージェント定義（`.github/atomaton/agent-definitions/`）の `provider` を変更し、そのプロバイダー用の名前でシークレットを設定すれば、対応している他のプロバイダーも利用できます。
+## 開発の始め方
 
-## 使い方
+Node.js 22 以上が必要です(同梱DBの組み立てに `node:sqlite` を使います)。
 
-- エージェントへの依頼は Issue / コメントの先頭行に単独で `/atomaton` と書くのが合図です
-- atomaton の新リリースは毎日自動で検知され、通知 Issue が立ちます（シークレット未設定でも検知は動きます）
+```sh
+npm ci
+npm run db:recipes   # recipes/*.yaml から同梱レシピDBを作る
+npm start
+```
+
+実機で見るときは Expo Go、ネイティブモジュールを足したあとは development build を
+使います。EAS のビルド設定とストア提出はまだ入れていません。
+
+## 主要コマンド
+
+| コマンド | 何をするか |
+| --- | --- |
+| `npm start` | 開発サーバーを立てる(`db:recipes` も自動で走る) |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm run lint` | ESLint(`eslint-config-expo`) |
+| `npm test` | 単体テスト(Vitest。`db:recipes` も自動で走る) |
+| `npm run export` | iOS / Android のバンドルを書き出す(`db:recipes` も自動で走る) |
+| `npm run db:validate` | `recipes/*.yaml` の検証だけ走らせる |
+| `npm run db:recipes` | YAML を検証し、`assets/db/recipes.sql` と `recipes.db` を作り直す |
+
+CI は `.github/atomaton/config.yaml` の `checks` が回します(`setup_commands` で
+`npm ci` と `npm run db:recipes` を先に実行)。
+
+## レシピデータ
+
+レシピDBの正は `recipes/*.yaml`(1ファイル1レシピ)。手で書く SQL はない。
+`npm run db:recipes` が YAML を検証して `assets/db/recipes.sql` と `assets/db/recipes.db`
+を作る。この2つは生成物で、コミットしない。
+
+YAML の項目:
+
+| キー | 必須 | 中身 |
+| --- | --- | --- |
+| `id` | する | 小文字英数字とハイフン。ファイル名と揃える |
+| `name` | する | レシピ名(一食ぶんの献立の名前) |
+| `mealType` | する | `breakfast` / `lunch` / `dinner` / `snack` |
+| `kcal` | する | 1食ぶんのエネルギー(kcal、整数) |
+| `proteinG` / `fatG` / `carbsG` | する | P/F/C(g、小数1位まで) |
+| `prepMin` | する | 調理時間(分) |
+| `fiberG` / `saltG` | しない | 食物繊維・塩分相当量(g) |
+| `tags` | する(空配列可) | 絞り込み用。将来の食べたい/避けたい食材フィルターもタグでやる |
+| `ingredients` | する | `{name, g}` の配列。食材名はレシピをまたいで同じ表記に揃える(買い物リストは名前一致で集計する) |
+| `steps` | する | 手順の配列 |
+
+検証は `scripts/validate-recipes.mjs`(`npm run db:validate`)。スキーマのほかに、
+PFC を 4-4-9 kcal 換算した値と `kcal` の照合をする。許容差は
+max(30 kcal, kcal の 8%)。成分表の丸め(0.1g 刻み)と食品表示の補正(食物繊維や
+アルコールの扱い)による小幅のずれを吸収しつつ、桁の読み違いのような粗い間違いを
+落とすのが狙い。`kcal` は原則、換算値を丸めた値を書く。破綻パターンのテストは
+`src/db/recipes/validate.test.ts` と `src/db/recipes/fixtures/broken/`。
+
+## 構成
+
+```
+src/app/            画面(Expo Router)
+src/db/             DB への接続
+  app.db            ... ユーザーデータ。src/db/app/ にスキーマとマイグレーション
+  recipes.db        ... 同梱のレシピ。読み取り専用
+src/solver/         LP ソルバーのテスト
+recipes/            レシピDBの正(YAML。1ファイル1レシピ)
+assets/db/          recipes.sql と recipes.db(どちらも生成物)
+scripts/            db:validate / db:recipes などの小さな道具
+```
+
+## ローカルDBを2つに分ける理由
+
+| | `app.db` | `recipes.db` |
+| --- | --- | --- |
+| 中身 | プロフィール・献立・リカバリーの状態 | レシピ・食材・手順と栄養素 |
+| 書き込み | する | しない(`PRAGMA query_only`) |
+| 置き場所 | 端末のドキュメント領域 | アプリに同梱し、初回に複製 |
+| 更新 | マイグレーション(`PRAGMA user_version`) | アプリの更新と一緒に差し替え |
+
+レシピはユーザーのデータではないので、バックアップ・削除・マイグレーションの対象に
+しません。差し替えは `recipes/*.yaml` を直して `npm run db:recipes` を走らせ、
+`src/db/recipes/version.ts` の版を上げるだけです。端末側は新しい版のファイルを展開し、
+古い版を消します。
+
+`app.db` のマイグレーションは `src/db/app/migrations.ts` の配列に SQL を足す形です。
+適用済みの版は SQLite 自身の `PRAGMA user_version` に記録します。
+
+## エージェント運用
+
+このリポジトリは atomaton で動いています。設定とファイルの置き場所は
+[`.github/atomaton/README.md`](.github/atomaton/README.md) を見てください。

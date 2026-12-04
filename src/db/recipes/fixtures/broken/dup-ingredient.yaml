@@ -1,0 +1,15 @@
+# 同じ食材が2回出ている。買い物リストの集計が名前一致なので落とす。
+id: dup-ingredient
+name: 食材が重複しているレシピ
+mealType: dinner
+prepMin: 10
+kcal: 290
+proteinG: 20
+fatG: 10
+carbsG: 30
+tags: [夕食]
+ingredients:
+  - {name: 白米, g: 100}
+  - {name: 白米, g: 50}
+steps:
+  - 盛り付ける。

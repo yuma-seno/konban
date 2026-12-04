@@ -1,0 +1,14 @@
+# prepMin は整数。
+id: bad-integer
+name: 調理時間が整数でないレシピ
+mealType: dinner
+prepMin: 12.5
+kcal: 290
+proteinG: 20
+fatG: 10
+carbsG: 30
+tags: [夕食]
+ingredients:
+  - {name: 白米, g: 150}
+steps:
+  - 盛り付ける。

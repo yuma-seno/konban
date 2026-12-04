@@ -1,0 +1,13 @@
+# name がない。
+id: no-name
+mealType: dinner
+prepMin: 10
+kcal: 290
+proteinG: 20
+fatG: 10
+carbsG: 30
+tags: [夕食]
+ingredients:
+  - {name: 白米, g: 150}
+steps:
+  - 盛り付ける。
