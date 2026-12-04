@@ -1,0 +1,42 @@
+[
+  {
+    "path": "sessions/issue-1/atomaton.json",
+    "agent": "atomaton",
+    "messages": 15,
+    "calls": 6,
+    "failed": 1,
+    "refused": 0,
+    "skills": [
+      "japanese"
+    ],
+    "reported": true,
+    "tools": {
+      "list": 1,
+      "read": 1,
+      "fetch": 3,
+      "load_skill": 1
+    },
+    "acts": {},
+    "runs": [
+      {
+        "compactions": 0,
+        "ended": "2026-12-04T09:09:54Z",
+        "ended_because": "completed",
+        "iterations": 5,
+        "loop_recoveries": 0,
+        "messages": 15,
+        "seconds": 112,
+        "server_calls": {
+          "files": {
+            "list": 1,
+            "read": 1
+          },
+          "web": {
+            "fetch": 3
+          }
+        },
+        "started": "2026-12-04T09:08:02Z"
+      }
+    ]
+  }
+]
