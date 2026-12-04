@@ -10,10 +10,10 @@ A session appears in a dated window only if it recorded when its runs ended. Ses
 
 | window | runs | gave up | median seconds | longest | median round trips | median seconds each |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Last 7 days | 1 | 0% | 112 | 112 | 5 | 22.4 |
-| Last 30 days | 1 | 0% | 112 | 112 | 5 | 22.4 |
-| Last year | 1 | 0% | 112 | 112 | 5 | 22.4 |
-| All time | 1 | 0% | 112 | 112 | 5 | 22.4 |
+| Last 7 days | 2 | 0% | 440 | 440 | 7 | 62.9 |
+| Last 30 days | 2 | 0% | 440 | 440 | 7 | 62.9 |
+| Last year | 2 | 0% | 440 | 440 | 7 | 62.9 |
+| All time | 2 | 0% | 440 | 440 | 7 | 62.9 |
 
 **Gave up** is every ending that is not `completed` — a ceiling reached, a person asking, a provider hanging up, a loop cut short. Each one is a mechanism deciding the run should not continue, which is worth watching whether or not it was right.
 
@@ -21,7 +21,7 @@ What is left over is not the same as work delivered. `completed` is the core say
 
 | ended because | runs |
 | --- | ---: |
-| `completed` | 1 |
+| `completed` | 2 |
 
 ## Last 7 days
 
@@ -36,7 +36,7 @@ What is left over is not the same as work delivered. `completed` is the core say
 | | p50 | p90 | p99 | max | total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | tokens per run | 164,850 | 164,850 | 164,850 | 164,850 | 164,850 |
-| messages per session | 15 | 15 | 15 | 15 | 15 |
+| messages per session | 37 | 37 | 37 | 37 | 37 |
 
 | agent | sessions | share |
 | --- | ---: | ---: |
@@ -46,9 +46,12 @@ What is left over is not the same as work delivered. `completed` is the core say
 
 | tool | calls | failed | refused | failure rate |
 | --- | ---: | ---: | ---: | ---: |
-| `fetch` | 3 | 1 | 0 | 33.3% |
+| `fetch` | 10 | 3 | 0 | 30% |
+| `create_sub_issue` | 2 | 0 | 0 | 0% |
+| `load_skill` | 2 | 0 | 0 | 0% |
+| `get_issue` | 1 | 0 | 0 | 0% |
+| `launch_sub_agent` | 1 | 0 | 0 | 0% |
 | `list` | 1 | 0 | 0 | 0% |
-| `load_skill` | 1 | 0 | 0 | 0% |
 | `read` | 1 | 0 | 0 | 0% |
 
 What the agents do when they reach for a shell. `search` without a matching `open` is the shape that produced this project's most expensive runs; `edit` against `verify` is the shape that turned out not to occur at all.
@@ -57,7 +60,8 @@ No act recorded.
 
 | skill | loads | share |
 | --- | ---: | ---: |
-| `japanese` | 1 | 100% |
+| `japanese` | 1 | 50% |
+| `pipeline-setup` | 1 | 50% |
 
 ## Last 30 days
 
@@ -72,7 +76,7 @@ No act recorded.
 | | p50 | p90 | p99 | max | total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | tokens per run | 164,850 | 164,850 | 164,850 | 164,850 | 164,850 |
-| messages per session | 15 | 15 | 15 | 15 | 15 |
+| messages per session | 37 | 37 | 37 | 37 | 37 |
 
 | agent | sessions | share |
 | --- | ---: | ---: |
@@ -82,9 +86,12 @@ No act recorded.
 
 | tool | calls | failed | refused | failure rate |
 | --- | ---: | ---: | ---: | ---: |
-| `fetch` | 3 | 1 | 0 | 33.3% |
+| `fetch` | 10 | 3 | 0 | 30% |
+| `create_sub_issue` | 2 | 0 | 0 | 0% |
+| `load_skill` | 2 | 0 | 0 | 0% |
+| `get_issue` | 1 | 0 | 0 | 0% |
+| `launch_sub_agent` | 1 | 0 | 0 | 0% |
 | `list` | 1 | 0 | 0 | 0% |
-| `load_skill` | 1 | 0 | 0 | 0% |
 | `read` | 1 | 0 | 0 | 0% |
 
 What the agents do when they reach for a shell. `search` without a matching `open` is the shape that produced this project's most expensive runs; `edit` against `verify` is the shape that turned out not to occur at all.
@@ -93,7 +100,8 @@ No act recorded.
 
 | skill | loads | share |
 | --- | ---: | ---: |
-| `japanese` | 1 | 100% |
+| `japanese` | 1 | 50% |
+| `pipeline-setup` | 1 | 50% |
 
 ## Last year
 
@@ -108,7 +116,7 @@ No act recorded.
 | | p50 | p90 | p99 | max | total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | tokens per run | 164,850 | 164,850 | 164,850 | 164,850 | 164,850 |
-| messages per session | 15 | 15 | 15 | 15 | 15 |
+| messages per session | 37 | 37 | 37 | 37 | 37 |
 
 | agent | sessions | share |
 | --- | ---: | ---: |
@@ -118,9 +126,12 @@ No act recorded.
 
 | tool | calls | failed | refused | failure rate |
 | --- | ---: | ---: | ---: | ---: |
-| `fetch` | 3 | 1 | 0 | 33.3% |
+| `fetch` | 10 | 3 | 0 | 30% |
+| `create_sub_issue` | 2 | 0 | 0 | 0% |
+| `load_skill` | 2 | 0 | 0 | 0% |
+| `get_issue` | 1 | 0 | 0 | 0% |
+| `launch_sub_agent` | 1 | 0 | 0 | 0% |
 | `list` | 1 | 0 | 0 | 0% |
-| `load_skill` | 1 | 0 | 0 | 0% |
 | `read` | 1 | 0 | 0 | 0% |
 
 What the agents do when they reach for a shell. `search` without a matching `open` is the shape that produced this project's most expensive runs; `edit` against `verify` is the shape that turned out not to occur at all.
@@ -129,7 +140,8 @@ No act recorded.
 
 | skill | loads | share |
 | --- | ---: | ---: |
-| `japanese` | 1 | 100% |
+| `japanese` | 1 | 50% |
+| `pipeline-setup` | 1 | 50% |
 
 ## All time
 
@@ -144,7 +156,7 @@ No act recorded.
 | | p50 | p90 | p99 | max | total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | tokens per run | 164,850 | 164,850 | 164,850 | 164,850 | 164,850 |
-| messages per session | 15 | 15 | 15 | 15 | 15 |
+| messages per session | 37 | 37 | 37 | 37 | 37 |
 
 | agent | sessions | share |
 | --- | ---: | ---: |
@@ -154,9 +166,12 @@ No act recorded.
 
 | tool | calls | failed | refused | failure rate |
 | --- | ---: | ---: | ---: | ---: |
-| `fetch` | 3 | 1 | 0 | 33.3% |
+| `fetch` | 10 | 3 | 0 | 30% |
+| `create_sub_issue` | 2 | 0 | 0 | 0% |
+| `load_skill` | 2 | 0 | 0 | 0% |
+| `get_issue` | 1 | 0 | 0 | 0% |
+| `launch_sub_agent` | 1 | 0 | 0 | 0% |
 | `list` | 1 | 0 | 0 | 0% |
-| `load_skill` | 1 | 0 | 0 | 0% |
 | `read` | 1 | 0 | 0 | 0% |
 
 What the agents do when they reach for a shell. `search` without a matching `open` is the shape that produced this project's most expensive runs; `edit` against `verify` is the shape that turned out not to occur at all.
@@ -165,7 +180,8 @@ No act recorded.
 
 | skill | loads | share |
 | --- | ---: | ---: |
-| `japanese` | 1 | 100% |
+| `japanese` | 1 | 50% |
+| `pipeline-setup` | 1 | 50% |
 
 ## Degraded answers
 
@@ -187,6 +203,5 @@ Skills never loaded:
 - `gh-actions-surface`
 - `invariant-shape`
 - `on-demand-audit`
-- `pipeline-setup`
 - `secrets-in-a-check`
 - `web-search`
