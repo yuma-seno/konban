@@ -1,7 +1,16 @@
 diff --git a/.github/atomaton/config.yaml b/.github/atomaton/config.yaml
-index 31272c0..9f2e15e 100644
+index 31272c0..cd99bbd 100644
 --- a/.github/atomaton/config.yaml
 +++ b/.github/atomaton/config.yaml
+@@ -19,7 +19,7 @@ base_branch: ""
+ environment:
+   setup_commands:
+     - npm ci
+-    # 同梱レシピDBは assets/db/recipes.sql から作る生成物(.gitignore 済み)。
++    # 同梱レシピDBは recipes/*.yaml から作る生成物(.gitignore 済み)。
+     - npm run db:recipes
+   # Rebuilds of the environment one piece of work may ask for. The refusal goes
+   # to the agent, which carries on -- unlike the counters under `chain`.
 @@ -51,6 +51,10 @@ checks:
        commands: ["npm run lint"]
      - name: test
@@ -158,10 +167,18 @@ index 3abd79d..0000000
 -  ('chicken-breast-grilled', '鶏むね肉のグリル', 165, 31, 4, 0),
 -  ('brown-rice-150g', '玄米ごはん 150g', 228, 5, 2, 50);
 diff --git a/package-lock.json b/package-lock.json
-index 3a3e8f2..6b0da08 100644
+index 3a3e8f2..50e2efe 100644
 --- a/package-lock.json
 +++ b/package-lock.json
-@@ -29,7 +29,8 @@
+@@ -18,6 +18,7 @@
+         "expo-sqlite": "~58.0.18",
+         "expo-status-bar": "~58.0.5",
+         "react": "19.3.0",
++        "react-dom": "19.3.0",
+         "react-native": "0.88.1",
+         "react-native-safe-area-context": "~5.11.1",
+         "react-native-screens": "~4.30.1",
+@@ -29,7 +30,8 @@
          "eslint": "^9.39.5",
          "eslint-config-expo": "^58.0.4",
          "typescript": "~6.0.3",
@@ -171,7 +188,7 @@ index 3a3e8f2..6b0da08 100644
        }
      },
      "node_modules/@babel/code-frame": {
-@@ -219,6 +220,27 @@
+@@ -219,6 +221,27 @@
          "@babel/core": "^7.4.0 || ^8.0.0-0 <8.0.0"
        }
      },
@@ -199,7 +216,7 @@ index 3a3e8f2..6b0da08 100644
      "node_modules/@babel/helper-globals": {
        "version": "7.29.17",
        "resolved": "https://registry.npmjs.org/@babel/helper-globals/-/helper-globals-7.29.17.tgz",
-@@ -1232,37 +1254,6 @@
+@@ -1232,37 +1255,6 @@
          "node": "^18.18.0 || ^20.9.0 || >=21.1.0"
        }
      },
@@ -237,7 +254,7 @@ index 3a3e8f2..6b0da08 100644
      "node_modules/@eslint/config-helpers": {
        "version": "0.4.2",
        "resolved": "https://registry.npmjs.org/@eslint/config-helpers/-/config-helpers-0.4.2.tgz",
-@@ -1313,50 +1304,6 @@
+@@ -1313,50 +1305,6 @@
          "url": "https://opencollective.com/eslint"
        }
      },
@@ -288,7 +305,7 @@ index 3a3e8f2..6b0da08 100644
      "node_modules/@eslint/js": {
        "version": "9.39.5",
        "resolved": "https://registry.npmjs.org/@eslint/js/-/js-9.39.5.tgz",
-@@ -1511,6 +1458,42 @@
+@@ -1511,6 +1459,42 @@
          "fingerprint": "bin/cli.js"
        }
      },
@@ -331,7 +348,7 @@ index 3a3e8f2..6b0da08 100644
      "node_modules/@expo/image-utils": {
        "version": "0.12.7",
        "resolved": "https://registry.npmjs.org/@expo/image-utils/-/image-utils-0.12.7.tgz",
-@@ -2116,10 +2099,12 @@
+@@ -2116,10 +2100,12 @@
        }
      },
      "node_modules/@oxc-project/types": {
@@ -347,7 +364,7 @@ index 3a3e8f2..6b0da08 100644
        "funding": {
          "url": "https://github.com/sponsors/oxc-project"
        }
-@@ -2473,29 +2458,6 @@
+@@ -2473,29 +2459,6 @@
          "@babel/core": "*"
        }
      },
@@ -377,7 +394,7 @@ index 3a3e8f2..6b0da08 100644
      "node_modules/@react-native/codegen": {
        "version": "0.88.1",
        "resolved": "https://registry.npmjs.org/@react-native/codegen/-/codegen-0.88.1.tgz",
-@@ -2517,27 +2479,6 @@
+@@ -2517,27 +2480,6 @@
          "@babel/core": "*"
        }
      },
@@ -405,7 +422,7 @@ index 3a3e8f2..6b0da08 100644
      "node_modules/@react-native/community-cli-plugin": {
        "version": "0.88.1",
        "resolved": "https://registry.npmjs.org/@react-native/community-cli-plugin/-/community-cli-plugin-0.88.1.tgz",
-@@ -2953,29 +2894,6 @@
+@@ -2953,29 +2895,6 @@
          "@babel/core": "*"
        }
      },
@@ -435,7 +452,7 @@ index 3a3e8f2..6b0da08 100644
      "node_modules/@react-native/metro-config": {
        "version": "0.88.1",
        "resolved": "https://registry.npmjs.org/@react-native/metro-config/-/metro-config-0.88.1.tgz",
-@@ -3603,18 +3521,6 @@
+@@ -3603,18 +3522,6 @@
          "node": "^20.19.0 || ^22.13.0 || >=23.5.0"
        }
      },
@@ -454,7 +471,7 @@ index 3a3e8f2..6b0da08 100644
      "node_modules/@rolldown/binding-win32-arm64-msvc": {
        "version": "1.3.4",
        "resolved": "https://registry.npmjs.org/@rolldown/binding-win32-arm64-msvc/-/binding-win32-arm64-msvc-1.3.4.tgz",
-@@ -4037,6 +3943,29 @@
+@@ -4037,6 +3944,29 @@
          }
        }
      },
@@ -484,7 +501,7 @@ index 3a3e8f2..6b0da08 100644
      "node_modules/@typescript-eslint/typescript-estree/node_modules/minimatch": {
        "version": "11.0.10",
        "resolved": "https://registry.npmjs.org/minimatch/-/minimatch-11.0.10.tgz",
-@@ -4096,6 +4025,19 @@
+@@ -4096,6 +4026,19 @@
          "url": "https://opencollective.com/typescript-eslint"
        }
      },
@@ -504,7 +521,7 @@ index 3a3e8f2..6b0da08 100644
      "node_modules/@ungap/structured-clone": {
        "version": "1.4.0",
        "resolved": "https://registry.npmjs.org/@ungap/structured-clone/-/structured-clone-1.4.0.tgz",
-@@ -4912,6 +4854,21 @@
+@@ -4912,6 +4855,21 @@
          "hermes-parser": "0.36.1"
        }
      },
@@ -526,7 +543,7 @@ index 3a3e8f2..6b0da08 100644
      "node_modules/babel-plugin-transform-flow-enums": {
        "version": "0.0.2",
        "resolved": "https://registry.npmjs.org/babel-plugin-transform-flow-enums/-/babel-plugin-transform-flow-enums-0.0.2.tgz",
-@@ -4922,13 +4879,11 @@
+@@ -4922,13 +4880,11 @@
        }
      },
      "node_modules/balanced-match": {
@@ -545,7 +562,7 @@ index 3a3e8f2..6b0da08 100644
      },
      "node_modules/base64-js": {
        "version": "1.5.1",
-@@ -4993,15 +4948,14 @@
+@@ -4993,15 +4949,14 @@
        }
      },
      "node_modules/brace-expansion": {
@@ -567,7 +584,7 @@ index 3a3e8f2..6b0da08 100644
        }
      },
      "node_modules/browserslist": {
-@@ -6008,12 +5962,16 @@
+@@ -6008,12 +5963,16 @@
        "license": "MIT"
      },
      "node_modules/escape-string-regexp": {
@@ -588,7 +605,7 @@ index 3a3e8f2..6b0da08 100644
        }
      },
      "node_modules/eslint": {
-@@ -6097,6 +6055,19 @@
+@@ -6097,6 +6056,19 @@
          "eslint": ">=8.10"
        }
      },
@@ -608,7 +625,7 @@ index 3a3e8f2..6b0da08 100644
      "node_modules/eslint-import-resolver-node": {
        "version": "0.3.10",
        "resolved": "https://registry.npmjs.org/eslint-import-resolver-node/-/eslint-import-resolver-node-0.3.10.tgz",
-@@ -6119,30 +6090,6 @@
+@@ -6119,30 +6091,6 @@
          "ms": "^2.1.1"
        }
      },
@@ -639,7 +656,7 @@ index 3a3e8f2..6b0da08 100644
      "node_modules/eslint-import-resolver-typescript": {
        "version": "3.10.1",
        "resolved": "https://registry.npmjs.org/eslint-import-resolver-typescript/-/eslint-import-resolver-typescript-3.10.1.tgz",
-@@ -6258,24 +6205,6 @@
+@@ -6258,24 +6206,6 @@
          "eslint": "^2 || ^3 || ^4 || ^5 || ^6 || ^7.2.0 || ^8 || ^9"
        }
      },
@@ -664,7 +681,7 @@ index 3a3e8f2..6b0da08 100644
      "node_modules/eslint-plugin-import/node_modules/debug": {
        "version": "3.2.7",
        "resolved": "https://registry.npmjs.org/debug/-/debug-3.2.7.tgz",
-@@ -6286,19 +6215,6 @@
+@@ -6286,19 +6216,6 @@
          "ms": "^2.1.1"
        }
      },
@@ -684,13 +701,10 @@ index 3a3e8f2..6b0da08 100644
      "node_modules/eslint-plugin-import/node_modules/semver": {
        "version": "6.3.2",
        "resolved": "https://registry.npmjs.org/semver/-/semver-6.3.2.tgz",
-@@ -6356,156 +6272,40 @@
-         "zod-validation-error": "^3.5.0 || ^4.0.0"
+@@ -6359,153 +6276,37 @@
+         "node": ">=18"
        },
-       "engines": {
--        "node": ">=18"
--      },
--      "peerDependencies": {
+       "peerDependencies": {
 -        "eslint": "^3.0.0 || ^4.0.0 || ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0-0 || ^9.0.0 || ^10.0.0"
 -      }
 -    },
@@ -804,20 +818,16 @@ index 3a3e8f2..6b0da08 100644
 -      },
 -      "funding": {
 -        "url": "https://opencollective.com/eslint"
--      }
--    },
++        "eslint": "^3.0.0 || ^4.0.0 || ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0-0 || ^9.0.0 || ^10.0.0"
+       }
+     },
 -    "node_modules/eslint/node_modules/balanced-match": {
 -      "version": "1.0.2",
 -      "resolved": "https://registry.npmjs.org/balanced-match/-/balanced-match-1.0.2.tgz",
 -      "integrity": "sha512-3oSeUO0TMV67hN1AmbXsK4yaqU7tjiHlbxRDZOpH0KW9+CeX4bRAaX0Anxt0tx2MrpRpWwQaPwIlISEJhYU5Pw==",
 -      "dev": true,
 -      "license": "MIT"
-+        "node": ">=18"
-+      },
-+      "peerDependencies": {
-+        "eslint": "^3.0.0 || ^4.0.0 || ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0-0 || ^9.0.0 || ^10.0.0"
-+      }
-     },
+-    },
 -    "node_modules/eslint/node_modules/brace-expansion": {
 -      "version": "1.1.22",
 -      "resolved": "https://registry.npmjs.org/brace-expansion/-/brace-expansion-1.1.22.tgz",
@@ -865,7 +875,7 @@ index 3a3e8f2..6b0da08 100644
        "version": "4.2.1",
        "resolved": "https://registry.npmjs.org/eslint-visitor-keys/-/eslint-visitor-keys-4.2.1.tgz",
        "integrity": "sha512-Uhdk5sfqcee/9H/rCOJikYz67o0a2Tw2hGRPOG2Y1R2dg7brRe1uG0yaNQDHu+TO/uQPF/5eCapvYSmHUjt7JQ==",
-@@ -6518,19 +6318,6 @@
+@@ -6518,19 +6319,6 @@
          "url": "https://opencollective.com/eslint"
        }
      },
@@ -885,7 +895,7 @@ index 3a3e8f2..6b0da08 100644
      "node_modules/espree": {
        "version": "10.4.0",
        "resolved": "https://registry.npmjs.org/espree/-/espree-10.4.0.tgz",
-@@ -6549,19 +6336,6 @@
+@@ -6549,19 +6337,6 @@
          "url": "https://opencollective.com/eslint"
        }
      },
@@ -905,7 +915,7 @@ index 3a3e8f2..6b0da08 100644
      "node_modules/esquery": {
        "version": "1.7.0",
        "resolved": "https://registry.npmjs.org/esquery/-/esquery-1.7.0.tgz",
-@@ -6978,12 +6752,6 @@
+@@ -6978,12 +6753,6 @@
          }
        }
      },
@@ -918,7 +928,7 @@ index 3a3e8f2..6b0da08 100644
      "node_modules/expo-server": {
        "version": "58.1.1",
        "resolved": "https://registry.npmjs.org/expo-server/-/expo-server-58.1.1.tgz",
-@@ -7323,6 +7091,21 @@
+@@ -7323,6 +7092,21 @@
          "react": "*"
        }
      },
@@ -940,7 +950,7 @@ index 3a3e8f2..6b0da08 100644
      "node_modules/expo/node_modules/mime-db": {
        "version": "1.52.0",
        "resolved": "https://registry.npmjs.org/mime-db/-/mime-db-1.52.0.tgz",
-@@ -7531,21 +7314,21 @@
+@@ -7531,21 +7315,21 @@
        "license": "MIT"
      },
      "node_modules/flow-estree": {
@@ -969,7 +979,7 @@ index 3a3e8f2..6b0da08 100644
        },
        "engines": {
          "node": ">=0.4.0"
-@@ -7747,9 +7530,9 @@
+@@ -7747,9 +7531,9 @@
        }
      },
      "node_modules/globals": {
@@ -982,7 +992,7 @@ index 3a3e8f2..6b0da08 100644
        "dev": true,
        "license": "MIT",
        "engines": {
-@@ -7900,18 +7683,20 @@
+@@ -7900,18 +7684,20 @@
        "license": "MIT"
      },
      "node_modules/hermes-estree": {
@@ -1010,7 +1020,7 @@ index 3a3e8f2..6b0da08 100644
        }
      },
      "node_modules/hosted-git-info": {
-@@ -9098,6 +8883,15 @@
+@@ -9098,6 +8884,15 @@
        "integrity": "sha512-72fSenhMw2HZMTVHeCA9KCmpEIbzWiQsjN+BHcBbS9vr1mtt+vJjPdksIBNUmKAW8TFUDPJK5SUU3QhE9NEXDw==",
        "license": "MIT"
      },
@@ -1026,7 +1036,7 @@ index 3a3e8f2..6b0da08 100644
      "node_modules/log-symbols/node_modules/has-flag": {
        "version": "3.0.0",
        "resolved": "https://registry.npmjs.org/has-flag/-/has-flag-3.0.0.tgz",
-@@ -9244,6 +9038,27 @@
+@@ -9244,6 +9039,27 @@
          "node": "^22.13.0 || ^24.3.0 || >= 26.0.0"
        }
      },
@@ -1054,7 +1064,7 @@ index 3a3e8f2..6b0da08 100644
      "node_modules/metro-cache": {
        "version": "0.88.1",
        "resolved": "https://registry.npmjs.org/metro-cache/-/metro-cache-0.88.1.tgz",
-@@ -9444,6 +9259,27 @@
+@@ -9444,6 +9260,27 @@
          "node": "^22.13.0 || ^24.3.0 || >= 26.0.0"
        }
      },
@@ -1082,7 +1092,7 @@ index 3a3e8f2..6b0da08 100644
      "node_modules/mime": {
        "version": "1.6.0",
        "resolved": "https://registry.npmjs.org/mime/-/mime-1.6.0.tgz",
-@@ -9491,18 +9327,16 @@
+@@ -9491,18 +9328,16 @@
        }
      },
      "node_modules/minimatch": {
@@ -1108,7 +1118,7 @@ index 3a3e8f2..6b0da08 100644
        }
      },
      "node_modules/minimist": {
-@@ -9680,6 +9514,15 @@
+@@ -9680,6 +9515,15 @@
          "@noxcturnal/noxcturnal-win32-x64-msvc": "0.2.2"
        }
      },
@@ -1124,7 +1134,7 @@ index 3a3e8f2..6b0da08 100644
      "node_modules/npm-package-arg": {
        "version": "11.0.3",
        "resolved": "https://registry.npmjs.org/npm-package-arg/-/npm-package-arg-11.0.3.tgz",
-@@ -9985,6 +9828,15 @@
+@@ -9985,6 +9829,15 @@
        "integrity": "sha512-72fSenhMw2HZMTVHeCA9KCmpEIbzWiQsjN+BHcBbS9vr1mtt+vJjPdksIBNUmKAW8TFUDPJK5SUU3QhE9NEXDw==",
        "license": "MIT"
      },
@@ -1140,7 +1150,7 @@ index 3a3e8f2..6b0da08 100644
      "node_modules/ora/node_modules/has-flag": {
        "version": "3.0.0",
        "resolved": "https://registry.npmjs.org/has-flag/-/has-flag-3.0.0.tgz",
-@@ -10252,6 +10104,12 @@
+@@ -10252,6 +10105,12 @@
          "url": "https://github.com/chalk/ansi-styles?sponsor=1"
        }
      },
@@ -1153,27 +1163,14 @@ index 3a3e8f2..6b0da08 100644
      "node_modules/proc-log": {
        "version": "4.2.0",
        "resolved": "https://registry.npmjs.org/proc-log/-/proc-log-4.2.0.tgz",
-@@ -10350,16 +10208,16 @@
-       }
-     },
-     "node_modules/react-dom": {
--      "version": "19.3.0",
--      "resolved": "https://registry.npmjs.org/react-dom/-/react-dom-19.3.0.tgz",
--      "integrity": "sha512-JDk8dgif51OjFoDE70+OT9ICyYr+69HlmihNwp1+Nsfbna3t5sIiCa9ZJktDmQ4/1b/rn26hIAR2uYXDMr5r0Q==",
-+      "version": "19.3.1",
-+      "resolved": "https://registry.npmjs.org/react-dom/-/react-dom-19.3.1.tgz",
-+      "integrity": "sha512-Y0bARz53lhEC1NMCASs0/j+faB/zqt3R8hpvg1e8+61ZVJ4UL0UdC4cBbXfZMcIuhrfgeILTLe+ZeBCavQPtKQ==",
+@@ -10354,7 +10213,6 @@
+       "resolved": "https://registry.npmjs.org/react-dom/-/react-dom-19.3.0.tgz",
+       "integrity": "sha512-JDk8dgif51OjFoDE70+OT9ICyYr+69HlmihNwp1+Nsfbna3t5sIiCa9ZJktDmQ4/1b/rn26hIAR2uYXDMr5r0Q==",
        "license": "MIT",
-       "peer": true,
+-      "peer": true,
        "dependencies": {
          "scheduler": "^0.28.0"
        },
-       "peerDependencies": {
--        "react": "^19.3.0"
-+        "react": "^19.3.1"
-       }
-     },
-     "node_modules/react-fast-compare": {
 @@ -10381,9 +10239,9 @@
        }
      },
@@ -1278,7 +1275,7 @@ index 3a3e8f2..6b0da08 100644
        "version": "17.7.3",
        "resolved": "https://registry.npmjs.org/yargs/-/yargs-17.7.3.tgz",
 diff --git a/package.json b/package.json
-index 3e43642..10eae0b 100644
+index 3e43642..a1756fe 100644
 --- a/package.json
 +++ b/package.json
 @@ -8,7 +8,9 @@
@@ -1291,7 +1288,15 @@ index 3e43642..10eae0b 100644
      "preexport": "npm run db:recipes",
      "export": "expo export",
      "typecheck": "tsc --noEmit",
-@@ -37,6 +39,7 @@
+@@ -26,6 +28,7 @@
+     "expo-sqlite": "~58.0.18",
+     "expo-status-bar": "~58.0.5",
+     "react": "19.3.0",
++    "react-dom": "19.3.0",
+     "react-native": "0.88.1",
+     "react-native-safe-area-context": "~5.11.1",
+     "react-native-screens": "~4.30.1",
+@@ -37,6 +40,7 @@
      "eslint": "^9.39.5",
      "eslint-config-expo": "^58.0.4",
      "typescript": "~6.0.3",
@@ -1674,19 +1679,19 @@ index 0000000..fc7c8bc
 +  - ごはんを添える。
 diff --git a/recipes/pork-ginger-set.yaml b/recipes/pork-ginger-set.yaml
 new file mode 100644
-index 0000000..fe26fa8
+index 0000000..b0ab9d4
 --- /dev/null
 +++ b/recipes/pork-ginger-set.yaml
-@@ -0,0 +1,30 @@
+@@ -0,0 +1,31 @@
 +# 豚のしょうが焼き+白米+キャベツ+豆腐の味噌汁。夕食の定食型。
 +id: pork-ginger-set
 +name: 豚のしょうが焼き定食
 +mealType: dinner
 +prepMin: 20
-+kcal: 650
-+proteinG: 28.7
-+fatG: 29.3
-+carbsG: 67.9
++kcal: 661
++proteinG: 28.9
++fatG: 29.4
++carbsG: 70.2
 +fiberG: 3.0
 +saltG: 2.8
 +tags: [豚肉, 和食, 定食]
@@ -1697,6 +1702,7 @@ index 0000000..fe26fa8
 +  - {name: しょうゆ, g: 12}
 +  - {name: みりん, g: 12}
 +  - {name: 砂糖, g: 4}
++  - {name: 小麦粉, g: 3}
 +  - {name: しょうが(チューブ), g: 5}
 +  - {name: サラダ油, g: 5}
 +  - {name: 絹ごし豆腐, g: 50}
@@ -1710,10 +1716,10 @@ index 0000000..fe26fa8
 +  - ごはんとともに皿に盛る。
 diff --git a/recipes/pork-veggie-stirfry-set.yaml b/recipes/pork-veggie-stirfry-set.yaml
 new file mode 100644
-index 0000000..a81818b
+index 0000000..9232652
 --- /dev/null
 +++ b/recipes/pork-veggie-stirfry-set.yaml
-@@ -0,0 +1,28 @@
+@@ -0,0 +1,29 @@
 +# 豚肉と野菜の塩味炒め+白米+わかめの味噌汁。夕食の定食型。
 +id: pork-veggie-stirfry-set
 +name: 野菜と豚肉の炒め物定食
@@ -1736,6 +1742,7 @@ index 0000000..a81818b
 +  - {name: 味噌, g: 15}
 +  - {name: わかめ(乾燥), g: 3}
 +  - {name: 鶏ガラスープの素, g: 2}
++  - {name: 塩こしょう, g: 1}
 +  - {name: サラダ油, g: 6}
 +steps:
 +  - フライパンで豚肉を炒め、野菜を順に加えて炒める。
@@ -1776,19 +1783,19 @@ index 0000000..a31ff6c
 +  - ごはんを添える。
 diff --git a/recipes/salted-salmon-set.yaml b/recipes/salted-salmon-set.yaml
 new file mode 100644
-index 0000000..0d0910d
+index 0000000..23ca9eb
 --- /dev/null
 +++ b/recipes/salted-salmon-set.yaml
-@@ -0,0 +1,27 @@
+@@ -0,0 +1,28 @@
 +# 鮭の塩焼き+白米+ほうれん草のおひたし+豆腐の味噌汁。夕食の定食型。
 +id: salted-salmon-set
 +name: 鮭の塩焼き定食
 +mealType: dinner
 +prepMin: 20
-+kcal: 473
-+proteinG: 29.3
++kcal: 481
++proteinG: 29.6
 +fatG: 12.5
-+carbsG: 60.9
++carbsG: 62.5
 +fiberG: 3.0
 +saltG: 2.9
 +tags: [魚, 和食, 定食]
@@ -1800,6 +1807,7 @@ index 0000000..0d0910d
 +  - {name: 絹ごし豆腐, g: 50}
 +  - {name: 味噌, g: 15}
 +  - {name: わかめ(乾燥), g: 3}
++  - {name: だしの素, g: 2}
 +  - {name: 塩, g: 1}
 +  - {name: サラダ油, g: 2}
 +steps:
@@ -1900,19 +1908,20 @@ index 0000000..cd8e532
 +  - ウスターソースで味付けする。
 diff --git a/recipes/yakisoba.yaml b/recipes/yakisoba.yaml
 new file mode 100644
-index 0000000..6d7f0ba
+index 0000000..c59454f
 --- /dev/null
 +++ b/recipes/yakisoba.yaml
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,25 @@
 +# 肉と野菜の入った焼きそば。昼食の麺料理。
++# 麺は成分表のゆで中華麺(100g あたり P3.1 / F0.8 / C25.2)で計算している。
 +id: yakisoba
 +name: 焼きそば
 +mealType: lunch
 +prepMin: 15
-+kcal: 349
-+proteinG: 12.5
-+fatG: 11.9
-+carbsG: 47.9
++kcal: 370
++proteinG: 13.9
++fatG: 12.3
++carbsG: 50.8
 +fiberG: 2.0
 +saltG: 2.6
 +tags: [豚肉, 和食, 麺]
@@ -2081,10 +2090,10 @@ index d3056dd..1c8a3dd 100644
 +console.log(`built ${dbPath} from ${recipes.length} recipes (version ${version})`);
 diff --git a/scripts/validate-recipes.mjs b/scripts/validate-recipes.mjs
 new file mode 100644
-index 0000000..a036cde
+index 0000000..a952f9c
 --- /dev/null
 +++ b/scripts/validate-recipes.mjs
-@@ -0,0 +1,285 @@
+@@ -0,0 +1,294 @@
 +#!/usr/bin/env node
 +//
 +// recipes/*.yaml(レシピDBの正)を検証する。npm run db:validate で単体で走り、
@@ -2188,6 +2197,15 @@ index 0000000..a036cde
 +
 +  if (typeof data.id === 'string' && !ID_PATTERN.test(data.id)) {
 +    fail(errors, file, `id は小文字英数字とハイフンにしてください(いま "${data.id}")`);
++  }
++  // 形式と、README の「ファイル名と揃える」の両方を見る。型の誤り・欠落は上の
++  // checkString で落とす。
++  checkString(errors, file, 'id', data.id);
++  if (typeof data.id === 'string' && ID_PATTERN.test(data.id)) {
++    const basename = file.split('/').at(-1)?.replace(/\.ya?ml$/, '');
++    if (basename !== data.id) {
++      fail(errors, file, `id はファイル名と揃えてください(ファイル名 ${basename}, id "${data.id}")`);
++    }
 +  }
 +  checkString(errors, file, 'name', data.name);
 +  if (data.mealType !== undefined && !MEAL_TYPES.includes(data.mealType)) {
@@ -2531,6 +2549,25 @@ index 0000000..0606106
 +  - {name: 白米, g: 150}
 +steps:
 +  - 盛り付ける。
+diff --git a/src/db/recipes/fixtures/broken/no-id.yaml b/src/db/recipes/fixtures/broken/no-id.yaml
+new file mode 100644
+index 0000000..c69801b
+--- /dev/null
++++ b/src/db/recipes/fixtures/broken/no-id.yaml
+@@ -0,0 +1,13 @@
++# id がない。
++name: id がないレシピ
++mealType: dinner
++prepMin: 10
++kcal: 290
++proteinG: 20
++fatG: 10
++carbsG: 30
++tags: [夕食]
++ingredients:
++  - {name: 白米, g: 150}
++steps:
++  - 盛り付ける。
 diff --git a/src/db/recipes/fixtures/broken/no-name.yaml b/src/db/recipes/fixtures/broken/no-name.yaml
 new file mode 100644
 index 0000000..d048198
@@ -2653,10 +2690,10 @@ index cd5972d..2ea91fb 100644
 +export type Step = typeof steps.$inferSelect;
 diff --git a/src/db/recipes/validate.test.ts b/src/db/recipes/validate.test.ts
 new file mode 100644
-index 0000000..5706a8e
+index 0000000..09e95cb
 --- /dev/null
 +++ b/src/db/recipes/validate.test.ts
-@@ -0,0 +1,58 @@
+@@ -0,0 +1,61 @@
 +import { execFileSync } from 'node:child_process';
 +
 +import { describe, expect, it } from 'vitest';
@@ -2702,10 +2739,13 @@ index 0000000..5706a8e
 +    const result = runValidator(brokenDir);
 +
 +    expect(result.status).not.toBe(0);
-+    // 各フィクスチャは 1 つの破綻だけを持つ。落ちた理由が読めること。
++    // 各フィクスチャは主に 1 つの破綻を持ち、落ちた理由が読めること。
++    // 重複 id のフィクスチャは、id がファイル名と一致しないことも同時に壊れている。
 +    expect(result.stderr).toContain('name がありません');
++    expect(result.stderr).toContain('id がありません');
 +    expect(result.stderr).toContain('使えないキー: protainG');
 +    expect(result.stderr).toContain('id は小文字英数字とハイフンにしてください');
++    expect(result.stderr).toContain('id はファイル名と揃えてください');
 +    expect(result.stderr).toContain('mealType は breakfast / lunch / dinner / snack');
 +    expect(result.stderr).toContain('kcal が PFC(4-4-9 換算)と合いません');
 +    expect(result.stderr).toContain('の食材「白米」');
