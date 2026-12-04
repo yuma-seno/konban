@@ -102,6 +102,15 @@ function validateRecipe(data, file, errors) {
   if (typeof data.id === 'string' && !ID_PATTERN.test(data.id)) {
     fail(errors, file, `id は小文字英数字とハイフンにしてください(いま "${data.id}")`);
   }
+  // 形式と、README の「ファイル名と揃える」の両方を見る。型の誤り・欠落は上の
+  // checkString で落とす。
+  checkString(errors, file, 'id', data.id);
+  if (typeof data.id === 'string' && ID_PATTERN.test(data.id)) {
+    const basename = file.split('/').at(-1)?.replace(/\.ya?ml$/, '');
+    if (basename !== data.id) {
+      fail(errors, file, `id はファイル名と揃えてください(ファイル名 ${basename}, id "${data.id}")`);
+    }
+  }
   checkString(errors, file, 'name', data.name);
   if (data.mealType !== undefined && !MEAL_TYPES.includes(data.mealType)) {
     fail(errors, file, `mealType は ${MEAL_TYPES.join(' / ')} のどれかにしてください(いま "${data.mealType}")`);

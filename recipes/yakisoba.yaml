@@ -1,12 +1,13 @@
 # 肉と野菜の入った焼きそば。昼食の麺料理。
+# 麺は成分表のゆで中華麺(100g あたり P3.1 / F0.8 / C25.2)で計算している。
 id: yakisoba
 name: 焼きそば
 mealType: lunch
 prepMin: 15
-kcal: 349
-proteinG: 12.5
-fatG: 11.9
-carbsG: 47.9
+kcal: 370
+proteinG: 13.9
+fatG: 12.3
+carbsG: 50.8
 fiberG: 2.0
 saltG: 2.6
 tags: [豚肉, 和食, 麺]

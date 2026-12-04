@@ -19,7 +19,7 @@ base_branch: ""
 environment:
   setup_commands:
     - npm ci
-    # 同梱レシピDBは assets/db/recipes.sql から作る生成物(.gitignore 済み)。
+    # 同梱レシピDBは recipes/*.yaml から作る生成物(.gitignore 済み)。
     - npm run db:recipes
   # Rebuilds of the environment one piece of work may ask for. The refusal goes
   # to the agent, which carries on -- unlike the counters under `chain`.

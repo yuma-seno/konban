@@ -43,10 +43,13 @@ describe('validate-recipes', () => {
     const result = runValidator(brokenDir);
 
     expect(result.status).not.toBe(0);
-    // 各フィクスチャは 1 つの破綻だけを持つ。落ちた理由が読めること。
+    // 各フィクスチャは主に 1 つの破綻を持ち、落ちた理由が読めること。
+    // 重複 id のフィクスチャは、id がファイル名と一致しないことも同時に壊れている。
     expect(result.stderr).toContain('name がありません');
+    expect(result.stderr).toContain('id がありません');
     expect(result.stderr).toContain('使えないキー: protainG');
     expect(result.stderr).toContain('id は小文字英数字とハイフンにしてください');
+    expect(result.stderr).toContain('id はファイル名と揃えてください');
     expect(result.stderr).toContain('mealType は breakfast / lunch / dinner / snack');
     expect(result.stderr).toContain('kcal が PFC(4-4-9 換算)と合いません');
     expect(result.stderr).toContain('の食材「白米」');

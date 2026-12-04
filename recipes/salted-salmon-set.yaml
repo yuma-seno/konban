@@ -3,10 +3,10 @@ id: salted-salmon-set
 name: 鮭の塩焼き定食
 mealType: dinner
 prepMin: 20
-kcal: 473
-proteinG: 29.3
+kcal: 481
+proteinG: 29.6
 fatG: 12.5
-carbsG: 60.9
+carbsG: 62.5
 fiberG: 3.0
 saltG: 2.9
 tags: [魚, 和食, 定食]
@@ -18,6 +18,7 @@ ingredients:
   - {name: 絹ごし豆腐, g: 50}
   - {name: 味噌, g: 15}
   - {name: わかめ(乾燥), g: 3}
+  - {name: だしの素, g: 2}
   - {name: 塩, g: 1}
   - {name: サラダ油, g: 2}
 steps:

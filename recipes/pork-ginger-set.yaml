@@ -3,10 +3,10 @@ id: pork-ginger-set
 name: 豚のしょうが焼き定食
 mealType: dinner
 prepMin: 20
-kcal: 650
-proteinG: 28.7
-fatG: 29.3
-carbsG: 67.9
+kcal: 661
+proteinG: 28.9
+fatG: 29.4
+carbsG: 70.2
 fiberG: 3.0
 saltG: 2.8
 tags: [豚肉, 和食, 定食]
@@ -17,6 +17,7 @@ ingredients:
   - {name: しょうゆ, g: 12}
   - {name: みりん, g: 12}
   - {name: 砂糖, g: 4}
+  - {name: 小麦粉, g: 3}
   - {name: しょうが(チューブ), g: 5}
   - {name: サラダ油, g: 5}
   - {name: 絹ごし豆腐, g: 50}
