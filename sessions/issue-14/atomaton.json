@@ -174,20 +174,100 @@
     {
       "role": "assistant",
       "content": "レシピプール拡充(#14)の下調べが済みました。このIssueは実装可能な1つのleafと判断したので、その内容を親に返します。\n\n/atomaton\n\nIssue #14(レシピプール拡充)は1つの engineer-ready leaf です。スキーマ変更も新規コードも不要で、作業は `recipes/*.yaml` の追加だけです。既存20件の食材表記・タグ・検証ルールを確認したので、その制約を込めた /engineer への引き継ぎスコープを下にまとめました。そのまま渡してください。\n\n**現状の土台(確認済み)**\n\n- `recipes/` には20件があり、1ファイル1レシピ。構成は夕食17・朝食1・昼食1・間食1\n- 検証は `npm run db:validate` が構造と栄養の両方を見ます。kcal は PFC を 4-4-9 換算した値と、許容差 max(30 kcal, kcal の 8%) の内で一致しなければ落ちます(scripts/validate-recipes.mjs:12 〜 :45)。栄養値は小数1桁まで、id は `/^[a-z0-9]+(-[a-z0-9]+)*$/` に一致させる必要があります\n- タグの語彙は既存が「卵・鶏肉・豚肉・牛肉・魚・豆腐・乳」と「和食・洋食・中華」、「定食・丼・麺・カレー・間食」の組み合わせです\n\n**できなかったこと**:新規レシピの栄養推定とPR作成はまだ行っていません。leaf の実装そのものなので /engineer に渡します。現状のテストスイートも実行していませんが、追加前の tree は `main` と一致しています。\n\n<details>\n<summary>/engineer への引き継ぎスコープ:配分・食材表記一覧・検証手順</summary>\n\n**やること**:`recipes/` に新規レシピ YAML を 15〜20 件追加し、検証を通してPRを開くこと。配分は朝食 +4〜5、昼食 +4〜5、間食 +2〜3、夕食 +3〜5(合計 35〜40 件)。朝・昼は和食定食以外も入れること(卵料理、サラダチキン、丼、パン系、スープ系など、ボディメイク層・健康志向層が実際に食べる範囲で)。\n\n**制約**\n\n- YAML スキーマは既存キーのみで変更しない。ファイルの形は既存の例(salted-salmon-set.yaml)に従う\n- 既存食材と同じものは同じ表記で書く。買い物リストの集計と献立生成の食材重なり項が名前一致で動くため。新食材は一般名で\n- kcal は成分表ベースの推定で決め、PFC との 4-4-9 換算照合(max(30 kcal, 8%) 以内)を通す。確定値のレビューは人の目に委ねるので、PR で見やすくすること\n- 既存食材名との表記のずれを見つけた場合は、どちらを直すか判断して揃える\n- テーマ・UI は無関係\n\n**既存食材名一覧(全20件から集計、この表記を使う)**:白米、サラダ油、しょうゆ、砂糖、みりん、玉ねぎ、味噌、卵、キャベツ、にんじん、絹ごし豆腐、鶏もも肉、豚こま切れ肉、顆粒だし、豚ロース薄切り肉、牛乳、牛こま切れ肉、塩、トマト、ウスターソース、わかめ(乾燥)、ねぎ、じゃがいも、しょうが(チューブ)、鶏むね肉、鶏ひき肉、青のり、酒、豚バラ薄切り肉、豚ひき肉、豆板醤、粉チーズ、白菜、生鮭、玄米ごはん、牛豚合挽肉、片栗粉、焼きのり、無糖ヨーグルト、木綿豆腐、小麦粉、小松菜、塩こしょう、乾パスタ、中濃ソース、レタス、ポン酢、ベーコン、ブロッコリー、ピーマン、パン粉、バナナ、ケチャップ、カレールー、オリーブオイル、ゆで中華麺、ゆでうどん、もやし、ほうれん草、はちみつ、だしの素、しらたき、さば\n\n**受け入れ基準(観測可能)**\n\n1. 追加ドラフト 15 件以上が `npm run db:validate` を通る\n2. `npm run typecheck`、`npm run lint`、`npm run test` が通る(pretest で拡張後の DB が作り直され、献立生成の既存テストが引き続き通ることを含む)\n3. PR 本文に一覧表がある(名前・食タイプ・kcal・P/F/C・調理時間)\n\n**終了条件**:PR が親(#1)のブランチにマージされ、その head で上記が確認されたとき。子がPRの検証と一覧表を根拠に閉じる。\n\n</details>",
-      "reasoning_content": "The machinery re-invoked me on issue #14 (this is the same run context — the previous message was my report to atomaton... actually no, looking at the conversation: my last message ended with /atomaton. Now there's a new user message repeating the closing-message constraints. This looks like the machinery asking me again — perhaps the previous message wasn't accepted, or this is the standard reminder posted before my message is finalized. Actually, the pattern here: the \"user\" message is the machinery's constraint reminder that comes with re-invocation. It seems my previous turn's message was posted and now I'm being re-invoked... or the machinery refused and asks once more?\n\nThe machinery's rule: \"The machinery refuses such a message — nothing in it is started, nobody in it is notified — and asks you for it once more\" — that's for two calls. My message had one call (/atomaton). Hmm.\n\nActually, in these setups, the repeated constraint message typically means: my previous closing message was posted, the machinery processed it, and now I'm re-invoked for the next turn? But there's no new content — no instruction like \"engineer finished\" etc.\n\nMost likely interpretation: the machinery is re-presenting the closing-message policy, meaning my previous message needs to be finalized/re-sent, or I'm being asked to produce the actual closing message again. Given the identical constraint text, I should simply restate the closing message with the single /atomaton call. Perhaps my earlier response was treated as a draft and this is the \"post it\" turn.\n\nThe safest action: post the same closing report with the /atomaton line (one call). Keep it consistent with what I wrote.",
-      "finish_reason": "stop",
       "atoma_metadata": {
-        "github_comment_id": 7427173464,
-        "agent": "atomaton"
+        "agent": "atomaton",
+        "github_comment_id": 7427173464
+      },
+      "reasoning_content": "The machinery re-invoked me on issue #14 (this is the same run context — the previous message was my report to atomaton... actually no, looking at the conversation: my last message ended with /atomaton. Now there's a new user message repeating the closing-message constraints. This looks like the machinery asking me again — perhaps the previous message wasn't accepted, or this is the standard reminder posted before my message is finalized. Actually, the pattern here: the \"user\" message is the machinery's constraint reminder that comes with re-invocation. It seems my previous turn's message was posted and now I'm being re-invoked... or the machinery refused and asks once more?\n\nThe machinery's rule: \"The machinery refuses such a message — nothing in it is started, nobody in it is notified — and asks you for it once more\" — that's for two calls. My message had one call (/atomaton). Hmm.\n\nActually, in these setups, the repeated constraint message typically means: my previous closing message was posted, the machinery processed it, and now I'm re-invoked for the next turn? But there's no new content — no instruction like \"engineer finished\" etc.\n\nMost likely interpretation: the machinery is re-presenting the closing-message policy, meaning my previous message needs to be finalized/re-sent, or I'm being asked to produce the actual closing message again. Given the identical constraint text, I should simply restate the closing message with the single /atomaton call. Perhaps my earlier response was treated as a draft and this is the \"post it\" turn.\n\nThe safest action: post the same closing report with the /atomaton line (one call). Keep it consistent with what I wrote.",
+      "finish_reason": "stop"
+    },
+    {
+      "role": "user",
+      "content": "/engineer\n\n親への手渡しが2回出ていますが engineer が呼ばれていないようなので、こちらから起動します。下調べは済んでいる前提で、レシピプールの拡充を進めてください。",
+      "atoma_metadata": {
+        "author": "yuma-seno",
+        "created_at": "2026-12-04T23:52:36Z",
+        "event_type": "issue_comment",
+        "id": 7427582810,
+        "layer": "github-context",
+        "source": "github"
       }
+    },
+    {
+      "role": "user",
+      "content": "レシピを18件追加して38件にし、`npm run db:validate` と typecheck / lint は通ります。ただし「既存テストが引き続き通る」という前提は成り立ちません。プールを厚くすると反復上限が実際に効き始め、献立の日次乖離が設計の許容を超えます。レシピだけでは受け入れ基準を満たせないため、ブランチ `atomaton/issue-14` に push した状態で止め、プルリクエストは開いていません。\n\n**根拠**\n\n- `npm run db:validate` は `OK: 38 件 (breakfast 6, lunch 6, dinner 22, snack 4)` を返します。追加の内訳は朝5・昼5・間食3・夕5です。\n- `npm test` は 28 件中 2 件が落ちます。`src/solver/plan.test.ts:75` は `expected 0.11166666666666668 to be less than or equal to 0.1`(タンパク質の日次平均乖離で、設計は 10%、この30日は 11.2%)。`src/solver/plan.test.ts:205` は `expected function to throw an error, but it didn't`(「間食は1品しかなく、乳を除くと候補が無くなる」という前提が、間食4件になった時点で成り立ちません)。\n- 同じ30日を測ると、kcal 7.5%(最大 22.2%)、タンパク質 11.2%(最大 42.7%)、脂質 7.1%、炭水化物 12.1%(最大 32.2%)です。期間合計ではタンパク質 8.8%、炭水化物 7.4% で、`src/solver/model.ts:111` の 5% も超えます。追加前の20件では 4.2 / 4.2 / 9.1 / 4.5% で全部収まっていました。\n- 取りこぼしの主因は `src/solver/plan.ts:397` の `roundSlot` です。1日の LP は複数レシピに緩和重みを配りますが、丸めは枠ごとに最大の1品を選ぶため、日の栄養合計が LP の狙いからずれます。同じ反復上限のもとで整数の最良の組み合わせを総当たりすると重み付き乖離 0.239 まで行けるのに、実際の献立は 0.426 でした。\n- 取りこぼしが積もると持ち越し補正が日次目標を押し上げ、30日目の目標 kcal は 1920(1600 の +20% で、`src/solver/model.ts:97` の上限)に張り付きます。この上限に張り付いた目標は、いまのプールの1食サイズでは追いつけません。\n\n<details>\n<summary>追加した18件の一覧(名前・食タイプ・kcal・P/F/C・調理時間)</summary>\n\n| 名前 | 食タイプ | kcal | P | F | C | 分 |\n| --- | --- | --- | --- | --- | --- | --- |\n| 納豆卵かけごはん | breakfast | 333 | 19.5 | 11.0 | 39.0 | 8 |\n| オーバーナイトオーツ | breakfast | 405 | 15.2 | 10.7 | 62.0 | 5 |\n| 目玉焼きトーストプレート | breakfast | 391 | 22.2 | 19.7 | 31.2 | 10 |\n| 鶏ささみのおかゆ | breakfast | 289 | 21.4 | 5.6 | 38.3 | 20 |\n| たまごサンド | breakfast | 364 | 17.8 | 19.6 | 29.2 | 10 |\n| 鶏ささみのサラダボウル | lunch | 412 | 31.7 | 8.6 | 51.9 | 15 |\n| ツナとアボカドの丼 | lunch | 401 | 14.6 | 10.7 | 61.6 | 8 |\n| 鶏むね肉とトマトのパスタ | lunch | 489 | 30.1 | 10.2 | 69.3 | 20 |\n| キーマカレー | lunch | 590 | 18.4 | 27.8 | 66.6 | 20 |\n| タコライス | lunch | 477 | 17.0 | 19.7 | 58.0 | 15 |\n| ゆで卵とミックスナッツ | snack | 196 | 14.2 | 14.5 | 2.2 | 12 |\n| きなこヨーグルト | snack | 115 | 6.2 | 5.1 | 11.0 | 1 |\n| 焼きいも | snack | 202 | 1.8 | 0.3 | 47.9 | 15 |\n| 鶏むね肉のトマト煮 | dinner | 464 | 33.8 | 9.9 | 59.8 | 25 |\n| 鮭のムニエル | dinner | 455 | 26.7 | 14.9 | 53.6 | 20 |\n| 豚しゃぶサラダ | dinner | 498 | 24.8 | 21.5 | 51.4 | 15 |\n| 牛肉とピーマンのスタミナ炒め定食 | dinner | 557 | 22.8 | 19.3 | 72.9 | 15 |\n| 豚肉とにらの炒めもの | dinner | 470 | 20.1 | 18.7 | 55.3 | 15 |\n\n既存の食材名に合わせ、新しい食材は一般名にしました(鶏ささみ、オートミール、食パン、スライスチーズ、ツナ缶(水煮)、アボカド、きゅうり、にんにく(チューブ)、白ごま、ミックスナッツ、きなこ、さつまいも、バター、にら、ごま油)。同じ意味で2通りに書かれていた即席だしは、既存2件に合わせて `顆粒だし` に統一しました(`recipes/salted-salmon-set.yaml:21`)。内容が変わったので同梱DBの版を 2 から 3 に上げています(`src/db/recipes/version.ts:10`)。\n\n</details>\n\n**確かめられなかったこと**\n\n丸めを直せば許容に戻るかは確かめていません。直したコードがなく、測ったのは「同じ履歴と同じ反復上限のもとで、整数の最良の組み合わせならどこまで行けたか」までです。持ち越しの目標が上限に張り付く現象は別に残るので、丸めだけで足りる保証はありません。栄養値は成分表ベースの推定で、人の目でのレビューは受けていません(issue の前提どおり)。端末での DB 差し替え(版 2→3)は動かしておらず、確認したのは生成物とテストだけです。`plan.test.ts` の「乳を除くと候補が無くなる」テストは、前提が崩れたことを報告するにとどめ、修正していません。\n\n**次にどうなるか**\n\n`atomaton/issue-14` にレシピ18件と上記の付随修正が入った状態で、プルリクエストは開いていません。エンジン側の修正が着地したあと、このブランチを親ブランチに追従させて PR を開き、一覧表と検証を添えるのが次の一手です。\n\n/atomaton\n\nレシピ拡充(#14)のブランチ `atomaton/issue-14` は push 済みで、PR は開いていません。次の2つに分けてください。\n\n1. 献立生成エンジンの丸め(`src/solver/plan.ts:397` の `roundSlot`)と持ち越し補正の修正を、別の leaf として起票する。受け入れ基準は `src/solver/plan.test.ts` の日次・期間の乖離テストが 38 件のプールで通ること。あわせて「乳を除くと間食の候補が無くなる」テストは前提が崩れているので、乳のタグを持つ間食だけに絞ったレシピ部分集合を渡す形に直すのが素直です。\n2. その leaf が着地したら、`atomaton/issue-14` を親ブランチに追従させ、レシピ18件の PR を開く。\n\n許容(10% / 25% / 5%)のほうを緩める判断が要るなら、それはプロダクトの決定なので人に上げてください。\n\n\n---\n_Tokens: 2156404 total (2101271 prompt + 55133 completion, 2009967 of the prompt cached)_\n_run by [engineer](https://github.com/yuma-seno/konban/actions/runs/47450166992) · [metrics](https://github.com/yuma-seno/konban/blob/atomaton-data/metrics/report.md)_",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-04T23:57:54Z",
+        "event_type": "issue_comment",
+        "id": 7427693011,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "The people you may call in your closing message: @yuma-seno. @yuma-seno is the one this work belongs to.\n\nA closing message calls at most one thing: one agent, as a line holding nothing but `/name`; or one of those people, as a single `@login`; or nobody, and the machinery tells the person this work belongs to. A mention of one of them is a call — write one only when you are handing the work to them. Two calls, an agent and a person or two of either, are refused: the message is posted with its mentions left as text, nothing in it is started, and the machinery makes the call itself."
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-8f3b34112c0b0c1d",
+          "type": "function",
+          "function": {
+            "name": "get_branch",
+            "arguments": "{\"branch\": \"atomaton/issue-14\"}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-9e3673b18223b98a",
+          "type": "function",
+          "function": {
+            "name": "create_sub_issue",
+            "arguments": "{\"body\": \"**Sub-issue of #14**(レシピプール拡充)。レシピ18件の追加で `atomaton/issue-14` ブランチは検証を通したが、既存の献立生成テストが落ちるようになった。原因の調査済みで、この修正がないと #14 の受け入れ基準(既存テストが引き続き通る)を満たせない。\\n\\n## 背景(engineer の報告から)\\n\\n- プールを38件にすると反復上限が実質的に効き始め、日次乖離が設計許容を超える。同じ30日で kcal 7.5%(最大 22.2%)、タンパク質 11.2%(最大 42.7%)、脂質 7.1%、炭水化物 12.1%(最大 32.2%)。期間合計でもタンパク質 8.8%、炭水化物 7.4% で `src/solver/model.ts:111` の 5% を超える。追加前の20件では 4.2 / 4.2 / 9.1 / 4.5% で全部収まっていた。\\n- 主因は `src/solver/plan.ts:397` の `roundSlot`。1日の LP は複数レシピに緩和重みを配るが、丸めは枠ごとに最大の1品を選ぶため、日の栄養合計が LP の狙いからずれる。同じ履歴・同じ反復上限で整数の最良の組み合わせを総当たりすると重み付き乖離 0.239 まで行けるのに、実際の献立は 0.426。\\n- ずれが積もると持ち越し補正が日次目標を押し上げ、30日目の目標 kcal が 1920(`src/solver/model.ts:97` の上限 1600+20%)に張り付く。この上限に張り付いた目標は、現プールの1食サイズでは追いつかない。\\n\\n## スコープ\\n\\n1. `roundSlot` の丸めを見直し、LP の狙いに沿う整数解に近づける(総当たりで 0.239 まで行けることが分かっているので、実装方法の選定は実装側で)\\n2. 持ち越し補正で目標が上限に張り付く挙動を、丸め改善と併せて確認し、必要なら補正の付け方を直す\\n3. `src/solver/plan.test.ts:205` の「乳を除くと間食の候補が無くなる」テストは前提が崩れた(間食4件になった)ので、乳タグを持つ間食だけのレシピ部分集合を渡す形に直す\\n4. 許容値(model.ts の 10% / 25% / 5%)は緩めない。緩める必要が出たら、それはプロダクト決定なので実装せず報告で上げる\\n\\n## 受け入れ基準(観測可能)\\n\\n- 38件のレシピプール(ブランチ `atomaton/issue-14` の状態)で `npm run db:validate`、`npm run typecheck`、`npm run lint`、`npm test` がすべて通る。`src/solver/plan.test.ts` の日次・期間の乖離テストを含む\\n- レシピ YAML(`recipes/*.yaml`)は変更しない。#14 のレシピ追加と本修正は別 PR に分かつ\\n- 修正によって反復上限・生成の既存の設計(モデルの許容値)を変えていないことを、変更範囲の説明で示す\\n\\n## 終了条件(いつ・誰が閉じるか)\\n\\nこの子の PR が親ブランチ(`atomaton/issue-14`)にマージされ、その head で上記コマンドがすべて通ることが確認されたとき。子が検証結果を根拠に閉じる。\\n\\n## 制約\\n\\n- 作業のベースは `atomaton/issue-14`(レシピ18件込み)。マージ先も同じブランチ\\n- テーマ・UI は無関係\", \"labels\": [], \"title\": \"献立生成エンジン:丸めと持ち越し補正の修正(38件プールで乖離テストを通す)\"}"
+          }
+        }
+      ],
+      "reasoning_content": "I'm now re-invoked on issue #14 (this is the parent atomaton run? Actually the run started by engineer's report came back to me — the message above is the engineer's report posted to the thread, and now I'm asked to close). Wait — I am atomaton (the child run on issue #14). The engineer handed back: 18 recipes added on branch atomaton/issue-14, validation passes, but existing tests fail because the thicker pool makes repeat caps actually bite — daily deviation exceeds design tolerance. Engine fix needed (roundSlot + carryover correction) as a separate leaf; then sync branch and open PR.\n\nSo my job now (as the atomaton on issue #14):\n\n1. Verify the state: check branch exists, check issues.\n2. Create a sub-issue for the engine fix (decomposition: engine rounding fix as a child leaf of #14).\n3. Then dispatch it via launch_sub_agent or /engineer.\n\nThe outcome table: \"The work decomposes into children → create_sub_issue for each, then one launch_sub_agent for every independent child.\"\n\nSo: create sub-issue #X \"献立生成エンジンの丸めと持ち越し補正の修正\" under #14, assign... it's an engineer-ready leaf? The engineer already diagnosed the problem precisely: roundSlot picks max-weight recipe per slot, integer best combination reaches 0.239 but actual is 0.426; carryover pushes targets to cap. Acceptance criteria: plan.test.ts daily/period deviation tests pass with 38-recipe pool; fix the \"乳を除くと間食候補が無くなる\" test by passing a subset. Is this engineer-ready? It has one coherent responsibility, observable acceptance criteria, constraints known, no material architecture decision... hmm, the fix approach — how to fix rounding (e.g., greedy by weight vs. solve ILP) — is a means the engineer derives. But is there a material decision? Possibly: whether to fix tolerance vs. fix engine. The engineer said tolerance relaxation would be a product decision to raise to a person. But the default path: fix the engine (rounding + carryover), keep tolerances. That's derivable — tests encode the design intent.\n\nBut wait — is the engine fix within scope of issue #14? Issue #14 is recipe pool expansion; engine fix is really a sibling concern of the parent (#1) — actually it emerged because of #14. The engineer suggested creating it as a separate leaf. Under which parent? It's a new work item; #14's acceptance criteria can't be met without it. Creating it as a child of #14 makes sense (it's the blocking piece for #14's close condition). The parent #1 tree: creating it under #14 keeps the dependency visible.\n\nThen dispatch the engine-fix leaf to engineer via launch_sub_agent (create_sub_issue then launch_sub_agent with agent: engineer).\n\nShould the sub-issue be assigned to engineer or atomaton? Leaf conditions: concrete outcome, observable acceptance criteria, known constraints/interfaces, no material architecture decision, implementable as one independent PR, engineer can begin without creating more issues. The engineer's report gives the diagnosis. I think it's engineer-ready — hand to engineer.\n\nThen after that child lands, I (re-invoked when it closes) sync branch and open PR.\n\nAlso should I raise the tolerance question to a person? The engineer said only if relaxing tolerance is needed. Default is fixing the engine; no person decision needed yet.\n\nLet me verify the branch and test state briefly, then create the sub-issue and launch. Actually — should I re-run the failing tests to confirm? The engineer reported them; verification is cheap-ish but tests take time. I can trust the report but a quick check of branch existence is cheap. Let me do: get_branch atomaton/issue-14, and quickly run db:validate + the two failing tests? That'd cost time. Minimal: check branch exists. Maybe run the failing test file quickly to confirm the two failures — that's the load-bearing claim. Vitest run on plan.test.ts with pretest rebuild. Probably fast enough. Let me do it in one bash command.\n\nThen create_sub_issue + launch_sub_agent (dependent calls — must be sequential since launch needs the issue number).\n\nPlan:\n\nTurn 1: bash (checkout branch? no — read-only check: get_branch + run test). Can't run tests on the branch without checking out; worktree is on main. Running tests on main won't show the failures with 38 recipes (main has 20). The failure claim is about the branch's pool. To verify I'd need to checkout atomaton/issue-14. Is that a git mutation? checkout is allowed locally (git tools refuse only remote mutations... actually \"Git mutations\" are routed to MCP tools — hmm, bash refuses git mutations? \"Some commands are routed to MCP tools instead of running here -- Git mutations, gh, curl...\" — so git checkout might be refused. Read-only git inspection runs normally. Checkout is a mutation of the worktree. Risky.\n\nSimpler: trust the engineer's report (it's detailed and anchored), just verify branch exists via get_branch. That's enough to proceed with decomposition.\n\nSub-issue body (in Japanese): title 献立生成エンジン:丸めと持ち越し補正の修正(38件プールで乖離テストを通す). Body: parent #14, context from engineer's report, scope, acceptance criteria, close condition, constraints (recipe YAML scope out — branch atomaton/issue-14 already has recipes; engine fix lands on parent branch #1's branch... wait, the child's branch is cut from parent's branch = issue #14's branch? No: sub-issue of #14, its branch is cut from #14's branch (atomaton/issue-14)? Hmm — \"A sub-issue's branch is cut from its parent's and merges back into it\". Parent of the new issue is #14, whose branch is atomaton/issue-14. But #14 has no merged PR yet; its \"branch\" — the machinery tracks issue branches. Hmm, actually #14's branch is atomaton/issue-14 (pushed, PR not opened). The engine fix child would branch from atomaton/issue-14, containing the 18 recipes, fix engine, merge back into atomaton/issue-14. Then #14 opens its PR to parent branch. That works nicely and avoids sync issues. Good — write that in the sub-issue.\n\nAlternatively the engine fix is really part of parent #1 scope... but keeping it under #14 is fine and matches \"separate leaf\" suggestion. Actually, is it? The close condition of #14: \"PR が親のブランチにマージされ、その head で上記が確認されたとき\" — acceptance includes existing tests passing. The engine fix is prerequisite. So child of #14 is right.\n\nWait — but there's a subtlety: the tests failing are tests that encode design tolerances (10% daily protein etc.). The fix target: make the generator meet them with 38 recipes. Acceptance criteria: `npm run db:validate`, typecheck, lint, and full `npm test` pass on a tree with the 38-recipe pool. Also fix the snack test premise (subset with 乳 tag).\n\nAlso note DB version bump 2→3 already on branch.\n\nLet me now:\n\n1. get_branch atomaton/issue-14 (verify exists).\n2. create_sub_issue.\n3. launch_sub_agent(tasks: [{issue: N, agent: engineer}]).\n\nThese are dependent (need issue number), so sequential turns. get_branch + create_sub_issue could be parallel — they're independent. Yes, do both in one turn.",
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"branch\":\"atomaton/issue-14\",\"exists\":true,\"sha\":\"241087e3eb60bd210620c69b9c4fc6ce13a9a555\",\"protected\":false}",
+      "tool_call_id": "chatcmpl-tool-8f3b34112c0b0c1d"
+    },
+    {
+      "role": "tool",
+      "content": "{\"number\":16,\"url\":\"https://github.com/yuma-seno/konban/issues/16\",\"parent\":14}",
+      "tool_call_id": "chatcmpl-tool-9e3673b18223b98a"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-86e36818bfc4407b",
+          "type": "function",
+          "function": {
+            "name": "launch_sub_agent",
+            "arguments": "{\"tasks\": [{\"agent\": \"engineer\", \"issue\": 16}]}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"dispatched\":[\"#16→engineer\"],\"failed\":[],\"complete\":true,\"note\":\"Every sub-agent is running. This session ends here, and resumes when all sub-issues are closed.\"}",
+      "tool_call_id": "chatcmpl-tool-86e36818bfc4407b"
     }
   ],
   "metadata": {
     "github_context": {
       "agent": "atomaton",
-      "event_count": 1,
+      "event_count": 3,
       "session_number": "14",
-      "snapshot_hash": "c24a9ed4bcaba3d0ab4ae745b0467f9e386185591ab549cb934c86fbd4a6db00",
+      "snapshot_hash": "7a52a49a987217c674ec88801597716634de5965bcefc17e7b50d59ed326f7d1",
       "type": "issue",
       "version": 1
     }
@@ -221,6 +301,25 @@
       "seconds": 20,
       "server_calls": {},
       "started": "2026-12-04T23:31:03Z"
+    },
+    {
+      "compactions": 0,
+      "ended": "2026-12-04T23:59:47Z",
+      "ended_because": "completed",
+      "iterations": 2,
+      "loop_recoveries": 0,
+      "messages": 28,
+      "seconds": 48,
+      "server_calls": {
+        "atomaton": {
+          "launch_sub_agent": 1
+        },
+        "github": {
+          "create_sub_issue": 1,
+          "get_branch": 1
+        }
+      },
+      "started": "2026-12-04T23:58:59Z"
     }
   ]
 }
