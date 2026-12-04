@@ -327,5 +327,72 @@
         "started": "2026-12-04T14:34:41Z"
       }
     ]
+  },
+  {
+    "path": "sessions/issue-6/atomaton.json",
+    "agent": "atomaton",
+    "messages": 193,
+    "calls": 125,
+    "failed": 3,
+    "refused": 4,
+    "skills": [],
+    "reported": false,
+    "tools": {
+      "bash": 31,
+      "list": 1,
+      "get_issue": 2,
+      "get_issue_comments": 1,
+      "get_branch": 2,
+      "fetch": 27,
+      "write": 52,
+      "edit": 1,
+      "read": 2,
+      "delegate": 1,
+      "commit_and_push": 4,
+      "create_pr": 1
+    },
+    "acts": {
+      "other": 17,
+      "search": 5,
+      "open": 3,
+      "verify": 5,
+      "edit": 1
+    },
+    "runs": [
+      {
+        "compactions": 0,
+        "ended": "2026-12-04T14:36:23Z",
+        "ended_because": "completed",
+        "iterations": 64,
+        "loop_recoveries": 0,
+        "messages": 193,
+        "seconds": 1806,
+        "server_calls": {
+          "delegate": {
+            "delegate": 1
+          },
+          "files": {
+            "edit": 1,
+            "list": 1,
+            "read": 2,
+            "write": 52
+          },
+          "github": {
+            "commit_and_push": 4,
+            "create_pr": 1,
+            "get_branch": 2,
+            "get_issue": 2,
+            "get_issue_comments": 1
+          },
+          "shell": {
+            "bash": 31
+          },
+          "web": {
+            "fetch": 27
+          }
+        },
+        "started": "2026-12-04T14:06:17Z"
+      }
+    ]
   }
 ]
