@@ -17,7 +17,10 @@ base_branch: ""
 
 # Run before checks, before deployments, and before an agent starts.
 environment:
-  setup_commands: []
+  setup_commands:
+    - npm ci
+    # 同梱レシピDBは assets/db/recipes.sql から作る生成物(.gitignore 済み)。
+    - npm run db:recipes
   # Rebuilds of the environment one piece of work may ask for. The refusal goes
   # to the agent, which carries on -- unlike the counters under `chain`.
   max_reloads: 3
@@ -41,6 +44,13 @@ checks:
     - name: secrets
       commands:
         - bun run "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton-runtime/scripts/scan-secrets.ts"
+    # 依存は environment.setup_commands が先に入れる。ここはそれを読むだけ。
+    - name: typecheck
+      commands: ["npm run typecheck"]
+    - name: lint
+      commands: ["npm run lint"]
+    - name: test
+      commands: ["npm test"]
     # - name: test-macos
     #   runs_on: macos-latest
     #   commands: ["bun test"]

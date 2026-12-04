@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "コンバン",
+    "slug": "konban",
+    "version": "0.1.0",
+    "scheme": "konban",
+    "orientation": "portrait",
+    "platforms": ["ios", "android"],
+    "userInterfaceStyle": "light",
+    "plugins": ["expo-router", "expo-sqlite", "expo-asset"],
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {}
+  }
+}

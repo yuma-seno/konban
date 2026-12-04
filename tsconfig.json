@@ -1,0 +1,10 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    // 単体テストが node:sqlite / node:fs を使う。そのため Node の型を読みこむ
+    // (types を絞ると、他の @types はモジュールとして import されたときだけ効く)。
+    "types": ["node"]
+  },
+  "include": ["**/*.ts", "**/*.tsx"]
+}
