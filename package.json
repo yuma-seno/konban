@@ -6,6 +6,8 @@
   "scripts": {
     "start": "expo start",
     "prestart": "npm run db:recipes",
+    "preios": "npm run db:recipes",
+    "preandroid": "npm run db:recipes",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "db:validate": "node scripts/validate-recipes.mjs",
