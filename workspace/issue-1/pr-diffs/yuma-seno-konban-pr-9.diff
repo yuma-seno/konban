@@ -12699,57 +12699,36 @@ index 0000000..50e2efe
 +  }
 +}
 diff --git a/package.json b/package.json
-new file mode 100644
-index 0000000..a1756fe
---- /dev/null
+index dd545ce..5792c97 100644
+--- a/package.json
 +++ b/package.json
-@@ -0,0 +1,46 @@
-+{
-+  "name": "konban",
-+  "version": "0.1.0",
-+  "private": true,
-+  "main": "expo-router/entry",
-+  "scripts": {
-+    "start": "expo start",
-+    "prestart": "npm run db:recipes",
-+    "android": "expo start --android",
-+    "ios": "expo start --ios",
+@@ -10,7 +10,9 @@
+     "preandroid": "npm run db:recipes",
+     "android": "expo start --android",
+     "ios": "expo start --ios",
 +    "db:validate": "node scripts/validate-recipes.mjs",
-+    "db:recipes": "node scripts/build-recipes-db.mjs",
+     "db:recipes": "node scripts/build-recipes-db.mjs",
 +    "pretest": "npm run db:recipes",
-+    "preexport": "npm run db:recipes",
-+    "export": "expo export",
-+    "typecheck": "tsc --noEmit",
-+    "lint": "eslint .",
-+    "test": "vitest run"
-+  },
-+  "dependencies": {
-+    "drizzle-orm": "^0.45.4",
-+    "expo": "~58.1.1",
-+    "expo-asset": "~58.0.21",
-+    "expo-constants": "~58.0.16",
-+    "expo-file-system": "~58.0.16",
-+    "expo-linking": "~58.0.17",
-+    "expo-router": "~58.0.34",
-+    "expo-sqlite": "~58.0.18",
-+    "expo-status-bar": "~58.0.5",
-+    "react": "19.3.0",
+     "preexport": "npm run db:recipes",
+     "export": "expo export",
+     "typecheck": "tsc --noEmit",
+@@ -28,6 +30,7 @@
+     "expo-sqlite": "~58.0.18",
+     "expo-status-bar": "~58.0.5",
+     "react": "19.3.0",
 +    "react-dom": "19.3.0",
-+    "react-native": "0.88.1",
-+    "react-native-safe-area-context": "~5.11.1",
-+    "react-native-screens": "~4.30.1",
-+    "yalps": "^0.6.4"
-+  },
-+  "devDependencies": {
-+    "@types/node": "^26.6.11",
-+    "@types/react": "~19.3.0",
-+    "eslint": "^9.39.5",
-+    "eslint-config-expo": "^58.0.4",
-+    "typescript": "~6.0.3",
+     "react-native": "0.88.1",
+     "react-native-safe-area-context": "~5.11.1",
+     "react-native-screens": "~4.30.1",
+@@ -39,6 +42,7 @@
+     "eslint": "^9.39.5",
+     "eslint-config-expo": "^58.0.4",
+     "typescript": "~6.0.3",
+-    "vitest": "^5.1.2"
 +    "vitest": "^5.1.2",
 +    "yaml": "^2.8.0"
-+  }
-+}
+   }
+ }
 diff --git a/recipes/banana-yogurt.yaml b/recipes/banana-yogurt.yaml
 new file mode 100644
 index 0000000..482f21e
