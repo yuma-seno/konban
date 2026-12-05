@@ -26,12 +26,10 @@ const RECIPES = loadRecipePool();
 const START = '2026-01-05';
 
 /**
- * テスト用の栄養プロフィール。
+ * テスト用の栄養プロフィール。想定利用者(ボディメイク層)の1日ぶんの目安。
  *
- * 20件のプールは朝食・昼食・間食が各1品で、この3食だけで kcal 1007・タンパク質
- * 36.4g を占める。残りを夕食17品で埋めるので、1日に届く範囲はおおよそ
- * kcal 1200〜1700・タンパク質 50〜75g。その真ん中あたりを目標に置く。
- * プールの限界は PR 説明にも書いてある。
+ * 目標はプールの品揃えからではなく利用者から決める。下の日次・期間の乖離テストが、
+ * このプールでこの目標にどこまで寄せられるかを測る。
  */
 const PROFILE: NutritionProfile = {
   targets: { kcal: 1600, proteinG: 60, fatG: 50, carbsG: 230 },
@@ -49,7 +47,7 @@ const recipeIds = (result: MealPlan) =>
   result.days.flatMap((day) => day.meals.map((meal) => meal.recipeId));
 
 describe('planMeals', () => {
-  it('20件のプールから30日×4食を組み切る', () => {
+  it('レシピプールから30日×4食を組み切る', () => {
     const result = plan();
 
     expect(result.days).toHaveLength(30);
@@ -201,7 +199,14 @@ describe('planMeals', () => {
     expect(() =>
       plan({ fixed: [{ date: START, mealType: 'dinner', recipeId: 'no-such-recipe' }] }),
     ).toThrow(PlanInputError);
-    // 間食は1品しかなく、乳を除くと候補が無くなる。
-    expect(() => plan({ profile: { ...PROFILE, avoidTags: ['乳'] } })).toThrow(PlanInputError);
+    // 間食が乳タグのレシピだけなら、乳を除くと間食の候補が無くなる。
+    const dairySnackPool = [
+      ...RECIPES.filter((recipe) => recipe.mealType !== 'snack'),
+      ...RECIPES.filter((recipe) => recipe.mealType === 'snack' && recipe.tags.includes('乳')),
+    ];
+    expect(dairySnackPool.filter((recipe) => recipe.mealType === 'snack')).not.toHaveLength(0);
+    expect(() =>
+      plan({ recipes: dairySnackPool, profile: { ...PROFILE, avoidTags: ['乳'] } }),
+    ).toThrow(PlanInputError);
   });
 });
