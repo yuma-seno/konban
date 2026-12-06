@@ -8,7 +8,7 @@
  * 日次の乖離は淡い表現で示す。達成感が先の画面なので、警告色も「未達」の強調も
  * 置かない(親 Issue §3.2)。
  */
-import { Redirect, router } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -30,6 +30,9 @@ const WEEKDAY_LABELS = ['日', '月', '火', '水', '木', '金', '土'];
 
 export default function HomeScreen() {
   const view = usePlanView();
+  // プロフィール画面は保存のあと `?saved=1` を付けてこの画面へ移ってくる。移動先でも
+  // 保存できたことが分かるよう、そのときだけ知らせを出す。
+  const justSaved = useLocalSearchParams<{ saved?: string }>().saved === '1';
 
   if (view.kind === 'no-profile') return <Redirect href="/profile" />;
 
@@ -37,12 +40,12 @@ export default function HomeScreen() {
     <Shell>
       {view.kind === 'loading' && <Notice text="献立を用意しています" busy />}
       {view.kind === 'failed' && <Notice text={view.message} />}
-      {view.kind === 'ready' && <MonthOverview data={view.data} />}
+      {view.kind === 'ready' && <MonthOverview data={view.data} justSaved={justSaved} />}
     </Shell>
   );
 }
 
-function MonthOverview({ data }: { data: PlanScreenData }) {
+function MonthOverview({ data, justSaved }: { data: PlanScreenData; justSaved: boolean }) {
   const cells = dayCells(data.plan, data.profile.targets);
   const weeks = calendarWeeks(cells);
   const first = cells[0];
@@ -50,6 +53,7 @@ function MonthOverview({ data }: { data: PlanScreenData }) {
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
+      {justSaved ? <Text style={styles.savedNotice}>プロフィールを保存しました。</Text> : null}
       <Text style={styles.title}>{data.profile.name}さんの献立</Text>
       {first && last && (
         <Text style={styles.period}>{formatPeriodLabel(first.date, last.date)}</Text>
@@ -135,6 +139,15 @@ const styles = StyleSheet.create({
     lineHeight: typography.lineHeight.title,
     fontWeight: typography.weight.semibold,
     color: colors.text,
+  },
+  savedNotice: {
+    marginBottom: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.accentSoft,
+    fontSize: typography.size.caption,
+    lineHeight: typography.lineHeight.caption,
+    color: colors.textMuted,
   },
   period: {
     marginTop: spacing.xs,

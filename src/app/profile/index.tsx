@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
@@ -47,7 +48,7 @@ const ACTIVITIES: readonly { value: Activity; label: string }[] = [
 export default function ProfileScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<{ kind: 'error' | 'saved'; text: string } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const [profileId, setProfileId] = useState<number | null>(null);
   const [name, setName] = useState('');
@@ -91,7 +92,7 @@ export default function ProfileScreen() {
     })().catch((error: unknown) => {
       console.error('プロフィールを読み込めませんでした', error);
       if (!alive) return;
-      setNotice({ kind: 'error', text: 'プロフィールを読み込めませんでした。' });
+      setNotice('プロフィールを読み込めませんでした。');
       setLoading(false);
     });
 
@@ -109,26 +110,24 @@ export default function ProfileScreen() {
   async function onSave() {
     const trimmedName = name.trim();
     if (trimmedName === '') {
-      setNotice({ kind: 'error', text: '名前を入れてください。' });
+      setNotice('名前を入れてください。');
       return;
     }
 
     const targets = mode === 'beginner' ? estimated : typedTargets();
     if (targets === null) {
-      setNotice({
-        kind: 'error',
-        text:
-          mode === 'beginner'
-            ? '体重を数値で入れてください。'
-            : 'kcal と P / F / C を数値で入れてください。',
-      });
+      setNotice(
+        mode === 'beginner'
+          ? '体重を数値で入れてください。'
+          : 'kcal と P / F / C を数値で入れてください。',
+      );
       return;
     }
 
     const prepText = maxPrepMin.trim();
     const limited = prepText === '' ? undefined : (parsePositive(prepText) ?? undefined);
     if (prepText !== '' && limited === undefined) {
-      setNotice({ kind: 'error', text: '調理時間の上限は分を数値で入れてください。' });
+      setNotice('調理時間の上限は分を数値で入れてください。');
       return;
     }
 
@@ -149,13 +148,12 @@ export default function ProfileScreen() {
         await updateProfile(app, profileId, input);
       }
 
-      setNotice({
-        kind: 'saved',
-        text: '保存しました。次は献立画面で、この目標から1日ぶんの献立を作ります。',
-      });
+      // 保存できたら献立画面へ移る。`/` は保存済みのプロフィールを見て月間の献立を出す。
+      // 保存できたことは移動先でも分かるよう、`saved` を渡して `/` に知らせを出させる。
+      router.replace({ pathname: '/', params: { saved: '1' } });
     } catch (error) {
       console.error('プロフィールを保存できませんでした', error);
-      setNotice({ kind: 'error', text: '保存できませんでした。もう一度試してください。' });
+      setNotice('保存できませんでした。もう一度試してください。');
     } finally {
       setSaving(false);
     }
@@ -293,11 +291,7 @@ export default function ProfileScreen() {
             <Text style={styles.saveButtonLabel}>{saving ? '保存しています…' : '保存する'}</Text>
           </Pressable>
 
-          {notice ? (
-            <Text style={[styles.notice, notice.kind === 'saved' ? styles.noticeSaved : styles.noticeError]}>
-              {notice.text}
-            </Text>
-          ) : null}
+          {notice === null ? null : <Text style={styles.notice}>{notice}</Text>}
         </>
       )}
     </ScrollView>
@@ -573,12 +567,7 @@ const styles = StyleSheet.create({
   notice: {
     fontSize: typography.size.body,
     lineHeight: typography.lineHeight.body,
-  },
-  noticeError: {
     fontWeight: typography.weight.semibold,
     color: colors.text,
-  },
-  noticeSaved: {
-    color: colors.textMuted,
   },
 });
