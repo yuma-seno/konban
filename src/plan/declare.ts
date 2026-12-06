@@ -72,13 +72,18 @@ export function declarationOptionsFor(mealType: MealType): DeclarationOption[] {
   return DECLARATION_OPTIONS.filter((option) => option.mealTypes.includes(mealType));
 }
 
-/** 1タップ申告を、エンジンに渡す固定の食事にする。 */
+/**
+ * 1タップ申告を、エンジンに渡す固定の食事にする。
+ *
+ * 申告に要るのは名前と栄養だけなので、`DeclarationOption` でないもの(コンビニの
+ * 組み合わせで選んだ食事)も同じ経路にのせられる。
+ */
 export function toDeclaration(
-  option: DeclarationOption,
+  declared: Pick<DeclarationOption, 'label' | 'nutrition'>,
   date: string,
   mealType: MealType,
 ): FixedExternalMeal {
-  return { date, mealType, nutrition: { ...option.nutrition }, label: option.label };
+  return { date, mealType, nutrition: { ...declared.nutrition }, label: declared.label };
 }
 
 /**

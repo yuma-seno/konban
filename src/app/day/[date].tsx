@@ -24,6 +24,12 @@ import {
   toDeclaration,
   type RecomputedPlan,
 } from '../../plan/declare';
+import {
+  chooseKonbiniCombination,
+  deficitForMeal,
+  konbiniLabel,
+  type KonbiniCombination,
+} from '../../plan/konbini/combine';
 import { usePlanView, type PlanScreenData } from '../../plan/usePlanView';
 import {
   dayCells,
@@ -35,7 +41,12 @@ import {
   type DayMeal,
 } from '../../plan/view';
 import { colors, radius, spacing, typography } from '../../theme';
-import type { FixedExternalMeal, FixedRecipeMeal, MealType } from '../../solver/types';
+import type {
+  FixedExternalMeal,
+  FixedRecipeMeal,
+  MealType,
+  NutritionTargets,
+} from '../../solver/types';
 
 /** 食タイプの表示名。 */
 const MEAL_TYPE_LABELS: Record<MealType, string> = {
@@ -183,6 +194,24 @@ function DayDetail({
                   </Pressable>
                 ))}
 
+                {cell && (
+                  <KonbiniPicker
+                    deficit={deficitForMeal(meal.slot.nutrition, cell.gap)}
+                    busy={busy}
+                    onAdopt={(combination) =>
+                      recompute({
+                        declarations: [
+                          toDeclaration(
+                            { label: konbiniLabel(combination), nutrition: combination.total },
+                            date,
+                            mealType,
+                          ),
+                        ],
+                      })
+                    }
+                  />
+                )}
+
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={`${MEAL_TYPE_LABELS[mealType]}のレシピを選び直す`}
@@ -221,6 +250,61 @@ function DayDetail({
         );
       })}
     </ScrollView>
+  );
+}
+
+/**
+ * コンビニで済ませる枠(§3.3 の逃げ道)。押すと、その枠に足りない栄養から組み合わせを
+ * 選んで出し、採用すると申告として組み直す。
+ *
+ * 組み合わせは押したときに1回だけ選ぶ。出しっぱなしにすると、組み直しのあとに前の
+ * 不足量の組み合わせが残り、画面の合計と申告の中身が食い違う。
+ */
+function KonbiniPicker({
+  deficit,
+  busy,
+  onAdopt,
+}: {
+  deficit: NutritionTargets;
+  busy: boolean;
+  onAdopt: (combination: KonbiniCombination) => void;
+}) {
+  const [combination, setCombination] = useState<KonbiniCombination | null>(null);
+
+  if (combination === null) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="コンビニで組み合わせる"
+        disabled={busy}
+        onPress={() => setCombination(chooseKonbiniCombination({ deficit }))}
+        style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
+      >
+        <Text style={styles.chipText}>コンビニで組み合わせる</Text>
+      </Pressable>
+    );
+  }
+
+  return (
+    <View style={styles.konbini}>
+      {combination.picks.map((pick) => (
+        <Text key={pick.product.id} style={styles.candidateMeta}>
+          {`${pick.product.name}×${pick.count} / ${pick.product.store} / ${formatKcal(pick.product.kcal * pick.count)} kcal / ¥${pick.product.priceYen * pick.count}`}
+        </Text>
+      ))}
+      <Text style={styles.candidateMeta}>
+        {`合計 ${formatKcal(combination.total.kcal)} kcal / P ${formatGrams(combination.total.proteinG)} / F ${formatGrams(combination.total.fatG)} / C ${formatGrams(combination.total.carbsG)} / 目安 ¥${combination.priceYen}`}
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${konbiniLabel(combination)}で申告する`}
+        disabled={busy}
+        onPress={() => onAdopt(combination)}
+        style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
+      >
+        <Text style={styles.chipText}>これで申告する</Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -423,6 +507,12 @@ const styles = StyleSheet.create({
   candidate: {
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.background,
+  },
+  konbini: {
+    gap: spacing.xs,
+    padding: spacing.md,
     borderRadius: radius.md,
     backgroundColor: colors.background,
   },
