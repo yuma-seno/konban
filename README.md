@@ -9,7 +9,8 @@
 
 ## いまの状態
 
-環境構築・基盤と、レシピデータの土台が入っています。献立生成・課金・同期・
+環境構築・基盤、レシピデータ、献立生成エンジン、買い物リスト抽出、`app.db` の
+データ層(プロフィール・献立・申告の保存と読み出し)が入っています。画面と課金・同期・
 Supabase への配信は未実装です。
 
 | 層 | 選択 |
@@ -81,8 +82,9 @@ max(30 kcal, kcal の 8%)。成分表の丸め(0.1g 刻み)と食品表示の補
 
 ```
 src/app/            画面(Expo Router)
-src/db/             DB への接続
-  app.db            ... ユーザーデータ。src/db/app/ にスキーマとマイグレーション
+src/db/             DB への接続と読み書き
+  app.db            ... ユーザーデータ。src/db/app/ にスキーマ・マイグレーション・
+                        読み書き(profiles / plans / planRequest)
   recipes.db        ... 同梱のレシピ。読み取り専用
 src/solver/         LP ソルバーのテスト
 src/shopping/       買い物リスト抽出(日付範囲の献立を食材名で重複集計)
@@ -106,7 +108,13 @@ scripts/            db:validate / db:recipes などの小さな道具
 古い版を消します。
 
 `app.db` のマイグレーションは `src/db/app/migrations.ts` の配列に SQL を足す形です。
-適用済みの版は SQLite 自身の `PRAGMA user_version` に記録します。
+適用済みの版は SQLite 自身の `PRAGMA user_version` に記録します。列名は Drizzle の
+スキーマ(`src/db/app/schema.ts`)と揃え、`src/db/schema.test.ts` が突き合わせます。
+
+読み書きの関数は `src/db/app/profiles.ts` と `plans.ts`、エンジンの入力を組み立てるのが
+`planRequest.ts` です。クエリは `src/db/app/driver.ts` の口を通すので、テスト
+(`node:sqlite`)でも端末(expo-sqlite)でも、同じ Drizzle のクエリを本物の SQLite に
+対して流せます。
 
 ## エージェント運用
 

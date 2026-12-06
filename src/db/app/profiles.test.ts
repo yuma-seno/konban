@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+
+import { openTestAppDb } from '../testing';
+import { listProfiles, loadProfile, saveProfile, toNutritionProfile } from './profiles';
+
+/** 想定利用者(ボディメイク層)の1日ぶんの目安。 */
+const TARGETS = { kcal: 1600, proteinG: 60, fatG: 50, carbsG: 230 };
+
+describe('profiles', () => {
+  it('保存したプロフィールを、保存した順に読み出せる', async () => {
+    const { db } = await openTestAppDb();
+
+    const first = await saveProfile(db, { name: 'ゆうま', targets: TARGETS });
+    const second = await saveProfile(db, {
+      name: '妹',
+      targets: { kcal: 1800, proteinG: 55, fatG: 55, carbsG: 250 },
+      avoidTags: ['卵', '乳'],
+      maxPrepMin: 20,
+    });
+
+    expect(await listProfiles(db)).toEqual([
+      { id: first, name: 'ゆうま', targets: TARGETS, avoidTags: [], maxPrepMin: null, createdAt: expect.any(String) },
+      {
+        id: second,
+        name: '妹',
+        targets: { kcal: 1800, proteinG: 55, fatG: 55, carbsG: 250 },
+        avoidTags: ['卵', '乳'],
+        maxPrepMin: 20,
+        createdAt: expect.any(String),
+      },
+    ]);
+  });
+
+  it('1件ずつ読み出せる。無い id は null', async () => {
+    const { db } = await openTestAppDb();
+    const id = await saveProfile(db, { name: 'ゆうま', targets: TARGETS, avoidTags: ['えび'] });
+
+    expect(await loadProfile(db, id)).toMatchObject({ name: 'ゆうま', avoidTags: ['えび'] });
+    expect(await loadProfile(db, id + 1)).toBeNull();
+  });
+
+  it('エンジンに渡す形へ変換する(制限なしは調理時間の項を持たない)', async () => {
+    const { db } = await openTestAppDb();
+    const free = await loadProfile(db, await saveProfile(db, { name: 'ゆうま', targets: TARGETS }));
+    const limited = await loadProfile(
+      db,
+      await saveProfile(db, { name: '妹', targets: TARGETS, avoidTags: ['卵'], maxPrepMin: 20 }),
+    );
+
+    expect(toNutritionProfile(free!)).toEqual({ targets: TARGETS, avoidTags: [] });
+    expect(toNutritionProfile(limited!)).toEqual({
+      targets: TARGETS,
+      avoidTags: ['卵'],
+      maxPrepMin: 20,
+    });
+  });
+});
