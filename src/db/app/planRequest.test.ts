@@ -3,7 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { addDays } from '../../solver/model';
 import { planMeals } from '../../solver/plan';
 import { loadRecipePool } from '../../solver/testing';
-import type { FixedExternalMeal, MealPlan, MealSlot } from '../../solver/types';
+import type {
+  FixedExternalMeal,
+  FixedRecipeMeal,
+  MealPlan,
+  MealSlot,
+  MealType,
+} from '../../solver/types';
 import { openTestAppDb } from '../testing';
 import { buildPlanRequest, buildRecoveryPlanRequest } from './planRequest';
 import { loadPlan, savePlan, type StoredPlan } from './plans';
@@ -14,15 +20,26 @@ const RECIPES = loadRecipePool();
 const START = '2026-01-05';
 const DAYS = 7;
 
+/** 間食なしの3食で組んだ献立。食数の引き継ぎを見るために使う。 */
+const THREE_MEALS: readonly MealType[] = ['breakfast', 'lunch', 'dinner'];
+
 /** 想定利用者(ボディメイク層)の1日ぶんの目安。卵は避けたい食材として持たせる。 */
 const TARGETS = { kcal: 1600, proteinG: 60, fatG: 50, carbsG: 230 };
 
 /** 保存済みのプロフィールから献立を組み、DB に往復させたところまでを用意する。 */
-async function savedPlan() {
+async function savedPlan(mealTypes?: readonly MealType[]) {
   const { db } = await openTestAppDb();
   const profileId = await saveProfile(db, { name: 'ゆうま', targets: TARGETS, avoidTags: ['卵'] });
   const profile = (await loadProfile(db, profileId))!;
-  const plan = planMeals(buildPlanRequest({ recipes: RECIPES, profile, startDate: START, days: DAYS }));
+  const plan = planMeals(
+    buildPlanRequest({
+      recipes: RECIPES,
+      profile,
+      startDate: START,
+      days: DAYS,
+      ...(mealTypes === undefined ? {} : { mealTypes }),
+    }),
+  );
   const planId = await savePlan(db, { profileId, plan });
   const stored = (await loadPlan(db, planId))!;
   return { db, profile, plan, stored };
@@ -31,6 +48,9 @@ async function savedPlan() {
 const mealsOn = (plan: MealPlan, date: string): MealSlot[] =>
   plan.days.find((day) => day.date === date)!.meals;
 
+const mealOn = (plan: MealPlan, date: string, mealType: MealType): MealSlot =>
+  mealsOn(plan, date).find((meal) => meal.mealType === mealType)!;
+
 /** 固定かどうかは組み直しで変わる(済んだ食事は固定になる)ので、それ以外を比べる。 */
 const withoutFixed = ({ fixed: _fixed, ...meal }: MealSlot) => meal;
 
@@ -38,6 +58,14 @@ const meanKcal = (plan: MealPlan, from: number, to: number): number => {
   const days = plan.days.slice(from, to);
   return days.reduce((sum, day) => sum + day.actual.kcal, 0) / days.length;
 };
+
+/** 1タップ申告。栄養は申告された実測値(外食1回ぶん)。 */
+const eaten = (date: string, mealType: MealType, label: string): FixedExternalMeal => ({
+  date,
+  mealType,
+  nutrition: { kcal: 900, proteinG: 30, fatG: 35, carbsG: 95 },
+  label,
+});
 
 describe('buildPlanRequest', () => {
   it('保存したプロフィールの制約を反映した献立を組み、保存して読み出せる', async () => {
@@ -149,6 +177,127 @@ describe('buildRecoveryPlanRequest', () => {
     expect(mealsOn(recomputed, START)[0]).toEqual({
       ...mealsOn(plan, START)[0],
       recipeId: null,
+      fixed: true,
+    });
+  });
+
+  it('4食未満で組んだ献立は、申告して組み直しても同じ食タイプで組む', async () => {
+    const { profile, stored } = await savedPlan(THREE_MEALS);
+    const declaredOn = addDays(START, 2);
+
+    const recomputed = planMeals(
+      buildRecoveryPlanRequest({
+        recipes: RECIPES,
+        profile,
+        plan: stored,
+        declarations: [eaten(declaredOn, 'dinner', '外食(焼肉)')],
+      }),
+    );
+
+    // 申告のあとも3食のまま。解き直された日も食タイプは増えない。
+    for (const day of recomputed.days) {
+      expect(day.meals.map((meal) => meal.mealType)).toEqual(THREE_MEALS);
+    }
+    for (const meal of recomputed.days.slice(3).flatMap((day) => day.meals)) {
+      expect(meal.recipeId).not.toBeNull();
+      expect(meal.fixed).toBe(false);
+    }
+  });
+
+  it('献立にない食タイプの申告は、その食タイプを足して組み直す', async () => {
+    const { profile, stored } = await savedPlan(THREE_MEALS);
+
+    const recomputed = planMeals(
+      buildRecoveryPlanRequest({
+        recipes: RECIPES,
+        profile,
+        plan: stored,
+        declarations: [eaten(START, 'snack', '間食(プロテイン)')],
+      }),
+    );
+
+    // 申告した間食はそのまま残り、間食の枠だけが増える。
+    expect(mealsOn(recomputed, START).map((meal) => meal.mealType)).toEqual([
+      'breakfast',
+      'lunch',
+      'dinner',
+      'snack',
+    ]);
+    expect(mealOn(recomputed, START, 'snack')).toMatchObject({
+      date: START,
+      mealType: 'snack',
+      recipeId: null,
+      name: '間食(プロテイン)',
+      fixed: true,
+    });
+  });
+
+  it('申告日より後に選び直した枠は、組み直しても選んだレシピのまま固定する', async () => {
+    const { profile, plan, stored } = await savedPlan();
+    const selectedOn = addDays(START, 4);
+    const before = mealOn(plan, selectedOn, 'dinner').recipeId;
+    // 卵を使わない別の夕食を選び直す。避けたいタグの警告を出さずに済む。
+    const picked = RECIPES.find(
+      (recipe) =>
+        recipe.mealType === 'dinner' && recipe.id !== before && !recipe.tags.includes('卵'),
+    )!;
+    const selection: FixedRecipeMeal = {
+      date: selectedOn,
+      mealType: 'dinner',
+      recipeId: picked.id,
+    };
+
+    const recomputed = planMeals(
+      buildRecoveryPlanRequest({
+        recipes: RECIPES,
+        profile,
+        plan: stored,
+        declarations: [eaten(START, 'dinner', '外食(焼肉)')],
+        selections: [selection],
+      }),
+    );
+
+    // 選んだ枠は申告日より後でも動かない。
+    expect(mealOn(recomputed, selectedOn, 'dinner')).toEqual({
+      date: selectedOn,
+      mealType: 'dinner',
+      recipeId: picked.id,
+      name: picked.name,
+      nutrition: {
+        kcal: picked.kcal,
+        proteinG: picked.proteinG,
+        fatG: picked.fatG,
+        carbsG: picked.carbsG,
+      },
+      fixed: true,
+    });
+    // 同じ日の他の枠は解き直される。
+    const others = mealsOn(recomputed, selectedOn).filter((meal) => meal.mealType !== 'dinner');
+    for (const meal of others) expect(meal.fixed).toBe(false);
+  });
+
+  it('同じ枠に申告と選び直しがあれば、実際に食べた申告を採る', async () => {
+    const { profile, plan, stored } = await savedPlan();
+    const date = addDays(START, 1);
+    const before = mealOn(plan, date, 'dinner').recipeId;
+    const picked = RECIPES.find(
+      (recipe) =>
+        recipe.mealType === 'dinner' && recipe.id !== before && !recipe.tags.includes('卵'),
+    )!;
+
+    const recomputed = planMeals(
+      buildRecoveryPlanRequest({
+        recipes: RECIPES,
+        profile,
+        plan: stored,
+        declarations: [eaten(date, 'dinner', '外食(焼肉)')],
+        selections: [{ date, mealType: 'dinner', recipeId: picked.id }],
+      }),
+    );
+
+    expect(mealOn(recomputed, date, 'dinner')).toMatchObject({
+      recipeId: null,
+      name: '外食(焼肉)',
       fixed: true,
     });
   });
