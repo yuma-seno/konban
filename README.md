@@ -114,6 +114,7 @@ scripts/            db:validate / db:recipes などの小さな道具
 `dbUrl` を取得して `recipes-<版>.db` として置き、旧版を消します。同版・圏外・404・
 壊れたファイルでは何も変えず、いまの DB のまま動きます(オフラインファースト)。
 取得先の URL と `fetch` は引数で受け取るので、配信先を決めるのは呼び出し側です。
+呼ぶのは `openDatabases()`(`src/db/index.ts`)だけで、レシピDBを開く前に必ず通します。
 
 `app.db` のマイグレーションは `src/db/app/migrations.ts` の配列に SQL を足す形です。
 適用済みの版は SQLite 自身の `PRAGMA user_version` に記録します。列名は Drizzle の

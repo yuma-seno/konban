@@ -90,8 +90,8 @@ export async function openRecipesDb(): Promise<RecipesDatabase> {
 /**
  * 起動時に呼ぶ差分更新。配信先(`manifest.json` の URL)と取得の口を渡す。
  *
- * 失敗しても投げず、いま置いてある DB のまま動き続ける。呼ぶかどうかと時期は
- * UI 層が決めるが、`openRecipesDb()` より先に呼ぶ(開いた版のファイルを消すため)。
+ * 失敗しても投げず、いま置いてある DB のまま動き続ける。呼ぶのは `openDatabases()`
+ * で、`openRecipesDb()` より先(開いた版のファイルを、古い版の掃除が消しにいかないため)。
  */
 export function updateInstalledRecipesDb(options: {
   manifestUrl: string;
