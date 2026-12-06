@@ -90,7 +90,7 @@ export function buildRecoveryPlanRequest(input: RecoveryPlanRequestInput): PlanR
     .map((slot) => toFixedMeal(slot, knownRecipes));
   const fixed: FixedMeal[] = [...eaten, ...chosen.values()];
 
-  const mealTypes = carriedMealTypes(plan.slots, declarations);
+  const mealTypes = carriedMealTypes(plan.slots);
 
   return {
     recipes,
@@ -107,19 +107,17 @@ export function buildRecoveryPlanRequest(input: RecoveryPlanRequestInput): PlanR
  *
  * エンジンに渡せる `mealTypes` は期間共通の1本なので、日によって食タイプが違う献立は
  * すべての日の和集合を採る。積集合にすると、ある日だけにある食タイプ——そこに載って
- * いる済んだ食事や申告——が対象外になり、`PlanInputError` で落ちる。
+ * いる済んだ食事——が対象外になり、`PlanInputError` で落ちる。
  *
- * 申告の食タイプも足す。3食の献立に「間食を食べた」と申告できるようにするため。
+ * 申告の食タイプは足さない。足すと、その食タイプを持たない済んだ日にも空き枠ができ、
+ * エンジンが食べていない食事でその枠を埋める(`planMeals` は空き枠に必ず1品を置く)。
+ * 済んだ日の栄養と持ち越し補正が変わり、保存し直せば履歴にも残る。献立にない食タイプの
+ * 申告は、エンジンが「この献立の対象外」として弾く。
+ *
  * 献立に1枠もないときは、引き継ぐものが無いので既定(4食)に任せる。
  */
-function carriedMealTypes(
-  slots: readonly StoredMealSlot[],
-  declarations: readonly FixedExternalMeal[],
-): MealType[] | undefined {
-  const carried = new Set<MealType>([
-    ...slots.map((slot) => slot.mealType),
-    ...declarations.map((declaration) => declaration.mealType),
-  ]);
+function carriedMealTypes(slots: readonly StoredMealSlot[]): MealType[] | undefined {
+  const carried = new Set(slots.map((slot) => slot.mealType));
   if (carried.size === 0) return undefined;
   return MEAL_TYPES.filter((mealType) => carried.has(mealType));
 }

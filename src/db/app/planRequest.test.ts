@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { addDays } from '../../solver/model';
-import { planMeals } from '../../solver/plan';
+import { PlanInputError, planMeals } from '../../solver/plan';
 import { loadRecipePool } from '../../solver/testing';
 import type {
   FixedExternalMeal,
@@ -182,7 +182,7 @@ describe('buildRecoveryPlanRequest', () => {
   });
 
   it('4食未満で組んだ献立は、申告して組み直しても同じ食タイプで組む', async () => {
-    const { profile, stored } = await savedPlan(THREE_MEALS);
+    const { profile, plan, stored } = await savedPlan(THREE_MEALS);
     const declaredOn = addDays(START, 2);
 
     const recomputed = planMeals(
@@ -198,38 +198,33 @@ describe('buildRecoveryPlanRequest', () => {
     for (const day of recomputed.days) {
       expect(day.meals.map((meal) => meal.mealType)).toEqual(THREE_MEALS);
     }
+    // 申告日より前は保存してある献立のまま。食べていない食事は足さない。
+    for (const date of [START, addDays(START, 1)]) {
+      expect(mealsOn(recomputed, date).map(withoutFixed)).toEqual(
+        mealsOn(plan, date).map(withoutFixed),
+      );
+    }
     for (const meal of recomputed.days.slice(3).flatMap((day) => day.meals)) {
       expect(meal.recipeId).not.toBeNull();
       expect(meal.fixed).toBe(false);
     }
   });
 
-  it('献立にない食タイプの申告は、その食タイプを足して組み直す', async () => {
+  it('献立にない食タイプの申告は、対象外として弾く', async () => {
     const { profile, stored } = await savedPlan(THREE_MEALS);
 
-    const recomputed = planMeals(
-      buildRecoveryPlanRequest({
-        recipes: RECIPES,
-        profile,
-        plan: stored,
-        declarations: [eaten(START, 'snack', '間食(プロテイン)')],
-      }),
-    );
-
-    // 申告した間食はそのまま残り、間食の枠だけが増える。
-    expect(mealsOn(recomputed, START).map((meal) => meal.mealType)).toEqual([
-      'breakfast',
-      'lunch',
-      'dinner',
-      'snack',
-    ]);
-    expect(mealOn(recomputed, START, 'snack')).toMatchObject({
-      date: START,
-      mealType: 'snack',
-      recipeId: null,
-      name: '間食(プロテイン)',
-      fixed: true,
-    });
+    // 食タイプは保存した献立からしか広げない。申告の食タイプまで足すと、間食の枠を
+    // 持たない済んだ日が空き枠になり、エンジンが食べていない間食で埋めてしまう。
+    expect(() =>
+      planMeals(
+        buildRecoveryPlanRequest({
+          recipes: RECIPES,
+          profile,
+          plan: stored,
+          declarations: [eaten(addDays(START, 2), 'snack', '間食(プロテイン)')],
+        }),
+      ),
+    ).toThrow(PlanInputError);
   });
 
   it('申告日より後に選び直した枠は、組み直しても選んだレシピのまま固定する', async () => {
