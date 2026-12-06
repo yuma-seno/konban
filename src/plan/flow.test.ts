@@ -13,7 +13,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { buildPlanRequest, buildRecoveryPlanRequest } from '../db/app/planRequest';
-import { loadPlan, savePlan, type StoredMealSlot } from '../db/app/plans';
+import { loadPlan, savePlan, type StoredMealSlot, type StoredPlan } from '../db/app/plans';
 import { loadProfile, saveProfile, type ProfileInput } from '../db/app/profiles';
 import { openTestAppDb } from '../db/testing';
 import { buildShoppingList, type ShoppingListItem, type ShoppingRange } from '../shopping/list';
@@ -21,12 +21,12 @@ import { addDays } from '../solver/model';
 import { planMeals } from '../solver/plan';
 import type {
   EngineRecipe,
-  FixedExternalMeal,
   FixedRecipeMeal,
   MealPlan,
   MealSlot,
   MealType,
 } from '../solver/types';
+import { declarationOptionsFor, recomputeAndSave, toDeclaration } from './declare';
 
 /** 1日に組む食。間食は買い物リストの重複集計に効かないので3食で足りる。 */
 const MEALS: readonly MealType[] = ['breakfast', 'lunch', 'dinner'];
@@ -187,6 +187,9 @@ const mealsOf = (plan: MealPlan): MealSlot[] => plan.days.flatMap((day) => day.m
 const mealOn = (plan: MealPlan, date: string, mealType: MealType): MealSlot =>
   mealsOf(plan).find((meal) => meal.date === date && meal.mealType === mealType)!;
 
+const storedMealOn = (plan: StoredPlan, date: string, mealType: MealType): StoredMealSlot =>
+  plan.slots.find((slot) => slot.date === date && slot.mealType === mealType)!;
+
 /** 固定かどうかは組み直しで変わる(済んだ食事は固定になる)ので、それ以外を比べる。 */
 const withoutFixed = ({ fixed: _fixed, ...meal }: MealSlot) => meal;
 
@@ -262,14 +265,13 @@ describe('プロフィール保存→献立生成→申告→再計算→買い�
       mealsOf(plan).map((meal) => ({ ...meal, label: meal.recipeId === null ? meal.name : null })),
     );
 
-    // 3. 3日目の夕食に「飲み会だった」と申告し、5日目の昼を選び直して組み直す(§3.3)。
+    // 3. 3日目の夕食に「飲み会だった」と1タップで申告し、5日目の昼を選び直して
+    //    組み直す(§3.3)。申告は画面と同じく、既定の選択肢から作る。
     const declaredOn = addDays(START, 2);
-    const declaration: FixedExternalMeal = {
-      date: declaredOn,
-      mealType: 'dinner',
-      nutrition: { kcal: 1200, proteinG: 40, fatG: 45, carbsG: 130 },
-      label: '飲み会だった',
-    };
+    const nightOut = declarationOptionsFor('dinner').find(
+      (option) => option.label === '飲み会だった',
+    )!;
+    const declaration = toDeclaration(nightOut, declaredOn, 'dinner');
     const selectedOn = addDays(START, 4);
     const selection: FixedRecipeMeal = { date: selectedOn, mealType: 'lunch', recipeId: 'l-saba' };
 
@@ -289,6 +291,9 @@ describe('プロフィール保存→献立生成→申告→再計算→買い�
       expect(recomputed.days.find((day) => day.date === date)!.meals.map(withoutFixed)).toEqual(
         plan.days.find((day) => day.date === date)!.meals.map(withoutFixed),
       );
+    }
+    for (const day of recomputed.days.slice(0, 3)) {
+      for (const meal of day.meals) expect(meal.fixed).toBe(true);
     }
 
     // 申告した枠は、申告した名前と栄養の外食になる。
@@ -337,24 +342,44 @@ describe('プロフィール保存→献立生成→申告→再計算→買い�
       })),
     );
 
-    // 4. 買い物リスト(§3.4)。保存した献立から、選んだ範囲の食材を集計する。
+    // 4. もう一度組み直す。画面が使う入口(§3.3 の1タップ申告と選び直し)そのものを
+    //    通し、前の申告・前の選び直しが解き直しに戻らないことを見る。
+    const reselectedOn = addDays(START, 5);
+    const again = await recomputeAndSave({
+      app: db,
+      recipes: RECIPES,
+      profile,
+      plan: afterDeclaration,
+      selections: [{ date: reselectedOn, mealType: 'dinner', recipeId: 'd-pork' }],
+    });
+    expect(again.plan.id).toBe(planId);
+    expect(again.warnings).toEqual([]);
+    // 引き継いだ申告は外食のまま、引き継いだ選び直しもそのレシピのまま。
+    expect(storedMealOn(again.plan, declaredOn, 'dinner').recipeId).toBeNull();
+    expect(storedMealOn(again.plan, declaredOn, 'dinner').name).toBe(nightOut.label);
+    expect(storedMealOn(again.plan, selectedOn, 'lunch').recipeId).toBe('l-saba');
+    // 今回選び直した枠が反映される。
+    expect(storedMealOn(again.plan, reselectedOn, 'dinner').recipeId).toBe('d-pork');
+
+    // 5. 買い物リスト(§3.4)。組み直したあとの献立から、選んだ範囲の食材を集計する。
+    const finalSlots = again.plan.slots;
     const wholePeriod: ShoppingRange = { from: START, to: addDays(START, DAYS - 1) };
     const week = buildShoppingList({
-      meals: afterDeclaration.slots,
+      meals: finalSlots,
       range: wholePeriod,
       recipes: RECIPES,
     });
-    expect(totalsOf(week)).toEqual(ingredientsIn(afterDeclaration.slots, wholePeriod));
+    expect(totalsOf(week)).toEqual(ingredientsIn(finalSlots, wholePeriod));
 
     // 申告した食事はレシピを持たないので、買い物には入らない。その日の一覧は
     // 朝・昼の2食ぶんだけになる。
     const declaredDay: ShoppingRange = { from: declaredOn, to: declaredOn };
     const dayItems = buildShoppingList({
-      meals: afterDeclaration.slots,
+      meals: finalSlots,
       range: declaredDay,
       recipes: RECIPES,
     });
-    expect(totalsOf(dayItems)).toEqual(ingredientsIn(afterDeclaration.slots, declaredDay));
+    expect(totalsOf(dayItems)).toEqual(ingredientsIn(finalSlots, declaredDay));
     expect(totalsOf(dayItems)).not.toEqual(
       ingredientsIn(
         stored.slots.filter((slot) => slot.date === declaredOn),
@@ -368,12 +393,14 @@ describe('プロフィール保存→献立生成→申告→再計算→買い�
       expect(weekTotals[name]).toBeGreaterThanOrEqual(g);
     }
 
+    // 選び直したレシピの食材は、買い物リストまで届いている。
+    expect(weekTotals['さば']).toBeGreaterThan(0);
+    expect(weekTotals['豚ロース']).toBeGreaterThan(0);
+
     // 期間を越えた範囲でも、期間内の食材しか出てこない。
     const beyondPeriod: ShoppingRange = { from: START, to: addDays(START, DAYS + 6) };
     expect(
-      totalsOf(
-        buildShoppingList({ meals: afterDeclaration.slots, range: beyondPeriod, recipes: RECIPES }),
-      ),
+      totalsOf(buildShoppingList({ meals: finalSlots, range: beyondPeriod, recipes: RECIPES })),
     ).toEqual(weekTotals);
   });
 });
