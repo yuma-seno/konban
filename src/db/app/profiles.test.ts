@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { openTestAppDb } from '../testing';
-import { listProfiles, loadProfile, saveProfile, toNutritionProfile } from './profiles';
+import { listProfiles, loadProfile, saveProfile, toNutritionProfile, updateProfile } from './profiles';
 
 /** 想定利用者(ボディメイク層)の1日ぶんの目安。 */
 const TARGETS = { kcal: 1600, proteinG: 60, fatG: 50, carbsG: 230 };
@@ -53,5 +53,38 @@ describe('profiles', () => {
       avoidTags: ['卵'],
       maxPrepMin: 20,
     });
+  });
+
+  it('書き換えても行は増えず、id と作成日時はそのまま', async () => {
+    const { db } = await openTestAppDb();
+    const id = await saveProfile(db, { name: 'ゆうま', targets: TARGETS, avoidTags: ['えび'] });
+    const [before] = await listProfiles(db);
+
+    await updateProfile(db, id, {
+      name: 'ゆうま(減量中)',
+      targets: { kcal: 1500, proteinG: 90, fatG: 40, carbsG: 150 },
+      avoidTags: ['えび', '卵'],
+      maxPrepMin: 15,
+    });
+
+    expect(await listProfiles(db)).toEqual([
+      {
+        id,
+        name: 'ゆうま(減量中)',
+        targets: { kcal: 1500, proteinG: 90, fatG: 40, carbsG: 150 },
+        avoidTags: ['えび', '卵'],
+        maxPrepMin: 15,
+        createdAt: before.createdAt,
+      },
+    ]);
+  });
+
+  it('書き換えで避けたいタグと調理時間の上限を外すと、空と制限なしに戻る', async () => {
+    const { db } = await openTestAppDb();
+    const id = await saveProfile(db, { name: '妹', targets: TARGETS, avoidTags: ['卵'], maxPrepMin: 20 });
+
+    await updateProfile(db, id, { name: '妹', targets: TARGETS });
+
+    expect(await loadProfile(db, id)).toMatchObject({ avoidTags: [], maxPrepMin: null });
   });
 });

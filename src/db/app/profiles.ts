@@ -51,6 +51,32 @@ export async function saveProfile(db: AppDatabase, input: ProfileInput): Promise
   return row.id;
 }
 
+/**
+ * 保存してあるプロフィールを書き換える。行は増やさない(親 Issue §3.1 の編集)。
+ *
+ * `saveProfile` は常に挿入なので、編集のたびに呼ぶと人数ぶん行が増えていく。編集は
+ * 既存の1行を書き換えると決めてあるので、2回目以降の保存はこちらを通す。
+ * `createdAt` は最初に保存した時刻のまま残す(編集で並び順が変わらない)。
+ */
+export async function updateProfile(
+  db: AppDatabase,
+  profileId: number,
+  input: ProfileInput,
+): Promise<void> {
+  await db
+    .update(profiles)
+    .set({
+      name: input.name,
+      kcalTarget: input.targets.kcal,
+      proteinG: input.targets.proteinG,
+      fatG: input.targets.fatG,
+      carbsG: input.targets.carbsG,
+      avoidTags: [...(input.avoidTags ?? [])],
+      maxPrepMin: input.maxPrepMin ?? null,
+    })
+    .where(eq(profiles.id, profileId));
+}
+
 /** 保存してあるプロフィールを、保存した順に返す。 */
 export async function listProfiles(db: AppDatabase): Promise<StoredProfile[]> {
   const rows = await db.select().from(profiles).orderBy(asc(profiles.id));
