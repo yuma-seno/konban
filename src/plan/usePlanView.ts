@@ -1,11 +1,12 @@
 /**
- * 献立画面に渡すデータを1か所で読み込む(親 Issue §3.2)。
+ * 献立画面に渡すデータを1か所で読み込む(親 Issue §3.2・§3.3)。
  *
  * 月間俯瞰と1日詳細の両方がここを通るので、片方だけ古い献立や別のプロフィールを
  * 見ることがない。画面が欲しいのは「プロフィール・今日を含む献立・レシピの手順」で、
  * その組み立て(生成と保存)は `ensurePlanForDate` が持つ。
  */
-import { useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 
 import { openDatabases, type Databases } from '../db';
 import type { StoredPlan } from '../db/app/plans';
@@ -38,24 +39,31 @@ export type PlanView =
  *
  * 生成は初回だけで数十ミリ秒かかるので、読み込み中は `loading` を返す。失敗は
  * 握りつぶさずに `failed` で返す(`PlanInputError` のメッセージはそのまま出せる)。
+ *
+ * 画面に戻るたびに読み直す。申告と選び直しは保存してある献立を差し替えるので
+ * (親 Issue §3.3)、1日詳細から月間俯瞰へ戻ったときに読み直さないと、申告したはずの
+ * 日が前の献立のまま残る。読み直しの間は前のデータを出したままにする(申告のたびに
+ * 画面が白くならない)。
  */
 export function usePlanView(): PlanView {
   const [view, setView] = useState<PlanView>({ kind: 'loading' });
 
-  useEffect(() => {
-    let alive = true;
-    loadPlanScreen().then(
-      (data) => {
-        if (alive) setView(data ? { kind: 'ready', data } : { kind: 'no-profile' });
-      },
-      (error: unknown) => {
-        if (alive) setView({ kind: 'failed', message: messageOf(error) });
-      },
-    );
-    return () => {
-      alive = false;
-    };
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      loadPlanScreen().then(
+        (data) => {
+          if (alive) setView(data ? { kind: 'ready', data } : { kind: 'no-profile' });
+        },
+        (error: unknown) => {
+          if (alive) setView({ kind: 'failed', message: messageOf(error) });
+        },
+      );
+      return () => {
+        alive = false;
+      };
+    }, []),
+  );
 
   return view;
 }

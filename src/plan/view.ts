@@ -39,6 +39,15 @@ export interface DayMeal {
   prepMin: number | null;
   /** 手順。無いときは空。 */
   steps: string[];
+  /**
+   * レシピが最新の `recipes.db` に見つからない。アプリの更新でレシピDBの版が上がり、
+   * そのレシピが消えた場合。
+   *
+   * `prepMin` が null なだけでは申告の食事と区別がつかない。申告はレシピを持たないのが
+   * 当たり前だが、消えたレシピは保存した名前と栄養だけで残っているので、画面は
+   * 「選び直せば戻せる」と案内できる。
+   */
+  missing: boolean;
 }
 
 /** 保存済み献立を、日付ごとのカードにする。日付順。 */
@@ -97,12 +106,16 @@ export function dayMeals(
 ): DayMeal[] {
   return plan.slots
     .filter((slot) => slot.date === date)
-    .map((slot) => ({
-      slot,
-      name: slot.label ?? slot.name,
-      prepMin: slot.recipeId === null ? null : (recipes.get(slot.recipeId)?.prepMin ?? null),
-      steps: slot.recipeId === null ? [] : (steps.get(slot.recipeId) ?? []),
-    }));
+    .map((slot) => {
+      const recipe = slot.recipeId === null ? undefined : recipes.get(slot.recipeId);
+      return {
+        slot,
+        name: slot.label ?? slot.name,
+        prepMin: recipe?.prepMin ?? null,
+        steps: slot.recipeId === null ? [] : (steps.get(slot.recipeId) ?? []),
+        missing: slot.recipeId !== null && recipe === undefined,
+      };
+    });
 }
 
 /** 日曜を 0 とした曜日。日付は `YYYY-MM-DD`。 */
