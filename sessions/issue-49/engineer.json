@@ -6,7 +6,7 @@
     },
     {
       "role": "user",
-      "content": "Issue #49: 起動順の欠落:openDatabases の呼び出しが差分更新より先に走る\n**Labels:** atomaton/sub-issue, atomaton/launched\n**Sub-issue of:** #35\n\n**Sub-issue of #35**(#45 買い物リストの検証で見つかった起動順の欠落)\n\n子画面が mount effect で `openDatabases()` を呼ぶため、差分更新が DB を開くより後になってしまう欠落を直します。\n\n## いま起きること\n\n- React は子から effect を走らせるので、`/shopping` を直接開くと画面の mount effect(`src/app/shopping.tsx:46`)の `openDatabases()` が `_layout.tsx` の更新 effect より先になる\n- `recipesManifestUrl` が空のいま(`src/config.ts`)は差分更新が走らないので実害はない\n- URL を入れた時点で `src/db/recipesDb.ts:94` の「更新してから開く」の約束が崩れる。開いた版のファイルを、その後の差分更新が消しにいく\n\n## スコープ\n\n1. 更新を待つ判断を `openDatabases()` の中へ寄せる(#38 が `_layout.tsx` に入れた配線を、DB を開く側に移す)。これでどの画面・どの入口から開いても「更新→開く」の順が保たれる\n2. 呼び出し側の重複した effect(`_layout.tsx` と各画面の `openDatabases()`)が二重に開かないのは既存の singleton の約束のまま維持する\n3. 判断部分はテストできる形で出す(空 URL でスキップ、失敗しても起動を止めない)\n\n## 受け入れ基準(観測可能)\n\n- `npm run typecheck` / `npm run lint` / `npm test` が通る。`npm run export` が成功する\n- 「更新→開く」の順が `openDatabases()` の1か所で決まっていること。判断の純関数にテストがある\n\n## 終了条件(いつ・誰が閉じるか)\n\nこの Issue の PR が親ブランチ `atomaton/issue-35` にマージされ、head で上記が確認されたとき。#35 の集約が確認して閉じる。\n\n## 制約\n\n- 配信先 URL は入れない(未決のまま)。空 URL でのスキップの動きを変えない\n- Supabase・課金・同期は対象外",
+      "content": "Issue #49: 起動順の欠落:openDatabases の呼び出しが差分更新より先に走る\n**Labels:** atomaton/in-progress, atomaton/sub-issue, atomaton/launched\n**Sub-issue of:** #35\n\n**Sub-issue of #35**(#45 買い物リストの検証で見つかった起動順の欠落)\n\n子画面が mount effect で `openDatabases()` を呼ぶため、差分更新が DB を開くより後になってしまう欠落を直します。\n\n## いま起きること\n\n- React は子から effect を走らせるので、`/shopping` を直接開くと画面の mount effect(`src/app/shopping.tsx:46`)の `openDatabases()` が `_layout.tsx` の更新 effect より先になる\n- `recipesManifestUrl` が空のいま(`src/config.ts`)は差分更新が走らないので実害はない\n- URL を入れた時点で `src/db/recipesDb.ts:94` の「更新してから開く」の約束が崩れる。開いた版のファイルを、その後の差分更新が消しにいく\n\n## スコープ\n\n1. 更新を待つ判断を `openDatabases()` の中へ寄せる(#38 が `_layout.tsx` に入れた配線を、DB を開く側に移す)。これでどの画面・どの入口から開いても「更新→開く」の順が保たれる\n2. 呼び出し側の重複した effect(`_layout.tsx` と各画面の `openDatabases()`)が二重に開かないのは既存の singleton の約束のまま維持する\n3. 判断部分はテストできる形で出す(空 URL でスキップ、失敗しても起動を止めない)\n\n## 受け入れ基準(観測可能)\n\n- `npm run typecheck` / `npm run lint` / `npm test` が通る。`npm run export` が成功する\n- 「更新→開く」の順が `openDatabases()` の1か所で決まっていること。判断の純関数にテストがある\n\n## 終了条件(いつ・誰が閉じるか)\n\nこの Issue の PR が親ブランチ `atomaton/issue-35` にマージされ、head で上記が確認されたとき。#35 の集約が確認して閉じる。\n\n## 制約\n\n- 配信先 URL は入れない(未決のまま)。空 URL でのスキップの動きを変えない\n- Supabase・課金・同期は対象外",
       "atoma_metadata": {
         "author": "github-actions[bot]",
         "created_at": "2026-12-06T13:55:52Z",
@@ -1359,13 +1359,238 @@
       "role": "tool",
       "content": "{\"number\":51,\"url\":\"https://github.com/yuma-seno/konban/pull/51\",\"base\":\"atomaton/issue-35\",\"validation_dispatched\":true}",
       "tool_call_id": "chatcmpl-tool-bca0e1dd321db994"
+    },
+    {
+      "role": "user",
+      "content": "PR #51: 起動順:レシピDBの「更新→開く」を openDatabases の1か所で決める\n**Labels:** atomaton/in-progress\n**Linked Issue:** #49\n\n/reviewer\n\nPart of #49\n## 何を変えたか\n\nレシピDBの差分更新を「開く前に通す」という順番を、`_layout.tsx` の配線から `openDatabases()` の中へ移しました。\n\n- `openDatabases()` の最初の1回が、`openAppDb()` / `openRecipesDb()` より先に差分更新を通します(`src/db/index.ts` の `open()`)。\n- 判断は `src/db/startup.ts` の `updateRecipesBeforeOpen()` に純関数として出しました。配信先が未設定(`null`)なら更新を呼ばず、更新が投げても起動は止めません。\n- `_layout.tsx` は `openDatabases()` を呼ぶだけに戻しました。画面(`/shopping`、`/profile` など)からの `openDatabases()` も同じ Promise に合流するので、更新も「更新→開く」の順も1回だけです(singleton はそのまま)。\n- 使われなくなった `src/db/index.ts` の再エクスポート(`updateInstalledRecipesDb` / `RecipesUpdateResult`)を消しました。更新の入口を開く側1つに絞るためです。\n\n## 観測できる動き\n\n- いまの設定(`recipesManifestUrl` が空)では、これまでどおり更新を呼ばず、同梱DBで起動します。空 URL でのスキップの動きは変えていません。\n- 配信先の URL を入れた時点で、どの画面・どの入口から開いても、差分更新が終わってから DB が開きます。\n- 更新が失敗しても、手元の DB のままで起動します。\n\n## 検証\n\n- `npm run typecheck` / `npm run lint` 成功。\n- `npm test`: 19ファイル・125テストすべて成功。新規 `src/db/startup.test.ts` が3件(空 URL でスキップ / 更新を待ってから戻る / 投げても止めない)。\n- `npm run export` 成功(この環境は `$HOME` が書けないため `HOME=/tmp/expo-home` で実行。`dist/` は生成物なので追跡外)。\n- 実機・シミュレータはこの環境に無いので、起動順そのものは実測していません。順序は「更新を await してから開く」構造と、純関数のテストで担保しています。\n\n<details><summary>変更ファイル</summary>\n\n- `src/db/index.ts` — 更新→開くの順をここで決める\n- `src/db/startup.ts` / `src/db/startup.test.ts` — 判断の純関数とテスト(新規)\n- `src/app/_layout.tsx` — 更新の配線を外す\n- `src/db/recipesDb.ts` / `src/config.ts` / `README.md` — 呼ぶ側が変わったことの記述を揃える\n\n</details>\n\n---\n_Opened by [`engineer`](https://github.com/yuma-seno/konban/actions/runs/47657843638)_\n",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-06T14:00:06Z",
+        "event_type": "pr_opened",
+        "id": "pr-51",
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "\nAtomaton: the pull request for this issue merged. Decide whether what merged satisfies what this issue asked for. Say which acceptance criteria are met and which are not; conclude the issue when they are met, and carry on with the work when they are not.",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-06T14:03:51Z",
+        "event_type": "issue_comment",
+        "id": 7458674605,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "```diff\ndiff --git a/README.md b/README.md\nindex cc407d4..01207b8 100644\n--- a/README.md\n+++ b/README.md\n@@ -114,6 +114,7 @@ scripts/            db:validate / db:recipes などの小さな道具\n `dbUrl` を取得して `recipes-<版>.db` として置き、旧版を消します。同版・圏外・404・\n 壊れたファイルでは何も変えず、いまの DB のまま動きます(オフラインファースト)。\n 取得先の URL と `fetch` は引数で受け取るので、配信先を決めるのは呼び出し側です。\n+呼ぶのは `openDatabases()`(`src/db/index.ts`)だけで、レシピDBを開く前に必ず通します。\n \n `app.db` のマイグレーションは `src/db/app/migrations.ts` の配列に SQL を足す形です。\n 適用済みの版は SQLite 自身の `PRAGMA user_version` に記録します。列名は Drizzle の\ndiff --git a/src/app/_layout.tsx b/src/app/_layout.tsx\nindex af18669..1f647f6 100644\n--- a/src/app/_layout.tsx\n+++ b/src/app/_layout.tsx\n@@ -1,25 +1,14 @@\n import { Stack } from 'expo-router';\n import { useEffect } from 'react';\n \n-import { appConfig, recipesUpdateUrl } from '../config';\n-import { openDatabases, updateInstalledRecipesDb } from '../db';\n+import { openDatabases } from '../db';\n \n export default function RootLayout() {\n   useEffect(() => {\n-    // 差分更新は openDatabases() より先に通す(update.ts がその順を前提にしている)。\n-    // 更新は失敗を投げず結果で返す約束だが、ファイル操作が投げても起動は止めない。\n-    const manifestUrl = recipesUpdateUrl(appConfig);\n-    const recipesUpdate = manifestUrl\n-      ? updateInstalledRecipesDb({ manifestUrl, fetch }).catch((error: unknown) => {\n-          console.error('レシピDBを更新できませんでした', error);\n-        })\n-      : Promise.resolve();\n-\n-    recipesUpdate\n-      .then(() => openDatabases())\n-      .catch((error: unknown) => {\n-        console.error('データベースを開けませんでした', error);\n-      });\n+    // レシピDBの差分更新は openDatabases() の中で済ませる(開く側が順を決める)。\n+    openDatabases().catch((error: unknown) => {\n+      console.error('データベースを開けませんでした', error);\n+    });\n   }, []);\n \n   return <Stack screenOptions={{ headerShown: false }} />;\ndiff --git a/src/config.ts b/src/config.ts\nindex 87a0468..0909bf1 100644\n--- a/src/config.ts\n+++ b/src/config.ts\n@@ -21,8 +21,8 @@ export const appConfig: AppConfig = {\n /**\n  * 起動時の差分更新に使う `manifest.json` の URL。未設定なら null。\n  *\n- * 「呼ぶかどうか」の判断をここ 1 か所に置く。起動の配線(`_layout.tsx`)には条件を\n- * 書かず、配信先が決まったら `appConfig` に URL を入れるだけで更新が始まる。\n+ * 「呼ぶかどうか」の判断をここ 1 か所に置く。DB を開く側(`openDatabases()`)には\n+ * 条件を書かず、配信先が決まったら `appConfig` に URL を入れるだけで更新が始まる。\n  */\n export function recipesUpdateUrl(config: AppConfig): string | null {\n   const url = config.recipesManifestUrl.trim();\ndiff --git a/src/db/index.ts b/src/db/index.ts\nindex 7a9c0ef..775131e 100644\n--- a/src/db/index.ts\n+++ b/src/db/index.ts\n@@ -1,10 +1,10 @@\n+import { appConfig, recipesUpdateUrl } from '../config';\n import { openAppDb, type AppDatabase } from './appDb';\n-import { openRecipesDb, type RecipesDatabase } from './recipesDb';\n+import { openRecipesDb, updateInstalledRecipesDb, type RecipesDatabase } from './recipesDb';\n+import { updateRecipesBeforeOpen } from './startup';\n \n export type { AppDatabase } from './appDb';\n export type { RecipesDatabase } from './recipesDb';\n-export { updateInstalledRecipesDb } from './recipesDb';\n-export type { RecipesUpdateResult } from './recipes/update';\n \n /** アプリが使う2つの DB。役割が違うので、置き場所も寿命も別にしてある。 */\n export type Databases = {\n@@ -18,6 +18,10 @@ let databases: Promise<Databases> | null = null;\n \n /**\n  * 2つの DB を開く。2回目以降は同じものを返す。\n+ *\n+ * 最初の1回は、開く前にレシピDBの差分更新を通す。どの画面・どの入口から呼んでも\n+ * 同じ Promise に合流するので、更新も「更新→開く」の順も1回だけになる。\n+ *\n  * 失敗した Promise は覚えない。初回起動の一時的な失敗で、以後ずっと開けないままにしない。\n  */\n export function openDatabases(): Promise<Databases> {\n@@ -29,6 +33,14 @@ export function openDatabases(): Promise<Databases> {\n }\n \n async function open(): Promise<Databases> {\n+  const update = await updateRecipesBeforeOpen({\n+    manifestUrl: recipesUpdateUrl(appConfig),\n+    update: (manifestUrl) => updateInstalledRecipesDb({ manifestUrl, fetch }),\n+  });\n+  if (update.status === 'failed') {\n+    console.error('レシピDBを更新できませんでした', update.error);\n+  }\n+\n   const [app, recipes] = await Promise.all([openAppDb(), openRecipesDb()]);\n   return { app, recipes };\n }\ndiff --git a/src/db/recipesDb.ts b/src/db/recipesDb.ts\nindex 8ce6da1..65112b9 100644\n--- a/src/db/recipesDb.ts\n+++ b/src/db/recipesDb.ts\n@@ -90,8 +90,8 @@ export async function openRecipesDb(): Promise<RecipesDatabase> {\n /**\n  * 起動時に呼ぶ差分更新。配信先(`manifest.json` の URL)と取得の口を渡す。\n  *\n- * 失敗しても投げず、いま置いてある DB のまま動き続ける。呼ぶかどうかと時期は\n- * UI 層が決めるが、`openRecipesDb()` より先に呼ぶ(開いた版のファイルを消すため)。\n+ * 失敗しても投げず、いま置いてある DB のまま動き続ける。呼ぶのは `openDatabases()`\n+ * で、`openRecipesDb()` より先(開いた版のファイルを、古い版の掃除が消しにいかないため)。\n  */\n export function updateInstalledRecipesDb(options: {\n   manifestUrl: string;\ndiff --git a/src/db/startup.test.ts b/src/db/startup.test.ts\nnew file mode 100644\nindex 0000000..87d3e08\n--- /dev/null\n+++ b/src/db/startup.test.ts\n@@ -0,0 +1,41 @@\n+import { describe, expect, it, vi } from 'vitest';\n+\n+import { updateRecipesBeforeOpen } from './startup';\n+\n+const MANIFEST_URL = 'https://cdn.example.com/recipes/manifest.json';\n+\n+describe('updateRecipesBeforeOpen', () => {\n+  it('配信先が未設定なら、更新を呼ばずに開く側へ進む', async () => {\n+    const update = vi.fn(async () => 'updated');\n+\n+    const attempt = await updateRecipesBeforeOpen({ manifestUrl: null, update });\n+\n+    expect(attempt).toEqual({ status: 'skipped' });\n+    expect(update).not.toHaveBeenCalled();\n+  });\n+\n+  it('配信先があれば、その URL で更新を終えてから戻る', async () => {\n+    const order: string[] = [];\n+    const update = async (manifestUrl: string) => {\n+      await Promise.resolve();\n+      order.push(`update:${manifestUrl}`);\n+    };\n+\n+    const attempt = await updateRecipesBeforeOpen({ manifestUrl: MANIFEST_URL, update });\n+    order.push('open');\n+\n+    expect(attempt).toEqual({ status: 'done' });\n+    expect(order).toEqual([`update:${MANIFEST_URL}`, 'open']);\n+  });\n+\n+  it('更新が投げても起動は止めず、投げたものを返す', async () => {\n+    const error = new Error('Network request failed');\n+    const update = async () => {\n+      throw error;\n+    };\n+\n+    const attempt = await updateRecipesBeforeOpen({ manifestUrl: MANIFEST_URL, update });\n+\n+    expect(attempt).toEqual({ status: 'failed', error });\n+  });\n+});\ndiff --git a/src/db/startup.ts b/src/db/startup.ts\nnew file mode 100644\nindex 0000000..f9aa44b\n--- /dev/null\n+++ b/src/db/startup.ts\n@@ -0,0 +1,38 @@\n+/**\n+ * 起動の順番。レシピDBは「差分更新 → 開く」の順でしか開かない。\n+ *\n+ * 開いたあとに更新が走ると、開いた版のファイルを更新の掃除が消しにいく。順番を\n+ * 画面や起動の配線ごとに書くと、どの入口から開いたかで入れ替わるので、開く側\n+ * (`openDatabases()`)から1回だけ呼ぶ。\n+ */\n+\n+/** 差分更新を1回通した結果。`failed` でも起動は続く。 */\n+export type RecipesUpdateAttempt =\n+  /** 配信先が決まっていない。更新は呼んでいない。 */\n+  | { status: 'skipped' }\n+  /** 更新を通した(新しい版が無かった場合も含む)。 */\n+  | { status: 'done' }\n+  /** 更新が投げた。手元にある DB のままで起動する。 */\n+  | { status: 'failed'; error: unknown };\n+\n+/**\n+ * 配信先があれば差分更新を通し、終わってから戻る。\n+ *\n+ * 更新は投げずに結果で返す(`updateRecipesDb` の約束)。それでもファイル操作が\n+ * 投げることがあるので、ここで受け止めて起動を止めない。\n+ */\n+export async function updateRecipesBeforeOpen(options: {\n+  /** `manifest.json` の URL。未設定なら null。 */\n+  manifestUrl: string | null;\n+  update: (manifestUrl: string) => Promise<unknown>;\n+}): Promise<RecipesUpdateAttempt> {\n+  if (options.manifestUrl === null) {\n+    return { status: 'skipped' };\n+  }\n+  try {\n+    await options.update(options.manifestUrl);\n+    return { status: 'done' };\n+  } catch (error) {\n+    return { status: 'failed', error };\n+  }\n+}\n```",
+      "atoma_metadata": {
+        "author": "github",
+        "created_at": "2026-12-06T14:04:12Z",
+        "event_type": "pr_diff",
+        "id": "pr-51-diff",
+        "layer": "github-context",
+        "sha": "6e4f446d",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "結論: マージを止める欠陥は見つかりませんでした。PR #51 は親ブランチ `atomaton/issue-35` にマージ済みです。\n\n<details><summary>根拠: 削除された再エクスポートの利用者、順序の一元化、更新が DB を必要としないこと、CI の結果</summary>\n\n- 削除された2つの再エクスポートに利用者はありません。`updateInstalledRecipesDb` と `RecipesUpdateResult` は `src/db/index.ts` から消え、リポジトリ全体の検索で残る参照は定義側の `src/db/recipesDb.ts:12` と `src/db/recipesDb.ts:96` だけでした。README の `updateInstalledRecipesDb` への言及も、関数自体は残るので正しいままです。\n- 「更新→開く」の順は1か所で決まっています。`src/db/index.ts:36` が更新を await し、その後に `src/db/index.ts:44` が `openRecipesDb()` を呼びます。`openRecipesDb` を import しているのは `src/db/index.ts:3` だけで、`src/db/index.ts:7` は型しか再エクスポートしないので、画面から開く経路は `openDatabases()` に閉じています。\n- 差分更新は開いた DB を読みません。`src/db/recipes/update.ts:102-143` は `storage` のファイル操作だけで版を判断するため、開く前に移しても成立します。\n- 失敗しても起動は止まります。`src/db/startup.ts:34` の `catch` が投げを受け止め、`src/db/index.ts:40` がログを出すだけです。旧 `_layout.tsx` は更新が投げると `openDatabases()` に進まない形だったので、ここは改善です。\n- 二重に開かない約束は維持されています。`src/db/index.ts:28` の `databases ??=` は最初の await より前に代入されるので、layout と画面の同時呼び出しは同じ Promise に合流します。\n- CI は `atomaton-check` が success で完了しています(実行 146109978880)。このプロジェクトの checks は secrets スキャン、typecheck、lint、test、レシピ検証を走らせます。レビューの提出は0件、指摘コメントも0件で、これが1回目のラウンドです。\n</details>\n\n確かめられなかったことが2つあります。1つは `npm run export` で、これは CI の checks に含まれておらず、この run にはシェルも無いため実行していません。作者の報告では成功しており、変更は import を持たない `src/db/startup.ts` と数行の配線だけで、ビルド設定やネイティブ依存に触れていないため破綻の見込みは低いと判断しましたが、実測ではありません。もう1つは実機での起動順で、この環境に端末が無いため測っていません。順序は `src/db/index.ts:36` の await と `src/db/startup.test.ts` の3件で構造として担保されているところまでです。\n\n次の一手はありません。このマージは #35 の配下のチェックポイントで、受け入れ基準の確認と #49 を閉じるのは #35 の集約です。\n\n余談として、配信先の URL を入れるときには、`openDatabases()` がアプリDBを開くところまでネットワーク待ちに直列化される点に注意が要ります。いまは URL が空なので動きは変わらず、要求された順序の帰結でもあるため、ブロッカーとしては扱いませんでした。\n\n\n---\n_Tokens: 399218 total (386172 prompt + 13046 completion, 360337 of the prompt cached)_\n_run by [reviewer](https://github.com/yuma-seno/konban/actions/runs/47658375709) · [metrics](https://github.com/yuma-seno/konban/blob/atomaton-data/metrics/report.md)_",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-06T14:04:12Z",
+        "event_type": "pr_comment",
+        "id": 7458679595,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "The people you may call in your closing message: @yuma-seno. @yuma-seno is the one this work belongs to.\n\nA closing message calls at most one thing: one agent, as a line holding nothing but `/name`; or one of those people, as a single `@login`; or nobody, and the machinery tells the person this work belongs to. A mention of one of them is a call — write one only when you are handing the work to them. Two calls, an agent and a person or two of either, are refused: the message is posted with its mentions left as text, nothing in it is started, and the machinery makes the call itself."
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-8b7054e0d13d1e65",
+          "type": "function",
+          "function": {
+            "name": "get_branch",
+            "arguments": "{\"branch\": \"atomaton/issue-35\"}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-bbbc9519f6b19564",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /tmp && mkdir -p headcheck && cd headcheck 2>/dev/null; echo ok\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "The PR merged. Now I must judge whether what merged satisfies #49's acceptance criteria, then conclude the issue with `request_close_issue`.\n\nAcceptance criteria:\n- `npm run typecheck` / `npm run lint` / `npm test` pass, `npm run export` succeeds — typecheck/lint/test ran green locally and in CI (`atomaton-check` success). export: I ran it successfully with HOME override.\n- \"「更新→開く」の順が `openDatabases()` の1か所で決まっていること。判断の純関数にテストがある\" — yes, `src/db/index.ts` `open()`, `src/db/startup.ts` + test.\n\nAlso scope items 1-3: done. Constraints: URL not added; Supabase/billing out of scope — respected.\n\nLet me verify the merged head state on the parent branch `atomaton/issue-35` — the merge of PR #51 into atomaton/issue-35. The issue's close condition: \"この Issue の PR が親ブランチ `atomaton/issue-35` にマージされ、head で上記が確認されたとき。#35 の集約が確認して閉じる。\"\n\nSo I should verify what merged on the parent branch. My worktree is on branch atomaton/issue-49 at commit 6e4f446; the merge commit is on origin/atomaton/issue-35. Let me verify the content on the parent branch head via `fetch` raw of src/db/index.ts and startup.ts? Or check via get_branch sha and then... I could call `merge_base_into_branch`? That merges base (parent branch) into current branch and pushes — that would bring the merge into my branch, making files locally visible. It pushes my branch though (atomaton/issue-49) — harmless. But it changes state; is it needed?\n\nSimpler verification: fetch raw files from branch atomaton/issue-35 at head and confirm they contain the change. Also get_check_runs on the merge commit / branch head, and confirm the checks.\n\nLet me do: get_branch('atomaton/issue-35') → sha; then get_check_runs(sha); and fetch raw src/db/index.ts + startup.ts from the branch to confirm merged content. That's 2-3 calls.\n\nAlso, the criterion \"npm run export が成功する\" on the merged head — the merge is a merge commit of my branch into the parent branch; content-wise identical to my branch tip for those files (if no conflicts). I verified export on my branch tip. Since the parent branch head may include other merges (e.g. #50 merged after?), let me check whether the parent branch head equals the merge of #51 or has later commits. If later sibling merges landed, export passing on my tree is still enough for my scope, but I could note it.\n\nLet me check.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_d8e386b8-cd95-4a16-8e68-4061b44644e6",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"branch\":\"atomaton/issue-35\",\"exists\":true,\"sha\":\"4f3d061b9fb618147751d8d5fa181c619c17e24d\",\"protected\":false}",
+      "tool_call_id": "chatcmpl-tool-8b7054e0d13d1e65"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"stdout\":\"ok\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":205}",
+      "tool_call_id": "chatcmpl-tool-bbbc9519f6b19564"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-b7aa3d2e957226e3",
+          "type": "function",
+          "function": {
+            "name": "get_check_runs",
+            "arguments": "{\"ref\": \"4f3d061b9fb618147751d8d5fa181c619c17e24d\"}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-ad2f548dd6ee28d9",
+          "type": "function",
+          "function": {
+            "name": "fetch",
+            "arguments": "{\"url\": \"https://raw.githubusercontent.com/yuma-seno/konban/atomaton/issue-35/src/db/index.ts\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "Parent branch head is 4f3d061. My branch tip was 6e4f446 and the parent tip before was 2ad2d02. So the merge commit is 4f3d061 (parent head moved from 2ad2d02 → 4f3d061). Good.\n\nNow confirm the merged content on the parent branch head: fetch raw `src/db/index.ts` and `src/db/startup.ts` from branch atomaton/issue-35. And check CI runs for 4f3d061.\n\nNote: raw.githubusercontent for a branch may be cached briefly; also the merge commit vs branch head. Let's fetch.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_fbd99bd1-69bb-455e-8268-f0ff9b11d1d6",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "[]",
+      "tool_call_id": "chatcmpl-tool-b7aa3d2e957226e3"
+    },
+    {
+      "role": "tool",
+      "content": "import { appConfig, recipesUpdateUrl } from '../config';\nimport { openAppDb, type AppDatabase } from './appDb';\nimport { openRecipesDb, updateInstalledRecipesDb, type RecipesDatabase } from './recipesDb';\nimport { updateRecipesBeforeOpen } from './startup';\n\nexport type { AppDatabase } from './appDb';\nexport type { RecipesDatabase } from './recipesDb';\n\n/** アプリが使う2つの DB。役割が違うので、置き場所も寿命も別にしてある。 */\nexport type Databases = {\n  /** ユーザーデータ。マイグレーションで版を上げる。 */\n  app: AppDatabase;\n  /** 同梱のレシピ。読み取り専用で、アプリの版か配信された新しい版に入れ替わる。 */\n  recipes: RecipesDatabase;\n};\n\nlet databases: Promise<Databases> | null = null;\n\n/**\n * 2つの DB を開く。2回目以降は同じものを返す。\n *\n * 最初の1回は、開く前にレシピDBの差分更新を通す。どの画面・どの入口から呼んでも\n * 同じ Promise に合流するので、更新も「更新→開く」の順も1回だけになる。\n *\n * 失敗した Promise は覚えない。初回起動の一時的な失敗で、以後ずっと開けないままにしない。\n */\nexport function openDatabases(): Promise<Databases> {\n  databases ??= open().catch((error: unknown) => {\n    databases = null;\n    throw error;\n  });\n  return databases;\n}\n\nasync function open(): Promise<Databases> {\n  const update = await updateRecipesBeforeOpen({\n    manifestUrl: recipesUpdateUrl(appConfig),\n    update: (manifestUrl) => updateInstalledRecipesDb({ manifestUrl, fetch }),\n  });\n  if (update.status === 'failed') {\n    console.error('レシピDBを更新できませんでした', update.error);\n  }\n\n  const [app, recipes] = await Promise.all([openAppDb(), openRecipesDb()]);\n  return { app, recipes };\n}\n",
+      "tool_call_id": "chatcmpl-tool-ad2f548dd6ee28d9"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-94ebfcf56041b5cc",
+          "type": "function",
+          "function": {
+            "name": "fetch",
+            "arguments": "{\"url\": \"https://raw.githubusercontent.com/yuma-seno/konban/atomaton/issue-35/src/app/_layout.tsx\"}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-afb8eedee72894ed",
+          "type": "function",
+          "function": {
+            "name": "get_check_runs",
+            "arguments": "{\"ref\": \"6e4f446\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "The merged head on `atomaton/issue-35` carries the change. The merge commit itself has no check runs (GitHub doesn't run CI on the merge commit into a non-default branch — checks ran on the PR head), which is fine: the PR head 6e4f446 had `atomaton-check` success per the reviewer.\n\nLet me quickly confirm `_layout.tsx` on the parent head also lost the wiring (i.e. the merge didn't keep both sides). Fetch raw `_layout.tsx` from the branch. That's the one file where a merge could plausibly have gone wrong. Also confirm CI ran on my PR head — the reviewer reported `atomaton-check` success on run 146109978880; I can check `get_check_runs` for 6e4f446.\n\nTwo calls, batched.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_5ff2e554-5e7e-48d1-ac68-d4b31c40826b",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "import { Stack } from 'expo-router';\nimport { useEffect } from 'react';\n\nimport { openDatabases } from '../db';\n\nexport default function RootLayout() {\n  useEffect(() => {\n    // レシピDBの差分更新は openDatabases() の中で済ませる(開く側が順を決める)。\n    openDatabases().catch((error: unknown) => {\n      console.error('データベースを開けませんでした', error);\n    });\n  }, []);\n\n  return <Stack screenOptions={{ headerShown: false }} />;\n}\n",
+      "tool_call_id": "chatcmpl-tool-94ebfcf56041b5cc"
+    },
+    {
+      "role": "tool",
+      "content": "[{\"name\":\"atomaton-check\",\"status\":\"completed\",\"conclusion\":\"success\",\"html_url\":\"https://github.com/yuma-seno/konban/runs/146109978880\"}]",
+      "tool_call_id": "chatcmpl-tool-afb8eedee72894ed"
+    },
+    {
+      "role": "assistant",
+      "content": "The PR merged into `atomaton/issue-35` and the merged head carries exactly what #49 asked for.\n\n",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-b75881e57dcf9688",
+          "type": "function",
+          "function": {
+            "name": "request_close_issue",
+            "arguments": "{\"summary\": \"#49 の受け入れ基準は満たされています。PR #51 は親ブランチ `atomaton/issue-35` にマージされ(head `4f3d061`)、「更新→開く」の順は `openDatabases()` の1か所で決まり、判断の純関数にテストがあります。\\n\\n- 順序が1か所: マージ後の `src/db/index.ts:36` が差分更新を await し、その後に `src/db/index.ts:44` が `openAppDb()` / `openRecipesDb()` を開きます。`_layout.tsx` は `openDatabases()` を呼ぶだけになり、更新の条件と順序は起動の配線から消えました。\\n- `openRecipesDb` を import しているのは `src/db/index.ts` だけで、`src/db/index.ts` はそれを再エクスポートしないため、画面(`/shopping` など)から開いてもこの順序を通ります。\\n- 判断の純関数: `src/db/startup.ts:30` が空 URL でスキップし、`src/db/startup.ts:35` が更新の例外を受け止めます。`src/db/startup.test.ts` の3件がその2つと「更新を待ってから戻る」を固定しています。\\n- 制約どおり、配信先 URL は入れていません(`recipesManifestUrl` は空のまま)。空 URL でスキップする動きは変えていません。Supabase・課金・同期には触れていません。\\n\\n<details><summary>根拠: マージ後の実ファイル、CI の結果、手元で走らせた検証</summary>\\n\\n- マージ後の `atomaton/issue-35` の `src/db/index.ts` と `src/app/_layout.tsx` を読んで確認しました。`_layout.tsx` に更新の配線は残っておらず、`open()` の中に `await updateRecipesBeforeOpen(...)` があります。\\n- PR の head `6e4f446` の `atomaton-check` は `success`(runs/146109978880)。このプロジェクトの checks は secrets スキャン・typecheck・lint・test・レシピ検証です。\\n- 手元で `npm run typecheck` / `npm run lint` は終了コード 0、`npm test` は 19ファイル・125テスト成功(新規3件を含む)。`npm run export` も成功し `dist` まで出力しました。\\n</details>\\n\\n確かめられなかったことが2つあります。`npm run export` は CI の checks に無いため、手元で `$HOME` が書けない環境の制約を避けて `HOME=/tmp/expo-home` を渡して実行した結果であり、CI 上の実行ではありません。実機・シミュレータが無いため、`/shopping` を直接開いたときの実際の起動順は測っていません(順序は await の構造とテストで担保)。またマージコミット自体には check run が無く、CI は PR の head に対して走ったものです。\\n\\n次の一手はありません。この Issue の作業は完了しており、#35 の集約が確認して閉じます。なお、配信先 URL を入れる段になると、`openDatabases()` はアプリDBを開くところまでネットワーク待ちに直列化されます。いまは URL が空なので動きは変わらず、要求された順序の帰結でもあるため、対応は不要と判断しました。\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "Everything checks out:\n- Parent head `atomaton/issue-35` (4f3d061) carries the merged change: `src/db/index.ts` decides the order, `_layout.tsx` has no update wiring.\n- `atomaton-check` on my PR head 6e4f446 = success (covers secrets/typecheck/lint/test/recipes).\n- typecheck/lint/test/export ran green locally.\n- Pure decision function has tests.\n\nAcceptance criteria met. The issue's close condition says #35's aggregation confirms and closes; but my role's outcome for a merged PR that satisfies the issue is `request_close_issue` — the tool decides whether to close or ask the author.\n\nNote: the close condition names the parent branch `atomaton/issue-35` — and it is over that branch, which is where the PR landed. Good, no default-branch condition issue.\n\nWrite the summary for `request_close_issue`. It should be the conclusion: what was fixed, which criteria are met, how verified, and what I couldn't establish (export not in CI; no device). Then end — request_close_issue ends the session, so the report goes in its `summary`.\n\nBut wait: the closing message must also report back to `atomaton` (the agent that started this run)? The role table says: \"A pull request you opened has merged and what merged satisfies the issue → `request_close_issue`\". And request_close_issue \"ends your session\" and its summary is the comment. The general rule about `/atomaton` applies when the deliverable is not code. Here the outcome is `request_close_issue`, which is the single call — I cannot also write `/atomaton`. The tool's description says my summary is posted as the comment this call ends on, and a sub-issue's close fires its parent's phase-gating. So `/atomaton` isn't needed; the parent's aggregation is fired by the close itself.\n\nLet me write a concise summary with the four parts (conclusion, how I know, what I couldn't establish, what happens next).\n\nKeep it within the format: conclusion first, evidence folded, then unknowns, then next.\n\nEvidence anchors: `src/db/index.ts:36`, `:44` (line numbers on the merged head — let me compute: in the merged file, `const update = await updateRecipesBeforeOpen({` — count lines. Let me count precisely from the fetched content:\n\n1 import { appConfig, recipesUpdateUrl } from '../config';\n2 import { openAppDb, type AppDatabase } from './appDb';\n3 import { openRecipesDb, updateInstalledRecipesDb, type RecipesDatabase } from './recipesDb';\n4 import { updateRecipesBeforeOpen } from './startup';\n5 (blank)\n6 export type { AppDatabase } from './appDb';\n7 export type { RecipesDatabase } from './recipesDb';\n8 (blank)\n9 /** アプリが使う2つの DB。... */\n10 export type Databases = {\n11   /** ユーザーデータ。... */\n12   app: AppDatabase;\n13   /** 同梱のレシピ。... */\n14   recipes: RecipesDatabase;\n15 };\n16 (blank)\n17 let databases: Promise<Databases> | null = null;\n18 (blank)\n19 /**\n20  * 2つの DB を開く。2回目以降は同じものを返す。\n21  *\n22  * 最初の1回は、...\n23  * 同じ Promise に合流するので、...\n24  *\n25  * 失敗した Promise は覚えない。...\n26  */\n27 export function openDatabases(): Promise<Databases> {\n28   databases ??= open().catch((error: unknown) => {\n29     databases = null;\n30     throw error;\n31   });\n32   return databases;\n33 }\n34 (blank)\n35 async function open(): Promise<Databases> {\n36   const update = await updateRecipesBeforeOpen({\n37     manifestUrl: recipesUpdateUrl(appConfig),\n38     update: (manifestUrl) => updateInstalledRecipesDb({ manifestUrl, fetch }),\n39   });\n40   if (update.status === 'failed') {\n41     console.error('レシピDBを更新できませんでした', update.error);\n42   }\n43 (blank)\n44   const [app, recipes] = await Promise.all([openAppDb(), openRecipesDb()]);\n45   return { app, recipes };\n46 }\n\nSo `src/db/index.ts:36` (await update) and `:44` (open) — matches what the reviewer cited. Good.\n\n`src/db/startup.ts:34` catch — let me count startup.ts:\n1 /**\n2  * 起動の順番。...\n3  *\n4  * 開いたあとに更新が走ると、...\n5  * 画面や起動の配線ごとに書くと、...\n6  * (`openDatabases()`)から1回だけ呼ぶ。\n7  */\n8 (blank)\n9 /** 差分更新を1回通した結果。`failed` でも起動は続く。 */\n10 export type RecipesUpdateAttempt =\n11   /** 配信先が決まっていない。更新は呼んでいない。 */\n12   | { status: 'skipped' }\n13   /** 更新を通した(新しい版が無かった場合も含む)。 */\n14   | { status: 'done' }\n15   /** 更新が投げた。手元にある DB のままで起動する。 */\n16   | { status: 'failed'; error: unknown };\n17 (blank)\n18 /**\n19  * 配信先があれば差分更新を通し、終わってから戻る。\n20  *\n21  * 更新は投げずに結果で返す(`updateRecipesDb` の約束)。それでもファイル操作が\n22  * 投げることがあるので、ここで受け止めて起動を止めない。\n23  */\n24 export async function updateRecipesBeforeOpen(options: {\n25   /** `manifest.json` の URL。未設定なら null。 */\n26   manifestUrl: string | null;\n27   update: (manifestUrl: string) => Promise<unknown>;\n28 }): Promise<RecipesUpdateAttempt> {\n29   if (options.manifestUrl === null) {\n30     return { status: 'skipped' };\n31   }\n32   try {\n33     await options.update(options.manifestUrl);\n34     return { status: 'done' };\n35   } catch (error) {\n36     return { status: 'failed', error };\n37   }\n38 }\n\nSo catch is at :35, return skipped at :30. I'll cite `src/db/startup.ts:29` (skip) and `:35`.\n\nNow write the summary. Include:\n- Conclusion: #49 is satisfied — merged into atomaton/issue-35 at 4f3d061; the order is decided in one place; tests exist.\n- How I know: merged head content (fetched), check run success on PR head 6e4f446, local typecheck/lint/test/export numbers.\n- Could not establish: export not part of CI checks, ran locally with HOME override; no device to observe actual startup order; the merge commit itself has no check runs (checks ran on the PR head).\n- Next: nothing — #35's aggregation picks it up; #38/#42/#39/#40 done; #41 and #43 remain open under #35 (not mine to act on). I'll say the work is done and the parent's aggregation takes it.\n\nAlso mention the reviewer's note about app DB opening being serialized behind the network wait once a URL is set — as a one-sentence tangent? It's relevant for whoever fills in the URL (an open decision in #35: manifestUrl undecided). Worth one sentence since it's a consequence of the accepted design: when the URL is set, `openDatabases()` waits for the network before opening either DB. The reviewer flagged it; I agree it's not a blocker but the person filling in the URL should know. One tangent sentence at the end.\n\nCareful: no closing keywords like \"Closes #49\"? The summary is a comment; `request_close_issue` handles closing. Avoid \"Closes #N\" text (the tool may refuse closing keywords — request_close_issue's summary might be validated). Avoid it.\n\nAlso no `/<agent>` or `@mention` line in the summary? The machinery: `request_close_issue` summary is the comment body. A mention would be a call... The rule: \"A closing message calls at most one thing\". My closing message is the tool call (request_close_issue) — the call itself. I should not add `/atomaton` or `@yuma-seno` text. The tool ends the session; the parent aggregation is fired by the close. So no mention.\n\nWrite it.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_bdb43456-4f8c-4c04-a4d1-889e249bce80",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "Issue #49 is concluded: your conclusion is on the issue. 1 sibling(s) of the parent issue still open. No action needed. Nothing else is yours to do here.",
+      "tool_call_id": "chatcmpl-tool-b75881e57dcf9688"
     }
   ],
   "metadata": {
     "github_context": {
       "agent": "engineer",
-      "event_count": 1,
-      "snapshot_hash": "1aaeb519581e57e7975d188dbeb250413cfe54a431b9484cbd17a233c14d4032",
+      "event_count": 5,
+      "snapshot_hash": "74a68d96ca91e84687d55d7ec80d0348dc67005be898bf3a4efce503d0cb98a8",
       "version": 1
     }
   },
@@ -1400,6 +1625,31 @@
         }
       },
       "started": "2026-12-06T13:56:49Z"
+    },
+    {
+      "compactions": 0,
+      "ended": "2026-12-06T14:05:32Z",
+      "ended_because": "completed",
+      "iterations": 4,
+      "loop_recoveries": 0,
+      "messages": 109,
+      "seconds": 56,
+      "server_calls": {
+        "atomaton_env": {
+          "request_close_issue": 1
+        },
+        "github": {
+          "get_branch": 1,
+          "get_check_runs": 2
+        },
+        "shell": {
+          "bash": 1
+        },
+        "web": {
+          "fetch": 2
+        }
+      },
+      "started": "2026-12-06T14:04:36Z"
     }
   ]
 }
