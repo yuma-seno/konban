@@ -2025,12 +2025,14 @@
   {
     "path": "sessions/issue-20/reviewer.json",
     "agent": "reviewer",
-    "messages": 50,
-    "calls": 28,
+    "messages": 57,
+    "calls": 30,
     "failed": 0,
     "refused": 0,
-    "skills": [],
-    "reported": false,
+    "skills": [
+      "japanese"
+    ],
+    "reported": true,
     "tools": {
       "list": 3,
       "grep": 7,
@@ -2040,7 +2042,9 @@
       "list_pr_review_comments": 1,
       "get_check_runs": 1,
       "get_branch": 1,
-      "check_merge_readiness": 1
+      "check_merge_readiness": 1,
+      "load_skill": 1,
+      "merge_pr": 1
     },
     "acts": {},
     "runs": [
@@ -2068,6 +2072,21 @@
           }
         },
         "started": "2026-12-06T10:50:23Z"
+      },
+      {
+        "compactions": 0,
+        "ended": "2026-12-06T11:28:12Z",
+        "ended_because": "completed",
+        "iterations": 3,
+        "loop_recoveries": 0,
+        "messages": 57,
+        "seconds": 68,
+        "server_calls": {
+          "github": {
+            "merge_pr": 1
+          }
+        },
+        "started": "2026-12-06T11:27:04Z"
       }
     ]
   },
