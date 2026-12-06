@@ -121,6 +121,7 @@ describe('dayMeals', () => {
       name: '鶏むねの照り焼き',
       prepMin: 20,
       steps: ['鶏むねを切る', '焼いてたれを絡める'],
+      missing: false,
     });
     expect(meal.slot.nutrition.kcal).toBe(650);
   });
@@ -133,7 +134,17 @@ describe('dayMeals', () => {
       steps,
     );
 
-    expect(meal).toMatchObject({ name: '飲み会', prepMin: null, steps: [] });
+    // 申告はレシピを持たないのが当たり前なので、消えたレシピとは区別する。
+    expect(meal).toMatchObject({ name: '飲み会', prepMin: null, steps: [], missing: false });
+  });
+
+  it('最新のレシピDBに無いレシピは、名前と栄養だけ残して消えたと伝える', () => {
+    const saved = { ...slot('2026-01-05', 'dinner', 'retired', 650), name: '昔の照り焼き' };
+    const [meal] = dayMeals(plan([saved]), '2026-01-05', recipes, steps);
+
+    // レシピDBの版が上がってレシピが消えても、保存した献立の表示と栄養は残る。
+    expect(meal).toMatchObject({ name: '昔の照り焼き', prepMin: null, steps: [], missing: true });
+    expect(meal.slot.nutrition.kcal).toBe(650);
   });
 
   it('その日の枠だけを返す', () => {
