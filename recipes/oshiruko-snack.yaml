@@ -1,0 +1,18 @@
+# あんと餅の温かい間食。
+id: oshiruko-snack
+name: おしるこ
+mealType: snack
+prepMin: 8
+kcal: 175
+proteinG: 3.4
+fatG: 0.4
+carbsG: 39.3
+fiberG: 1.9
+saltG: 0.0
+tags: [和食, 間食]
+ingredients:
+  - {name: こしあん, g: 50}
+  - {name: 切り餅, g: 30}
+steps:
+  - 餅は半分に切って焼く。
+  - 鍋であんと水100mlを温め、餅を入れて煮る。

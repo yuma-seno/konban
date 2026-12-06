@@ -1,0 +1,23 @@
+# 麺と野菜で炭水化物をとる昼食。
+id: vegetable-udon
+name: 野菜たっぷりうどん
+mealType: lunch
+prepMin: 15
+kcal: 399
+proteinG: 16.4
+fatG: 6.6
+carbsG: 68.6
+fiberG: 4.9
+saltG: 4.2
+tags: [和食, 麺, 卵]
+ingredients:
+  - {name: ゆでうどん, g: 300}
+  - {name: 卵, g: 50}
+  - {name: ほうれん草, g: 50}
+  - {name: にんじん, g: 20}
+  - {name: 顆粒だし, g: 2}
+  - {name: しょうゆ, g: 10}
+steps:
+  - 鍋に水400mlと顆粒だしを沸かし、しょうゆで味をつける。
+  - ほうれん草とにんじんを加えて煮て、うどんを入れる。
+  - 溶き卵を回し入れ、火を止める。

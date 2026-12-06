@@ -4,6 +4,7 @@ import {
   DAILY_MAX_TOLERANCE_RATIO,
   DAILY_TOLERANCE_RATIO,
   PERIOD_TOLERANCE_RATIO,
+  REPEAT_WINDOW_DAYS,
   addDays,
   repeatCap,
 } from './model';
@@ -113,6 +114,17 @@ describe('planMeals', () => {
         }
         expect(Math.max(...counts.values())).toBeLessThanOrEqual(cap);
       }
+    }
+  });
+
+  it('どの食タイプも、1週間に必要な数より品数が多い', () => {
+    // プールが窓の日数より少ないと反復上限が2回以上になり、少ない顔ぶれを毎週
+    // 回すことになる。38件プールの間食4品(上限2)がそれで、栄養の偏った
+    // boiled-egg-snack が毎週必ず入り、日次タンパク質が 28% ずれた(#20)。
+    // 品数を減らすと日次乖離のテストが理由を言わずに落ちる。
+    for (const mealType of MEAL_TYPES) {
+      const poolSize = RECIPES.filter((recipe) => recipe.mealType === mealType).length;
+      expect(poolSize).toBeGreaterThan(REPEAT_WINDOW_DAYS);
     }
   });
 

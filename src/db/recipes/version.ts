@@ -7,4 +7,4 @@
  * 端末には `recipes-<版>.db` として置き、版が上がると新しいファイルを展開して
  * 古い版を消す。
  */
-export const RECIPES_DB_VERSION = 3;
+export const RECIPES_DB_VERSION = 4;
