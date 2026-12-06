@@ -37,6 +37,41 @@ export const appMigrations: readonly Migration[] = [
       );
     `,
   },
+  {
+    // 献立・1食ずつの行と、プロフィールの制約条件(避けたいタグ・調理時間の上限)。
+    // 既にあるプロフィールは avoid_tags を空配列で埋める(列を足すだけなので、
+    // 行を作り直さずに済む)。
+    version: 2,
+    sql: `
+      ALTER TABLE profiles ADD COLUMN avoid_tags TEXT NOT NULL DEFAULT '[]';
+      ALTER TABLE profiles ADD COLUMN max_prep_min INTEGER;
+
+      CREATE TABLE plans (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+        start_date TEXT NOT NULL,
+        days INTEGER NOT NULL,
+        created_at TEXT NOT NULL
+      );
+      CREATE UNIQUE INDEX plans_period ON plans (profile_id, start_date, days);
+
+      CREATE TABLE meal_slots (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        plan_id INTEGER NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+        date TEXT NOT NULL,
+        meal_type TEXT NOT NULL,
+        recipe_id TEXT,
+        name TEXT NOT NULL,
+        kcal REAL NOT NULL,
+        protein_g REAL NOT NULL,
+        fat_g REAL NOT NULL,
+        carbs_g REAL NOT NULL,
+        fixed INTEGER NOT NULL,
+        label TEXT
+      );
+      CREATE UNIQUE INDEX meal_slots_position ON meal_slots (plan_id, date, meal_type);
+    `,
+  },
 ];
 
 /**

@@ -1,7 +1,17 @@
-import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+
+import { MEAL_TYPES } from '../../solver/types';
 
 /**
- * プロフィール。1台に家族ぶんなど複数持てる。
+ * app.db(ユーザーデータ)のスキーマ。
+ *
+ * 正は `migrations.ts` の SQL で、ここの定義は型と列名を揃えるためのもの
+ * (`src/db/schema.test.ts` が `PRAGMA table_info` と突き合わせている)。列を足す
+ * ときはマイグレーションを1つ追加し、この定義も同じ列名にそろえる。
+ */
+
+/**
+ * プロフィール。1台に家族ぶんなど複数持てる(親 Issue §3.1)。
  * 栄養目標の持ち方は後続 Issue で詰めるため、いまは PFC とカロリーだけを持つ。
  */
 export const profiles = sqliteTable('profiles', {
@@ -11,8 +21,72 @@ export const profiles = sqliteTable('profiles', {
   proteinG: integer('protein_g').notNull(),
   fatG: integer('fat_g').notNull(),
   carbsG: integer('carbs_g').notNull(),
+  /**
+   * 避けたい食材・アレルギーのタグ。JSON の配列(`["卵","乳"]`)で持つ。
+   * プロフィールは1人ぶんで数十バイトなので、タグの正規化テーブルは作らない。
+   */
+  avoidTags: text('avoid_tags', { mode: 'json' }).$type<string[]>().notNull(),
+  /** 1食の調理時間の上限(分)。制限しないときは null。 */
+  maxPrepMin: integer('max_prep_min'),
   createdAt: text('created_at').notNull(),
 });
 
+/**
+ * 生成した献立のメタデータ。1食ずつは `mealSlots` が持つ。
+ *
+ * 同じプロフィール・開始日・日数の献立は1つだけ。申告による再計算(親 Issue §3.3)は
+ * 同じ期間の献立を書き換えるので、申告のたびに献立が増えないよう DB 側で一意にしてある。
+ */
+export const plans = sqliteTable(
+  'plans',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    profileId: integer('profile_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    /** 期間の初日。`YYYY-MM-DD`(ソルバーと買い物リストと同じ表記)。 */
+    startDate: text('start_date').notNull(),
+    days: integer('days').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [uniqueIndex('plans_period').on(table.profileId, table.startDate, table.days)],
+);
+
+/**
+ * 献立の1食。
+ *
+ * 外食などの申告は `fixed` を立て、`label` に申告された表示名を入れる
+ * (`recipeId` は null)。レシピを選び直して固定した食事は `fixed` だけが立ち、
+ * `label` は null。`name` はいま表示している名前で、レシピDBの版が上がって
+ * レシピが消えても献立の表示と栄養が残るようにするために持つ。
+ */
+export const mealSlots = sqliteTable(
+  'meal_slots',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    planId: integer('plan_id')
+      .notNull()
+      .references(() => plans.id, { onDelete: 'cascade' }),
+    date: text('date').notNull(),
+    mealType: text('meal_type', { enum: MEAL_TYPES }).notNull(),
+    /** レシピにない食事(外食の申告)は null。 */
+    recipeId: text('recipe_id'),
+    name: text('name').notNull(),
+    kcal: real('kcal').notNull(),
+    proteinG: real('protein_g').notNull(),
+    fatG: real('fat_g').notNull(),
+    carbsG: real('carbs_g').notNull(),
+    /** 利用者が決めた食事(申告・レシピの選び直し)。ソルバーが選んだ枠は false。 */
+    fixed: integer('fixed', { mode: 'boolean' }).notNull(),
+    /** レシピにない食事の申告名(「外食」など)。レシピの食事は null。 */
+    label: text('label'),
+  },
+  (table) => [uniqueIndex('meal_slots_position').on(table.planId, table.date, table.mealType)],
+);
+
 export type Profile = typeof profiles.$inferSelect;
 export type NewProfile = typeof profiles.$inferInsert;
+export type Plan = typeof plans.$inferSelect;
+export type NewPlan = typeof plans.$inferInsert;
+export type MealSlotRow = typeof mealSlots.$inferSelect;
+export type NewMealSlotRow = typeof mealSlots.$inferInsert;

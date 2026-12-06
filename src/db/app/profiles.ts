@@ -1,0 +1,90 @@
+/**
+ * プロフィールの保存と読み出し(親 Issue §3.1 の入力層の土台)。
+ *
+ * 保存する形(`ProfileInput`)と読み出した形(`StoredProfile`)を分けてある。id と
+ * 作成日時は DB が決めるので、保存する側は渡さない。エンジンが受け取る
+ * `NutritionProfile` への変換は `toNutritionProfile` の1か所だけに置き、
+ * 避けたいタグや調理時間の上限を呼び出し側が渡し忘れないようにする。
+ */
+import { asc, eq } from 'drizzle-orm';
+
+import type { NutritionProfile, NutritionTargets } from '../../solver/types';
+import type { AppDatabase } from './driver';
+import { profiles, type Profile } from './schema';
+
+/** 保存するプロフィール。 */
+export interface ProfileInput {
+  name: string;
+  /** 1日あたりの目標。 */
+  targets: NutritionTargets;
+  /** 避けたい食材・アレルギー。省略時は空。 */
+  avoidTags?: readonly string[];
+  /** 1食の調理時間の上限(分)。省略時は制限なし。 */
+  maxPrepMin?: number;
+}
+
+/** 保存済みのプロフィール。 */
+export interface StoredProfile {
+  id: number;
+  name: string;
+  targets: NutritionTargets;
+  avoidTags: string[];
+  maxPrepMin: number | null;
+  createdAt: string;
+}
+
+/** プロフィールを保存し、その id を返す。 */
+export async function saveProfile(db: AppDatabase, input: ProfileInput): Promise<number> {
+  const [row] = await db
+    .insert(profiles)
+    .values({
+      name: input.name,
+      kcalTarget: input.targets.kcal,
+      proteinG: input.targets.proteinG,
+      fatG: input.targets.fatG,
+      carbsG: input.targets.carbsG,
+      avoidTags: [...(input.avoidTags ?? [])],
+      maxPrepMin: input.maxPrepMin ?? null,
+      createdAt: new Date().toISOString(),
+    })
+    .returning({ id: profiles.id });
+  return row.id;
+}
+
+/** 保存してあるプロフィールを、保存した順に返す。 */
+export async function listProfiles(db: AppDatabase): Promise<StoredProfile[]> {
+  const rows = await db.select().from(profiles).orderBy(asc(profiles.id));
+  return rows.map(toStoredProfile);
+}
+
+/** 1件読み出す。見つからなければ null。 */
+export async function loadProfile(db: AppDatabase, profileId: number): Promise<StoredProfile | null> {
+  const row = await db.select().from(profiles).where(eq(profiles.id, profileId)).get();
+  return row ? toStoredProfile(row) : null;
+}
+
+/** エンジンに渡す形へ変換する。 */
+export function toNutritionProfile(profile: StoredProfile): NutritionProfile {
+  return {
+    targets: { ...profile.targets },
+    avoidTags: [...profile.avoidTags],
+    // 制限なしは「指定しない」で表す(エンジンは undefined を無制限として扱う)。
+    ...(profile.maxPrepMin === null ? {} : { maxPrepMin: profile.maxPrepMin }),
+  };
+}
+
+function toStoredProfile(row: Profile): StoredProfile {
+  return {
+    id: row.id,
+    name: row.name,
+    targets: {
+      kcal: row.kcalTarget,
+      proteinG: row.proteinG,
+      fatG: row.fatG,
+      carbsG: row.carbsG,
+    },
+    avoidTags: row.avoidTags,
+    maxPrepMin: row.maxPrepMin,
+    createdAt: row.createdAt,
+  };
+}

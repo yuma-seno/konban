@@ -62,6 +62,28 @@ describe('migrateAppDb', () => {
     expect(tableNames(db)).toEqual(['one']);
   });
 
+  it('途中の版まで適用した DB に、残りを足せる', async () => {
+    const db = new DatabaseSync(':memory:');
+    await migrateAppDb(nodeSqlRunner(db), appMigrations.slice(0, 1));
+    // 版 1 の時点のプロフィール。列を足すマイグレーションで消えないことを見る。
+    db.exec(
+      `INSERT INTO profiles (name, kcal_target, protein_g, fat_g, carbs_g, created_at)
+       VALUES ('ゆうま', 1600, 60, 50, 230, '2026-01-01T00:00:00.000Z')`,
+    );
+
+    await expect(migrateAppDb(nodeSqlRunner(db))).resolves.toBe(latestVersion);
+
+    // AUTOINCREMENT を使うと SQLite 自身が sqlite_sequence を作る。
+    expect(tableNames(db).filter((name) => !name.startsWith('sqlite_'))).toEqual([
+      'meal_slots',
+      'plans',
+      'profiles',
+    ]);
+    expect(db.prepare('SELECT name, avoid_tags, max_prep_min FROM profiles').all()).toEqual([
+      { name: 'ゆうま', avoid_tags: '[]', max_prep_min: null },
+    ]);
+  });
+
   it('版は 1 からの連番(飛び番や重複は静かに飛ばされる)', () => {
     expect(appMigrations.map((migration) => migration.version)).toEqual(
       appMigrations.map((_, index) => index + 1),

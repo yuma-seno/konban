@@ -1,6 +1,7 @@
-import type { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync } from 'node:sqlite';
 
-import type { SqlRunner } from './app/migrations';
+import { drizzleAppDb, type AppDatabase, type AppSql } from './app/driver';
+import { migrateAppDb, type SqlRunner } from './app/migrations';
 
 /**
  * テスト用の `SqlRunner`。
@@ -29,3 +30,34 @@ export function tableNames(db: DatabaseSync): string[] {
   const rows = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all();
   return rows.map((row) => String(row.name));
 }
+
+/**
+ * テスト用の `AppSql`。端末の expo-sqlite と同じ口を node:sqlite で満たす。
+ * `setReturnArrays` は drizzle が期待する「列の順に並んだ配列」で行を返すため。
+ */
+export function nodeAppSql(db: DatabaseSync): AppSql {
+  return {
+    rows: (source, params) => {
+      const statement = db.prepare(source);
+      statement.setReturnArrays(true);
+      // node:sqlite の型は setReturnArrays の効果を知らないので、ここで合わせる。
+      return statement.all(...params) as unknown as unknown[][];
+    },
+    run: (source, params) => {
+      db.prepare(source).run(...params);
+    },
+  };
+}
+
+/**
+ * マイグレーションを流した、テスト用の本物の app.db(メモリ上)。
+ * `db` は読み書きの関数に渡すハンドル、`sqlite` は列や版を直接見たいとき用。
+ */
+export async function openTestAppDb(): Promise<{ db: AppDatabase; sqlite: DatabaseSync }> {
+  const sqlite = new DatabaseSync(':memory:');
+  // 端末の起動時と同じく外部キーを効かせる(プロフィールを消したら献立も消える)。
+  sqlite.exec('PRAGMA foreign_keys = ON');
+  await migrateAppDb(nodeSqlRunner(sqlite));
+  return { db: drizzleAppDb(nodeAppSql(sqlite)), sqlite };
+}
+
