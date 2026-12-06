@@ -1,0 +1,221 @@
+[
+  {
+    "sha": "d72e116a2e6aeffa24109937625948412b01d657",
+    "node_id": "C_kwDOWGjXJdoAKGQ3MmUxMTZhMmU2YWVmZmEyNDEwOTkzNzYyNTk0ODQxMmIwMWQ2NTc",
+    "commit": {
+      "author": {
+        "name": "github-actions[bot]",
+        "email": "41898282+github-actions[bot]@users.noreply.github.com",
+        "date": "2026-12-06T15:14:12Z"
+      },
+      "committer": {
+        "name": "GitHub",
+        "email": "noreply@github.com",
+        "date": "2026-12-06T15:14:12Z"
+      },
+      "message": "Merge pull request #59 from yuma-seno/atomaton/issue-57\n\n自炊レス逃げ道(§3.3):コンビニ商品データと PFC 最適化組み合わせの申告導線",
+      "tree": {
+        "sha": "69e0e6a8b71628fc4189a10b4333edbab16a29d0",
+        "url": "https://api.github.com/repos/yuma-seno/konban/git/trees/69e0e6a8b71628fc4189a10b4333edbab16a29d0"
+      },
+      "url": "https://api.github.com/repos/yuma-seno/konban/git/commits/d72e116a2e6aeffa24109937625948412b01d657",
+      "comment_count": 0,
+      "verification": {
+        "verified": true,
+        "reason": "valid",
+        "signature": "-----BEGIN PGP SIGNATURE-----\n\nwsFcBAABCAAQBQJrFXvECRC1aQ7uu5UhlAAAsx0QAKSUGqEh58V/oQZIAquNCOu9\nHnLao8SHUCI5WGZv9NKtbOLLgCShxxsnyDNBh1ZX89KOCHN6Wd5squXLAfB9AhZ8\nUZbJi2tPsNqKNneP9b+hBWaEEzWLGtNQix9VpScv0TLlsNIL8sl271PIzW1HODx8\nwY//JWtjCknQRxHcPUKapC91IDLAegwvzQRSxhAUD3q+gnrbDOeZEJpENdpLaYMK\nrMQtiQP/UhXT1u5zSdY3tbKgSr3sgXwwFYfHebVBe7o39a997uLQqF4SetVxX55f\n6yf3YBxuym8yKHsArlII6UkmzoseG2yFK+Wks3PFRdHtd0MkomgBeXmDToN6/ikc\naqKD2d0AnAw0ATmqO+XsjBJYWexb4Hxx+XVoB8TeTQmyd6kmi
+bDX8z690AJwnFa3\nTjmObggJ0Xswkyl6lmSlePtVF2PqhMvqj50sIeeUTc3x0z1tT3Ji5hMlrx0pKw77\nvKZWzAwIxQvVCSR2xqdqJW7g2K5kS6V/TKqB0k7++dUi/xWuxBKIYLmcywzmoHQQ\nhvcSitZUqdbZyIPBkB2dyiD8AyKXB85MdqEzfp/pa42pD4sA3M4CN4XJQC8Z5psK\nrE7QfEC6freYbQwVEm5iNDCu0JU53mE5y0XEb8UO47y4Tfgo9IC9FE8bCBe4FCnZ\n4CmLILaNXk+DluhO20BK\n=g/bg\n-----END PGP SIGNATURE-----\n",
+        "payload": "tree 69e0e6a8b71628fc4189a10b4333edbab16a29d0\nparent bae7c2e9d35a062f1b5533d994228771f9cb62a7\nparent c9f1fdd18d1c4c123ea80b6498dfe8dc4ca8974b\nauthor github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com> 1796570052 +0000\ncommitter GitHub <noreply@github.com> 1796570052 +0000\n\nMerge pull request #59 from yuma-seno/atomaton/issue-57\n\n自炊レス逃げ道(§3.3):コンビニ商品データと PFC 最適化組み合わせの申告導線",
+        "verified_at": "2026-12-06T15:14:12Z"
+      }
+    },
+    "url": "https://api.github.com/repos/yuma-seno/konban/commits/d72e116a2e6aeffa24109937625948412b01d657",
+    "html_url": "https://github.com/yuma-seno/konban/commit/d72e116a2e6aeffa24109937625948412b01d657",
+    "comments_url": "https://api.github.com/repos/yuma-seno/konban/commits/d72e116a2e6aeffa24109937625948412b01d657/comments",
+    "author": {
+      "login": "github-actions[bot]",
+      "id": 41898282,
+      "node_id": "MDM6Qm90NDE4OTgyODI=",
+      "avatar_url": "https://avatars.githubusercontent.com/in/15368?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/github-actions%5Bbot%5D",
+      "html_url": "https://github.com/apps/github-actions",
+      "followers_url": "https://api.github.com/users/github-actions%5Bbot%5D/followers",
+      "following_url": "https://api.github.com/users/github-actions%5Bbot%5D/following{/other_user}",
+      "gists_url": "https://api.github.com/users/github-actions%5Bbot%5D/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/github-actions%5Bbot%5D/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/github-actions%5Bbot%5D/subscriptions",
+      "organizations_url": "https://api.github.com/users/github-actions%5Bbot%5D/orgs",
+      "repos_url": "https://api.github.com/users/github-actions%5Bbot%5D/repos",
+      "events_url": "https://api.github.com/users/github-actions%5Bbot%5D/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/github-actions%5Bbot%5D/received_events",
+      "type": "Bot",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "committer": {
+      "login": "web-flow",
+      "id": 19864447,
+      "node_id": "MDQ6VXNlcjE5ODY0NDQ3",
+      "avatar_url": "https://avatars.githubusercontent.com/u/19864447?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/web-flow",
+      "html_url": "https://github.com/web-flow",
+      "followers_url": "https://api.github.com/users/web-flow/followers",
+      "following_url": "https://api.github.com/users/web-flow/following{/other_user}",
+      "gists_url": "https://api.github.com/users/web-flow/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/web-flow/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/web-flow/subscriptions",
+      "organizations_url": "https://api.github.com/users/web-flow/orgs",
+      "repos_url": "https://api.github.com/users/web-flow/repos",
+      "events_url": "https://api.github.com/users/web-flow/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/web-flow/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "parents": [
+      {
+        "sha": "bae7c2e9d35a062f1b5533d994228771f9cb62a7",
+        "url": "https://api.github.com/repos/yuma-seno/konban/commits/bae7c2e9d35a062f1b5533d994228771f9cb62a7",
+        "html_url": "https://github.com/yuma-seno/konban/commit/bae7c2e9d35a062f1b5533d994228771f9cb62a7"
+      },
+      {
+        "sha": "c9f1fdd18d1c4c123ea80b6498dfe8dc4ca8974b",
+        "url": "https://api.github.com/repos/yuma-seno/konban/commits/c9f1fdd18d1c4c123ea80b6498dfe8dc4ca8974b",
+        "html_url": "https://github.com/yuma-seno/konban/commit/c9f1fdd18d1c4c123ea80b6498dfe8dc4ca8974b"
+      }
+    ]
+  },
+  {
+    "sha": "c9f1fdd18d1c4c123ea80b6498dfe8dc4ca8974b",
+    "node_id": "C_kwDOWGjXJdoAKGM5ZjFmZGQxOGQxYzRjMTIzZWE4MGI2NDk4ZGZlOGRjNGNhODk3NGI",
+    "commit": {
+      "author": {
+        "name": "atomaton-engineer",
+        "email": "atomaton-engineer@users.noreply.github.com",
+        "date": "2026-12-06T15:09:20Z"
+      },
+      "committer": {
+        "name": "atomaton-engineer",
+        "email": "atomaton-engineer@users.noreply.github.com",
+        "date": "2026-12-06T15:09:20Z"
+      },
+      "message": "自炊レス逃げ道: コンビニ商品の組み合わせを申告導線にのせる\n\n疲れて自炊できない日に、その枠をコンビニの 2〜3 点で置き換えられるようにする。\n商品表(セブン-イレブン・ファミリーマートの 16 点)と、その枠に足りない栄養から\n組み合わせを選ぶ求解を足し、申告パネルの選択肢から既存の申告導線\n(toDeclaration → recomputeAndSave)にそのまま流す。申告名には商品名と個数が残る。\n\n解き方は YALPS の整数モードにした。連続 LP を解いてから丸める手は、\nこの表の 216 通りの不足量で測ると総当たりの最良に届かないものが 31 通りあり、\n整数として解けば同じ 216 通りで総当たりと全一致する。yalps 0.6.4 は `integers` を\nモデル側で読む点に注意(この版の落とし穴)。\n\n栄養値は公開情報ベースの推定で、レシピと同じく人の確定レビュー待ち。粗い間違い\n(kcal と PFC 換算の不一致、PFC の欠落)は validate.ts が落とし、テストで固定した。"
+,
+      "tree": {
+        "sha": "69e0e6a8b71628fc4189a10b4333edbab16a29d0",
+        "url": "https://api.github.com/repos/yuma-seno/konban/git/trees/69e0e6a8b71628fc4189a10b4333edbab16a29d0"
+      },
+      "url": "https://api.github.com/repos/yuma-seno/konban/git/commits/c9f1fdd18d1c4c123ea80b6498dfe8dc4ca8974b",
+      "comment_count": 0,
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "signature": null,
+        "payload": null,
+        "verified_at": null
+      }
+    },
+    "url": "https://api.github.com/repos/yuma-seno/konban/commits/c9f1fdd18d1c4c123ea80b6498dfe8dc4ca8974b",
+    "html_url": "https://github.com/yuma-seno/konban/commit/c9f1fdd18d1c4c123ea80b6498dfe8dc4ca8974b",
+    "comments_url": "https://api.github.com/repos/yuma-seno/konban/commits/c9f1fdd18d1c4c123ea80b6498dfe8dc4ca8974b/comments",
+    "author": null,
+    "committer": null,
+    "parents": [
+      {
+        "sha": "bae7c2e9d35a062f1b5533d994228771f9cb62a7",
+        "url": "https://api.github.com/repos/yuma-seno/konban/commits/bae7c2e9d35a062f1b5533d994228771f9cb62a7",
+        "html_url": "https://github.com/yuma-seno/konban/commit/bae7c2e9d35a062f1b5533d994228771f9cb62a7"
+      }
+    ]
+  },
+  {
+    "sha": "bae7c2e9d35a062f1b5533d994228771f9cb62a7",
+    "node_id": "C_kwDOWGjXJdoAKGJhZTdjMmU5ZDM1YTA2MmYxYjU1MzNkOTk0MjI4NzcxZjljYjYyYTc",
+    "commit": {
+      "author": {
+        "name": "github-actions[bot]",
+        "email": "41898282+github-actions[bot]@users.noreply.github.com",
+        "date": "2026-12-06T14:56:37Z"
+      },
+      "committer": {
+        "name": "GitHub",
+        "email": "noreply@github.com",
+        "date": "2026-12-06T14:56:37Z"
+      },
+      "message": "Merge pull request #56 from yuma-seno/atomaton/issue-1\n\nUI 実装の集約:仮トークンでプロフィール・献立・申告・買い物リストを接続",
+      "tree": {
+        "sha": "0f45fb674c5c5b5c0d98e734530175e42869bcc8",
+        "url": "https://api.github.com/repos/yuma-seno/konban/git/trees/0f45fb674c5c5b5c0d98e734530175e42869bcc8"
+      },
+      "url": "https://api.github.com/repos/yuma-seno/konban/git/commits/bae7c2e9d35a062f1b5533d994228771f9cb62a7",
+      "comment_count": 0,
+      "verification": {
+        "verified": true,
+        "reason": "valid",
+        "signature": "-----BEGIN PGP SIGNATURE-----\n\nwsFcBAABCAAQBQJrFXelCRC1aQ7uu5UhlAAAoksQABSSk7ABmwdMHNRYYbAEznLp\nuhahyKmhmO3MEP4/RBfmO+Z4yBVamZ551YR9KDfwAzyx+BuzDM0f9KZh7TiMv10O\nBgOMr4uAzQ6OXICJB/E4bcdhyYjyEQ0zdqqlwqWmyVJMHDcO0hg6CUYv8pcLuvf7\nGc8fz2vMf5ItMgqQunmZqQHhztsaUvbNRSWjV9EGJ9BcAO3Fik8Smv9ALhINQxlQ\n3c5+7gMc3o3Nw2JMMVhWMwKx7gm2rZa4Rswe1AJ/ZNVpIjFZni2KjJqz7v9hB6DM\nEo2/AOpyS1J2oHw10Y18G5s2l5keSEwHzwv+w4wLleuMf5plSF4BGVklnOgCVlIY\n8Xst2a2DzGIWJhoHiLxyCTteOGNf7SOZt5sCAwrhNZMNOpExJ
+4SFrQXKZlM3Vw4t\nwoyph4Ppkhj6df3lWqL1/n2Wna8L0n+nCZB7GWUHuoalHSf+Xvs0cRZh7VF0pcFh\nPGjtgYdGj4HDdm/L7Pm/UiL6hQyaI1YXOvqUMn/uaFkLVIAUYTNxJfkJ+fZWNcMx\nSyPRdVsV0CISlped317lREfJvm9RV/pEQ8+Okj7uV5uMdY42JTh8t6eahTjBMX6S\ngCI9fQu293AqOsZco6h6n486z2XICBGM9+o9W1cUk9+FI7Xs697/7LKAV1RBjXUE\n3BUci98M6LPV5cNWKIz/\n=Hh/f\n-----END PGP SIGNATURE-----\n",
+        "payload": "tree 0f45fb674c5c5b5c0d98e734530175e42869bcc8\nparent f8277435a1b566b8037f96ce38da98b8bbcb94ad\nparent d42af69a23c51bbf1d624851c8ebceef10b21c59\nauthor github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com> 1796568997 +0000\ncommitter GitHub <noreply@github.com> 1796568997 +0000\n\nMerge pull request #56 from yuma-seno/atomaton/issue-1\n\nUI 実装の集約:仮トークンでプロフィール・献立・申告・買い物リストを接続",
+        "verified_at": "2026-12-06T14:56:37Z"
+      }
+    },
+    "url": "https://api.github.com/repos/yuma-seno/konban/commits/bae7c2e9d35a062f1b5533d994228771f9cb62a7",
+    "html_url": "https://github.com/yuma-seno/konban/commit/bae7c2e9d35a062f1b5533d994228771f9cb62a7",
+    "comments_url": "https://api.github.com/repos/yuma-seno/konban/commits/bae7c2e9d35a062f1b5533d994228771f9cb62a7/comments",
+    "author": {
+      "login": "github-actions[bot]",
+      "id": 41898282,
+      "node_id": "MDM6Qm90NDE4OTgyODI=",
+      "avatar_url": "https://avatars.githubusercontent.com/in/15368?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/github-actions%5Bbot%5D",
+      "html_url": "https://github.com/apps/github-actions",
+      "followers_url": "https://api.github.com/users/github-actions%5Bbot%5D/followers",
+      "following_url": "https://api.github.com/users/github-actions%5Bbot%5D/following{/other_user}",
+      "gists_url": "https://api.github.com/users/github-actions%5Bbot%5D/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/github-actions%5Bbot%5D/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/github-actions%5Bbot%5D/subscriptions",
+      "organizations_url": "https://api.github.com/users/github-actions%5Bbot%5D/orgs",
+      "repos_url": "https://api.github.com/users/github-actions%5Bbot%5D/repos",
+      "events_url": "https://api.github.com/users/github-actions%5Bbot%5D/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/github-actions%5Bbot%5D/received_events",
+      "type": "Bot",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "committer": {
+      "login": "web-flow",
+      "id": 19864447,
+      "node_id": "MDQ6VXNlcjE5ODY0NDQ3",
+      "avatar_url": "https://avatars.githubusercontent.com/u/19864447?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/web-flow",
+      "html_url": "https://github.com/web-flow",
+      "followers_url": "https://api.github.com/users/web-flow/followers",
+      "following_url": "https://api.github.com/users/web-flow/following{/other_user}",
+      "gists_url": "https://api.github.com/users/web-flow/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/web-flow/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/web-flow/subscriptions",
+      "organizations_url": "https://api.github.com/users/web-flow/orgs",
+      "repos_url": "https://api.github.com/users/web-flow/repos",
+      "events_url": "https://api.github.com/users/web-flow/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/web-flow/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "parents": [
+      {
+        "sha": "f8277435a1b566b8037f96ce38da98b8bbcb94ad",
+        "url": "https://api.github.com/repos/yuma-seno/konban/commits/f8277435a1b566b8037f96ce38da98b8bbcb94ad",
+        "html_url": "https://github.com/yuma-seno/konban/commit/f8277435a1b566b8037f96ce38da98b8bbcb94ad"
+      },
+      {
+        "sha": "d42af69a23c51bbf1d624851c8ebceef10b21c59",
+        "url": "https://api.github.com/repos/yuma-seno/konban/commits/d42af69a23c51bbf1d624851c8ebceef10b21c59",
+        "html_url": "https://github.com/yuma-seno/konban/commit/d42af69a23c51bbf1d624851c8ebceef10b21c59"
+      }
+    ]
+  }
+]
