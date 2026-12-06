@@ -1,0 +1,4909 @@
+diff --git a/README.md b/README.md
+index cc407d4..01207b8 100644
+--- a/README.md
++++ b/README.md
+@@ -114,6 +114,7 @@ scripts/            db:validate / db:recipes などの小さな道具
+ `dbUrl` を取得して `recipes-<版>.db` として置き、旧版を消します。同版・圏外・404・
+ 壊れたファイルでは何も変えず、いまの DB のまま動きます(オフラインファースト)。
+ 取得先の URL と `fetch` は引数で受け取るので、配信先を決めるのは呼び出し側です。
++呼ぶのは `openDatabases()`(`src/db/index.ts`)だけで、レシピDBを開く前に必ず通します。
+ 
+ `app.db` のマイグレーションは `src/db/app/migrations.ts` の配列に SQL を足す形です。
+ 適用済みの版は SQLite 自身の `PRAGMA user_version` に記録します。列名は Drizzle の
+diff --git a/src/app/_layout.tsx b/src/app/_layout.tsx
+index 558f815..1f647f6 100644
+--- a/src/app/_layout.tsx
++++ b/src/app/_layout.tsx
+@@ -5,6 +5,7 @@ import { openDatabases } from '../db';
+ 
+ export default function RootLayout() {
+   useEffect(() => {
++    // レシピDBの差分更新は openDatabases() の中で済ませる(開く側が順を決める)。
+     openDatabases().catch((error: unknown) => {
+       console.error('データベースを開けませんでした', error);
+     });
+diff --git a/src/app/day/[date].tsx b/src/app/day/[date].tsx
+new file mode 100644
+index 0000000..0f492d6
+--- /dev/null
++++ b/src/app/day/[date].tsx
+@@ -0,0 +1,446 @@
++/**
++ * 1日詳細(親 Issue §3.2)。月間俯瞰のカードをタップすると開く。
++ *
++ * 枠ごとにレシピ名・栄養・調理時間・手順を出す。申告した食事(`recipeId` が null)は
++ * 申告名(`label`)と「申告」の印を出し、調理時間と手順は無い。
++ *
++ * 枠をタップすると、その枠の申告(§3.3)とレシピの選び直しを出す。組み直しと保存は
++ * `recomputeAndSave` が持ち、この画面は何を渡すかだけを決める。差し替えた献立は手元の
++ * 状態に持ち、画面を離れるまでそのまま出す(読み直すと、申告した内容は保存済みの献立と
++ * 同じものになる)。
++ */
++import { Redirect, router, useLocalSearchParams } from 'expo-router';
++import { StatusBar } from 'expo-status-bar';
++import { useMemo, useState } from 'react';
++import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
++import { SafeAreaView } from 'react-native-safe-area-context';
++
++import { openDatabases } from '../../db';
++import {
++  declarationOptionsFor,
++  recomputeAndSave,
++  recoveryMessage,
++  replaceableRecipes,
++  toDeclaration,
++  type RecomputedPlan,
++} from '../../plan/declare';
++import { usePlanView, type PlanScreenData } from '../../plan/usePlanView';
++import {
++  dayCells,
++  dayMeals,
++  formatDayLabel,
++  formatGap,
++  formatGrams,
++  formatKcal,
++  type DayMeal,
++} from '../../plan/view';
++import { colors, radius, spacing, typography } from '../../theme';
++import type { FixedExternalMeal, FixedRecipeMeal, MealType } from '../../solver/types';
++
++/** 食タイプの表示名。 */
++const MEAL_TYPE_LABELS: Record<MealType, string> = {
++  breakfast: '朝食',
++  lunch: '昼食',
++  dinner: '夕食',
++  snack: '間食',
++};
++
++export default function DayScreen() {
++  const params = useLocalSearchParams<{ date: string }>();
++  const date = typeof params.date === 'string' ? params.date : '';
++  const view = usePlanView();
++  /** 申告・選び直しで差し替えた献立。null なら読み込んだ献立のまま。 */
++  const [recomputed, setRecomputed] = useState<RecomputedPlan | null>(null);
++
++  if (view.kind === 'no-profile') return <Redirect href="/profile" />;
++
++  return (
++    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
++      <StatusBar style="auto" />
++      <View style={styles.header}>
++        <Pressable
++          accessibilityRole="button"
++          accessibilityLabel="月間の献立に戻る"
++          onPress={() => router.back()}
++          style={({ pressed }) => [styles.back, pressed && styles.pressed]}
++        >
++          <Text style={styles.backText}>‹ 月間</Text>
++        </Pressable>
++        <Text style={styles.title}>{formatDayLabel(date)}</Text>
++      </View>
++
++      {view.kind === 'loading' && <ActivityIndicator color={colors.accent} />}
++      {view.kind === 'failed' && <Text style={styles.note}>{view.message}</Text>}
++      {view.kind === 'ready' && (
++        <DayDetail
++          data={view.data}
++          date={date}
++          recomputed={recomputed}
++          onRecomputed={setRecomputed}
++        />
++      )}
++    </SafeAreaView>
++  );
++}
++
++function DayDetail({
++  data,
++  date,
++  recomputed,
++  onRecomputed,
++}: {
++  data: PlanScreenData;
++  date: string;
++  recomputed: RecomputedPlan | null;
++  onRecomputed: (recomputed: RecomputedPlan) => void;
++}) {
++  const plan = recomputed?.plan ?? data.plan;
++  /** 組み直しの注意書き。叱らないので、淡い枠にそのまま置く。 */
++  const warnings = recomputed?.warnings ?? data.warnings;
++  const cell = dayCells(plan, data.profile.targets).find((day) => day.date === date);
++  const meals = dayMeals(plan, date, data.recipes, data.steps);
++  const pool = useMemo(() => [...data.recipes.values()], [data.recipes]);
++
++  /** 開いている枠。「レシピを選び直す」を押した枠だけ候補を出す。 */
++  const [openMeal, setOpenMeal] = useState<MealType | null>(null);
++  const [listing, setListing] = useState(false);
++  const [busy, setBusy] = useState(false);
++  const [failure, setFailure] = useState<string | null>(null);
++
++  const recompute = async (input: {
++    declarations?: FixedExternalMeal[];
++    selections?: FixedRecipeMeal[];
++  }) => {
++    setBusy(true);
++    setFailure(null);
++    try {
++      // 開いた DB は読み込みと同じものが返る(`openDatabases` は2回目以降を覚えている)。
++      const { app } = await openDatabases();
++      const result = await recomputeAndSave({
++        app,
++        recipes: pool,
++        profile: data.profile,
++        plan,
++        ...input,
++      });
++      onRecomputed(result);
++      setOpenMeal(null);
++      setListing(false);
++    } catch (error: unknown) {
++      // 献立は前のまま残っている。同じ枠から選び直せる。
++      setFailure(recoveryMessage(error));
++    } finally {
++      setBusy(false);
++    }
++  };
++
++  return (
++    <ScrollView contentContainerStyle={styles.content}>
++      {cell && (
++        <Text style={styles.total}>
++          {`合計 ${formatKcal(cell.actual.kcal)} kcal(目標 ${formatKcal(data.profile.targets.kcal)} / 差 ${formatGap(cell.gap.kcal)})`}
++        </Text>
++      )}
++
++      {failure !== null && <Note lines={[failure]} />}
++      {warnings.length > 0 && <Note lines={warnings} />}
++
++      {meals.length === 0 && <Text style={styles.note}>この日の献立はありません。</Text>}
++
++      {meals.map((meal) => {
++        const { mealType } = meal.slot;
++        const open = openMeal === mealType;
++        return (
++          <View key={mealType} style={styles.card}>
++            <MealCard
++              meal={meal}
++              open={open}
++              onPress={() => {
++                setOpenMeal(open ? null : mealType);
++                setListing(false);
++                setFailure(null);
++              }}
++            />
++
++            {open && (
++              <View style={styles.panel}>
++                <Text style={styles.panelTitle}>
++                  {`${MEAL_TYPE_LABELS[mealType]}をどうする`}
++                </Text>
++
++                {declarationOptionsFor(mealType).map((option) => (
++                  <Pressable
++                    key={option.label}
++                    accessibilityRole="button"
++                    accessibilityLabel={`${MEAL_TYPE_LABELS[mealType]}で「${option.label}」と申告する`}
++                    disabled={busy}
++                    onPress={() =>
++                      recompute({ declarations: [toDeclaration(option, date, mealType)] })
++                    }
++                    style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
++                  >
++                    <Text style={styles.chipText}>{option.label}</Text>
++                  </Pressable>
++                ))}
++
++                <Pressable
++                  accessibilityRole="button"
++                  accessibilityLabel={`${MEAL_TYPE_LABELS[mealType]}のレシピを選び直す`}
++                  disabled={busy}
++                  onPress={() => setListing(!listing)}
++                  style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
++                >
++                  <Text style={styles.chipText}>
++                    {listing ? '候補を閉じる' : 'レシピを選び直す'}
++                  </Text>
++                </Pressable>
++
++                {listing &&
++                  replaceableRecipes(pool, mealType).map((recipe) => (
++                    <Pressable
++                      key={recipe.id}
++                      accessibilityRole="button"
++                      accessibilityLabel={`${recipe.name}に選び直す`}
++                      disabled={busy}
++                      onPress={() =>
++                        recompute({ selections: [{ date, mealType, recipeId: recipe.id }] })
++                      }
++                      style={({ pressed }) => [styles.candidate, pressed && styles.pressed]}
++                    >
++                      <Text style={styles.candidateName}>{recipe.name}</Text>
++                      <Text style={styles.candidateMeta}>
++                        {`${formatKcal(recipe.kcal)} kcal / 調理 ${recipe.prepMin}分`}
++                      </Text>
++                    </Pressable>
++                  ))}
++
++                {busy && <ActivityIndicator color={colors.accent} />}
++              </View>
++            )}
++          </View>
++        );
++      })}
++    </ScrollView>
++  );
++}
++
++/** 1食ぶんの表示。タップで申告と選び直しの枠を開く。 */
++function MealCard({
++  meal,
++  open,
++  onPress,
++}: {
++  meal: DayMeal;
++  open: boolean;
++  onPress: () => void;
++}) {
++  const { slot } = meal;
++  return (
++    <Pressable
++      accessibilityRole="button"
++      accessibilityLabel={`${MEAL_TYPE_LABELS[slot.mealType]}を申告する、または選び直す`}
++      accessibilityState={{ expanded: open }}
++      onPress={onPress}
++      style={({ pressed }) => pressed && styles.pressed}
++    >
++      <View style={styles.cardHeader}>
++        <Text style={styles.mealType}>{MEAL_TYPE_LABELS[slot.mealType]}</Text>
++        {meal.prepMin !== null && <Text style={styles.meta}>調理 {meal.prepMin}分</Text>}
++        {slot.label !== null && <Text style={styles.declared}>申告</Text>}
++        <Text style={styles.toggle}>{open ? '閉じる' : '申告・選び直し'}</Text>
++      </View>
++
++      <Text style={styles.name}>{meal.name}</Text>
++
++      <Text style={styles.nutrition}>
++        {`${formatKcal(slot.nutrition.kcal)} kcal / P ${formatGrams(slot.nutrition.proteinG)} / F ${formatGrams(slot.nutrition.fatG)} / C ${formatGrams(slot.nutrition.carbsG)}`}
++      </Text>
++
++      {meal.missing && (
++        <Text style={styles.missing}>
++          このレシピは最新のレシピ集に見つかりません。選び直せます。
++        </Text>
++      )}
++
++      {meal.steps.map((step, index) => (
++        <Text key={index} style={styles.step}>
++          {`${index + 1}. ${step}`}
++        </Text>
++      ))}
++    </Pressable>
++  );
++}
++
++/** 淡く案内するための枠。叱らないので、色は強調の淡い版だけを使う。 */
++function Note({ lines }: { lines: readonly string[] }) {
++  return (
++    <View style={styles.notice}>
++      {lines.map((line) => (
++        <Text key={line} style={styles.noticeText}>
++          {line}
++        </Text>
++      ))}
++    </View>
++  );
++}
++
++const styles = StyleSheet.create({
++  screen: {
++    flex: 1,
++    backgroundColor: colors.background,
++  },
++  header: {
++    flexDirection: 'row',
++    alignItems: 'center',
++    gap: spacing.md,
++    paddingHorizontal: spacing.lg,
++    paddingVertical: spacing.md,
++  },
++  back: {
++    paddingVertical: spacing.xs,
++    paddingRight: spacing.xs,
++  },
++  pressed: {
++    opacity: 0.5,
++  },
++  backText: {
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.textMuted,
++  },
++  title: {
++    fontSize: typography.size.title,
++    lineHeight: typography.lineHeight.title,
++    fontWeight: typography.weight.semibold,
++    color: colors.text,
++  },
++  content: {
++    paddingHorizontal: spacing.lg,
++    paddingBottom: spacing.xl,
++    gap: spacing.md,
++  },
++  total: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  notice: {
++    gap: spacing.xs,
++    padding: spacing.lg,
++    borderRadius: radius.md,
++    backgroundColor: colors.accentSoft,
++  },
++  noticeText: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.text,
++  },
++  card: {
++    padding: spacing.lg,
++    borderRadius: radius.lg,
++    backgroundColor: colors.surface,
++    gap: spacing.xs,
++  },
++  cardHeader: {
++    flexDirection: 'row',
++    alignItems: 'center',
++    gap: spacing.sm,
++  },
++  mealType: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    fontWeight: typography.weight.semibold,
++    color: colors.textMuted,
++  },
++  meta: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  declared: {
++    paddingHorizontal: spacing.sm,
++    borderRadius: radius.full,
++    backgroundColor: colors.accentSoft,
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  toggle: {
++    flex: 1,
++    textAlign: 'right',
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.accent,
++  },
++  name: {
++    marginTop: spacing.xs,
++    fontSize: typography.size.subtitle,
++    lineHeight: typography.lineHeight.subtitle,
++    fontWeight: typography.weight.medium,
++    color: colors.text,
++  },
++  nutrition: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  missing: {
++    marginTop: spacing.xs,
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  step: {
++    marginTop: spacing.xs,
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.text,
++  },
++  panel: {
++    marginTop: spacing.md,
++    paddingTop: spacing.md,
++    borderTopWidth: 1,
++    borderTopColor: colors.border,
++    gap: spacing.sm,
++  },
++  panelTitle: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  chip: {
++    alignSelf: 'flex-start',
++    paddingVertical: spacing.xs,
++    paddingHorizontal: spacing.md,
++    borderRadius: radius.full,
++    backgroundColor: colors.accentSoft,
++  },
++  chipText: {
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.text,
++  },
++  candidate: {
++    paddingVertical: spacing.sm,
++    paddingHorizontal: spacing.md,
++    borderRadius: radius.md,
++    backgroundColor: colors.background,
++  },
++  candidateName: {
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.text,
++  },
++  candidateMeta: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  note: {
++    padding: spacing.lg,
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.textMuted,
++    textAlign: 'center',
++  },
++});
+diff --git a/src/app/index.tsx b/src/app/index.tsx
+index b9ff61f..7e2ed02 100644
+--- a/src/app/index.tsx
++++ b/src/app/index.tsx
+@@ -1,32 +1,285 @@
++/**
++ * 起動して最初に出る画面(親 Issue §3.2)。
++ *
++ * プロフィールがまだ無ければ初期設定(§3.1)へ送り、保存済みなら月間俯瞰を出す。
++ * 献立が無い(または今日が期間の外)ときは、この画面を開いた時点で今日から28日を
++ * 組んで保存する(`usePlanView` → `ensurePlanForDate`)。
++ *
++ * 日次の乖離は淡い表現で示す。達成感が先の画面なので、警告色も「未達」の強調も
++ * 置かない(親 Issue §3.2)。
++ *
++ * ここが画面群の入口でもある。買い物リスト(§3.4)とプロフィールの編集(§3.1)へは、
++ * この画面の上端の導線から入る。プロフィールは未保存なら `Redirect` で初期設定へ送るが、
++ * 保存済みだとその `Redirect` は走らないので、編集に戻る道はこの導線だけになる。
++ */
++import { Redirect, router, useLocalSearchParams } from 'expo-router';
+ import { StatusBar } from 'expo-status-bar';
+-import { StyleSheet, Text, View } from 'react-native';
++import type { ReactNode } from 'react';
++import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
++import { SafeAreaView } from 'react-native-safe-area-context';
++
++import { usePlanView, type PlanScreenData } from '../plan/usePlanView';
++import {
++  calendarWeeks,
++  dayCells,
++  formatGap,
++  formatKcal,
++  formatPeriodLabel,
++  type DayCell,
++} from '../plan/view';
++import { colors, radius, spacing, typography } from '../theme';
++
++/** 日曜始まりの見出し。カレンダーの並び(`calendarWeeks`)と合わせる。 */
++const WEEKDAY_LABELS = ['日', '月', '火', '水', '木', '金', '土'];
+ 
+-// テーマカラーとロゴは未確定なので、色は仮置き。決まったらここから差し替える。
+ export default function HomeScreen() {
++  const view = usePlanView();
++  // プロフィール画面は保存のあと `?saved=1` を付けてこの画面へ移ってくる。移動先でも
++  // 保存できたことが分かるよう、そのときだけ知らせを出す。
++  const justSaved = useLocalSearchParams<{ saved?: string }>().saved === '1';
++
++  if (view.kind === 'no-profile') return <Redirect href="/profile" />;
++
+   return (
+-    <View style={styles.container}>
+-      <Text style={styles.title}>コンバン</Text>
+-      <Text style={styles.lead}>今日の献立を、ここに用意します。</Text>
+-      <StatusBar style="auto" />
++    <Shell>
++      <NavLinks />
++      {view.kind === 'loading' && <Notice text="献立を用意しています" busy />}
++      {view.kind === 'failed' && <Notice text={view.message} />}
++      {view.kind === 'ready' && <MonthOverview data={view.data} justSaved={justSaved} />}
++    </Shell>
++  );
++}
++
++/**
++ * ほかの画面への入口。買い物リスト(§3.4)とプロフィールの編集(§3.1)。
++ *
++ * 画面内のヘッダーに置くのは、献立の読み込みが失敗しても行き止まりにしないため
++ * (献立を組めないときでも、目標を変えるためにプロフィールを開ける必要がある)。
++ */
++function NavLinks() {
++  return (
++    <View style={styles.navRow}>
++      <Pressable
++        accessibilityRole="button"
++        accessibilityLabel="買い物リストを開く"
++        onPress={() => router.push('/shopping')}
++        style={({ pressed }) => [styles.nav, pressed && styles.pressed]}
++      >
++        <Text style={styles.navText}>買い物リスト</Text>
++      </Pressable>
++      <Pressable
++        accessibilityRole="button"
++        accessibilityLabel="プロフィールを編集する"
++        onPress={() => router.push('/profile')}
++        style={({ pressed }) => [styles.nav, pressed && styles.pressed]}
++      >
++        <Text style={styles.navText}>プロフィール</Text>
++      </Pressable>
+     </View>
+   );
+ }
+ 
++function MonthOverview({ data, justSaved }: { data: PlanScreenData; justSaved: boolean }) {
++  const cells = dayCells(data.plan, data.profile.targets);
++  const weeks = calendarWeeks(cells);
++  const first = cells[0];
++  const last = cells[cells.length - 1];
++
++  return (
++    <ScrollView contentContainerStyle={styles.content}>
++      {justSaved ? <Text style={styles.savedNotice}>プロフィールを保存しました。</Text> : null}
++      <Text style={styles.title}>{data.profile.name}さんの献立</Text>
++      {first && last && (
++        <Text style={styles.period}>{formatPeriodLabel(first.date, last.date)}</Text>
++      )}
++
++      {/* 生成時の注意書き(プロフィールの条件外の固定)。初回生成では普通は空。 */}
++      {data.warnings.map((warning) => (
++        <Text key={warning} style={styles.warning}>
++          {warning}
++        </Text>
++      ))}
++
++      <Text style={styles.legend}>数字は1日の合計 kcal と、目標との差です。</Text>
++
++      <View style={styles.weekdayRow}>
++        {WEEKDAY_LABELS.map((label) => (
++          <Text key={label} style={styles.weekday}>
++            {label}
++          </Text>
++        ))}
++      </View>
++
++      {weeks.map((week, index) => (
++        <View key={index} style={styles.week}>
++          {week.map((cell, position) =>
++            cell ? (
++              <DayCard key={cell.date} cell={cell} />
++            ) : (
++              <View key={`blank-${position}`} style={styles.cell} />
++            ),
++          )}
++        </View>
++      ))}
++    </ScrollView>
++  );
++}
++
++function DayCard({ cell }: { cell: DayCell }) {
++  return (
++    <Pressable
++      accessibilityRole="button"
++      accessibilityLabel={`${cell.dayOfMonth}日の献立を開く`}
++      onPress={() => router.push(`/day/${cell.date}`)}
++      style={({ pressed }) => [styles.cell, styles.day, pressed && styles.dayPressed]}
++    >
++      <Text style={styles.dayNumber}>{cell.dayOfMonth}</Text>
++      <Text style={styles.dayKcal}>{formatKcal(cell.actual.kcal)}</Text>
++      <Text style={styles.dayGap}>{formatGap(cell.gap.kcal)}</Text>
++    </Pressable>
++  );
++}
++
++/** 読み込み中と失敗の共通の見た目。 */
++function Notice({ text, busy = false }: { text: string; busy?: boolean }) {
++  return (
++    <View style={styles.notice}>
++      {busy && <ActivityIndicator color={colors.accent} />}
++      <Text style={styles.noticeText}>{text}</Text>
++    </View>
++  );
++}
++
++/** 画面の地とステータスバー。 */
++function Shell({ children }: { children: ReactNode }) {
++  return (
++    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
++      <StatusBar style="auto" />
++      {children}
++    </SafeAreaView>
++  );
++}
++
+ const styles = StyleSheet.create({
+-  container: {
++  screen: {
++    flex: 1,
++    backgroundColor: colors.background,
++  },
++  content: {
++    padding: spacing.lg,
++  },
++  navRow: {
++    flexDirection: 'row',
++    gap: spacing.sm,
++    paddingHorizontal: spacing.lg,
++    paddingTop: spacing.md,
++  },
++  nav: {
++    paddingVertical: spacing.xs,
++    paddingHorizontal: spacing.md,
++    borderRadius: radius.full,
++    backgroundColor: colors.accentSoft,
++  },
++  navText: {
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.text,
++  },
++  pressed: {
++    opacity: 0.5,
++  },
++  title: {
++    fontSize: typography.size.title,
++    lineHeight: typography.lineHeight.title,
++    fontWeight: typography.weight.semibold,
++    color: colors.text,
++  },
++  savedNotice: {
++    marginBottom: spacing.md,
++    padding: spacing.md,
++    borderRadius: radius.md,
++    backgroundColor: colors.accentSoft,
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  period: {
++    marginTop: spacing.xs,
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.textMuted,
++  },
++  warning: {
++    marginTop: spacing.md,
++    padding: spacing.md,
++    borderRadius: radius.md,
++    backgroundColor: colors.accentSoft,
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  legend: {
++    marginTop: spacing.lg,
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  weekdayRow: {
++    flexDirection: 'row',
++    gap: spacing.xs,
++    marginTop: spacing.sm,
++  },
++  weekday: {
++    flex: 1,
++    textAlign: 'center',
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  week: {
++    flexDirection: 'row',
++    gap: spacing.xs,
++    marginTop: spacing.xs,
++  },
++  cell: {
++    flex: 1,
++  },
++  day: {
++    paddingVertical: spacing.sm,
++    paddingHorizontal: spacing.xs,
++    borderRadius: radius.md,
++    backgroundColor: colors.surface,
++  },
++  dayPressed: {
++    backgroundColor: colors.accentSoft,
++  },
++  dayNumber: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    fontWeight: typography.weight.semibold,
++    color: colors.text,
++  },
++  dayKcal: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.text,
++  },
++  dayGap: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  notice: {
+     flex: 1,
+     alignItems: 'center',
+     justifyContent: 'center',
+-    backgroundColor: '#fff',
++    padding: spacing.lg,
++    gap: spacing.sm,
+   },
+-  title: {
+-    fontSize: 32,
+-    fontWeight: '600',
+-    color: '#1a1a1a',
+-  },
+-  lead: {
+-    marginTop: 8,
+-    fontSize: 15,
+-    color: '#666',
++  noticeText: {
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.textMuted,
++    textAlign: 'center',
+   },
+ });
+diff --git a/src/app/profile/index.tsx b/src/app/profile/index.tsx
+new file mode 100644
+index 0000000..5034952
+--- /dev/null
++++ b/src/app/profile/index.tsx
+@@ -0,0 +1,573 @@
++import { router } from 'expo-router';
++import { useEffect, useState, type ReactNode } from 'react';
++import {
++  ActivityIndicator,
++  Pressable,
++  ScrollView,
++  StyleSheet,
++  Text,
++  TextInput,
++  View,
++} from 'react-native';
++
++import { openDatabases } from '../../db';
++import { listProfiles, saveProfile, updateProfile } from '../../db/app/profiles';
++import { loadTags } from '../../db/recipes/load';
++import { estimateTargets, type Activity, type Sex } from '../../profile/estimate';
++import type { NutritionTargets } from '../../solver/types';
++import { colors, radius, spacing, typography } from '../../theme';
++
++/** 入力のしかた。初心者は身体情報から目安を出し、玄人は数値を直接入れる。 */
++type Mode = 'beginner' | 'expert';
++
++const MODES: readonly { value: Mode; label: string }[] = [
++  { value: 'beginner', label: '初心者' },
++  { value: 'expert', label: '玄人' },
++];
++
++const SEXES: readonly { value: Sex; label: string }[] = [
++  { value: 'male', label: '男性' },
++  { value: 'female', label: '女性' },
++];
++
++const ACTIVITIES: readonly { value: Activity; label: string }[] = [
++  { value: 'low', label: '低い' },
++  { value: 'normal', label: 'ふつう' },
++  { value: 'high', label: '高い' },
++];
++
++/**
++ * プロフィールの初期設定と編集(親 Issue §3.1)。
++ *
++ * 保存は名前・目標 PFC・避けたいタグ・調理時間の上限の4つ。はじめの1回は
++ * `saveProfile` で行を作り、2回目以降は `updateProfile` で同じ行を書き換える
++ * (編集で行を増やさないと決めてある)。
++ *
++ * 複数プロフィールの切替は後続の Issue なので、いまは保存済みの先頭1件を編集する。
++ */
++export default function ProfileScreen() {
++  const [loading, setLoading] = useState(true);
++  const [saving, setSaving] = useState(false);
++  const [notice, setNotice] = useState<string | null>(null);
++
++  const [profileId, setProfileId] = useState<number | null>(null);
++  const [name, setName] = useState('');
++  const [mode, setMode] = useState<Mode>('beginner');
++  const [sex, setSex] = useState<Sex>('male');
++  const [weight, setWeight] = useState('60');
++  const [activity, setActivity] = useState<Activity>('normal');
++  const [typed, setTyped] = useState({ kcal: '', proteinG: '', fatG: '', carbsG: '' });
++  const [tagOptions, setTagOptions] = useState<string[]>([]);
++  const [avoidTags, setAvoidTags] = useState<string[]>([]);
++  const [customTag, setCustomTag] = useState('');
++  const [maxPrepMin, setMaxPrepMin] = useState('');
++
++  useEffect(() => {
++    let alive = true;
++
++    (async () => {
++      const { app, recipes } = await openDatabases();
++      const [tags, profiles] = await Promise.all([loadTags(recipes), listProfiles(app)]);
++      if (!alive) return;
++
++      setTagOptions(tags);
++
++      const existing = profiles[0];
++      if (existing) {
++        setProfileId(existing.id);
++        setName(existing.name);
++        // 保存済みのプロフィールには目標の数値があるので、玄人の入力から始める。
++        setMode('expert');
++        setTyped({
++          kcal: String(existing.targets.kcal),
++          proteinG: String(existing.targets.proteinG),
++          fatG: String(existing.targets.fatG),
++          carbsG: String(existing.targets.carbsG),
++        });
++        setAvoidTags(existing.avoidTags);
++        setMaxPrepMin(existing.maxPrepMin === null ? '' : String(existing.maxPrepMin));
++      }
++
++      setLoading(false);
++    })().catch((error: unknown) => {
++      console.error('プロフィールを読み込めませんでした', error);
++      if (!alive) return;
++      setNotice('プロフィールを読み込めませんでした。');
++      setLoading(false);
++    });
++
++    return () => {
++      alive = false;
++    };
++  }, []);
++
++  const weightKg = parsePositive(weight);
++  const estimated =
++    mode === 'beginner' && weightKg !== null ? estimateTargets({ sex, weightKg, activity }) : null;
++  // レシピDBのタグに、自分で足したタグを足して並べる(選択中のものは全部出す)。
++  const shownTags = [...tagOptions, ...avoidTags.filter((tag) => !tagOptions.includes(tag))];
++
++  async function onSave() {
++    const trimmedName = name.trim();
++    if (trimmedName === '') {
++      setNotice('名前を入れてください。');
++      return;
++    }
++
++    const targets = mode === 'beginner' ? estimated : typedTargets();
++    if (targets === null) {
++      setNotice(
++        mode === 'beginner'
++          ? '体重を数値で入れてください。'
++          : 'kcal と P / F / C を数値で入れてください。',
++      );
++      return;
++    }
++
++    const prepText = maxPrepMin.trim();
++    const limited = prepText === '' ? undefined : (parsePositive(prepText) ?? undefined);
++    if (prepText !== '' && limited === undefined) {
++      setNotice('調理時間の上限は分を数値で入れてください。');
++      return;
++    }
++
++    setSaving(true);
++    setNotice(null);
++    try {
++      const { app } = await openDatabases();
++      const input = {
++        name: trimmedName,
++        targets,
++        avoidTags,
++        ...(limited === undefined ? {} : { maxPrepMin: limited }),
++      };
++
++      if (profileId === null) {
++        setProfileId(await saveProfile(app, input));
++      } else {
++        await updateProfile(app, profileId, input);
++      }
++
++      // 保存できたら献立画面へ移る。`/` は保存済みのプロフィールを見て月間の献立を出す。
++      // 保存できたことは移動先でも分かるよう、`saved` を渡して `/` に知らせを出させる。
++      router.replace({ pathname: '/', params: { saved: '1' } });
++    } catch (error) {
++      console.error('プロフィールを保存できませんでした', error);
++      setNotice('保存できませんでした。もう一度試してください。');
++    } finally {
++      setSaving(false);
++    }
++  }
++
++  function toggleTag(tag: string) {
++    setAvoidTags((current) =>
++      current.includes(tag) ? current.filter((other) => other !== tag) : [...current, tag],
++    );
++  }
++
++  function addCustomTag() {
++    const tag = customTag.trim();
++    if (tag === '') return;
++    setAvoidTags((current) => (current.includes(tag) ? current : [...current, tag]));
++    setCustomTag('');
++  }
++
++  /** 玄人モードの4つの入力。DB の目標値は整数なので、四捨五入して返す。 */
++  function typedTargets(): NutritionTargets | null {
++    const kcal = parsePositive(typed.kcal);
++    const proteinG = parsePositive(typed.proteinG);
++    const fatG = parsePositive(typed.fatG);
++    const carbsG = parsePositive(typed.carbsG);
++    if (kcal === null || proteinG === null || fatG === null || carbsG === null) return null;
++    return {
++      kcal: Math.round(kcal),
++      proteinG: Math.round(proteinG),
++      fatG: Math.round(fatG),
++      carbsG: Math.round(carbsG),
++    };
++  }
++
++  return (
++    <ScrollView
++      style={styles.screen}
++      contentContainerStyle={styles.content}
++      keyboardShouldPersistTaps="handled"
++    >
++      <Text style={styles.heading}>プロフィール</Text>
++      <Text style={styles.lead}>1日の目標を決めます。あとから何度でも変えられます。</Text>
++
++      {loading ? (
++        <ActivityIndicator style={styles.loading} color={colors.accent} />
++      ) : (
++        <>
++          <Section title="名前">
++            <TextInput
++              style={styles.input}
++              value={name}
++              onChangeText={setName}
++              placeholder="例: ゆうま"
++              placeholderTextColor={colors.textMuted}
++            />
++          </Section>
++
++          <Section title="目標の決め方" note="身体情報から目安を出すか、数値を直接入れるかを選べます。">
++            <Choice label="入力のしかた" options={MODES} value={mode} onChange={setMode} />
++
++            {mode === 'beginner' ? (
++              <>
++                <Choice label="性別" options={SEXES} value={sex} onChange={setSex} />
++                <NumberField label="体重" unit="kg" value={weight} onChangeText={setWeight} />
++                <Choice label="運動量" options={ACTIVITIES} value={activity} onChange={setActivity} />
++                <Text style={styles.note}>低い=座り中心 / ふつう=週2〜3回 / 高い=週4回以上</Text>
++                <Text style={styles.estimate}>
++                  {estimated
++                    ? `目安: ${estimated.kcal} kcal / P ${estimated.proteinG}g / F ${estimated.fatG}g / C ${estimated.carbsG}g`
++                    : '体重を入れると目安が出ます。'}
++                </Text>
++              </>
++            ) : (
++              <View style={styles.numberGrid}>
++                <NumberField
++                  label="kcal"
++                  value={typed.kcal}
++                  onChangeText={(kcal) => setTyped((current) => ({ ...current, kcal }))}
++                />
++                <NumberField
++                  label="P (g)"
++                  value={typed.proteinG}
++                  onChangeText={(proteinG) => setTyped((current) => ({ ...current, proteinG }))}
++                />
++                <NumberField
++                  label="F (g)"
++                  value={typed.fatG}
++                  onChangeText={(fatG) => setTyped((current) => ({ ...current, fatG }))}
++                />
++                <NumberField
++                  label="C (g)"
++                  value={typed.carbsG}
++                  onChangeText={(carbsG) => setTyped((current) => ({ ...current, carbsG }))}
++                />
++              </View>
++            )}
++          </Section>
++
++          <Section title="避けたいタグ" note="このタグを持つレシピは献立に入りません。">
++            <View style={styles.tagRow}>
++              {shownTags.map((tag) => (
++                <Tag key={tag} label={tag} selected={avoidTags.includes(tag)} onPress={() => toggleTag(tag)} />
++              ))}
++            </View>
++            <View style={styles.customTagRow}>
++              <TextInput
++                style={[styles.input, styles.customTagInput]}
++                value={customTag}
++                onChangeText={setCustomTag}
++                placeholder="一覧に無いもの(例: えび)"
++                placeholderTextColor={colors.textMuted}
++                onSubmitEditing={addCustomTag}
++                returnKeyType="done"
++              />
++              <Pressable
++                accessibilityRole="button"
++                onPress={addCustomTag}
++                style={styles.addButton}
++              >
++                <Text style={styles.addButtonLabel}>追加</Text>
++              </Pressable>
++            </View>
++          </Section>
++
++          <Section title="調理時間の上限" note="1食あたり。空のままなら制限しません。">
++            <NumberField label="上限" unit="分" value={maxPrepMin} onChangeText={setMaxPrepMin} />
++          </Section>
++
++          <Pressable
++            accessibilityRole="button"
++            accessibilityState={{ disabled: saving }}
++            disabled={saving}
++            onPress={onSave}
++            style={styles.saveButton}
++          >
++            <Text style={styles.saveButtonLabel}>{saving ? '保存しています…' : '保存する'}</Text>
++          </Pressable>
++
++          {notice === null ? null : <Text style={styles.notice}>{notice}</Text>}
++        </>
++      )}
++    </ScrollView>
++  );
++}
++
++/** 見出しと説明を持つまとまり。 */
++function Section({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
++  return (
++    <View style={styles.section}>
++      <Text style={styles.sectionTitle}>{title}</Text>
++      {note === undefined ? null : <Text style={styles.note}>{note}</Text>}
++      {children}
++    </View>
++  );
++}
++
++/** 横に並べた選択肢のうち、1つを選ぶ。 */
++function Choice<T extends string>({
++  label,
++  options,
++  value,
++  onChange,
++}: {
++  label: string;
++  options: readonly { value: T; label: string }[];
++  value: T;
++  onChange: (value: T) => void;
++}) {
++  return (
++    <View style={styles.field}>
++      <Text style={styles.label}>{label}</Text>
++      <View style={styles.choiceRow}>
++        {options.map((option) => {
++          const selected = option.value === value;
++          return (
++            <Pressable
++              key={option.value}
++              accessibilityRole="button"
++              accessibilityState={{ selected }}
++              onPress={() => onChange(option.value)}
++              style={[styles.choice, selected && styles.choiceSelected]}
++            >
++              <Text style={[styles.choiceLabel, selected && styles.choiceLabelSelected]}>
++                {option.label}
++              </Text>
++            </Pressable>
++          );
++        })}
++      </View>
++    </View>
++  );
++}
++
++/** 数値を入れる欄。`unit` があれば右に添える。 */
++function NumberField({
++  label,
++  value,
++  onChangeText,
++  unit,
++}: {
++  label: string;
++  value: string;
++  onChangeText: (value: string) => void;
++  unit?: string;
++}) {
++  return (
++    <View style={styles.field}>
++      <Text style={styles.label}>{label}</Text>
++      <View style={styles.numberInputRow}>
++        <TextInput
++          style={[styles.input, styles.numberInput]}
++          value={value}
++          onChangeText={onChangeText}
++          keyboardType="number-pad"
++          placeholder="0"
++          placeholderTextColor={colors.textMuted}
++        />
++        {unit === undefined ? null : <Text style={styles.unit}>{unit}</Text>}
++      </View>
++    </View>
++  );
++}
++
++/** 押して選ぶタグ。 */
++function Tag({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
++  return (
++    <Pressable
++      accessibilityRole="button"
++      accessibilityState={{ selected }}
++      onPress={onPress}
++      style={[styles.tag, selected && styles.tagSelected]}
++    >
++      <Text style={[styles.tagLabel, selected && styles.tagLabelSelected]}>{label}</Text>
++    </Pressable>
++  );
++}
++
++/** 入力欄の文字を数値にする。空・数字でない・0 以下は null。 */
++function parsePositive(text: string): number | null {
++  const value = Number(text.trim());
++  return Number.isFinite(value) && value > 0 ? value : null;
++}
++
++const styles = StyleSheet.create({
++  screen: {
++    flex: 1,
++    backgroundColor: colors.background,
++  },
++  content: {
++    padding: spacing.lg,
++    paddingBottom: spacing.xxl,
++    gap: spacing.lg,
++  },
++  heading: {
++    fontSize: typography.size.heading,
++    lineHeight: typography.lineHeight.heading,
++    fontWeight: typography.weight.bold,
++    color: colors.text,
++  },
++  lead: {
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.textMuted,
++  },
++  loading: {
++    marginTop: spacing.xl,
++  },
++  section: {
++    backgroundColor: colors.surface,
++    borderRadius: radius.lg,
++    borderWidth: 1,
++    borderColor: colors.border,
++    padding: spacing.lg,
++    gap: spacing.md,
++  },
++  sectionTitle: {
++    fontSize: typography.size.subtitle,
++    lineHeight: typography.lineHeight.subtitle,
++    fontWeight: typography.weight.semibold,
++    color: colors.text,
++  },
++  note: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  field: {
++    gap: spacing.xs,
++  },
++  label: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  input: {
++    borderWidth: 1,
++    borderColor: colors.border,
++    borderRadius: radius.md,
++    backgroundColor: colors.surface,
++    paddingHorizontal: spacing.md,
++    paddingVertical: spacing.sm,
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.text,
++  },
++  choiceRow: {
++    flexDirection: 'row',
++    gap: spacing.sm,
++  },
++  choice: {
++    flex: 1,
++    alignItems: 'center',
++    paddingVertical: spacing.sm,
++    borderRadius: radius.full,
++    borderWidth: 1,
++    borderColor: colors.border,
++  },
++  choiceSelected: {
++    backgroundColor: colors.accentSoft,
++    borderColor: colors.accent,
++  },
++  choiceLabel: {
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.textMuted,
++  },
++  choiceLabelSelected: {
++    color: colors.text,
++    fontWeight: typography.weight.semibold,
++  },
++  numberGrid: {
++    flexDirection: 'row',
++    gap: spacing.sm,
++  },
++  numberInputRow: {
++    flexDirection: 'row',
++    alignItems: 'center',
++    gap: spacing.xs,
++  },
++  numberInput: {
++    flex: 1,
++  },
++  unit: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  estimate: {
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    fontWeight: typography.weight.medium,
++    color: colors.text,
++  },
++  tagRow: {
++    flexDirection: 'row',
++    flexWrap: 'wrap',
++    gap: spacing.sm,
++  },
++  tag: {
++    paddingHorizontal: spacing.md,
++    paddingVertical: spacing.xs,
++    borderRadius: radius.full,
++    borderWidth: 1,
++    borderColor: colors.border,
++    backgroundColor: colors.surface,
++  },
++  tagSelected: {
++    backgroundColor: colors.accentSoft,
++    borderColor: colors.accent,
++  },
++  tagLabel: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  tagLabelSelected: {
++    color: colors.text,
++    fontWeight: typography.weight.medium,
++  },
++  customTagRow: {
++    flexDirection: 'row',
++    alignItems: 'center',
++    gap: spacing.sm,
++  },
++  customTagInput: {
++    flex: 1,
++  },
++  addButton: {
++    paddingHorizontal: spacing.md,
++    paddingVertical: spacing.sm,
++    borderRadius: radius.md,
++    backgroundColor: colors.accentSoft,
++  },
++  addButtonLabel: {
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    fontWeight: typography.weight.medium,
++    color: colors.text,
++  },
++  saveButton: {
++    alignItems: 'center',
++    paddingVertical: spacing.md,
++    borderRadius: radius.lg,
++    backgroundColor: colors.accent,
++  },
++  saveButtonLabel: {
++    fontSize: typography.size.subtitle,
++    lineHeight: typography.lineHeight.subtitle,
++    fontWeight: typography.weight.semibold,
++    color: colors.surface,
++  },
++  notice: {
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    fontWeight: typography.weight.semibold,
++    color: colors.text,
++  },
++});
+diff --git a/src/app/shopping.tsx b/src/app/shopping.tsx
+new file mode 100644
+index 0000000..3f813a7
+--- /dev/null
++++ b/src/app/shopping.tsx
+@@ -0,0 +1,384 @@
++/**
++ * 買い物リスト(親 Issue §3.4)。範囲を選び、範囲内の献立の食材を名前で合計して出す。
++ *
++ * 入るのは献立画面(`/`)の上端の導線から。深いリンクで直接開くこともありうるので、
++ * この画面の上端にも献立へ戻る道を置く(`headerShown: false` なので、画面の中に置く)。
++ * `planId` を渡されたときはその献立を、渡されなければいちばん新しい献立を開く。
++ *
++ * 範囲を動かすのは手元の計算(`range.ts`)だけで、DB を読み直すのは献立が変わったとき
++ * だけ。日付を1日動かすたびにレシピDBを引き直さない。
++ */
++import { router, useLocalSearchParams } from 'expo-router';
++import { StatusBar } from 'expo-status-bar';
++import { useEffect, useState, type ReactNode } from 'react';
++import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
++import { SafeAreaView } from 'react-native-safe-area-context';
++
++import { openDatabases } from '../db';
++import type { AppDatabase } from '../db/app/driver';
++import { listPlans, loadPlan, type PlanSummary, type StoredPlan } from '../db/app/plans';
++import { listProfiles } from '../db/app/profiles';
++import { loadEngineRecipes } from '../db/recipes/load';
++import type { ShoppingListItem, ShoppingMeal, ShoppingRange } from '../shopping/list';
++import { defaultRange, shiftRange, todayIso, weekdayOf, type RangeEdge } from '../shopping/range';
++import { shoppingView } from '../shopping/view';
++import type { EngineRecipe } from '../solver/types';
++import { colors, radius, spacing, typography } from '../theme';
++
++const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'] as const;
++
++/** 画面が読む献立とレシピ。範囲を動かすたびに読み直さないよう、まとめて1回だけ読む。 */
++type ShoppingSource = {
++  meals: ShoppingMeal[];
++  recipes: EngineRecipe[];
++};
++
++/** 画面の読み込みの途中経過。 */
++type Load =
++  | { status: 'loading' }
++  | { status: 'ready'; source: ShoppingSource }
++  | { status: 'failed' };
++
++export default function ShoppingScreen() {
++  const planId = parsePlanId(useLocalSearchParams().planId);
++
++  const [range, setRange] = useState<ShoppingRange>(() => defaultRange(todayIso(new Date())));
++  const [load, setLoad] = useState<Load>({ status: 'loading' });
++  const [attempt, setAttempt] = useState(0);
++
++  useEffect(() => {
++    let active = true;
++    readSource(planId).then(
++      (next) => {
++        if (active) setLoad({ status: 'ready', source: next });
++      },
++      (error: unknown) => {
++        console.error('買い物リストを読めませんでした', error);
++        if (active) setLoad({ status: 'failed' });
++      },
++    );
++    return () => {
++      active = false;
++    };
++  }, [planId, attempt]);
++
++  return (
++    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
++      <StatusBar style="auto" />
++      <View style={styles.header}>
++        <Pressable
++          accessibilityRole="button"
++          accessibilityLabel="月間の献立に戻る"
++          onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
++          style={({ pressed }) => [styles.back, pressed && styles.pressed]}
++        >
++          <Text style={styles.backText}>‹ 献立</Text>
++        </Pressable>
++        <Text style={styles.title}>買い物リスト</Text>
++      </View>
++
++      <ScrollView contentContainerStyle={styles.content}>
++        <Text style={styles.lead}>選んだ範囲の食材を、名前ごとにまとめます。</Text>
++
++        <Text style={styles.sectionLabel}>範囲</Text>
++        <Pressable
++          accessibilityRole="button"
++          onPress={() => setRange(defaultRange(todayIso(new Date())))}
++          style={styles.preset}
++        >
++          <Text style={styles.presetText}>今日〜日曜</Text>
++        </Pressable>
++
++        <RangeRow edge="from" range={range} onChange={setRange} />
++        <RangeRow edge="to" range={range} onChange={setRange} />
++
++        <Body
++          load={load}
++          range={range}
++          onRetry={() => {
++            setLoad({ status: 'loading' });
++            setAttempt((count) => count + 1);
++          }}
++        />
++      </ScrollView>
++    </SafeAreaView>
++  );
++}
++
++/**
++ * 出せるものがあるかで描き分ける。
++ *
++ * 一覧は範囲から毎回その場で作る。範囲を動かすたびに必要な計算で、レシピDBを引き直す
++ * わけではないため、覚えておく必要がない。
++ */
++function Body({ load, range, onRetry }: { load: Load; range: ShoppingRange; onRetry: () => void }) {
++  if (load.status === 'failed') {
++    return (
++      <Note title="買い物リストを読み込めませんでした。" detail="少し時間をおいて、もう一度お試しください。">
++        <Pressable accessibilityRole="button" onPress={onRetry} style={styles.preset}>
++          <Text style={styles.presetText}>読み直す</Text>
++        </Pressable>
++      </Note>
++    );
++  }
++  if (load.status === 'loading') {
++    return <Text style={styles.sectionLabel}>読み込んでいます…</Text>;
++  }
++
++  const view = shoppingView({ ...load.source, range });
++  if (view.kind === 'items') {
++    return <Items items={view.items} />;
++  }
++  if (view.kind === 'empty') {
++    return (
++      <Note
++        title="この範囲の献立はまだありません。"
++        detail="献立が入ると、この範囲の食材がここにまとまります。"
++      />
++    );
++  }
++  return (
++    <Note
++      title="献立のレシピが、いまのレシピデータに見つかりませんでした。"
++      detail="この範囲の献立を作り直すと、買い物リストも作り直せます。"
++    />
++  );
++}
++
++function Items({ items }: { items: ShoppingListItem[] }) {
++  return (
++    <View style={styles.list}>
++      <Text style={styles.count}>{items.length}品</Text>
++      {items.map((item) => (
++        <View key={item.name} style={styles.item}>
++          <Text style={styles.itemName}>{item.name}</Text>
++          <Text style={styles.itemGram}>{item.g}g</Text>
++        </View>
++      ))}
++    </View>
++  );
++}
++
++/** 淡く案内するための枠。叱らないので、色は強調の淡い版だけを使う。 */
++function Note({
++  title,
++  detail,
++  children,
++}: {
++  title: string;
++  detail: string;
++  children?: ReactNode;
++}) {
++  return (
++    <View style={styles.note}>
++      <Text style={styles.noteTitle}>{title}</Text>
++      <Text style={styles.noteDetail}>{detail}</Text>
++      {children}
++    </View>
++  );
++}
++
++/** 範囲の片端。開始日・終了日を1日ずつ動かす。 */
++function RangeRow({
++  edge,
++  range,
++  onChange,
++}: {
++  edge: RangeEdge;
++  range: ShoppingRange;
++  onChange: (range: ShoppingRange) => void;
++}) {
++  const label = edge === 'from' ? '開始' : '終了';
++  const date = edge === 'from' ? range.from : range.to;
++  return (
++    <View style={styles.rangeRow}>
++      <Text style={styles.rangeLabel}>{label}</Text>
++      <Pressable
++        accessibilityRole="button"
++        accessibilityLabel={`${label}を1日前に`}
++        onPress={() => onChange(shiftRange(range, edge, -1))}
++        style={styles.step}
++      >
++        <Text style={styles.stepText}>‹</Text>
++      </Pressable>
++      <Text style={styles.rangeDate}>{formatDay(date)}</Text>
++      <Pressable
++        accessibilityRole="button"
++        accessibilityLabel={`${label}を1日後に`}
++        onPress={() => onChange(shiftRange(range, edge, 1))}
++        style={styles.step}
++      >
++        <Text style={styles.stepText}>›</Text>
++      </Pressable>
++    </View>
++  );
++}
++
++/** `YYYY-MM-DD` を「1月5日(月)」にする。 */
++function formatDay(date: string): string {
++  const month = Number(date.slice(5, 7));
++  const day = Number(date.slice(8, 10));
++  return `${month}月${day}日(${WEEKDAYS[weekdayOf(date)]})`;
++}
++
++/**
++ * 画面が読む献立とレシピ。
++ *
++ * 献立は、`planId` があればそれを、無ければいちばん新しい期間のものを開く。プロフィール
++ * は家族ぶん複数ありうるので、どのプロフィールの献立でも開始日がいちばん新しいものを選ぶ。
++ */
++async function readSource(planId: number | null): Promise<ShoppingSource> {
++  const { app, recipes } = await openDatabases();
++  const plan = planId === null ? await loadLatestPlan(app) : await loadPlan(app, planId);
++  return {
++    // `loadPlan` は日付順・食タイプ順に返す。集計が見るのは date と recipeId だけ。
++    meals: plan?.slots ?? [],
++    recipes: await loadEngineRecipes(recipes),
++  };
++}
++
++async function loadLatestPlan(db: AppDatabase): Promise<StoredPlan | null> {
++  const plans = (
++    await Promise.all((await listProfiles(db)).map((profile) => listPlans(db, profile.id)))
++  ).flat();
++  const latest = plans.reduce<PlanSummary | null>(
++    (best, plan) => (best === null || plan.startDate > best.startDate ? plan : best),
++    null,
++  );
++  return latest === null ? null : loadPlan(db, latest.id);
++}
++
++/** ルートの `planId`。数にならない値は「指定なし」として扱う。 */
++function parsePlanId(value: string | string[] | undefined): number | null {
++  const raw = Array.isArray(value) ? value[0] : value;
++  const id = Number(raw);
++  return Number.isInteger(id) && id > 0 ? id : null;
++}
++
++const styles = StyleSheet.create({
++  screen: {
++    flex: 1,
++    backgroundColor: colors.background,
++  },
++  header: {
++    flexDirection: 'row',
++    alignItems: 'center',
++    gap: spacing.md,
++    paddingHorizontal: spacing.lg,
++    paddingVertical: spacing.md,
++  },
++  back: {
++    paddingVertical: spacing.xs,
++    paddingRight: spacing.xs,
++  },
++  pressed: {
++    opacity: 0.5,
++  },
++  backText: {
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.textMuted,
++  },
++  content: {
++    paddingHorizontal: spacing.lg,
++    paddingBottom: spacing.xxl,
++    gap: spacing.md,
++  },
++  title: {
++    fontSize: typography.size.title,
++    lineHeight: typography.lineHeight.title,
++    fontWeight: typography.weight.semibold,
++    color: colors.text,
++  },
++  lead: {
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.textMuted,
++  },
++  sectionLabel: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  preset: {
++    alignSelf: 'flex-start',
++    paddingVertical: spacing.xs,
++    paddingHorizontal: spacing.md,
++    borderRadius: radius.full,
++    backgroundColor: colors.accentSoft,
++  },
++  presetText: {
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.text,
++  },
++  rangeRow: {
++    flexDirection: 'row',
++    alignItems: 'center',
++    gap: spacing.sm,
++  },
++  rangeLabel: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  rangeDate: {
++    flex: 1,
++    textAlign: 'center',
++    fontSize: typography.size.subtitle,
++    lineHeight: typography.lineHeight.subtitle,
++    color: colors.text,
++  },
++  step: {
++    paddingVertical: spacing.xs,
++    paddingHorizontal: spacing.sm,
++  },
++  stepText: {
++    fontSize: typography.size.title,
++    lineHeight: typography.lineHeight.title,
++    color: colors.accent,
++  },
++  list: {
++    gap: spacing.sm,
++  },
++  count: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  item: {
++    flexDirection: 'row',
++    alignItems: 'baseline',
++    justifyContent: 'space-between',
++    paddingVertical: spacing.sm,
++    paddingHorizontal: spacing.md,
++    borderRadius: radius.md,
++    backgroundColor: colors.surface,
++  },
++  itemName: {
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.text,
++  },
++  itemGram: {
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.textMuted,
++  },
++  note: {
++    gap: spacing.xs,
++    padding: spacing.lg,
++    borderRadius: radius.md,
++    backgroundColor: colors.accentSoft,
++  },
++  noteTitle: {
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.text,
++  },
++  noteDetail: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++});
+diff --git a/src/config.test.ts b/src/config.test.ts
+new file mode 100644
+index 0000000..7f8f4e1
+--- /dev/null
++++ b/src/config.test.ts
+@@ -0,0 +1,21 @@
++import { describe, expect, it } from 'vitest';
++
++import { appConfig, recipesUpdateUrl } from './config';
++
++const MANIFEST_URL = 'https://cdn.example.com/recipes/manifest.json';
++
++describe('recipesUpdateUrl', () => {
++  it('配信先が未設定なら null(起動時に差分更新を呼ばない)', () => {
++    expect(recipesUpdateUrl({ recipesManifestUrl: '' })).toBeNull();
++    expect(recipesUpdateUrl({ recipesManifestUrl: '   ' })).toBeNull();
++  });
++
++  it('設定されていればその URL を返す', () => {
++    expect(recipesUpdateUrl({ recipesManifestUrl: MANIFEST_URL })).toBe(MANIFEST_URL);
++    expect(recipesUpdateUrl({ recipesManifestUrl: ` ${MANIFEST_URL} ` })).toBe(MANIFEST_URL);
++  });
++
++  it('いまの設定は配信先未定なので、同梱DBのまま動く', () => {
++    expect(recipesUpdateUrl(appConfig)).toBeNull();
++  });
++});
+diff --git a/src/config.ts b/src/config.ts
+new file mode 100644
+index 0000000..0909bf1
+--- /dev/null
++++ b/src/config.ts
+@@ -0,0 +1,30 @@
++/**
++ * アプリの設定値。
++ *
++ * ビルド時の環境変数ではなく、コードに置いて型で読む。設定は起動時にしか読まれず、
++ * 値が無いときに黙って別の経路に落ちるより、空であることが型で見えているほうがよい。
++ */
++export type AppConfig = {
++  /**
++   * 配信されているレシピDBの `manifest.json` の URL。
++   *
++   * 配信先が決まるまでは空文字列。空のときは起動時の差分更新を呼ばず、同梱の DB の
++   * まま静かに動く(`recipesUpdateUrl` を参照)。
++   */
++  recipesManifestUrl: string;
++};
++
++export const appConfig: AppConfig = {
++  recipesManifestUrl: '',
++};
++
++/**
++ * 起動時の差分更新に使う `manifest.json` の URL。未設定なら null。
++ *
++ * 「呼ぶかどうか」の判断をここ 1 か所に置く。DB を開く側(`openDatabases()`)には
++ * 条件を書かず、配信先が決まったら `appConfig` に URL を入れるだけで更新が始まる。
++ */
++export function recipesUpdateUrl(config: AppConfig): string | null {
++  const url = config.recipesManifestUrl.trim();
++  return url === '' ? null : url;
++}
+diff --git a/src/db/app/profiles.test.ts b/src/db/app/profiles.test.ts
+index 5747564..532fa0e 100644
+--- a/src/db/app/profiles.test.ts
++++ b/src/db/app/profiles.test.ts
+@@ -1,7 +1,7 @@
+ import { describe, expect, it } from 'vitest';
+ 
+ import { openTestAppDb } from '../testing';
+-import { listProfiles, loadProfile, saveProfile, toNutritionProfile } from './profiles';
++import { listProfiles, loadProfile, saveProfile, toNutritionProfile, updateProfile } from './profiles';
+ 
+ /** 想定利用者(ボディメイク層)の1日ぶんの目安。 */
+ const TARGETS = { kcal: 1600, proteinG: 60, fatG: 50, carbsG: 230 };
+@@ -54,4 +54,37 @@ describe('profiles', () => {
+       maxPrepMin: 20,
+     });
+   });
++
++  it('書き換えても行は増えず、id と作成日時はそのまま', async () => {
++    const { db } = await openTestAppDb();
++    const id = await saveProfile(db, { name: 'ゆうま', targets: TARGETS, avoidTags: ['えび'] });
++    const [before] = await listProfiles(db);
++
++    await updateProfile(db, id, {
++      name: 'ゆうま(減量中)',
++      targets: { kcal: 1500, proteinG: 90, fatG: 40, carbsG: 150 },
++      avoidTags: ['えび', '卵'],
++      maxPrepMin: 15,
++    });
++
++    expect(await listProfiles(db)).toEqual([
++      {
++        id,
++        name: 'ゆうま(減量中)',
++        targets: { kcal: 1500, proteinG: 90, fatG: 40, carbsG: 150 },
++        avoidTags: ['えび', '卵'],
++        maxPrepMin: 15,
++        createdAt: before.createdAt,
++      },
++    ]);
++  });
++
++  it('書き換えで避けたいタグと調理時間の上限を外すと、空と制限なしに戻る', async () => {
++    const { db } = await openTestAppDb();
++    const id = await saveProfile(db, { name: '妹', targets: TARGETS, avoidTags: ['卵'], maxPrepMin: 20 });
++
++    await updateProfile(db, id, { name: '妹', targets: TARGETS });
++
++    expect(await loadProfile(db, id)).toMatchObject({ avoidTags: [], maxPrepMin: null });
++  });
+ });
+diff --git a/src/db/app/profiles.ts b/src/db/app/profiles.ts
+index 9bbbd96..3e0681e 100644
+--- a/src/db/app/profiles.ts
++++ b/src/db/app/profiles.ts
+@@ -51,6 +51,32 @@ export async function saveProfile(db: AppDatabase, input: ProfileInput): Promise
+   return row.id;
+ }
+ 
++/**
++ * 保存してあるプロフィールを書き換える。行は増やさない(親 Issue §3.1 の編集)。
++ *
++ * `saveProfile` は常に挿入なので、編集のたびに呼ぶと人数ぶん行が増えていく。編集は
++ * 既存の1行を書き換えると決めてあるので、2回目以降の保存はこちらを通す。
++ * `createdAt` は最初に保存した時刻のまま残す(編集で並び順が変わらない)。
++ */
++export async function updateProfile(
++  db: AppDatabase,
++  profileId: number,
++  input: ProfileInput,
++): Promise<void> {
++  await db
++    .update(profiles)
++    .set({
++      name: input.name,
++      kcalTarget: input.targets.kcal,
++      proteinG: input.targets.proteinG,
++      fatG: input.targets.fatG,
++      carbsG: input.targets.carbsG,
++      avoidTags: [...(input.avoidTags ?? [])],
++      maxPrepMin: input.maxPrepMin ?? null,
++    })
++    .where(eq(profiles.id, profileId));
++}
++
+ /** 保存してあるプロフィールを、保存した順に返す。 */
+ export async function listProfiles(db: AppDatabase): Promise<StoredProfile[]> {
+   const rows = await db.select().from(profiles).orderBy(asc(profiles.id));
+diff --git a/src/db/index.ts b/src/db/index.ts
+index 7a9c0ef..775131e 100644
+--- a/src/db/index.ts
++++ b/src/db/index.ts
+@@ -1,10 +1,10 @@
++import { appConfig, recipesUpdateUrl } from '../config';
+ import { openAppDb, type AppDatabase } from './appDb';
+-import { openRecipesDb, type RecipesDatabase } from './recipesDb';
++import { openRecipesDb, updateInstalledRecipesDb, type RecipesDatabase } from './recipesDb';
++import { updateRecipesBeforeOpen } from './startup';
+ 
+ export type { AppDatabase } from './appDb';
+ export type { RecipesDatabase } from './recipesDb';
+-export { updateInstalledRecipesDb } from './recipesDb';
+-export type { RecipesUpdateResult } from './recipes/update';
+ 
+ /** アプリが使う2つの DB。役割が違うので、置き場所も寿命も別にしてある。 */
+ export type Databases = {
+@@ -18,6 +18,10 @@ let databases: Promise<Databases> | null = null;
+ 
+ /**
+  * 2つの DB を開く。2回目以降は同じものを返す。
++ *
++ * 最初の1回は、開く前にレシピDBの差分更新を通す。どの画面・どの入口から呼んでも
++ * 同じ Promise に合流するので、更新も「更新→開く」の順も1回だけになる。
++ *
+  * 失敗した Promise は覚えない。初回起動の一時的な失敗で、以後ずっと開けないままにしない。
+  */
+ export function openDatabases(): Promise<Databases> {
+@@ -29,6 +33,14 @@ export function openDatabases(): Promise<Databases> {
+ }
+ 
+ async function open(): Promise<Databases> {
++  const update = await updateRecipesBeforeOpen({
++    manifestUrl: recipesUpdateUrl(appConfig),
++    update: (manifestUrl) => updateInstalledRecipesDb({ manifestUrl, fetch }),
++  });
++  if (update.status === 'failed') {
++    console.error('レシピDBを更新できませんでした', update.error);
++  }
++
+   const [app, recipes] = await Promise.all([openAppDb(), openRecipesDb()]);
+   return { app, recipes };
+ }
+diff --git a/src/db/recipes/driver.ts b/src/db/recipes/driver.ts
+new file mode 100644
+index 0000000..c7bbc18
+--- /dev/null
++++ b/src/db/recipes/driver.ts
+@@ -0,0 +1,38 @@
++import { drizzle, type SqliteRemoteDatabase } from 'drizzle-orm/sqlite-proxy';
++
++import type { SqlValue } from '../app/driver';
++import * as schema from './schema';
++
++/**
++ * レシピDBの読み口と、そこから作る Drizzle のハンドル。
++ *
++ * なぜ自前の口を挟むのかは `app/driver.ts` に書いてある(端末では expo-sqlite、
++ * テストでは node:sqlite が同じ口を満たす)。レシピDBが違うのは読み取り専用で
++ * あることだけなので、行を返す口しか持たない。
++ */
++export type RecipesSql = {
++  /**
++   * 行を返す文を実行する。行は**列の順に並んだ配列**で返す。drizzle は SELECT の
++   * 列を位置で対応づけるので、列名のオブジェクトを返してはならない。
++   */
++  rows(source: string, params: SqlValue[]): unknown[][];
++};
++
++export type RecipesDatabase = SqliteRemoteDatabase<typeof schema>;
++
++/** `RecipesSql` の上に Drizzle のハンドルを作る。 */
++export function drizzleRecipesDb(sql: RecipesSql): RecipesDatabase {
++  return drizzle(
++    async (query, params, method) => {
++      if (method === 'run') {
++        // 書き込みは `PRAGMA query_only` が拒む。口が無いので、ここで止める。
++        throw new Error('レシピDBは読み取り専用です');
++      }
++      const rows = sql.rows(query, params);
++      // 'get' は行そのもの(値の配列)を返す約束。無い行は undefined で、drizzle が
++      // それを「見つからない」に写す。
++      return { rows: method === 'get' ? (rows[0] as unknown[]) : rows };
++    },
++    { schema },
++  );
++}
+diff --git a/src/db/recipes/load.test.ts b/src/db/recipes/load.test.ts
+new file mode 100644
+index 0000000..ef14a7a
+--- /dev/null
++++ b/src/db/recipes/load.test.ts
+@@ -0,0 +1,233 @@
++import { readFileSync } from 'node:fs';
++import { DatabaseSync } from 'node:sqlite';
++
++import { describe, expect, it } from 'vitest';
++
++import type { EngineRecipe } from '../../solver/types';
++import { nodeRecipesDb } from '../testing';
++import { loadEngineRecipes, loadRecipeSteps, loadTags } from './load';
++
++/** アプリに焼きこむ DB そのもの。`pretest` の `npm run db:recipes` が作る。 */
++const BUNDLED_DB = new URL('../../../assets/db/recipes.db', import.meta.url).pathname;
++
++const recipesSql = readFileSync(new URL('../../../assets/db/recipes.sql', import.meta.url), 'utf8');
++
++/** 同梱 DB をそのまま読む(端末と同じく読み取り専用)。 */
++function openBundledDb() {
++  const sqlite = new DatabaseSync(BUNDLED_DB, { readOnly: true });
++  return { db: nodeRecipesDb(sqlite), sqlite };
++}
++
++/**
++ * 中身を作り分けられる小さなレシピDB。生成 SQL で表だけ作り、行はテストが入れる。
++ * 同梱 DB では作れない形(任意の栄養素が無い、seq の順が挿入順と違う)を確かめるため。
++ */
++function openFixtureDb() {
++  const sqlite = new DatabaseSync(':memory:');
++  sqlite.exec(recipesSql);
++  // 生成 SQL は同梱のレシピまで INSERT している。表だけ残して、行はテストが入れる。
++  sqlite.exec('DELETE FROM ingredients; DELETE FROM steps; DELETE FROM recipes;');
++  return { db: nodeRecipesDb(sqlite), sqlite };
++}
++
++function insertRecipe(
++  sqlite: DatabaseSync,
++  recipe: {
++    id: string;
++    mealType: string;
++    fiberG?: number;
++    saltG?: number;
++    tags: string[];
++    ingredients: { name: string; g: number }[];
++  },
++): void {
++  sqlite
++    .prepare(
++      `INSERT INTO recipes (id, name, kcal, protein_g, fat_g, carbs_g, meal_type, prep_min, fiber_g, salt_g, tags)
++       VALUES (?, ?, 500, 20, 10, 60, ?, 10, ?, ?, ?)`,
++    )
++    .run(
++      recipe.id,
++      `レシピ ${recipe.id}`,
++      recipe.mealType,
++      recipe.fiberG ?? null,
++      recipe.saltG ?? null,
++      JSON.stringify(recipe.tags),
++    );
++  recipe.ingredients.forEach((ingredient, index) => {
++    sqlite
++      .prepare('INSERT INTO ingredients (recipe_id, seq, name, g) VALUES (?, ?, ?, ?)')
++      .run(recipe.id, index + 1, ingredient.name, ingredient.g);
++  });
++}
++
++function byId(recipes: EngineRecipe[], id: string): EngineRecipe {
++  const recipe = recipes.find((candidate) => candidate.id === id);
++  if (!recipe) {
++    throw new Error(`レシピ ${id} がありません`);
++  }
++  return recipe;
++}
++
++describe('loadEngineRecipes', () => {
++  it('同梱DBのレシピを全部、食材つきで返す', async () => {
++    const { db, sqlite } = openBundledDb();
++
++    const recipes = await loadEngineRecipes(db);
++
++    // 生成物のレシピと件数が合い、ID が重複していない(食材の結合で増えていない)。
++    const counted = sqlite.prepare('SELECT count(*) AS n FROM recipes').get();
++    expect(recipes).toHaveLength(Number(counted?.n));
++    expect(new Set(recipes.map((recipe) => recipe.id)).size).toBe(recipes.length);
++    for (const recipe of recipes) {
++      expect(recipe.ingredients.length).toBeGreaterThan(0);
++      expect(recipe.tags.length).toBeGreaterThan(0);
++    }
++  });
++
++  it('YAML の値をそのまま返す(タグはパース、食材は seq 順)', async () => {
++    const { db } = openBundledDb();
++
++    const omurice = byId(await loadEngineRecipes(db), 'omurice');
++
++    // 正は recipes/omurice.yaml。
++    expect(omurice).toMatchObject({
++      name: 'オムライス',
++      mealType: 'dinner',
++      prepMin: 30,
++      kcal: 558,
++      proteinG: 24.2,
++      fatG: 13.9,
++      carbsG: 83.9,
++      fiberG: 2,
++      saltG: 2.2,
++      tags: ['鶏肉', '卵', '洋食'],
++    });
++    expect(omurice.ingredients).toEqual([
++      { name: '白米', g: 200 },
++      { name: '鶏ひき肉', g: 50 },
++      { name: '玉ねぎ', g: 30 },
++      { name: '卵', g: 60 },
++      { name: 'ケチャップ', g: 20 },
++      { name: '牛乳', g: 10 },
++      { name: 'サラダ油', g: 5 },
++    ]);
++  });
++
++  it('任意の栄養素が無いレシピは null で返す', async () => {
++    const { db, sqlite } = openFixtureDb();
++    insertRecipe(sqlite, {
++      id: 'no-fiber',
++      mealType: 'lunch',
++      tags: ['和食'],
++      ingredients: [{ name: '白米', g: 150 }],
++    });
++
++    const [recipe] = await loadEngineRecipes(db);
++
++    expect(recipe?.fiberG).toBeNull();
++    expect(recipe?.saltG).toBeNull();
++  });
++
++  it('食材はレシピごとに seq 順、レシピは ID 順に返す', async () => {
++    const { db, sqlite } = openFixtureDb();
++    insertRecipe(sqlite, {
++      id: 'b-dinner',
++      mealType: 'dinner',
++      tags: ['和食'],
++      ingredients: [
++        { name: '鶏肉', g: 100 },
++        { name: '玉ねぎ', g: 50 },
++      ],
++    });
++    insertRecipe(sqlite, {
++      id: 'a-lunch',
++      mealType: 'lunch',
++      tags: ['和食'],
++      ingredients: [
++        { name: '卵', g: 60 },
++        { name: '白米', g: 150 },
++      ],
++    });
++
++    const recipes = await loadEngineRecipes(db);
++
++    expect(recipes.map((recipe) => recipe.id)).toEqual(['a-lunch', 'b-dinner']);
++    expect(recipes.map((recipe) => recipe.ingredients.map((item) => item.name))).toEqual([
++      ['卵', '白米'],
++      ['鶏肉', '玉ねぎ'],
++    ]);
++  });
++});
++
++describe('loadRecipeSteps', () => {
++  it('同梱DBの手順をレシピIDごとに返す', async () => {
++    const { db } = openBundledDb();
++
++    const steps = await loadRecipeSteps(db);
++
++    // 正は recipes/omurice.yaml。
++    expect(steps.get('omurice')).toEqual([
++      '玉ねぎと鶏ひき肉を炒め、ケチャップの半量を加える。',
++      'ごはんを加えて炒め、チキンライスを作る。',
++      '卵と牛乳を溶いて薄焼き卵を焼き、チキンライスを包む。',
++      '残りのケチャップをかける。',
++    ]);
++    // 手順の無いレシピは作らない(検証が落とす)ので、どのレシピにも手順がある。
++    for (const recipe of await loadEngineRecipes(db)) {
++      expect(steps.get(recipe.id)?.length, recipe.id).toBeGreaterThan(0);
++    }
++  });
++
++  it('手順は seq 順、関係ないレシピの手順は混ざらない', async () => {
++    const { db, sqlite } = openFixtureDb();
++    insertRecipe(sqlite, {
++      id: 'b-dinner',
++      mealType: 'dinner',
++      tags: ['和食'],
++      ingredients: [{ name: '鶏肉', g: 100 }],
++    });
++    const insertStep = sqlite.prepare('INSERT INTO steps (recipe_id, seq, text) VALUES (?, ?, ?)');
++    insertStep.run('b-dinner', 2, '盛りつける。');
++    insertStep.run('b-dinner', 1, '炒める。');
++
++    const steps = await loadRecipeSteps(db);
++
++    expect(steps.get('b-dinner')).toEqual(['炒める。', '盛りつける。']);
++    expect(steps.has('a-lunch')).toBe(false);
++  });
++});
++
++describe('loadTags', () => {
++  it('同梱DBのタグを重複なしで返す', async () => {
++    const { db } = openBundledDb();
++
++    const tags = await loadTags(db);
++
++    expect(tags).toEqual([...tags].sort());
++    expect(new Set(tags).size).toBe(tags.length);
++    // 複数のレシピにまたがるタグも1回だけ。omurice の '洋食' など。
++    expect(tags).toEqual(expect.arrayContaining(['鶏肉', '卵', '洋食']));
++  });
++
++  it('並びの違う同じタグは1つに畳む', async () => {
++    const { db, sqlite } = openFixtureDb();
++    insertRecipe(sqlite, {
++      id: 'a-lunch',
++      mealType: 'lunch',
++      tags: ['和食', '鶏肉'],
++      ingredients: [{ name: '白米', g: 150 }],
++    });
++    insertRecipe(sqlite, {
++      id: 'b-dinner',
++      mealType: 'dinner',
++      tags: ['鶏肉', '和食', '卵'],
++      ingredients: [{ name: '鶏肉', g: 100 }],
++    });
++
++    const tags = await loadTags(db);
++
++    expect(tags).toHaveLength(3);
++    expect(tags).toEqual(expect.arrayContaining(['和食', '鶏肉', '卵']));
++  });
++});
+diff --git a/src/db/recipes/load.ts b/src/db/recipes/load.ts
+new file mode 100644
+index 0000000..2035aea
+--- /dev/null
++++ b/src/db/recipes/load.ts
+@@ -0,0 +1,111 @@
++/**
++ * `recipes.db` から、画面とエンジンが使う形に読む。
++ *
++ * レシピは `EngineRecipe`(献立生成の入力)と同じ形で返す。生成はエンジン、表示は
++ * この形、と決めておくと、画面ごとに DB の行を組み立て直さずに済む。
++ *
++ * `ingredients` はレシピ1行に畳んで seq 順の配列に、`tags` は JSON 配列の文字列を
++ * パースして返す。どちらも副表・文字列のままでは画面が扱えない。
++ */
++import { asc, eq } from 'drizzle-orm';
++
++import type { EngineRecipe, RecipeIngredient } from '../../solver/types';
++import type { RecipesDatabase } from './driver';
++import { ingredients, recipes, steps } from './schema';
++
++/** 組み立て中のレシピ。`ingredients` を push で足すので、読み取り専用を外す。 */
++type LoadedRecipe = EngineRecipe & { ingredients: RecipeIngredient[] };
++
++/**
++ * レシピの一覧。ID 順。
++ *
++ * 順序を固定するのは、同じ DB からはいつも同じ並びが返るようにするため(画面の
++ * 一覧も、エンジンに渡すプールも同じ並びで見える)。
++ */
++export async function loadEngineRecipes(db: RecipesDatabase): Promise<EngineRecipe[]> {
++  const rows = await db
++    .select({
++      id: recipes.id,
++      name: recipes.name,
++      mealType: recipes.mealType,
++      kcal: recipes.kcal,
++      proteinG: recipes.proteinG,
++      fatG: recipes.fatG,
++      carbsG: recipes.carbsG,
++      prepMin: recipes.prepMin,
++      fiberG: recipes.fiberG,
++      saltG: recipes.saltG,
++      tags: recipes.tags,
++      ingredientName: ingredients.name,
++      ingredientG: ingredients.g,
++    })
++    .from(recipes)
++    .leftJoin(ingredients, eq(ingredients.recipeId, recipes.id))
++    .orderBy(asc(recipes.id), asc(ingredients.seq));
++
++  const byId = new Map<string, LoadedRecipe>();
++  for (const row of rows) {
++    let recipe = byId.get(row.id);
++    if (!recipe) {
++      recipe = {
++        id: row.id,
++        name: row.name,
++        mealType: row.mealType,
++        kcal: row.kcal,
++        proteinG: row.proteinG,
++        fatG: row.fatG,
++        carbsG: row.carbsG,
++        prepMin: row.prepMin,
++        fiberG: row.fiberG,
++        saltG: row.saltG,
++        tags: parseTags(row.tags),
++        ingredients: [],
++      };
++      byId.set(row.id, recipe);
++    }
++    if (row.ingredientName !== null && row.ingredientG !== null) {
++      recipe.ingredients.push({ name: row.ingredientName, g: row.ingredientG });
++    }
++  }
++  return [...byId.values()];
++}
++
++/**
++ * レシピIDごとの手順。`seq` の順の配列。
++ *
++ * 1日の詳細は3食ぶんの手順を並べるので、1件ずつ引かずにまとめて読む。
++ */
++export async function loadRecipeSteps(db: RecipesDatabase): Promise<Map<string, string[]>> {
++  const rows = await db
++    .select({ recipeId: steps.recipeId, text: steps.text })
++    .from(steps)
++    .orderBy(asc(steps.recipeId), asc(steps.seq));
++
++  const byRecipe = new Map<string, string[]>();
++  for (const row of rows) {
++    const texts = byRecipe.get(row.recipeId);
++    if (texts) {
++      texts.push(row.text);
++    } else {
++      byRecipe.set(row.recipeId, [row.text]);
++    }
++  }
++  return byRecipe;
++}
++
++/**
++ * レシピが持つタグの一覧(重複なし)。
++ *
++ * タグはレシピ1行に JSON 配列で入っているので、SQL の `DISTINCT` では
++ * `["鶏肉","洋食"]` と `["洋食","鶏肉"]` が別物になる。ここで畳む。
++ * 並びはコード順で、端末の言語設定に依らず同じになる。
++ */
++export async function loadTags(db: RecipesDatabase): Promise<string[]> {
++  const rows = await db.select({ tags: recipes.tags }).from(recipes);
++  return [...new Set(rows.flatMap((row) => parseTags(row.tags)))].sort();
++}
++
++/** `tags` 列は YAML の検証を通した配列を JSON にしたもの。 */
++function parseTags(json: string): string[] {
++  return JSON.parse(json) as string[];
++}
+diff --git a/src/db/recipes/update.test.ts b/src/db/recipes/update.test.ts
+index ada72a8..9b446a8 100644
+--- a/src/db/recipes/update.test.ts
++++ b/src/db/recipes/update.test.ts
+@@ -280,4 +280,73 @@ describe('updateRecipesDb', () => {
+     expect(result).toEqual({ status: 'failed', reason: 'corrupt' });
+     expect(readdirSync(dir)).toEqual([recipesDbName(RECIPES_DB_VERSION)]);
+   });
++
++  it('旧版が消せなくても新しい版は置けているので成功として返す', async () => {
++    const failing: RecipesDbStorage = {
++      ...storage,
++      remove: () => {
++        throw new Error('EBUSY: resource busy or locked');
++      },
++    };
++    const { fetch } = stubFetch({
++      [MANIFEST_URL]: () => manifest(NEXT),
++      [NEXT_DB_URL]: () => new Response(dbBytes(NEXT)),
++    });
++
++    const result = await updateRecipesDb({ manifestUrl: MANIFEST_URL, fetch, storage: failing });
++
++    expect(result).toEqual({ status: 'updated', version: NEXT });
++    // 消せなかった旧版だけが残る(次の起動が消す)。書きかけのファイルは残らない。
++    expect(readdirSync(dir).sort()).toEqual(
++      [recipesDbName(RECIPES_DB_VERSION), recipesDbName(NEXT)].sort(),
++    );
++    expect(await storage.readVersion(recipesDbName(NEXT))).toBe(NEXT);
++  });
++
++  it('差し替えのあとに置いてある版を数えられなくても成功として返す', async () => {
++    let calls = 0;
++    const failing: RecipesDbStorage = {
++      ...storage,
++      installedVersions: () => {
++        calls += 1;
++        // 1回目は差し替えるかどうかの判断、2回目は旧版を数えるところ。
++        if (calls > 1) {
++          throw new Error('EACCES: permission denied');
++        }
++        return storage.installedVersions();
++      },
++    };
++    const { fetch } = stubFetch({
++      [MANIFEST_URL]: () => manifest(NEXT),
++      [NEXT_DB_URL]: () => new Response(dbBytes(NEXT)),
++    });
++
++    const result = await updateRecipesDb({ manifestUrl: MANIFEST_URL, fetch, storage: failing });
++
++    expect(result).toEqual({ status: 'updated', version: NEXT });
++    expect(readdirSync(dir).sort()).toEqual(
++      [recipesDbName(RECIPES_DB_VERSION), recipesDbName(NEXT)].sort(),
++    );
++    expect(await storage.readVersion(recipesDbName(NEXT))).toBe(NEXT);
++  });
++
++  it('置いてある版を数えられなければ何も変えずに失敗で返す', async () => {
++    const failing: RecipesDbStorage = {
++      ...storage,
++      installedVersions: () => {
++        throw new Error('EACCES: permission denied');
++      },
++    };
++    const { fetch, calls } = stubFetch({
++      [MANIFEST_URL]: () => manifest(NEXT),
++      [NEXT_DB_URL]: () => new Response(dbBytes(NEXT)),
++    });
++
++    const result = await updateRecipesDb({ manifestUrl: MANIFEST_URL, fetch, storage: failing });
++
++    // 手元の版が分からないので、新しい版があるかを決められない。取得もしない。
++    expect(result).toEqual({ status: 'failed', reason: 'storage' });
++    expect(calls).toEqual([]);
++    expect(readdirSync(dir)).toEqual([recipesDbName(RECIPES_DB_VERSION)]);
++  });
+ });
+diff --git a/src/db/recipes/update.ts b/src/db/recipes/update.ts
+index cdfe49e..08b3259 100644
+--- a/src/db/recipes/update.ts
++++ b/src/db/recipes/update.ts
+@@ -65,6 +65,13 @@ export type RecipesFetch = (url: string) => Promise<{
+ }>;
+ 
+ export type RecipesUpdateFailure =
++  /**
++   * 端末に置いてある版を読めなかった。差し替えの前段で、まだ何も変えていない。
++   *
++   * `install` と分けているのは、こちらが書き込みではなく置き場所の読み取りの失敗で、
++   * 空き容量を疑っても直らないため。
++   */
++  | 'storage'
+   /** `manifest.json` が取れない・形が違う。 */
+   | 'manifest'
+   /** SQLite ファイルが取れない。 */
+@@ -103,7 +110,12 @@ export async function updateRecipesDb(
+   options: RecipesUpdateOptions,
+ ): Promise<RecipesUpdateResult> {
+   const { manifestUrl, fetch, storage } = options;
+-  const current = activeRecipesVersion(storage.installedVersions());
++  const installed = readInstalledVersions(storage);
++  if (!installed) {
++    // 手元の版が分からないと新しい版があるかどうかも決められない。何も変えずに諦める。
++    return { status: 'failed', reason: 'storage' };
++  }
++  const current = activeRecipesVersion(installed);
+ 
+   const manifest = await fetchManifest(manifestUrl, fetch);
+   if (!manifest) {
+@@ -124,24 +136,47 @@ export async function updateRecipesDb(
+     // 開けない・版が違うファイルは置かない。ここを緩めると、壊れた DB が
+     // `recipes-<版>.db` の名前で残り、次の起動がそれを開くことになる。
+     if ((await storage.readVersion(pending)) !== manifest.version) {
+-      storage.remove(pending);
++      tryRemove(storage, pending);
+       return { status: 'failed', reason: 'corrupt' };
+     }
+     await storage.rename(pending, recipesDbName(manifest.version));
+   } catch {
+-    storage.remove(pending);
++    tryRemove(storage, pending);
+     return { status: 'failed', reason: 'install' };
+   }
+ 
+-  // 置き換わったので旧版は要らない。消せなくても、次の起動が同じことをする。
+-  for (const version of storage.installedVersions()) {
++  // 置き換わったので旧版は要らない。数えられなくても、消せなくても、次の起動が同じことをする。
++  for (const version of readInstalledVersions(storage) ?? []) {
+     if (version !== manifest.version) {
+-      storage.remove(recipesDbName(version));
++      tryRemove(storage, recipesDbName(version));
+     }
+   }
+   return { status: 'updated', version: manifest.version };
+ }
+ 
++/** 置いてある版。置き場所を読めない端末では null(何も分からない)。 */
++function readInstalledVersions(storage: RecipesDbStorage): number[] | null {
++  try {
++    return storage.installedVersions();
++  } catch {
++    return null;
++  }
++}
++
++/**
++ * 消せなくても結果を変えない削除。
++ *
++ * 残ったファイルは次の起動が同じことをするので、ここで投げると「失敗は投げずに
++ * 結果で返す」の約束だけが破れる。消せたかどうかは結果に載せない。
++ */
++function tryRemove(storage: RecipesDbStorage, name: string): void {
++  try {
++    storage.remove(name);
++  } catch {
++    // 次の起動が消す。
++  }
++}
++
+ async function fetchManifest(
+   manifestUrl: string,
+   fetch: RecipesFetch,
+diff --git a/src/db/recipesDb.ts b/src/db/recipesDb.ts
+index a2c9e46..65112b9 100644
+--- a/src/db/recipesDb.ts
++++ b/src/db/recipesDb.ts
+@@ -1,9 +1,8 @@
+-import { drizzle, type ExpoSQLiteDatabase } from 'drizzle-orm/expo-sqlite';
+ import { Asset } from 'expo-asset';
+ import { File, Paths } from 'expo-file-system';
+ import * as SQLite from 'expo-sqlite';
+ 
+-import * as schema from './recipes/schema';
++import { drizzleRecipesDb, type RecipesDatabase } from './recipes/driver';
+ import {
+   activeRecipesVersion,
+   recipesDbName,
+@@ -13,11 +12,11 @@ import {
+   type RecipesUpdateResult,
+ } from './recipes/update';
+ 
++export type { RecipesDatabase };
++
+ /** `recipes/*.yaml` から `npm run db:recipes` が作る、アプリに焼きこむ DB。 */
+ const BUNDLED_RECIPES_DB = require('../../assets/db/recipes.db');
+ 
+-export type RecipesDatabase = ExpoSQLiteDatabase<typeof schema>;
+-
+ /**
+  * 端末のドキュメント領域のどこにレシピDBを置くか。
+  *
+@@ -80,14 +79,19 @@ export async function openRecipesDb(): Promise<RecipesDatabase> {
+   const sqlite = await SQLite.openDatabaseAsync(name, {}, Paths.document.uri);
+   // レシピはアプリから書き換えない。守りはコードの作法ではなく SQLite に置く。
+   await sqlite.execAsync('PRAGMA query_only = ON');
+-  return drizzle(sqlite, { schema });
++  // クエリは `recipes/driver.ts` の口を通す。テスト(node:sqlite)と同じクエリを
++  // 本物の SQLite で流すため(app.db と同じ理由。`app/driver.ts` を参照)。
++  return drizzleRecipesDb({
++    rows: (source, params) =>
++      sqlite.prepareSync(source).executeForRawResultSync(params).getAllSync(),
++  });
+ }
+ 
+ /**
+  * 起動時に呼ぶ差分更新。配信先(`manifest.json` の URL)と取得の口を渡す。
+  *
+- * 失敗しても投げず、いま置いてある DB のまま動き続ける。呼ぶかどうかと時期は
+- * UI 層が決めるが、`openRecipesDb()` より先に呼ぶ(開いた版のファイルを消すため)。
++ * 失敗しても投げず、いま置いてある DB のまま動き続ける。呼ぶのは `openDatabases()`
++ * で、`openRecipesDb()` より先(開いた版のファイルを、古い版の掃除が消しにいかないため)。
+  */
+ export function updateInstalledRecipesDb(options: {
+   manifestUrl: string;
+diff --git a/src/db/startup.test.ts b/src/db/startup.test.ts
+new file mode 100644
+index 0000000..87d3e08
+--- /dev/null
++++ b/src/db/startup.test.ts
+@@ -0,0 +1,41 @@
++import { describe, expect, it, vi } from 'vitest';
++
++import { updateRecipesBeforeOpen } from './startup';
++
++const MANIFEST_URL = 'https://cdn.example.com/recipes/manifest.json';
++
++describe('updateRecipesBeforeOpen', () => {
++  it('配信先が未設定なら、更新を呼ばずに開く側へ進む', async () => {
++    const update = vi.fn(async () => 'updated');
++
++    const attempt = await updateRecipesBeforeOpen({ manifestUrl: null, update });
++
++    expect(attempt).toEqual({ status: 'skipped' });
++    expect(update).not.toHaveBeenCalled();
++  });
++
++  it('配信先があれば、その URL で更新を終えてから戻る', async () => {
++    const order: string[] = [];
++    const update = async (manifestUrl: string) => {
++      await Promise.resolve();
++      order.push(`update:${manifestUrl}`);
++    };
++
++    const attempt = await updateRecipesBeforeOpen({ manifestUrl: MANIFEST_URL, update });
++    order.push('open');
++
++    expect(attempt).toEqual({ status: 'done' });
++    expect(order).toEqual([`update:${MANIFEST_URL}`, 'open']);
++  });
++
++  it('更新が投げても起動は止めず、投げたものを返す', async () => {
++    const error = new Error('Network request failed');
++    const update = async () => {
++      throw error;
++    };
++
++    const attempt = await updateRecipesBeforeOpen({ manifestUrl: MANIFEST_URL, update });
++
++    expect(attempt).toEqual({ status: 'failed', error });
++  });
++});
+diff --git a/src/db/startup.ts b/src/db/startup.ts
+new file mode 100644
+index 0000000..f9aa44b
+--- /dev/null
++++ b/src/db/startup.ts
+@@ -0,0 +1,38 @@
++/**
++ * 起動の順番。レシピDBは「差分更新 → 開く」の順でしか開かない。
++ *
++ * 開いたあとに更新が走ると、開いた版のファイルを更新の掃除が消しにいく。順番を
++ * 画面や起動の配線ごとに書くと、どの入口から開いたかで入れ替わるので、開く側
++ * (`openDatabases()`)から1回だけ呼ぶ。
++ */
++
++/** 差分更新を1回通した結果。`failed` でも起動は続く。 */
++export type RecipesUpdateAttempt =
++  /** 配信先が決まっていない。更新は呼んでいない。 */
++  | { status: 'skipped' }
++  /** 更新を通した(新しい版が無かった場合も含む)。 */
++  | { status: 'done' }
++  /** 更新が投げた。手元にある DB のままで起動する。 */
++  | { status: 'failed'; error: unknown };
++
++/**
++ * 配信先があれば差分更新を通し、終わってから戻る。
++ *
++ * 更新は投げずに結果で返す(`updateRecipesDb` の約束)。それでもファイル操作が
++ * 投げることがあるので、ここで受け止めて起動を止めない。
++ */
++export async function updateRecipesBeforeOpen(options: {
++  /** `manifest.json` の URL。未設定なら null。 */
++  manifestUrl: string | null;
++  update: (manifestUrl: string) => Promise<unknown>;
++}): Promise<RecipesUpdateAttempt> {
++  if (options.manifestUrl === null) {
++    return { status: 'skipped' };
++  }
++  try {
++    await options.update(options.manifestUrl);
++    return { status: 'done' };
++  } catch (error) {
++    return { status: 'failed', error };
++  }
++}
+diff --git a/src/db/testing.ts b/src/db/testing.ts
+index 9023b51..3666f43 100644
+--- a/src/db/testing.ts
++++ b/src/db/testing.ts
+@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
+ 
+ import { drizzleAppDb, type AppDatabase, type AppSql } from './app/driver';
+ import { migrateAppDb, type SqlRunner } from './app/migrations';
++import { drizzleRecipesDb, type RecipesDatabase } from './recipes/driver';
+ 
+ /**
+  * テスト用の `SqlRunner`。
+@@ -61,3 +62,10 @@ export async function openTestAppDb(): Promise<{ db: AppDatabase; sqlite: Databa
+   return { db: drizzleAppDb(nodeAppSql(sqlite)), sqlite };
+ }
+ 
++/**
++ * テスト用の `RecipesDatabase`。本物の SQLite(node:sqlite)を `recipes/driver.ts`
++ * の口に満たす。行を返す口は app.db と共通なので `nodeAppSql` を使い回す。
++ */
++export function nodeRecipesDb(sqlite: DatabaseSync): RecipesDatabase {
++  return drizzleRecipesDb(nodeAppSql(sqlite));
++}
+diff --git a/src/plan/declare.test.ts b/src/plan/declare.test.ts
+new file mode 100644
+index 0000000..474063c
+--- /dev/null
++++ b/src/plan/declare.test.ts
+@@ -0,0 +1,383 @@
++import { describe, expect, it } from 'vitest';
++
++import { buildPlanRequest } from '../db/app/planRequest';
++import { loadPlan, savePlan, type StoredPlan } from '../db/app/plans';
++import { loadProfile, saveProfile } from '../db/app/profiles';
++import { openTestAppDb } from '../db/testing';
++import { PlanInputError, planMeals } from '../solver/plan';
++import { addDays } from '../solver/model';
++import { loadRecipePool } from '../solver/testing';
++import {
++  MEAL_TYPES,
++  type FixedRecipeMeal,
++  type MealType,
++  type NutritionTargets,
++} from '../solver/types';
++import {
++  DECLARATION_OPTIONS,
++  carriedFixed,
++  declarationOptionsFor,
++  recomputeAndSave,
++  recoveryMessage,
++  replaceableRecipes,
++  toDeclaration,
++  type DeclarationOption,
++} from './declare';
++
++/** レシピはアプリと同じ経路(recipes/*.yaml から作った recipes.db)から読む。 */
++const RECIPES = loadRecipePool();
++const START = '2026-01-05';
++const DAYS = 7;
++
++/** 想定利用者(ボディメイク層)の1日ぶんの目安。卵は避けたい食材として持たせる。 */
++const TARGETS: NutritionTargets = { kcal: 1600, proteinG: 60, fatG: 50, carbsG: 230 };
++
++/** 間食なしの3食で組んだ献立。申告できる枠の絞り込みを見るために使う。 */
++const THREE_MEALS: readonly MealType[] = ['breakfast', 'lunch', 'dinner'];
++
++/** 保存済みのプロフィールから献立を組み、DB に往復させたところまでを用意する。 */
++async function savedPlan(mealTypes?: readonly MealType[]) {
++  const { db } = await openTestAppDb();
++  const profileId = await saveProfile(db, { name: 'ゆうま', targets: TARGETS, avoidTags: ['卵'] });
++  const profile = (await loadProfile(db, profileId))!;
++  const plan = planMeals(
++    buildPlanRequest({
++      recipes: RECIPES,
++      profile,
++      startDate: START,
++      days: DAYS,
++      ...(mealTypes === undefined ? {} : { mealTypes }),
++    }),
++  );
++  const planId = await savePlan(db, { profileId, plan });
++  return { db, profile, stored: (await loadPlan(db, planId))! };
++}
++
++const mealOn = (plan: StoredPlan, date: string, mealType: MealType) =>
++  plan.slots.find((slot) => slot.date === date && slot.mealType === mealType)!;
++
++const optionNamed = (label: string): DeclarationOption => {
++  const option = DECLARATION_OPTIONS.find((candidate) => candidate.label === label);
++  if (!option) throw new Error(`申告の選択肢「${label}」がありません`);
++  return option;
++};
++
++/** その枠に組んであるのとは別の、避けたいタグを使わない夕食への選び直し。 */
++function otherDinner(plan: StoredPlan, date: string): FixedRecipeMeal {
++  const before = mealOn(plan, date, 'dinner').recipeId;
++  const recipe = RECIPES.find(
++    (candidate) =>
++      candidate.mealType === 'dinner' && candidate.id !== before && !candidate.tags.includes('卵'),
++  )!;
++  return { date, mealType: 'dinner', recipeId: recipe.id };
++}
++
++describe('declarationOptionsFor', () => {
++  it('その枠の食タイプの申告だけを出し、どの食タイプにも1つ以上ある', () => {
++    for (const mealType of MEAL_TYPES) {
++      const options = declarationOptionsFor(mealType);
++      // 献立にない食タイプへの申告はエンジンが弾く。空の献立メニューを出さないため、
++      // どの食タイプにも既定の申告を持たせてある。
++      expect(options.length).toBeGreaterThan(0);
++      for (const option of options) expect(option.mealTypes).toContain(mealType);
++    }
++
++    // 夕食の枠に「朝は食べなかった」は出さない。
++    expect(declarationOptionsFor('dinner').map((option) => option.label)).not.toContain(
++      '朝は食べなかった',
++    );
++    expect(declarationOptionsFor('breakfast').map((option) => option.label)).toEqual([
++      '朝は食べなかった',
++    ]);
++  });
++});
++
++describe('toDeclaration', () => {
++  it('1タップの申告を、その枠の固定の食事にする', () => {
++    const option = optionNamed('ラーメン食べた');
++
++    expect(toDeclaration(option, START, 'lunch')).toEqual({
++      date: START,
++      mealType: 'lunch',
++      nutrition: { ...option.nutrition },
++      label: 'ラーメン食べた',
++    });
++  });
++});
++
++describe('replaceableRecipes', () => {
++  it('選び直しの候補は、その食タイプのレシピだけ', () => {
++    for (const mealType of MEAL_TYPES) {
++      const candidates = replaceableRecipes(RECIPES, mealType);
++      expect(candidates.length).toBeGreaterThan(0);
++      for (const recipe of candidates) expect(recipe.mealType).toBe(mealType);
++    }
++  });
++});
++
++describe('carriedFixed', () => {
++  it('保存してある献立の固定を、申告と選び直しに分けて拾う', async () => {
++    const { db, profile, stored } = await savedPlan();
++    const selectedOn = addDays(START, 4);
++    const selection = otherDinner(stored, selectedOn);
++    const declaredOn = addDays(START, 1);
++
++    const reselected = await recomputeAndSave({
++      app: db,
++      recipes: RECIPES,
++      profile,
++      plan: stored,
++      declarations: [toDeclaration(optionNamed('飲み会だった'), declaredOn, 'dinner')],
++      selections: [selection],
++    });
++
++    const carried = carriedFixed(reselected.plan, RECIPES);
++    // 申告した枠は申告のまま(レシピIDを持たない)戻る。
++    expect(carried.declarations).toContainEqual({
++      date: declaredOn,
++      mealType: 'dinner',
++      nutrition: optionNamed('飲み会だった').nutrition,
++      label: '飲み会だった',
++    });
++    // 選び直した枠と、申告日までで動かさなかった枠はレシピのまま戻る。
++    expect(carried.selections).toContainEqual(selection);
++  });
++
++  it('レシピプールから消えたレシピの枠は、選び直しとして戻さない', async () => {
++    const { db, profile, stored } = await savedPlan();
++    const selectedOn = addDays(START, 4);
++    const selection = otherDinner(stored, selectedOn);
++    const reselected = await recomputeAndSave({
++      app: db,
++      recipes: RECIPES,
++      profile,
++      plan: stored,
++      selections: [selection],
++    });
++
++    // アプリの更新でレシピDBの版が上がり、そのレシピが消えた状況。
++    const pool = RECIPES.filter((recipe) => recipe.id !== selection.recipeId);
++    const carried = carriedFixed(reselected.plan, pool);
++
++    expect(carried.selections.map((item) => item.recipeId)).not.toContain(selection.recipeId);
++  });
++});
++
++describe('recomputeAndSave', () => {
++  it('1タップ申告で、申告した枠だけが申告に変わり、同じ期間のまま保存される', async () => {
++    const { db, profile, stored } = await savedPlan();
++    const declaredOn = addDays(START, 2);
++    const option = optionNamed('ラーメン食べた');
++
++    const result = await recomputeAndSave({
++      app: db,
++      recipes: RECIPES,
++      profile,
++      plan: stored,
++      declarations: [toDeclaration(option, declaredOn, 'dinner')],
++    });
++
++    // 同じ期間の献立を差し替える(保存のたびに献立が増えない)。
++    expect(result.plan.id).toBe(stored.id);
++    expect(result.plan.slots.map((slot) => slot.date)).toEqual(
++      stored.slots.map((slot) => slot.date),
++    );
++
++    expect(mealOn(result.plan, declaredOn, 'dinner')).toMatchObject({
++      recipeId: null,
++      name: 'ラーメン食べた',
++      label: 'ラーメン食べた',
++      nutrition: option.nutrition,
++      fixed: true,
++    });
++    // 申告日より後は解き直され、レシピの食事に戻る。
++    for (const slot of result.plan.slots.filter((slot) => slot.date > declaredOn)) {
++      expect(slot.recipeId).not.toBeNull();
++    }
++    // 読み直しても同じものが返る(画面が次に開くのはこの献立)。
++    expect(await loadPlan(db, stored.id)).toEqual(result.plan);
++    expect(result.warnings).toEqual([]);
++  });
++
++  it('選び直しはレシピの固定として保存され、条件外なら warnings に残る', async () => {
++    const { db, profile, stored } = await savedPlan();
++    const selectedOn = addDays(START, 4);
++    // 避けたいタグ(卵)を持つ夕食を、あえて選び直す。
++    const carbonara = RECIPES.find((recipe) => recipe.id === 'carbonara')!;
++
++    const result = await recomputeAndSave({
++      app: db,
++      recipes: RECIPES,
++      profile,
++      plan: stored,
++      selections: [{ date: selectedOn, mealType: 'dinner', recipeId: carbonara.id }],
++    });
++
++    expect(mealOn(result.plan, selectedOn, 'dinner')).toMatchObject({
++      recipeId: carbonara.id,
++      name: carbonara.name,
++      fixed: true,
++    });
++    // 叱らずに、選んだとおりにしたことだけを伝える。
++    expect(result.warnings).toHaveLength(1);
++  });
++
++  it('選び直しを含む献立で申告の再計算を2回続けても、選び直しは解き直しに戻らない', async () => {
++    const { db, profile, stored } = await savedPlan();
++    const selectedOn = addDays(START, 4);
++    const selection = otherDinner(stored, selectedOn);
++
++    // 1回目は選び直しだけ。申告はまだ無い。
++    const first = await recomputeAndSave({
++      app: db,
++      recipes: RECIPES,
++      profile,
++      plan: stored,
++      selections: [selection],
++    });
++    expect(mealOn(first.plan, selectedOn, 'dinner').recipeId).toBe(selection.recipeId);
++
++    // 2回目・3回目は申告だけを渡す。選び直しは渡さない。
++    const second = await recomputeAndSave({
++      app: db,
++      recipes: RECIPES,
++      profile,
++      plan: first.plan,
++      declarations: [toDeclaration(optionNamed('飲み会だった'), addDays(START, 1), 'dinner')],
++    });
++    expect(mealOn(second.plan, selectedOn, 'dinner')).toMatchObject({
++      recipeId: selection.recipeId,
++      fixed: true,
++    });
++
++    const third = await recomputeAndSave({
++      app: db,
++      recipes: RECIPES,
++      profile,
++      plan: second.plan,
++      declarations: [toDeclaration(optionNamed('ラーメン食べた'), addDays(START, 2), 'lunch')],
++    });
++    expect(mealOn(third.plan, selectedOn, 'dinner')).toMatchObject({
++      recipeId: selection.recipeId,
++      fixed: true,
++    });
++  });
++
++  it('申告を2回続けても、先に申告した枠は申告のまま残る', async () => {
++    const { db, profile, stored } = await savedPlan();
++    // 先に後の日を申告し、そのあと前の日を申告する。先の申告は申告日より後にあるので、
++    // 保存してある献立から拾い直さないと解き直しに戻ってしまう。
++    const laterOn = addDays(START, 5);
++    const earlierOn = addDays(START, 1);
++
++    const first = await recomputeAndSave({
++      app: db,
++      recipes: RECIPES,
++      profile,
++      plan: stored,
++      declarations: [toDeclaration(optionNamed('飲み会だった'), laterOn, 'dinner')],
++    });
++    const second = await recomputeAndSave({
++      app: db,
++      recipes: RECIPES,
++      profile,
++      plan: first.plan,
++      declarations: [toDeclaration(optionNamed('ラーメン食べた'), earlierOn, 'lunch')],
++    });
++
++    expect(mealOn(second.plan, laterOn, 'dinner')).toMatchObject({
++      recipeId: null,
++      name: '飲み会だった',
++      fixed: true,
++    });
++    expect(mealOn(second.plan, earlierOn, 'lunch')).toMatchObject({
++      recipeId: null,
++      name: 'ラーメン食べた',
++      fixed: true,
++    });
++  });
++
++  it('選び直した枠に前の申告が残っていても、この操作で選んだレシピを採る', async () => {
++    const { db, profile, stored } = await savedPlan();
++    const date = addDays(START, 2);
++    const declared = await recomputeAndSave({
++      app: db,
++      recipes: RECIPES,
++      profile,
++      plan: stored,
++      declarations: [toDeclaration(optionNamed('ラーメン食べた'), date, 'dinner')],
++    });
++
++    const picked = otherDinner(declared.plan, date);
++    const reselected = await recomputeAndSave({
++      app: db,
++      recipes: RECIPES,
++      profile,
++      plan: declared.plan,
++      selections: [picked],
++    });
++
++    expect(mealOn(reselected.plan, date, 'dinner')).toMatchObject({
++      recipeId: picked.recipeId,
++      fixed: true,
++    });
++  });
++
++  it('レシピプールから消えた枠があっても、申告の再計算は通る', async () => {
++    const { db, profile, stored } = await savedPlan();
++    const selectedOn = addDays(START, 4);
++    const selection = otherDinner(stored, selectedOn);
++    const reselected = await recomputeAndSave({
++      app: db,
++      recipes: RECIPES,
++      profile,
++      plan: stored,
++      selections: [selection],
++    });
++
++    // レシピDBの版が上がって、選び直したレシピが消えた状況。
++    const pool = RECIPES.filter((recipe) => recipe.id !== selection.recipeId);
++    const result = await recomputeAndSave({
++      app: db,
++      recipes: pool,
++      profile,
++      plan: reselected.plan,
++      declarations: [toDeclaration(optionNamed('飲み会だった'), addDays(START, 1), 'dinner')],
++    });
++
++    // 消えたレシピは選び直しとして戻さず、その枠だけ解き直す。申告はそのまま入る。
++    expect(mealOn(result.plan, selectedOn, 'dinner').recipeId).not.toBe(selection.recipeId);
++    expect(mealOn(result.plan, addDays(START, 1), 'dinner')).toMatchObject({
++      recipeId: null,
++      name: '飲み会だった',
++    });
++  });
++
++  it('献立にない食タイプの申告は弾かれ、保存してある献立は変わらない', async () => {
++    const { db, profile, stored } = await savedPlan(THREE_MEALS);
++
++    await expect(
++      recomputeAndSave({
++        app: db,
++        recipes: RECIPES,
++        profile,
++        plan: stored,
++        declarations: [toDeclaration(optionNamed('おやつを食べた'), addDays(START, 2), 'snack')],
++      }),
++    ).rejects.toThrow(PlanInputError);
++
++    // 画面は案内を出すだけで済む。献立は前のまま残る。
++    expect(await loadPlan(db, stored.id)).toEqual(stored);
++  });
++});
++
++describe('recoveryMessage', () => {
++  it('献立が前のままだと伝え、理由も残す', () => {
++    const message = recoveryMessage(
++      new PlanInputError(`${START} の snack はこの献立の対象外です`),
++    );
++
++    expect(message).toContain('献立は前のままです');
++    expect(message).toContain('対象外');
++  });
++});
+diff --git a/src/plan/declare.ts b/src/plan/declare.ts
+new file mode 100644
+index 0000000..108e48b
+--- /dev/null
++++ b/src/plan/declare.ts
+@@ -0,0 +1,209 @@
++/**
++ * 申告の導線(親 Issue §3.3)。1タップ申告とレシピの選び直しを、再計算と保存につなぐ。
++ *
++ * 画面はここだけを通して献立を組み直す。`buildRecoveryPlanRequest` → `planMeals` →
++ * `savePlan` の3手を画面ごとに書くと、片方の画面だけが選び直しを渡し忘れ、申告の
++ * たびに選び直しが解き直しへ戻る。再計算に何を渡すかの決め方もここに1か所だけ置く。
++ */
++import type { AppDatabase } from '../db/app/driver';
++import { buildRecoveryPlanRequest } from '../db/app/planRequest';
++import { loadPlan, savePlan, type StoredPlan } from '../db/app/plans';
++import type { StoredProfile } from '../db/app/profiles';
++import { planMeals } from '../solver/plan';
++import type {
++  EngineRecipe,
++  FixedExternalMeal,
++  FixedRecipeMeal,
++  MealType,
++  NutritionTargets,
++} from '../solver/types';
++
++/** 1タップ申告の選択肢。 */
++export interface DeclarationOption {
++  /** 申告名。献立の表示にもそのまま出る。 */
++  label: string;
++  /** この選択肢を出す食タイプ。 */
++  mealTypes: readonly MealType[];
++  /** よくある1食ぶんの栄養。 */
++  nutrition: NutritionTargets;
++}
++
++/**
++ * 既定の申告名と、その1食ぶんの栄養の目安。
++ *
++ * 1タップで済ませる以上、利用者に数値を打たせない。申告の栄養はそのまま帳尻の計算に
++ * 入る(食べすぎた分だけ翌日以降の目標が下がる)ので、空欄では申告した意味がない。
++ * だから「よくある1食ぶん」の目安をここに置く。実測ではない。
++ *
++ * 食タイプを絞ってあるのは、献立にない食タイプへの申告をエンジンが `PlanInputError`
++ * で弾くため。どの食タイプにも1つ以上は出るようにしてある(呼び出し側は枠の食タイプで
++ * 引くだけ。空になることはない)。
++ */
++export const DECLARATION_OPTIONS: readonly DeclarationOption[] = [
++  {
++    label: 'ラーメン食べた',
++    mealTypes: ['lunch', 'dinner'],
++    nutrition: { kcal: 950, proteinG: 32, fatG: 35, carbsG: 120 },
++  },
++  {
++    label: '飲み会だった',
++    mealTypes: ['dinner'],
++    nutrition: { kcal: 1200, proteinG: 40, fatG: 45, carbsG: 130 },
++  },
++  {
++    label: '自炊サボった',
++    mealTypes: ['lunch', 'dinner'],
++    nutrition: { kcal: 800, proteinG: 28, fatG: 30, carbsG: 100 },
++  },
++  {
++    label: '朝は食べなかった',
++    mealTypes: ['breakfast'],
++    nutrition: { kcal: 0, proteinG: 0, fatG: 0, carbsG: 0 },
++  },
++  {
++    label: 'おやつを食べた',
++    mealTypes: ['snack'],
++    nutrition: { kcal: 250, proteinG: 3, fatG: 14, carbsG: 30 },
++  },
++];
++
++/** その枠の食タイプで出せる申告。 */
++export function declarationOptionsFor(mealType: MealType): DeclarationOption[] {
++  return DECLARATION_OPTIONS.filter((option) => option.mealTypes.includes(mealType));
++}
++
++/** 1タップ申告を、エンジンに渡す固定の食事にする。 */
++export function toDeclaration(
++  option: DeclarationOption,
++  date: string,
++  mealType: MealType,
++): FixedExternalMeal {
++  return { date, mealType, nutrition: { ...option.nutrition }, label: option.label };
++}
++
++/**
++ * 選び直しの候補。その食タイプのレシピだけを、プールの並びで返す。
++ *
++ * プロフィールの条件(避けたいタグ・調理時間の上限)では絞らない。絞ると、条件から
++ * 外れるレシピを選びたい利用者には「候補が無い」ことしか伝わらない。選んだあとに
++ * 条件外なら、エンジンが `warnings` に残すので、画面はそれを淡く出せばよい。
++ */
++export function replaceableRecipes(
++  recipes: readonly EngineRecipe[],
++  mealType: MealType,
++): EngineRecipe[] {
++  return recipes.filter((recipe) => recipe.mealType === mealType);
++}
++
++/** 保存してある献立が「動かさない」と記録している枠。 */
++export interface CarriedFixed {
++  declarations: FixedExternalMeal[];
++  selections: FixedRecipeMeal[];
++}
++
++/**
++ * 保存してある献立から、再計算に引き継ぐ固定を拾う。
++ *
++ * `app.db` のスキーマは選び直しの列を持たないが、`savePlan` は1食ずつを `fixed` ごと
++ * 保存する。だから選び直した枠も申告した枠も、次の再計算の入力にそのまま戻せる。
++ * 拾わずに今回の申告だけを渡すと、申告の無い期間では固定が1つも無くなり、2回目の
++ * 再計算で選び直しが解き直しに戻る。
++ *
++ * レシピプールから消えた枠は選び直しとして戻さない。`FixedRecipeMeal` はレシピIDを
++ * エンジンが引くので、戻すと `PlanInputError` になり、申告そのものが通らなくなる。
++ * 済んだ食事なら `buildRecoveryPlanRequest` が栄養と名前で固定するので、表示も
++ * 栄養も残る。
++ */
++export function carriedFixed(plan: StoredPlan, recipes: readonly EngineRecipe[]): CarriedFixed {
++  const known = new Set(recipes.map((recipe) => recipe.id));
++  const declarations: FixedExternalMeal[] = [];
++  const selections: FixedRecipeMeal[] = [];
++
++  for (const slot of plan.slots) {
++    if (!slot.fixed) continue;
++    if (slot.recipeId === null) {
++      declarations.push({
++        date: slot.date,
++        mealType: slot.mealType,
++        nutrition: { ...slot.nutrition },
++        label: slot.label ?? slot.name,
++      });
++    } else if (known.has(slot.recipeId)) {
++      selections.push({ date: slot.date, mealType: slot.mealType, recipeId: slot.recipeId });
++    }
++  }
++
++  return { declarations, selections };
++}
++
++export interface RecomputeInput {
++  app: AppDatabase;
++  /** `recipes.db` から読んだレシピプール。 */
++  recipes: readonly EngineRecipe[];
++  profile: StoredProfile;
++  /** いま画面に出ている献立。 */
++  plan: StoredPlan;
++  /** この操作で申告した食事。 */
++  declarations?: readonly FixedExternalMeal[];
++  /** この操作で選び直した枠。 */
++  selections?: readonly FixedRecipeMeal[];
++}
++
++export interface RecomputedPlan {
++  /** 保存して読み出した、差し替え後の献立。 */
++  plan: StoredPlan;
++  /** 組み直したときの注意書き(プロフィールの条件外の固定)。 */
++  warnings: string[];
++}
++
++/**
++ * 申告・選び直しを受けて、同じ期間を組み直し、保存して読み出す。
++ *
++ * 保存してある献立が記録している固定を毎回引き継ぐので、再計算を何度続けても選び直しは
++ * 解き直しに戻らない。この操作で選んだ枠は、引き継いだ固定より優先する(前に申告した枠を
++ * 選び直したとき、残った申告が勝って選んだレシピが黙って消えるのを避ける)。
++ *
++ * 入力が前提を満たさないときは `planMeals` の `PlanInputError` をそのまま投げる。
++ * 保存は組み直しが通ってからなので、そこで止まったときは何も書かれず、画面に出ている
++ * 献立は前のまま残る。
++ */
++export async function recomputeAndSave(input: RecomputeInput): Promise<RecomputedPlan> {
++  const carried = carriedFixed(input.plan, input.recipes);
++  const declared = input.declarations ?? [];
++  const selected = input.selections ?? [];
++  // この操作が選んだ枠は、保存してある献立の記録より優先する。
++  const replaced = new Set([...declared, ...selected].map(slotKey));
++  const keepCarried = <T extends { date: string; mealType: MealType }>(items: readonly T[]) =>
++    items.filter((item) => !replaced.has(slotKey(item)));
++
++  const plan = planMeals(
++    buildRecoveryPlanRequest({
++      recipes: input.recipes,
++      profile: input.profile,
++      plan: input.plan,
++      declarations: [...keepCarried(carried.declarations), ...declared],
++      selections: [...keepCarried(carried.selections), ...selected],
++    }),
++  );
++
++  const planId = await savePlan(input.app, { profileId: input.profile.id, plan });
++  const stored = await loadPlan(input.app, planId);
++  if (!stored) throw new Error('保存した献立を読み出せませんでした');
++  return { plan: stored, warnings: plan.warnings };
++}
++
++/**
++ * 組み直しに失敗したときの、画面に出す案内。
++ *
++ * エンジンのメッセージは枠の名前とレシピIDで書いてある。そのまま出すと「何を選び直せば
++ * よいか」ではなく「何かが壊れた」と読めるので、まず献立が無事であることを伝え、理由は
++ * 添えるだけにする。
++ */
++export function recoveryMessage(error: unknown): string {
++  const detail = error instanceof Error ? error.message : String(error);
++  return `組み直せませんでした。献立は前のままです。もう一度選び直せます。(${detail})`;
++}
++
++function slotKey(slot: { date: string; mealType: MealType }): string {
++  return `${slot.date}:${slot.mealType}`;
++}
+diff --git a/src/plan/ensure.test.ts b/src/plan/ensure.test.ts
+new file mode 100644
+index 0000000..0337938
+--- /dev/null
++++ b/src/plan/ensure.test.ts
+@@ -0,0 +1,145 @@
++import { describe, expect, it } from 'vitest';
++
++import { loadPlan, listPlans } from '../db/app/plans';
++import { loadProfile, saveProfile } from '../db/app/profiles';
++import { openTestAppDb } from '../db/testing';
++import type { EngineRecipe, NutritionTargets } from '../solver/types';
++import { DEFAULT_PLAN_DAYS, ensurePlanForDate, findPlanForDate, todayDate } from './ensure';
++
++const TARGETS: NutritionTargets = { kcal: 1600, proteinG: 60, fatG: 50, carbsG: 230 };
++
++function recipe(id: string, mealType: string, kcal: number, proteinG: number): EngineRecipe {
++  return {
++    id,
++    name: id,
++    mealType,
++    kcal,
++    proteinG,
++    fatG: kcal * 0.05,
++    carbsG: kcal * 0.15,
++    prepMin: 10,
++    tags: [],
++    ingredients: [],
++  };
++}
++
++/**
++ * 食タイプごとに2品ずつ。反復上限は窓(7日)より品数が少ないぶん緩むので、
++ * 28日を組める最小限のプール。
++ */
++const RECIPES: EngineRecipe[] = [
++  recipe('oats', 'breakfast', 350, 12),
++  recipe('toast', 'breakfast', 300, 8),
++  recipe('rice-bowl', 'lunch', 500, 20),
++  recipe('soba', 'lunch', 450, 18),
++  recipe('chicken', 'dinner', 650, 40),
++  recipe('salmon', 'dinner', 600, 35),
++  recipe('yogurt', 'snack', 150, 10),
++  recipe('nuts', 'snack', 200, 6),
++];
++
++async function setup() {
++  const { db } = await openTestAppDb();
++  const profileId = await saveProfile(db, { name: 'ゆうま', targets: TARGETS });
++  const profile = await loadProfile(db, profileId);
++  if (!profile) throw new Error('プロフィールを保存できませんでした');
++  return { db, profile };
++}
++
++describe('ensurePlanForDate', () => {
++  it('初回は今日から既定の日数を組み、保存して読み出せる', async () => {
++    const { db, profile } = await setup();
++
++    const { plan, warnings } = await ensurePlanForDate({
++      app: db,
++      recipes: RECIPES,
++      profile,
++      today: '2026-01-05',
++    });
++
++    expect(plan.startDate).toBe('2026-01-05');
++    expect(plan.days).toBe(DEFAULT_PLAN_DAYS);
++    // 4食ぶんの枠が全日に埋まる。
++    expect(plan.slots).toHaveLength(DEFAULT_PLAN_DAYS * 4);
++    expect(plan.slots[0].date).toBe('2026-01-05');
++    expect(plan.slots[plan.slots.length - 1].date).toBe('2026-02-01');
++    // 固定した食事は無いので、注意書きも無い。
++    expect(warnings).toEqual([]);
++
++    // 保存されていて、読み直しても同じ献立が返る。
++    expect((await listPlans(db, profile.id)).map((saved) => saved.id)).toEqual([plan.id]);
++    expect(await loadPlan(db, plan.id)).toStrictEqual(plan);
++  });
++
++  it('今日が期間に入っていれば組み直さない', async () => {
++    const { db, profile } = await setup();
++    const first = await ensurePlanForDate({
++      app: db,
++      recipes: RECIPES,
++      profile,
++      today: '2026-01-05',
++    });
++
++    const again = await ensurePlanForDate({
++      app: db,
++      recipes: RECIPES,
++      profile,
++      today: '2026-01-20',
++    });
++
++    expect(again.plan.id).toBe(first.plan.id);
++    expect(again.warnings).toEqual([]);
++    expect(await listPlans(db, profile.id)).toHaveLength(1);
++  });
++
++  it('期間が過ぎていれば、今日から組み直して別の献立として残す', async () => {
++    const { db, profile } = await setup();
++    const first = await ensurePlanForDate({
++      app: db,
++      recipes: RECIPES,
++      profile,
++      today: '2026-01-05',
++    });
++
++    // 1月5日から28日は 2月1日まで。その翌日は期間外。
++    const next = await ensurePlanForDate({
++      app: db,
++      recipes: RECIPES,
++      profile,
++      today: '2026-02-02',
++    });
++
++    expect(next.plan.id).not.toBe(first.plan.id);
++    expect(next.plan.startDate).toBe('2026-02-02');
++    expect((await listPlans(db, profile.id)).map((saved) => saved.startDate)).toEqual([
++      '2026-02-02',
++      '2026-01-05',
++    ]);
++  });
++});
++
++describe('findPlanForDate', () => {
++  const plans = [
++    { id: 2, profileId: 1, startDate: '2026-01-05', days: 28, createdAt: '' },
++    { id: 1, profileId: 1, startDate: '2025-12-01', days: 28, createdAt: '' },
++  ];
++
++  it('期間の初日と末日を含む', () => {
++    expect(findPlanForDate(plans, '2026-01-05')?.id).toBe(2);
++    expect(findPlanForDate(plans, '2026-02-01')?.id).toBe(2);
++  });
++
++  it('期間の外は null', () => {
++    expect(findPlanForDate(plans, '2026-02-02')).toBeNull();
++    expect(findPlanForDate(plans, '2025-11-30')).toBeNull();
++  });
++});
++
++describe('todayDate', () => {
++  it('端末のローカル日付を返す(UTC に寄せない)', () => {
++    // 日本では 1月5日の 23:30。UTC では同日 14:30 だが、端末の日付は 1月5日。
++    expect(todayDate(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05');
++    // 1月1日の 08:00 は UTC では前年 12月31日。端末の日付は 1月1日。
++    expect(todayDate(new Date(2026, 0, 1, 8, 0))).toBe('2026-01-01');
++  });
++});
+diff --git a/src/plan/ensure.ts b/src/plan/ensure.ts
+new file mode 100644
+index 0000000..74c0652
+--- /dev/null
++++ b/src/plan/ensure.ts
+@@ -0,0 +1,98 @@
++/**
++ * 献立画面が開ける献立を用意する(親 Issue §3.2 の初回生成)。
++ *
++ * 表示できる献立があるかどうかは「今日が期間に入っているか」で決める。期間を過ぎた
++ * 献立は残っていても今日の献立ではないので、今日から組み直して保存する。組む道は
++ * `buildPlanRequest` → `planMeals` → `savePlan` の1本で、申告からの再計算(§3.3)も
++ * 同じ `savePlan` を同じ期間に対して通る。
++ */
++import { addDays } from '../solver/model';
++import { planMeals } from '../solver/plan';
++import type { EngineRecipe } from '../solver/types';
++import type { AppDatabase } from '../db/app/driver';
++import { buildPlanRequest } from '../db/app/planRequest';
++import {
++  listPlans,
++  loadPlan,
++  savePlan,
++  type PlanSummary,
++  type StoredPlan,
++} from '../db/app/plans';
++import type { StoredProfile } from '../db/app/profiles';
++
++/**
++ * 初回に組む期間(日)。
++ *
++ * 月間の帳尻合わせが効く長さで、画面のカレンダーが4週で収まる。4週ちょうどにすると
++ * 週の途中で終わらないので、月間俯瞰が「欠けた月」に見えない。
++ */
++export const DEFAULT_PLAN_DAYS = 28;
++
++export interface EnsurePlanInput {
++  app: AppDatabase;
++  /** `recipes.db` から読んだレシピプール。 */
++  recipes: readonly EngineRecipe[];
++  profile: StoredProfile;
++  /** 今日。`YYYY-MM-DD`。 */
++  today: string;
++  /** 期間の日数。省略時は `DEFAULT_PLAN_DAYS`。 */
++  days?: number;
++}
++
++export interface EnsuredPlan {
++  plan: StoredPlan;
++  /**
++   * いま組んだときの注意書き(プロフィールの条件外の固定)。
++   *
++   * 保存しない値なので、保存済みの献立を開いたときは空になる。初回生成では固定が
++   * 無いので、実際にも空になる。
++   */
++  warnings: string[];
++}
++
++/** 今日を含む献立があれば読み出し、無ければ今日から組んで保存する。 */
++export async function ensurePlanForDate(input: EnsurePlanInput): Promise<EnsuredPlan> {
++  const existing = findPlanForDate(await listPlans(input.app, input.profile.id), input.today);
++  if (existing) {
++    const plan = await loadPlan(input.app, existing.id);
++    if (plan) return { plan, warnings: [] };
++  }
++
++  const days = input.days ?? DEFAULT_PLAN_DAYS;
++  const generated = planMeals(
++    buildPlanRequest({
++      recipes: input.recipes,
++      profile: input.profile,
++      startDate: input.today,
++      days,
++    }),
++  );
++  const planId = await savePlan(input.app, { profileId: input.profile.id, plan: generated });
++  const plan = await loadPlan(input.app, planId);
++  if (!plan) throw new Error('保存した献立を読み出せませんでした');
++  return { plan, warnings: generated.warnings };
++}
++
++/** その日を含む献立。無ければ null。同じ日を含むものが複数あれば、開始日の新しいもの。 */
++export function findPlanForDate(
++  plans: readonly PlanSummary[],
++  date: string,
++): PlanSummary | null {
++  return (
++    plans.find(
++      (plan) => plan.startDate <= date && date <= addDays(plan.startDate, plan.days - 1),
++    ) ?? null
++  );
++}
++
++/**
++ * 端末の今日(`YYYY-MM-DD`)。
++ *
++ * `planMeals` の `startDate` は端末の見ている日付で決める。UTC に寄せると、日本では
++ * 朝9時まで前日が「今日」になり、起動した日が月間俯瞰に出てこない。
++ */
++export function todayDate(now: Date = new Date()): string {
++  const month = String(now.getMonth() + 1).padStart(2, '0');
++  const day = String(now.getDate()).padStart(2, '0');
++  return `${now.getFullYear()}-${month}-${day}`;
++}
+diff --git a/src/plan/flow.test.ts b/src/plan/flow.test.ts
+new file mode 100644
+index 0000000..c04c82e
+--- /dev/null
++++ b/src/plan/flow.test.ts
+@@ -0,0 +1,406 @@
++/**
++ * プロフィール保存 → 献立生成 → 申告 → 再計算 → 買い物リストの一連
++ * (親 Issue §3.1〜§3.4)。
++ *
++ * 画面はそれぞれ別の PR で入ったが、画面が繋いでいるのは関数の鎖でしかない。鎖の
++ * どこか1か所で引数が食い違えば、画面を触るまで気づけない。ここでは画面を通さず、
++ * 鎖そのものをプロフィールの保存から買い物リストまで一続きに通す。
++ *
++ * レシピは同梱の `recipes.db`(52品)ではなく、このファイルの fixture を渡す。実 DB は
++ * 品数が多く、どのレシピが選ばれるかで献立が変わるため、「この条件のレシピは出ない」
++ * 「この申告はこの枠に入る」を名指しで確かめられない。fixture なら仕込める。
++ */
++import { describe, expect, it } from 'vitest';
++
++import { buildPlanRequest, buildRecoveryPlanRequest } from '../db/app/planRequest';
++import { loadPlan, savePlan, type StoredMealSlot, type StoredPlan } from '../db/app/plans';
++import { loadProfile, saveProfile, type ProfileInput } from '../db/app/profiles';
++import { openTestAppDb } from '../db/testing';
++import { buildShoppingList, type ShoppingListItem, type ShoppingRange } from '../shopping/list';
++import { addDays } from '../solver/model';
++import { planMeals } from '../solver/plan';
++import type {
++  EngineRecipe,
++  FixedRecipeMeal,
++  MealPlan,
++  MealSlot,
++  MealType,
++} from '../solver/types';
++import { declarationOptionsFor, recomputeAndSave, toDeclaration } from './declare';
++
++/** 1日に組む食。間食は買い物リストの重複集計に効かないので3食で足りる。 */
++const MEALS: readonly MealType[] = ['breakfast', 'lunch', 'dinner'];
++
++/** 期間の初日(月曜)と日数。 */
++const START = '2026-01-05';
++const DAYS = 7;
++
++/** 想定利用者(ボディメイク層)の1日ぶんの目安。卵を避け、調理は20分まで。 */
++const MAX_PREP_MIN = 20;
++const PROFILE: ProfileInput = {
++  name: 'ゆうま',
++  targets: { kcal: 1600, proteinG: 60, fatG: 50, carbsG: 230 },
++  avoidTags: ['卵'],
++  maxPrepMin: MAX_PREP_MIN,
++};
++
++/**
++ * レシピの fixture。
++ *
++ * 8品のうち2品は、プロフィールの条件で献立から落ちるようにしてある
++ * (`b-toast` は卵、`d-curry` は調理25分)。落ちることを確かめたいので、どちらも
++ * その食タイプの他の品と栄養が近い。
++ */
++const RECIPES: readonly EngineRecipe[] = [
++  {
++    id: 'b-oat',
++    name: 'オートミールとヨーグルト',
++    mealType: 'breakfast',
++    prepMin: 5,
++    kcal: 350,
++    proteinG: 18,
++    fatG: 8,
++    carbsG: 50,
++    tags: ['乳製品', '洋食'],
++    ingredients: [
++      { name: 'オートミール', g: 40 },
++      { name: 'ヨーグルト', g: 100 },
++    ],
++  },
++  {
++    id: 'b-rice',
++    name: '納豆ごはんと味噌汁',
++    mealType: 'breakfast',
++    prepMin: 8,
++    kcal: 450,
++    proteinG: 20,
++    fatG: 8,
++    carbsG: 70,
++    tags: ['大豆', '和食'],
++    ingredients: [
++      { name: '白米', g: 150 },
++      { name: '納豆', g: 40 },
++      { name: '味噌', g: 15 },
++    ],
++  },
++  {
++    id: 'b-toast',
++    name: '卵トースト',
++    mealType: 'breakfast',
++    prepMin: 10,
++    kcal: 400,
++    proteinG: 20,
++    fatG: 14,
++    carbsG: 45,
++    tags: ['卵', '洋食'],
++    ingredients: [
++      { name: '食パン', g: 60 },
++      { name: '卵', g: 50 },
++    ],
++  },
++  {
++    id: 'l-chicken',
++    name: '鶏むね肉の照り焼きプレート',
++    mealType: 'lunch',
++    prepMin: 15,
++    kcal: 600,
++    proteinG: 40,
++    fatG: 12,
++    carbsG: 75,
++    tags: ['鶏肉', '和食'],
++    ingredients: [
++      { name: '鶏むね肉', g: 120 },
++      { name: '白米', g: 150 },
++      { name: 'ブロッコリー', g: 60 },
++    ],
++  },
++  {
++    id: 'l-saba',
++    name: 'さばの塩焼き定食',
++    mealType: 'lunch',
++    prepMin: 20,
++    kcal: 650,
++    proteinG: 35,
++    fatG: 22,
++    carbsG: 80,
++    tags: ['魚', '和食'],
++    ingredients: [
++      { name: 'さば', g: 100 },
++      { name: '白米', g: 150 },
++      { name: '味噌', g: 15 },
++    ],
++  },
++  {
++    id: 'd-pork',
++    name: '豚しゃぶサラダ',
++    mealType: 'dinner',
++    prepMin: 15,
++    kcal: 550,
++    proteinG: 35,
++    fatG: 20,
++    carbsG: 45,
++    tags: ['豚肉', 'サラダ'],
++    ingredients: [
++      { name: '豚ロース', g: 120 },
++      { name: 'レタス', g: 80 },
++      { name: '白米', g: 100 },
++    ],
++  },
++  {
++    id: 'd-tofu',
++    name: '麻婆豆腐',
++    mealType: 'dinner',
++    prepMin: 15,
++    kcal: 600,
++    proteinG: 28,
++    fatG: 20,
++    carbsG: 70,
++    tags: ['大豆', '中華'],
++    ingredients: [
++      { name: '木綿豆腐', g: 150 },
++      { name: '豚ひき肉', g: 60 },
++      { name: '白米', g: 150 },
++    ],
++  },
++  {
++    id: 'd-curry',
++    name: 'チキンカレー',
++    mealType: 'dinner',
++    prepMin: 25,
++    kcal: 700,
++    proteinG: 30,
++    fatG: 22,
++    carbsG: 95,
++    tags: ['鶏肉', '洋食'],
++    ingredients: [
++      { name: '鶏もも肉', g: 100 },
++      { name: 'じゃがいも', g: 100 },
++      { name: '白米', g: 150 },
++    ],
++  },
++];
++
++const RECIPE_BY_ID = new Map(RECIPES.map((recipe) => [recipe.id, recipe]));
++
++const mealsOf = (plan: MealPlan): MealSlot[] => plan.days.flatMap((day) => day.meals);
++
++const mealOn = (plan: MealPlan, date: string, mealType: MealType): MealSlot =>
++  mealsOf(plan).find((meal) => meal.date === date && meal.mealType === mealType)!;
++
++const storedMealOn = (plan: StoredPlan, date: string, mealType: MealType): StoredMealSlot =>
++  plan.slots.find((slot) => slot.date === date && slot.mealType === mealType)!;
++
++/** 固定かどうかは組み直しで変わる(済んだ食事は固定になる)ので、それ以外を比べる。 */
++const withoutFixed = ({ fixed: _fixed, ...meal }: MealSlot) => meal;
++
++/**
++ * 範囲内の献立の食材を、fixture から数え直す。
++ *
++ * 集計の並び順は `list.test.ts` の担当なので、ここでは名前→グラムの対応だけを作る。
++ */
++function ingredientsIn(
++  meals: readonly StoredMealSlot[],
++  range: ShoppingRange,
++): Record<string, number> {
++  const totals: Record<string, number> = {};
++  for (const meal of meals) {
++    if (meal.date < range.from || meal.date > range.to) continue;
++    const recipe = meal.recipeId === null ? undefined : RECIPE_BY_ID.get(meal.recipeId);
++    if (recipe === undefined) continue;
++    for (const { name, g } of recipe.ingredients) {
++      totals[name] = Math.round(((totals[name] ?? 0) + g) * 10) / 10;
++    }
++  }
++  return totals;
++}
++
++const totalsOf = (items: readonly ShoppingListItem[]): Record<string, number> =>
++  Object.fromEntries(items.map((item) => [item.name, item.g]));
++
++describe('プロフィール保存→献立生成→申告→再計算→買い物リスト', () => {
++  it('保存したプロフィールから献立を組み、申告で組み直し、買い物リストまで一続きに通る', async () => {
++    const { db } = await openTestAppDb();
++
++    // 1. プロフィールを保存する(§3.1)。
++    const profileId = await saveProfile(db, PROFILE);
++    const profile = (await loadProfile(db, profileId))!;
++    expect(profile.name).toBe(PROFILE.name);
++    expect(profile.targets).toEqual(PROFILE.targets);
++    expect(profile.avoidTags).toEqual(['卵']);
++    expect(profile.maxPrepMin).toBe(MAX_PREP_MIN);
++
++    // 2. プロフィールから献立を組み、保存する(§3.2)。
++    const plan = planMeals(
++      buildPlanRequest({
++        recipes: RECIPES,
++        profile,
++        startDate: START,
++        days: DAYS,
++        mealTypes: MEALS,
++      }),
++    );
++
++    const dates = Array.from({ length: DAYS }, (_, index) => addDays(START, index));
++    expect(plan.days.map((day) => day.date)).toEqual(dates);
++    for (const day of plan.days) {
++      expect(day.meals.map((meal) => meal.mealType)).toEqual([...MEALS]);
++    }
++
++    // 保存したプロフィールがエンジンまで届いている。避けたいタグと調理時間の上限を
++    // 外れたレシピは1枠も出ない。
++    const mealRecipeIds = mealsOf(plan).map((meal) => meal.recipeId);
++    expect(mealRecipeIds).not.toContain('b-toast');
++    expect(mealRecipeIds).not.toContain('d-curry');
++    for (const recipeId of mealRecipeIds) {
++      const recipe = RECIPE_BY_ID.get(recipeId!)!;
++      expect(recipe.tags).not.toContain('卵');
++      expect(recipe.prepMin).toBeLessThanOrEqual(MAX_PREP_MIN);
++    }
++
++    const planId = await savePlan(db, { profileId, plan });
++    const stored = (await loadPlan(db, planId))!;
++    expect(stored.startDate).toBe(START);
++    expect(stored.days).toBe(DAYS);
++    expect(stored.slots).toEqual(
++      mealsOf(plan).map((meal) => ({ ...meal, label: meal.recipeId === null ? meal.name : null })),
++    );
++
++    // 3. 3日目の夕食に「飲み会だった」と1タップで申告し、5日目の昼を選び直して
++    //    組み直す(§3.3)。申告は画面と同じく、既定の選択肢から作る。
++    const declaredOn = addDays(START, 2);
++    const nightOut = declarationOptionsFor('dinner').find(
++      (option) => option.label === '飲み会だった',
++    )!;
++    const declaration = toDeclaration(nightOut, declaredOn, 'dinner');
++    const selectedOn = addDays(START, 4);
++    const selection: FixedRecipeMeal = { date: selectedOn, mealType: 'lunch', recipeId: 'l-saba' };
++
++    const recomputed = planMeals(
++      buildRecoveryPlanRequest({
++        recipes: RECIPES,
++        profile,
++        plan: stored,
++        declarations: [declaration],
++        selections: [selection],
++      }),
++    );
++
++    // 期間は保存してある献立のまま。申告した日までは済んだ食事として動かさない。
++    expect(recomputed.days.map((day) => day.date)).toEqual(dates);
++    for (const date of [START, addDays(START, 1)]) {
++      expect(recomputed.days.find((day) => day.date === date)!.meals.map(withoutFixed)).toEqual(
++        plan.days.find((day) => day.date === date)!.meals.map(withoutFixed),
++      );
++    }
++    for (const day of recomputed.days.slice(0, 3)) {
++      for (const meal of day.meals) expect(meal.fixed).toBe(true);
++    }
++
++    // 申告した枠は、申告した名前と栄養の外食になる。
++    expect(mealOn(recomputed, declaredOn, 'dinner')).toEqual({
++      date: declaredOn,
++      mealType: 'dinner',
++      recipeId: null,
++      name: declaration.label,
++      nutrition: declaration.nutrition,
++      fixed: true,
++    });
++
++    // 選び直した枠は、選んだレシピのまま残る。
++    const selected = RECIPE_BY_ID.get('l-saba')!;
++    expect(mealOn(recomputed, selectedOn, 'lunch')).toEqual({
++      date: selectedOn,
++      mealType: 'lunch',
++      recipeId: selected.id,
++      name: selected.name,
++      nutrition: {
++        kcal: selected.kcal,
++        proteinG: selected.proteinG,
++        fatG: selected.fatG,
++        carbsG: selected.carbsG,
++      },
++      fixed: true,
++    });
++
++    // 申告日より後の残りの枠は解き直され、レシピが入る。
++    for (const day of recomputed.days.slice(3)) {
++      for (const meal of day.meals) {
++        if (meal.date === selectedOn && meal.mealType === 'lunch') continue;
++        expect(meal.recipeId).not.toBeNull();
++        expect(meal.fixed).toBe(false);
++      }
++    }
++
++    // 同じ期間の献立は作り直され、増えない(画面が開いている献立を見失わない)。
++    const recomputedId = await savePlan(db, { profileId, plan: recomputed });
++    expect(recomputedId).toBe(planId);
++    const afterDeclaration = (await loadPlan(db, planId))!;
++    expect(afterDeclaration.slots).toEqual(
++      mealsOf(recomputed).map((meal) => ({
++        ...meal,
++        label: meal.recipeId === null ? meal.name : null,
++      })),
++    );
++
++    // 4. もう一度組み直す。画面が使う入口(§3.3 の1タップ申告と選び直し)そのものを
++    //    通し、前の申告・前の選び直しが解き直しに戻らないことを見る。
++    const reselectedOn = addDays(START, 5);
++    const again = await recomputeAndSave({
++      app: db,
++      recipes: RECIPES,
++      profile,
++      plan: afterDeclaration,
++      selections: [{ date: reselectedOn, mealType: 'dinner', recipeId: 'd-pork' }],
++    });
++    expect(again.plan.id).toBe(planId);
++    expect(again.warnings).toEqual([]);
++    // 引き継いだ申告は外食のまま、引き継いだ選び直しもそのレシピのまま。
++    expect(storedMealOn(again.plan, declaredOn, 'dinner').recipeId).toBeNull();
++    expect(storedMealOn(again.plan, declaredOn, 'dinner').name).toBe(nightOut.label);
++    expect(storedMealOn(again.plan, selectedOn, 'lunch').recipeId).toBe('l-saba');
++    // 今回選び直した枠が反映される。
++    expect(storedMealOn(again.plan, reselectedOn, 'dinner').recipeId).toBe('d-pork');
++
++    // 5. 買い物リスト(§3.4)。組み直したあとの献立から、選んだ範囲の食材を集計する。
++    const finalSlots = again.plan.slots;
++    const wholePeriod: ShoppingRange = { from: START, to: addDays(START, DAYS - 1) };
++    const week = buildShoppingList({
++      meals: finalSlots,
++      range: wholePeriod,
++      recipes: RECIPES,
++    });
++    expect(totalsOf(week)).toEqual(ingredientsIn(finalSlots, wholePeriod));
++
++    // 申告した食事はレシピを持たないので、買い物には入らない。その日の一覧は
++    // 朝・昼の2食ぶんだけになる。
++    const declaredDay: ShoppingRange = { from: declaredOn, to: declaredOn };
++    const dayItems = buildShoppingList({
++      meals: finalSlots,
++      range: declaredDay,
++      recipes: RECIPES,
++    });
++    expect(totalsOf(dayItems)).toEqual(ingredientsIn(finalSlots, declaredDay));
++    expect(totalsOf(dayItems)).not.toEqual(
++      ingredientsIn(
++        stored.slots.filter((slot) => slot.date === declaredOn),
++        { from: declaredOn, to: declaredOn },
++      ),
++    );
++
++    // 同じ食材は範囲のあいだで足し合わされる(1日ぶんの量を下回らない)。
++    const weekTotals = totalsOf(week);
++    for (const [name, g] of Object.entries(totalsOf(dayItems))) {
++      expect(weekTotals[name]).toBeGreaterThanOrEqual(g);
++    }
++
++    // 選び直したレシピの食材は、買い物リストまで届いている。
++    expect(weekTotals['さば']).toBeGreaterThan(0);
++    expect(weekTotals['豚ロース']).toBeGreaterThan(0);
++
++    // 期間を越えた範囲でも、期間内の食材しか出てこない。
++    const beyondPeriod: ShoppingRange = { from: START, to: addDays(START, DAYS + 6) };
++    expect(
++      totalsOf(buildShoppingList({ meals: finalSlots, range: beyondPeriod, recipes: RECIPES })),
++    ).toEqual(weekTotals);
++  });
++});
+diff --git a/src/plan/usePlanView.ts b/src/plan/usePlanView.ts
+new file mode 100644
+index 0000000..70c6878
+--- /dev/null
++++ b/src/plan/usePlanView.ts
+@@ -0,0 +1,95 @@
++/**
++ * 献立画面に渡すデータを1か所で読み込む(親 Issue §3.2・§3.3)。
++ *
++ * 月間俯瞰と1日詳細の両方がここを通るので、片方だけ古い献立や別のプロフィールを
++ * 見ることがない。画面が欲しいのは「プロフィール・今日を含む献立・レシピの手順」で、
++ * その組み立て(生成と保存)は `ensurePlanForDate` が持つ。
++ */
++import { useFocusEffect } from 'expo-router';
++import { useCallback, useState } from 'react';
++
++import { openDatabases, type Databases } from '../db';
++import type { StoredPlan } from '../db/app/plans';
++import { listProfiles, type StoredProfile } from '../db/app/profiles';
++import { loadEngineRecipes, loadRecipeSteps } from '../db/recipes/load';
++import type { EngineRecipe } from '../solver/types';
++import { ensurePlanForDate, todayDate } from './ensure';
++
++/** 献立画面が必要とするデータ一式。 */
++export interface PlanScreenData {
++  profile: StoredProfile;
++  /** 今日を含む献立。無ければこの読み込みで組んで保存したもの。 */
++  plan: StoredPlan;
++  /** いま組んだときの注意書き。保存済みを開いたときは空。 */
++  warnings: string[];
++  /** 1日詳細の調理時間を引くためのレシピ。 */
++  recipes: ReadonlyMap<string, EngineRecipe>;
++  /** 1日詳細の手順。 */
++  steps: ReadonlyMap<string, string[]>;
++}
++
++export type PlanView =
++  | { kind: 'loading' }
++  | { kind: 'no-profile' }
++  | { kind: 'failed'; message: string }
++  | { kind: 'ready'; data: PlanScreenData };
++
++/**
++ * 画面のデータを読む。プロフィールがまだ無ければ `no-profile`(初期設定へ送る)。
++ *
++ * 生成は初回だけで数十ミリ秒かかるので、読み込み中は `loading` を返す。失敗は
++ * 握りつぶさずに `failed` で返す(`PlanInputError` のメッセージはそのまま出せる)。
++ *
++ * 画面に戻るたびに読み直す。申告と選び直しは保存してある献立を差し替えるので
++ * (親 Issue §3.3)、1日詳細から月間俯瞰へ戻ったときに読み直さないと、申告したはずの
++ * 日が前の献立のまま残る。読み直しの間は前のデータを出したままにする(申告のたびに
++ * 画面が白くならない)。
++ */
++export function usePlanView(): PlanView {
++  const [view, setView] = useState<PlanView>({ kind: 'loading' });
++
++  useFocusEffect(
++    useCallback(() => {
++      let alive = true;
++      loadPlanScreen().then(
++        (data) => {
++          if (alive) setView(data ? { kind: 'ready', data } : { kind: 'no-profile' });
++        },
++        (error: unknown) => {
++          if (alive) setView({ kind: 'failed', message: messageOf(error) });
++        },
++      );
++      return () => {
++        alive = false;
++      };
++    }, []),
++  );
++
++  return view;
++}
++
++/** 端末の DB から画面のデータを読む。プロフィールが無ければ null。 */
++export async function loadPlanScreen(
++  databases?: Databases,
++  today: string = todayDate(),
++): Promise<PlanScreenData | null> {
++  const { app, recipes } = databases ?? (await openDatabases());
++  const [profile] = await listProfiles(app);
++  if (!profile) return null;
++
++  const pool = await loadEngineRecipes(recipes);
++  const steps = await loadRecipeSteps(recipes);
++  const { plan, warnings } = await ensurePlanForDate({ app, recipes: pool, profile, today });
++
++  return {
++    profile,
++    plan,
++    warnings,
++    recipes: new Map(pool.map((recipe) => [recipe.id, recipe])),
++    steps,
++  };
++}
++
++function messageOf(error: unknown): string {
++  return error instanceof Error ? error.message : String(error);
++}
+diff --git a/src/plan/view.test.ts b/src/plan/view.test.ts
+new file mode 100644
+index 0000000..f7b30a8
+--- /dev/null
++++ b/src/plan/view.test.ts
+@@ -0,0 +1,181 @@
++import { describe, expect, it } from 'vitest';
++
++import type { StoredMealSlot, StoredPlan } from '../db/app/plans';
++import type { EngineRecipe, MealType, NutritionTargets } from '../solver/types';
++import {
++  calendarWeeks,
++  dayCells,
++  dayMeals,
++  formatDayLabel,
++  formatGap,
++  formatKcal,
++  formatPeriodLabel,
++} from './view';
++
++const TARGETS: NutritionTargets = { kcal: 1600, proteinG: 60, fatG: 50, carbsG: 230 };
++
++const nutrition = (kcal: number): NutritionTargets => ({
++  kcal,
++  proteinG: 20,
++  fatG: 10,
++  carbsG: 40,
++});
++
++function slot(
++  date: string,
++  mealType: MealType,
++  recipeId: string | null,
++  kcal: number,
++  label: string | null = null,
++): StoredMealSlot {
++  return {
++    date,
++    mealType,
++    recipeId,
++    name: label ?? recipeId ?? '外食',
++    label,
++    nutrition: nutrition(kcal),
++    fixed: recipeId === null,
++  };
++}
++
++function plan(slots: StoredMealSlot[]): StoredPlan {
++  return { id: 1, profileId: 1, startDate: slots[0].date, days: 28, createdAt: '', slots };
++}
++
++describe('dayCells', () => {
++  it('その日の食事の合計と、素の日次目標との差を出す', () => {
++    const cells = dayCells(
++      plan([
++        slot('2026-01-05', 'breakfast', 'oats', 400),
++        slot('2026-01-05', 'dinner', 'chicken', 1200),
++        // 申告で 1,000 kcal 食べた日は、レシピの有無によらず合計に入る。
++        slot('2026-01-06', 'dinner', null, 1000, 'ラーメン'),
++      ]),
++      TARGETS,
++    );
++
++    expect(cells.map((cell) => cell.date)).toEqual(['2026-01-05', '2026-01-06']);
++    expect(cells[0].actual.kcal).toBe(1600);
++    expect(cells[0].gap.kcal).toBe(0);
++    expect(cells[1].actual.kcal).toBe(1000);
++    expect(cells[1].gap.kcal).toBe(-600);
++  });
++});
++
++describe('calendarWeeks', () => {
++  it('日曜始まりの週に並べ、期間の前後は空の枠で埋める', () => {
++    // 2026年1月5日は月曜。28日ぶんなので、前を1枠、後ろを6枠ぶん埋める。
++    const cells = dayCells(
++      plan(
++        Array.from({ length: 4 }, (_, week) =>
++          slot(`2026-01-${String(5 + week * 7).padStart(2, '0')}`, 'dinner', 'chicken', 600),
++        ),
++      ),
++      TARGETS,
++    );
++
++    const weeks = calendarWeeks(cells);
++    expect(weeks[0].map((cell) => cell?.dayOfMonth ?? null)).toEqual([
++      null,
++      5,
++      12,
++      19,
++      26,
++      null,
++      null,
++    ]);
++  });
++
++  it('カードが無ければ空(期間のない献立でも落ちない)', () => {
++    expect(calendarWeeks([])).toEqual([]);
++  });
++});
++
++describe('dayMeals', () => {
++  const recipes = new Map<string, EngineRecipe>([
++    [
++      'chicken',
++      {
++        id: 'chicken',
++        name: '鶏むねの照り焼き',
++        mealType: 'dinner',
++        kcal: 650,
++        proteinG: 40,
++        fatG: 20,
++        carbsG: 60,
++        prepMin: 20,
++        tags: [],
++        ingredients: [],
++      },
++    ],
++  ]);
++  const steps = new Map([['chicken', ['鶏むねを切る', '焼いてたれを絡める']]]);
++
++  it('レシピの食事は保存した名前と、レシピの調理時間・手順を出す', () => {
++    // 名前は保存した1食が持つ(レシピDBの版が上がってレシピが消えても表示が残る)。
++    const saved = { ...slot('2026-01-05', 'dinner', 'chicken', 650), name: '鶏むねの照り焼き' };
++    const [meal] = dayMeals(plan([saved]), '2026-01-05', recipes, steps);
++
++    expect(meal).toMatchObject({
++      name: '鶏むねの照り焼き',
++      prepMin: 20,
++      steps: ['鶏むねを切る', '焼いてたれを絡める'],
++      missing: false,
++    });
++    expect(meal.slot.nutrition.kcal).toBe(650);
++  });
++
++  it('申告の食事は label を名前として出し、手順を持たない', () => {
++    const [meal] = dayMeals(
++      plan([slot('2026-01-06', 'dinner', null, 900, '飲み会')]),
++      '2026-01-06',
++      recipes,
++      steps,
++    );
++
++    // 申告はレシピを持たないのが当たり前なので、消えたレシピとは区別する。
++    expect(meal).toMatchObject({ name: '飲み会', prepMin: null, steps: [], missing: false });
++  });
++
++  it('最新のレシピDBに無いレシピは、名前と栄養だけ残して消えたと伝える', () => {
++    const saved = { ...slot('2026-01-05', 'dinner', 'retired', 650), name: '昔の照り焼き' };
++    const [meal] = dayMeals(plan([saved]), '2026-01-05', recipes, steps);
++
++    // レシピDBの版が上がってレシピが消えても、保存した献立の表示と栄養は残る。
++    expect(meal).toMatchObject({ name: '昔の照り焼き', prepMin: null, steps: [], missing: true });
++    expect(meal.slot.nutrition.kcal).toBe(650);
++  });
++
++  it('その日の枠だけを返す', () => {
++    const meals = dayMeals(
++      plan([
++        slot('2026-01-05', 'dinner', 'chicken', 650),
++        slot('2026-01-06', 'dinner', 'chicken', 650),
++      ]),
++      '2026-01-05',
++      recipes,
++      steps,
++    );
++
++    expect(meals.map((meal) => meal.slot.date)).toEqual(['2026-01-05']);
++  });
++});
++
++describe('表記', () => {
++  it('日付は月日と曜日で出す', () => {
++    expect(formatDayLabel('2026-01-05')).toBe('1月5日(月)');
++  });
++
++  it('期間は年が同じなら終わり側の年を省く', () => {
++    expect(formatPeriodLabel('2026-01-05', '2026-02-01')).toBe('2026年1月5日 〜 2月1日');
++    expect(formatPeriodLabel('2025-12-20', '2026-01-16')).toBe('2025年12月20日 〜 2026年1月16日');
++  });
++
++  it('kcal は桁区切り、差は符号つき', () => {
++    expect(formatKcal(1580.4)).toBe('1,580');
++    expect(formatGap(-20.3)).toBe('-20');
++    expect(formatGap(15)).toBe('+15');
++    expect(formatGap(0.2)).toBe('±0');
++  });
++});
+diff --git a/src/plan/view.ts b/src/plan/view.ts
+new file mode 100644
+index 0000000..6e2ed0b
+--- /dev/null
++++ b/src/plan/view.ts
+@@ -0,0 +1,167 @@
++/**
++ * 保存済みの献立を、画面に並べる形へひらく(親 Issue §3.2)。
++ *
++ * 月間俯瞰のカードと1日詳細の食事は、どちらも保存した1食(`StoredMealSlot`)から作る。
++ * レシピ名と栄養は保存した1食が持ち、調理時間と手順だけを `recipes.db` から引く。
++ * 献立に保存しないのは、レシピDBの版が上がってレシピが消えても献立の表示と栄養が
++ * 残るようにするため(`app.db` のスキーマの注記を参照)。
++ */
++import type { StoredMealSlot, StoredPlan } from '../db/app/plans';
++import { NUTRIENTS, type EngineRecipe, type NutritionTargets } from '../solver/types';
++import { subtractNutrition, zeroNutrition } from '../solver/model';
++
++/** 月間俯瞰の1日ぶんのカード。 */
++export interface DayCell {
++  date: string;
++  /** その月の日。カードの見出しに出す。 */
++  dayOfMonth: number;
++  /** その日の食事の合計。 */
++  actual: NutritionTargets;
++  /**
++   * その日の合計 − 素の日次目標。負なら足りていない。
++   *
++   * 保存した献立には持ち越し補正つきの日次目標(`DayPlan.target`)が無い。`savePlan` は
++   * 1食ずつしか保存せず、補正は解き直しのたびに変わる解き直しの内部値だから。
++   * 補正は「前の日の食い足りなさを翌日以降に配る」ための値なので、補正後の目標を
++   * 基準にすると、前の日に足りなかっただけでその日が目標超過に見えてしまう。
++   * だからカードの差は素の日次目標(`StoredProfile.targets`)と比べる。
++   */
++  gap: NutritionTargets;
++}
++
++/** 1日詳細の1食。 */
++export interface DayMeal {
++  /** 保存した1食。栄養と、申告かどうかの印はここが持つ。 */
++  slot: StoredMealSlot;
++  /** 表示する名前。レシピの食事はレシピ名、申告の食事は申告名(`label`)。 */
++  name: string;
++  /** 調理時間(分)。申告の食事と、レシピDBから消えたレシピは null。 */
++  prepMin: number | null;
++  /** 手順。無いときは空。 */
++  steps: string[];
++  /**
++   * レシピが最新の `recipes.db` に見つからない。アプリの更新でレシピDBの版が上がり、
++   * そのレシピが消えた場合。
++   *
++   * `prepMin` が null なだけでは申告の食事と区別がつかない。申告はレシピを持たないのが
++   * 当たり前だが、消えたレシピは保存した名前と栄養だけで残っているので、画面は
++   * 「選び直せば戻せる」と案内できる。
++   */
++  missing: boolean;
++}
++
++/** 保存済み献立を、日付ごとのカードにする。日付順。 */
++export function dayCells(plan: StoredPlan, targets: NutritionTargets): DayCell[] {
++  const totals = new Map<string, NutritionTargets>();
++  for (const slot of plan.slots) {
++    const total = totals.get(slot.date) ?? zeroNutrition();
++    for (const nutrient of NUTRIENTS) total[nutrient] += slot.nutrition[nutrient];
++    totals.set(slot.date, total);
++  }
++
++  return [...totals.entries()]
++    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
++    .map(([date, actual]) => ({
++      date,
++      dayOfMonth: Number(date.slice(8, 10)),
++      actual,
++      gap: subtractNutrition(actual, targets),
++    }));
++}
++
++/**
++ * カードを日曜始まりの週に並べる。期間の前後は null で埋める。
++ *
++ * 月初の曜日がそろって見えるように、1日目の前は空の枠にする。週の途中で終わる月も
++ * 同じく埋めるので、どの週も7枠になる。
++ */
++export function calendarWeeks(cells: readonly DayCell[]): (DayCell | null)[][] {
++  const first = cells[0];
++  if (!first) return [];
++
++  const padded: (DayCell | null)[] = [
++    ...Array.from({ length: weekdayOf(first.date) }, () => null),
++    ...cells,
++  ];
++  while (padded.length % 7 !== 0) padded.push(null);
++
++  const weeks: (DayCell | null)[][] = [];
++  for (let start = 0; start < padded.length; start += 7) {
++    weeks.push(padded.slice(start, start + 7));
++  }
++  return weeks;
++}
++
++/**
++ * その日の1食ずつを、1日詳細に並べる形にする。日付が献立に無ければ空。
++ *
++ * 申告の食事(`recipeId` が null)は `label` を名前として出す。レシピの食事に
++ * 調理時間と手順を添えるのは、買い物ではなく「その日に何を作るか」が画面の目的だから。
++ */
++export function dayMeals(
++  plan: StoredPlan,
++  date: string,
++  recipes: ReadonlyMap<string, EngineRecipe>,
++  steps: ReadonlyMap<string, string[]>,
++): DayMeal[] {
++  return plan.slots
++    .filter((slot) => slot.date === date)
++    .map((slot) => {
++      const recipe = slot.recipeId === null ? undefined : recipes.get(slot.recipeId);
++      return {
++        slot,
++        name: slot.label ?? slot.name,
++        prepMin: recipe?.prepMin ?? null,
++        steps: slot.recipeId === null ? [] : (steps.get(slot.recipeId) ?? []),
++        missing: slot.recipeId !== null && recipe === undefined,
++      };
++    });
++}
++
++/** 日曜を 0 とした曜日。日付は `YYYY-MM-DD`。 */
++function weekdayOf(date: string): number {
++  return new Date(`${date}T00:00:00Z`).getUTCDay();
++}
++
++const WEEKDAY_LABELS = ['日', '月', '火', '水', '木', '金', '土'] as const;
++
++/** 桁区切りの数。端末の Intl 設定に表記を委ねると、同じ値が端末で違って見える。 */
++export function formatKcal(value: number): string {
++  return String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
++}
++
++/** 目標との差。符号を必ず付ける(合計ではなく差であることが読み取れるように)。 */
++export function formatGap(value: number): string {
++  const rounded = Math.round(value);
++  if (rounded === 0) return '±0';
++  return `${rounded > 0 ? '+' : '-'}${formatKcal(Math.abs(rounded))}`;
++}
++
++/** グラム。小数第1位まで(保存した栄養は小数を持つ)。 */
++export function formatGrams(value: number): string {
++  return `${value.toFixed(1)}g`;
++}
++
++/** 画面に出す日付。「1月5日(月)」。 */
++export function formatDayLabel(date: string): string {
++  const parsed = parseDate(date);
++  return `${parsed.month}月${parsed.day}日(${WEEKDAY_LABELS[weekdayOf(date)]})`;
++}
++
++/** 画面に出す期間。年が同じなら終わり側の年は省く。 */
++export function formatPeriodLabel(first: string, last: string): string {
++  const start = parseDate(first);
++  const end = parseDate(last);
++  const endLabel =
++    start.year === end.year
++      ? `${end.month}月${end.day}日`
++      : `${end.year}年${end.month}月${end.day}日`;
++  return `${start.year}年${start.month}月${start.day}日 〜 ${endLabel}`;
++}
++
++/** `YYYY-MM-DD` を年月日に分ける。 */
++function parseDate(date: string): { year: number; month: number; day: number } {
++  const [year, month, day] = date.split('-').map(Number);
++  return { year, month, day };
++}
++
+diff --git a/src/profile/estimate.test.ts b/src/profile/estimate.test.ts
+new file mode 100644
+index 0000000..3f755c9
+--- /dev/null
++++ b/src/profile/estimate.test.ts
+@@ -0,0 +1,72 @@
++import { describe, expect, it } from 'vitest';
++
++import { estimateTargets, type EstimateInput } from './estimate';
++
++/** PFC を kcal に直すときの係数(アトウォーター)。 */
++const KCAL_PER_GRAM = { proteinG: 4, fatG: 9, carbsG: 4 };
++
++const CASES: EstimateInput[] = [
++  { sex: 'male', weightKg: 45, activity: 'low' },
++  { sex: 'male', weightKg: 60, activity: 'normal' },
++  { sex: 'male', weightKg: 82, activity: 'high' },
++  { sex: 'female', weightKg: 50, activity: 'low' },
++  { sex: 'female', weightKg: 60, activity: 'normal' },
++  { sex: 'female', weightKg: 75, activity: 'high' },
++];
++
++describe('estimateTargets', () => {
++  it('60kg の男性・ふつうの運動量なら、維持の目安は 2,390 kcal / P 96 / F 53 / C 382', () => {
++    expect(estimateTargets({ sex: 'male', weightKg: 60, activity: 'normal' })).toEqual({
++      kcal: 2390,
++      proteinG: 96,
++      fatG: 53,
++      carbsG: 382,
++    });
++  });
++
++  it('たんぱく質は体重 1kg あたり 1.6g', () => {
++    for (const weightKg of [45, 60, 82]) {
++      const { proteinG } = estimateTargets({ sex: 'female', weightKg, activity: 'low' });
++      expect(proteinG).toBeCloseTo(1.6 * weightKg, 0);
++    }
++  });
++
++  it('体重が重いほど kcal は大きい', () => {
++    const light = estimateTargets({ sex: 'male', weightKg: 55, activity: 'normal' });
++    const heavy = estimateTargets({ sex: 'male', weightKg: 75, activity: 'normal' });
++    expect(heavy.kcal).toBeGreaterThan(light.kcal);
++  });
++
++  it('運動量が多いほど kcal は大きい', () => {
++    const low = estimateTargets({ sex: 'female', weightKg: 58, activity: 'low' });
++    const normal = estimateTargets({ sex: 'female', weightKg: 58, activity: 'normal' });
++    const high = estimateTargets({ sex: 'female', weightKg: 58, activity: 'high' });
++    expect(normal.kcal).toBeGreaterThan(low.kcal);
++    expect(high.kcal).toBeGreaterThan(normal.kcal);
++  });
++
++  it('同じ体重・運動量なら、男性のほうが女性より高い', () => {
++    const male = estimateTargets({ sex: 'male', weightKg: 62, activity: 'normal' });
++    const female = estimateTargets({ sex: 'female', weightKg: 62, activity: 'normal' });
++    expect(male.kcal).toBeGreaterThan(female.kcal);
++  });
++
++  it('脂質は目標 kcal のおよそ 20%', () => {
++    for (const input of CASES) {
++      const { kcal, fatG } = estimateTargets(input);
++      expect(fatG * KCAL_PER_GRAM.fatG).toBeGreaterThanOrEqual(kcal * 0.18);
++      expect(fatG * KCAL_PER_GRAM.fatG).toBeLessThanOrEqual(kcal * 0.22);
++    }
++  });
++
++  it('PFC を kcal に直すと目標 kcal とほぼ一致する(丸めのぶんだけずれる)', () => {
++    for (const input of CASES) {
++      const targets = estimateTargets(input);
++      const fromMacros =
++        targets.proteinG * KCAL_PER_GRAM.proteinG +
++        targets.fatG * KCAL_PER_GRAM.fatG +
++        targets.carbsG * KCAL_PER_GRAM.carbsG;
++      expect(Math.abs(fromMacros - targets.kcal)).toBeLessThanOrEqual(10);
++    }
++  });
++});
+diff --git a/src/profile/estimate.ts b/src/profile/estimate.ts
+new file mode 100644
+index 0000000..43b2ed8
+--- /dev/null
++++ b/src/profile/estimate.ts
+@@ -0,0 +1,71 @@
++import type { NutritionTargets } from '../solver/types';
++
++/**
++ * 身体情報から、1日の目標 kcal / PFC の近傍値を出す(親 Issue §3.1 の初心者向け)。
++ *
++ * ## 計算の根拠
++ *
++ * 1. 安静時代謝(RMR)は Owen の式。画面で聞くのは性別・体重・運動量の3つだけ
++ *    (Issue #39)なので、身長も年齢も要らないこの式を選んだ。一般によく使われる
++ *    Mifflin-St Jeor は身長と年齢が要る。
++ *      - 男性: 879 + 10.2 × 体重kg  (Owen et al. 1988, Am J Clin Nutr)
++ *      - 女性: 795 + 7.18 × 体重kg  (Owen et al. 1986)
++ * 2. 1日の消費 = RMR × 身体活動レベル(PAL)。PAL は FAO/WHO の区分に寄せて
++ *    1.4(座り中心)/ 1.6(ふつう)/ 1.8(よく動く)。
++ * 3. 出るのは**維持**の見積り。減量・増量の幅は目的で変わるので、ここでは決めない。
++ *    減らしたい人は数値を直接入れる(画面の玄人モード)。
++ * 4. PFC の置き方は、たんぱく質を体重 1kg あたり 1.6g(体組成を狙うときの一般値)、
++ *    脂質を kcal の 20%(脂質は下限が要るので kcal に比例させる)、炭水化物を残り。
++ * 5. 目標値は DB では整数で持つので、ここで丸める。kcal は 10kcal 単位、PFC は 1g 単位。
++ */
++
++/** 性別。Owen の式が男女で別なので、この2つだけを扱う。 */
++export type Sex = 'male' | 'female';
++
++/** 身体活動レベル。値そのものではなく、どのくらい動くかの3段階。 */
++export type Activity = 'low' | 'normal' | 'high';
++
++export interface EstimateInput {
++  sex: Sex;
++  /** 体重(kg)。正の数を渡す。 */
++  weightKg: number;
++  activity: Activity;
++}
++
++/** 身体活動レベル。1日の消費は RMR にこれを掛けたもの。 */
++const ACTIVITY_LEVEL: Record<Activity, number> = {
++  low: 1.4,
++  normal: 1.6,
++  high: 1.8,
++};
++
++/** 安静時代謝(kcal/日)。体重だけから出す Owen の式。 */
++function restingEnergy(sex: Sex, weightKg: number): number {
++  return sex === 'male' ? 879 + 10.2 * weightKg : 795 + 7.18 * weightKg;
++}
++
++/** 体重 1kg あたりのたんぱく質(g)。 */
++const PROTEIN_PER_KG = 1.6;
++
++/** 脂質に充てる kcal の割合。 */
++const FAT_ENERGY_SHARE = 0.2;
++
++/** 1g あたりの kcal。 */
++const KCAL_PER_GRAM = { proteinG: 4, fatG: 9, carbsG: 4 } as const;
++
++/** 1日の目標 kcal / PFC の近傍値。 */
++export function estimateTargets({ sex, weightKg, activity }: EstimateInput): NutritionTargets {
++  const kcal = roundTo(restingEnergy(sex, weightKg) * ACTIVITY_LEVEL[activity], 10);
++  const proteinG = roundTo(PROTEIN_PER_KG * weightKg, 1);
++  const fatG = roundTo((kcal * FAT_ENERGY_SHARE) / KCAL_PER_GRAM.fatG, 1);
++  // 炭水化物は残り。たんぱく質と脂質だけで kcal を超える体重では 0 にする。
++  const carbsKcal = kcal - proteinG * KCAL_PER_GRAM.proteinG - fatG * KCAL_PER_GRAM.fatG;
++  const carbsG = roundTo(Math.max(0, carbsKcal) / KCAL_PER_GRAM.carbsG, 1);
++
++  return { kcal, proteinG, fatG, carbsG };
++}
++
++/** `step` の単位に丸める。 */
++function roundTo(value: number, step: number): number {
++  return Math.round(value / step) * step;
++}
+diff --git a/src/shopping/range.test.ts b/src/shopping/range.test.ts
+new file mode 100644
+index 0000000..23e4b52
+--- /dev/null
++++ b/src/shopping/range.test.ts
+@@ -0,0 +1,85 @@
++import { describe, expect, it } from 'vitest';
++
++import { defaultRange, endOfWeek, shiftRange, todayIso, weekdayOf } from './range';
++
++describe('todayIso', () => {
++  it('端末のローカル時刻の年月日を返す(UTC へ寄せない)', () => {
++    // 同じ日なら、朝でも夜でも同じ日付。日付が変わるのは現地の 0 時。
++    expect(todayIso(new Date(2026, 0, 5, 3, 0))).toBe('2026-01-05');
++    expect(todayIso(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05');
++  });
++
++  it('月日は2桁にそろえる', () => {
++    expect(todayIso(new Date(2026, 0, 9, 12, 0))).toBe('2026-01-09');
++    expect(todayIso(new Date(2026, 11, 31, 12, 0))).toBe('2026-12-31');
++  });
++});
++
++describe('defaultRange', () => {
++  it('今日から、その週の日曜まで', () => {
++    // 2026-01-05 は月曜、その週の日曜は 2026-01-11。
++    expect(weekdayOf('2026-01-05')).toBe(1);
++    expect(defaultRange('2026-01-05')).toEqual({ from: '2026-01-05', to: '2026-01-11' });
++  });
++
++  it('週の途中でも、終わりは同じ日曜', () => {
++    for (const date of ['2026-01-05', '2026-01-07', '2026-01-10']) {
++      expect(endOfWeek(date)).toBe('2026-01-11');
++    }
++  });
++
++  it('今日が日曜なら、範囲はその日だけ', () => {
++    expect(weekdayOf('2026-01-11')).toBe(0);
++    expect(defaultRange('2026-01-11')).toEqual({ from: '2026-01-11', to: '2026-01-11' });
++  });
++
++  it('土曜の範囲は翌日の日曜まで', () => {
++    expect(defaultRange('2026-01-10')).toEqual({ from: '2026-01-10', to: '2026-01-11' });
++  });
++
++  it('月をまたぐ週も日曜で終わる', () => {
++    // 2026-01-28 は水曜、その週の日曜は 2026-02-01。
++    expect(defaultRange('2026-01-28')).toEqual({ from: '2026-01-28', to: '2026-02-01' });
++  });
++
++  it('うるう年をまたいでも日付として進む', () => {
++    // 2028-02-28 は月曜、その週の日曜は 2028-03-05(2028 はうるう年)。
++    expect(weekdayOf('2028-02-28')).toBe(1);
++    expect(defaultRange('2028-02-28')).toEqual({ from: '2028-02-28', to: '2028-03-05' });
++  });
++});
++
++describe('shiftRange', () => {
++  const week = { from: '2026-01-05', to: '2026-01-11' };
++
++  it('開始日を動かしても、終了日は動かない', () => {
++    expect(shiftRange(week, 'from', 1)).toEqual({ from: '2026-01-06', to: '2026-01-11' });
++    expect(shiftRange(week, 'from', -1)).toEqual({ from: '2026-01-04', to: '2026-01-11' });
++  });
++
++  it('終了日を動かしても、開始日は動かない', () => {
++    expect(shiftRange(week, 'to', 1)).toEqual({ from: '2026-01-05', to: '2026-01-12' });
++    expect(shiftRange(week, 'to', -1)).toEqual({ from: '2026-01-05', to: '2026-01-10' });
++  });
++
++  it('開始日が終了日を越えたら、終了日も連れて行く', () => {
++    expect(shiftRange({ from: '2026-01-05', to: '2026-01-06' }, 'from', 3)).toEqual({
++      from: '2026-01-08',
++      to: '2026-01-08',
++    });
++  });
++
++  it('終了日が開始日を越えたら、開始日も連れて行く', () => {
++    expect(shiftRange({ from: '2026-01-05', to: '2026-01-06' }, 'to', -3)).toEqual({
++      from: '2026-01-03',
++      to: '2026-01-03',
++    });
++  });
++
++  it('月をまたいでも日付として動く', () => {
++    expect(shiftRange({ from: '2026-01-31', to: '2026-02-01' }, 'to', 1)).toEqual({
++      from: '2026-01-31',
++      to: '2026-02-02',
++    });
++  });
++});
+diff --git a/src/shopping/range.ts b/src/shopping/range.ts
+new file mode 100644
+index 0000000..b23a290
+--- /dev/null
++++ b/src/shopping/range.ts
+@@ -0,0 +1,49 @@
++/**
++ * 買い物リストの範囲選択(親 Issue §3.4)。
++ *
++ * 日付は `YYYY-MM-DD` の文字列で持つ(`buildShoppingList` と同じ表記)。範囲は両端を
++ * 含む。端末のローカル時刻で「今日」を決め、日付の足し算は UTC で行う(`addDays` と
++ * 同じ扱い)。固定幅の文字列なので、日付の前後は文字列の比較で足りる。
++ */
++import { addDays } from '../solver/model';
++import type { ShoppingRange } from './list';
++
++/** ローカル時刻の「今日」を `YYYY-MM-DD` にする。 */
++export function todayIso(now: Date): string {
++  const month = `${now.getMonth() + 1}`.padStart(2, '0');
++  const day = `${now.getDate()}`.padStart(2, '0');
++  return `${now.getFullYear()}-${month}-${day}`;
++}
++
++/** 日曜を 0 とした曜日。 */
++export function weekdayOf(date: string): number {
++  return new Date(`${date}T00:00:00Z`).getUTCDay();
++}
++
++/** その日を含む週の日曜。その日が日曜ならその日。 */
++export function endOfWeek(date: string): string {
++  return addDays(date, (7 - weekdayOf(date)) % 7);
++}
++
++/** 既定の範囲。今日から、その週の日曜まで。 */
++export function defaultRange(today: string): ShoppingRange {
++  return { from: today, to: endOfWeek(today) };
++}
++
++export type RangeEdge = 'from' | 'to';
++
++/**
++ * 範囲の片端を日数ぶん動かす。
++ *
++ * 開始日を終了日より後ろへ動かしたときは終了日も連れて行き、終了日を開始日より前へ
++ * 動かしたときは開始日も連れて行く(1日だけの範囲になる)。端で止める作りにすると、
++ * 動かせない理由が画面から読めないまま操作が効かなくなる。
++ */
++export function shiftRange(range: ShoppingRange, edge: RangeEdge, days: number): ShoppingRange {
++  if (edge === 'from') {
++    const from = addDays(range.from, days);
++    return { from, to: from > range.to ? from : range.to };
++  }
++  const to = addDays(range.to, days);
++  return { from: to < range.from ? to : range.from, to };
++}
+diff --git a/src/shopping/view.test.ts b/src/shopping/view.test.ts
+new file mode 100644
+index 0000000..82fb6f0
+--- /dev/null
++++ b/src/shopping/view.test.ts
+@@ -0,0 +1,66 @@
++import { describe, expect, it } from 'vitest';
++
++import type { EngineRecipe } from '../solver/types';
++import { shoppingView } from './view';
++
++/** 集計の性質だけを見るためのレシピ。栄養とタグは集計に関係しない。 */
++const RECIPE: EngineRecipe = {
++  id: 'stew',
++  name: 'シチュー',
++  mealType: 'dinner',
++  kcal: 600,
++  proteinG: 25,
++  fatG: 20,
++  carbsG: 70,
++  prepMin: 20,
++  tags: [],
++  ingredients: [
++    { name: '玉ねぎ', g: 100 },
++    { name: 'にんじん', g: 50 },
++  ],
++};
++
++const RANGE = { from: '2026-01-05', to: '2026-01-11' };
++
++describe('shoppingView', () => {
++  it('範囲内の食事があれば、合計した一覧を返す', () => {
++    const view = shoppingView({
++      meals: [
++        { date: '2026-01-05', recipeId: 'stew' },
++        { date: '2026-01-06', recipeId: 'stew' },
++      ],
++      range: RANGE,
++      recipes: [RECIPE],
++    });
++
++    expect(view).toEqual({
++      kind: 'items',
++      items: [
++        { name: '玉ねぎ', g: 200 },
++        { name: 'にんじん', g: 100 },
++      ],
++    });
++  });
++
++  it('範囲内に食事が無ければ空(献立がまだ無いときも同じ)', () => {
++    expect(shoppingView({ meals: [], range: RANGE, recipes: [RECIPE] })).toEqual({ kind: 'empty' });
++    // 範囲の外の食事だけがあるときも、この範囲には何も無い。
++    expect(
++      shoppingView({
++        meals: [{ date: '2026-02-01', recipeId: 'stew' }],
++        range: RANGE,
++        recipes: [RECIPE],
++      }),
++    ).toEqual({ kind: 'empty' });
++  });
++
++  it('献立のレシピがレシピデータに無ければ mismatch(落とさず案内する)', () => {
++    expect(
++      shoppingView({
++        meals: [{ date: '2026-01-05', recipeId: 'no-such-recipe' }],
++        range: RANGE,
++        recipes: [RECIPE],
++      }),
++    ).toEqual({ kind: 'mismatch' });
++  });
++});
+diff --git a/src/shopping/view.ts b/src/shopping/view.ts
+new file mode 100644
+index 0000000..8546e0e
+--- /dev/null
++++ b/src/shopping/view.ts
+@@ -0,0 +1,36 @@
++/**
++ * 買い物リスト画面に何を出すかの決定(親 Issue §3.4)。
++ *
++ * 一覧そのものは `buildShoppingList` が作る。ここが決めるのは「出せないとき」の
++ * 扱いだけで、画面はこの3つのどれかを描く。
++ *
++ * - 範囲内に食事が無い(献立がまだ無い・範囲の外にある) → 空の案内。
++ * - 献立のレシピがレシピデータに無い(`ShoppingInputError`) → 空と同じ淡い案内。
++ *   買い忘れとして黙って落とすより、作り直せることを伝えるほうがよい。
++ */
++import {
++  ShoppingInputError,
++  buildShoppingList,
++  type ShoppingListItem,
++  type ShoppingListRequest,
++} from './list';
++
++export type ShoppingView =
++  /** 買うものがあった。 */
++  | { kind: 'items'; items: ShoppingListItem[] }
++  /** 範囲内に食事が無い。 */
++  | { kind: 'empty' }
++  /** 献立とレシピデータが食い違っていて集計できない。 */
++  | { kind: 'mismatch' };
++
++export function shoppingView(request: ShoppingListRequest): ShoppingView {
++  try {
++    const items = buildShoppingList(request);
++    return items.length === 0 ? { kind: 'empty' } : { kind: 'items', items };
++  } catch (error) {
++    // 画面が作る範囲は常に `YYYY-MM-DD` なので、日付の形式で落ちることはない。
++    // ここに来るのは「献立のレシピがレシピデータに無い」場合だけ。
++    if (error instanceof ShoppingInputError) return { kind: 'mismatch' };
++    throw error;
++  }
++}
+diff --git a/src/theme/index.ts b/src/theme/index.ts
+new file mode 100644
+index 0000000..dbbcd84
+--- /dev/null
++++ b/src/theme/index.ts
+@@ -0,0 +1,80 @@
++/**
++ * 画面の見た目のトークン。色・余白・角丸・タイポはすべてここを通す。
++ *
++ * ## いまの値は仮
++ *
++ * 色は淡い緑系(sage 相当)の**仮トークン**で、designer の案(#34)はまだ届いていない。
++ * 画面側はトークンの名前だけを参照し、値はこのファイルにしかないので、案が届いたら
++ * ここの値を差し替えるだけで全画面に効く(画面のコードは触らない)。
++ */
++
++/**
++ * 色。
++ *
++ * 乖離や未達を赤で脅かさない方針なので、警告色は置かない。強い表現は `accent`、
++ * 淡い表現は `accentSoft` で足りる。
++ */
++export const colors = {
++  /** 画面の地。 */
++  background: '#f4f8f4',
++  /** カード・シートなど、地の上に載る面。 */
++  surface: '#ffffff',
++  /** 本文の文字。 */
++  text: '#1a1f1a',
++  /** 補助の文字(説明・単位・前後の日)。 */
++  textMuted: '#5c6b5e',
++  /** 枠線と区切り。 */
++  border: '#dde6dd',
++  /** 強調。選択中の枠、主ボタンの地。 */
++  accent: '#7fa88a',
++  /** 強調の淡い版。申告の背景、日次の乖離の淡い表現。 */
++  accentSoft: '#e3eee5',
++} as const;
++
++/** 余白。画面の外側から要素の間まで、この刻みだけを使う。 */
++export const spacing = {
++  xs: 4,
++  sm: 8,
++  md: 12,
++  lg: 16,
++  xl: 24,
++  xxl: 32,
++} as const;
++
++/** 角丸。 */
++export const radius = {
++  sm: 4,
++  md: 8,
++  lg: 12,
++  /** 丸いボタン・タグ。 */
++  full: 999,
++} as const;
++
++/**
++ * タイポ。サイズと行間は組で使う(`typography.size.body` と
++ * `typography.lineHeight.body`)。
++ */
++export const typography = {
++  size: {
++    caption: 12,
++    body: 15,
++    subtitle: 17,
++    title: 20,
++    heading: 28,
++    display: 32,
++  },
++  lineHeight: {
++    caption: 16,
++    body: 22,
++    subtitle: 24,
++    title: 28,
++    heading: 34,
++    display: 40,
++  },
++  weight: {
++    regular: '400',
++    medium: '500',
++    semibold: '600',
++    bold: '700',
++  },
++} as const;
