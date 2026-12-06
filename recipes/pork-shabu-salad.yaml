@@ -1,0 +1,24 @@
+# 豚しゃぶサラダ。ゆでた豚ロースを野菜にのせ、ポン酢で食べる夕食。
+id: pork-shabu-salad
+name: 豚しゃぶサラダ
+mealType: dinner
+prepMin: 15
+kcal: 498
+proteinG: 24.8
+fatG: 21.5
+carbsG: 51.4
+fiberG: 4.5
+saltG: 1.5
+tags: [豚肉, 和食]
+ingredients:
+  - {name: 豚ロース薄切り肉, g: 100}
+  - {name: 白米, g: 120}
+  - {name: レタス, g: 60}
+  - {name: きゅうり, g: 50}
+  - {name: トマト, g: 60}
+  - {name: ポン酢, g: 15}
+  - {name: 白ごま, g: 3}
+steps:
+  - 豚ロース薄切り肉は沸騰直前の湯でゆで、ざるに上げて冷ます。
+  - レタスはちぎり、きゅうりは薄切り、トマトはくし形に切る。
+  - 野菜と豚肉を盛り、ポン酢と白ごまをかける。白米を添える。

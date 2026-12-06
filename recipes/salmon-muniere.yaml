@@ -1,0 +1,25 @@
+# 鮭のムニエル。バターで焼いてレタスとトマトを添える夕食。
+id: salmon-muniere
+name: 鮭のムニエル
+mealType: dinner
+prepMin: 20
+kcal: 455
+proteinG: 26.7
+fatG: 14.9
+carbsG: 53.6
+fiberG: 3.0
+saltG: 2.2
+tags: [魚, 洋食]
+ingredients:
+  - {name: 生鮭, g: 100}
+  - {name: 小麦粉, g: 8}
+  - {name: バター, g: 8}
+  - {name: オリーブオイル, g: 4}
+  - {name: 白米, g: 120}
+  - {name: レタス, g: 40}
+  - {name: トマト, g: 50}
+  - {name: 塩こしょう, g: 0.5}
+steps:
+  - 生鮭は水気をふいて塩こしょうをふり、小麦粉を薄くまぶす。
+  - フライパンにオリーブオイルとバターを熱し、鮭を両面こんがり焼く。
+  - 白米とともに皿に盛り、レタスとトマトを添える。

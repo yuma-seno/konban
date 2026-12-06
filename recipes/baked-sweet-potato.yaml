@@ -1,0 +1,17 @@
+# 焼きいも。レンジで作れる間食。
+id: baked-sweet-potato
+name: 焼きいも
+mealType: snack
+prepMin: 15
+kcal: 202
+proteinG: 1.8
+fatG: 0.3
+carbsG: 47.9
+fiberG: 3.6
+saltG: 0.0
+tags: [和食, 間食]
+ingredients:
+  - {name: さつまいも, g: 150}
+steps:
+  - さつまいもは洗って濡れたままラップで包み、電子レンジで5分加熱する。
+  - 竹串が通るまで加熱し、食べやすく切る。

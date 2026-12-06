@@ -1,0 +1,19 @@
+# 焼いた餅にしょうゆをからめてのりを巻く間食。
+id: grilled-mochi-snack
+name: 磯部焼き餅
+mealType: snack
+prepMin: 8
+kcal: 230
+proteinG: 4.8
+fatG: 0.6
+carbsG: 51.2
+fiberG: 0.7
+saltG: 0.7
+tags: [和食, 間食]
+ingredients:
+  - {name: 切り餅, g: 100}
+  - {name: しょうゆ, g: 5}
+  - {name: 焼きのり, g: 1}
+steps:
+  - 餅は半分に切ってオーブントースターで焼く。
+  - しょうゆをからめて焼きのりを巻く。

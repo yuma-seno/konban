@@ -8,7 +8,7 @@
  * (196変数・224制約)でもピボット上限に達して `cycled` を返した。そこで
  *
  * 1. 日ごとに、空いている枠とスラックだけの小さな LP を解く(緩和解)。
- * 2. 緩和解の重みが最大のレシピを選ぶ(決定的な丸め)。
+ * 2. 緩和解の狙いに沿う整数解(枠ごとに1品)を選ぶ(決定的な丸め)。
  * 3. その日を確定し、目標との差を翌日以降の目標に持ち越す。
  *
  * という順で進める。日をまたぐ「帳尻合わせ」(親 Issue §3.3)は、この持ち越し補正が
@@ -385,35 +385,85 @@ function solveDay(
   }
 
   const weights = new Map(solution.variables);
-  return day.freeTypes.map((mealType) =>
-    toSlot(
-      day.date,
-      mealType,
-      roundSlot(day, mealType, (recipe) => weights.get(`x ${mealType} ${recipe.id}`) ?? 0),
-    ),
+  const chosen = roundDay(
+    day,
+    (mealType, recipe) => weights.get(`x ${mealType} ${recipe.id}`) ?? 0,
+    fixedTotals,
+    targets,
   );
+  return day.freeTypes.map((mealType, index) => toSlot(day.date, mealType, chosen[index]));
 }
 
-/** LP の緩和重みが最大のレシピ。同点は嗜好項、最後は id で決める(決定的)。 */
-function roundSlot(
+/** 1日の整数解を総当たりする組み合わせ数の上限。超えたら枠ごとの候補を絞る。 */
+const MAX_COMBINATIONS = 20_000;
+
+/** 重み付き乖離の比較の許容。同点は列挙の順(重み→嗜好→id)で決める。 */
+const SCORE_EPSILON = 1e-9;
+
+/**
+ * その日の整数解を選ぶ。枠ごとに1品ずつ選び、LP が最小化している栄養の
+ * 重み付き乖離を、選んだ組み合わせの上でそのまま最小化する。
+ *
+ * 枠ごとに緩和重みが最大の1品を取るだけだと、1品ずつは LP の狙いに近くても、
+ * 日の栄養合計が狙いからずれる。候補が増えて LP が複数品に重みを配るように
+ * なると、このずれが積もって日次目標そのものを押し上げてしまう。
+ *
+ * 同点は列挙の順で決める。候補は LP の重みが大きい順、次に嗜好項の小さい順、
+ * 最後に id 順に並べてあるので、同じ入力からは同じ献立が出る。
+ */
+function roundDay(
   day: DayInput,
-  mealType: MealType,
-  weightOf: (recipe: EngineRecipe) => number,
-): EngineRecipe {
-  const candidates = day.candidates.get(mealType) ?? [];
-  let best = candidates[0];
-  for (const candidate of candidates.slice(1)) {
-    const diff = weightOf(candidate.recipe) - weightOf(best.recipe);
-    if (diff > 1e-9) {
-      best = candidate;
-    } else if (diff > -1e-9) {
-      // 同じ重みなら、反復の少ない・食材が重なるレシピ。最後は id で決める。
-      const preferenceDiff = candidate.preference - best.preference;
-      if (preferenceDiff < -1e-12) best = candidate;
-      else if (preferenceDiff < 1e-12 && candidate.recipe.id < best.recipe.id) best = candidate;
+  weightOf: (mealType: MealType, recipe: EngineRecipe) => number,
+  fixedTotals: NutritionTargets,
+  targets: NutritionTargets,
+): EngineRecipe[] {
+  const lists = day.freeTypes.map((mealType) =>
+    (day.candidates.get(mealType) ?? [])
+      .map(({ recipe, preference }) => ({ recipe, preference, weight: weightOf(mealType, recipe) }))
+      .sort(
+        (a, b) =>
+          b.weight - a.weight ||
+          a.preference - b.preference ||
+          (a.recipe.id < b.recipe.id ? -1 : a.recipe.id > b.recipe.id ? 1 : 0),
+      ),
+  );
+
+  // 候補の総当たりは枠の数の積で増える。上限を超えるときだけ、LP の重みが大きい順に
+  // 枠あたりの候補を絞る。重み0のレシピは LP がその日の狙いに要らないと判断したもの。
+  const total = lists.reduce((product, list) => product * list.length, 1);
+  const perSlot = Math.max(2, Math.floor(MAX_COMBINATIONS ** (1 / lists.length)));
+  const search = total <= MAX_COMBINATIONS ? lists : lists.map((list) => list.slice(0, perSlot));
+
+  const chosen: EngineRecipe[] = [];
+  const sum = zeroNutrition();
+  let best: EngineRecipe[] = [];
+  let bestScore = Number.POSITIVE_INFINITY;
+
+  const walk = (index: number): void => {
+    if (index === search.length) {
+      let score = 0;
+      for (const nutrient of NUTRIENTS) {
+        score +=
+          (Math.abs(sum[nutrient] + fixedTotals[nutrient] - day.target[nutrient]) *
+            NUTRIENT_WEIGHTS[nutrient]) /
+          targets[nutrient];
+      }
+      if (score < bestScore - SCORE_EPSILON) {
+        bestScore = score;
+        best = [...chosen];
+      }
+      return;
     }
-  }
-  return best.recipe;
+    for (const { recipe } of search[index]) {
+      chosen.push(recipe);
+      for (const nutrient of NUTRIENTS) sum[nutrient] += recipe[nutrient];
+      walk(index + 1);
+      for (const nutrient of NUTRIENTS) sum[nutrient] -= recipe[nutrient];
+      chosen.pop();
+    }
+  };
+  walk(0);
+  return best;
 }
 
 function toSlot(date: string, mealType: MealType, recipe: EngineRecipe): MealSlot {
