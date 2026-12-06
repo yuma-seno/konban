@@ -1,0 +1,573 @@
+import { router } from 'expo-router';
+import { useEffect, useState, type ReactNode } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+
+import { openDatabases } from '../../db';
+import { listProfiles, saveProfile, updateProfile } from '../../db/app/profiles';
+import { loadTags } from '../../db/recipes/load';
+import { estimateTargets, type Activity, type Sex } from '../../profile/estimate';
+import type { NutritionTargets } from '../../solver/types';
+import { colors, radius, spacing, typography } from '../../theme';
+
+/** 入力のしかた。初心者は身体情報から目安を出し、玄人は数値を直接入れる。 */
+type Mode = 'beginner' | 'expert';
+
+const MODES: readonly { value: Mode; label: string }[] = [
+  { value: 'beginner', label: '初心者' },
+  { value: 'expert', label: '玄人' },
+];
+
+const SEXES: readonly { value: Sex; label: string }[] = [
+  { value: 'male', label: '男性' },
+  { value: 'female', label: '女性' },
+];
+
+const ACTIVITIES: readonly { value: Activity; label: string }[] = [
+  { value: 'low', label: '低い' },
+  { value: 'normal', label: 'ふつう' },
+  { value: 'high', label: '高い' },
+];
+
+/**
+ * プロフィールの初期設定と編集(親 Issue §3.1)。
+ *
+ * 保存は名前・目標 PFC・避けたいタグ・調理時間の上限の4つ。はじめの1回は
+ * `saveProfile` で行を作り、2回目以降は `updateProfile` で同じ行を書き換える
+ * (編集で行を増やさないと決めてある)。
+ *
+ * 複数プロフィールの切替は後続の Issue なので、いまは保存済みの先頭1件を編集する。
+ */
+export default function ProfileScreen() {
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const [profileId, setProfileId] = useState<number | null>(null);
+  const [name, setName] = useState('');
+  const [mode, setMode] = useState<Mode>('beginner');
+  const [sex, setSex] = useState<Sex>('male');
+  const [weight, setWeight] = useState('60');
+  const [activity, setActivity] = useState<Activity>('normal');
+  const [typed, setTyped] = useState({ kcal: '', proteinG: '', fatG: '', carbsG: '' });
+  const [tagOptions, setTagOptions] = useState<string[]>([]);
+  const [avoidTags, setAvoidTags] = useState<string[]>([]);
+  const [customTag, setCustomTag] = useState('');
+  const [maxPrepMin, setMaxPrepMin] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+
+    (async () => {
+      const { app, recipes } = await openDatabases();
+      const [tags, profiles] = await Promise.all([loadTags(recipes), listProfiles(app)]);
+      if (!alive) return;
+
+      setTagOptions(tags);
+
+      const existing = profiles[0];
+      if (existing) {
+        setProfileId(existing.id);
+        setName(existing.name);
+        // 保存済みのプロフィールには目標の数値があるので、玄人の入力から始める。
+        setMode('expert');
+        setTyped({
+          kcal: String(existing.targets.kcal),
+          proteinG: String(existing.targets.proteinG),
+          fatG: String(existing.targets.fatG),
+          carbsG: String(existing.targets.carbsG),
+        });
+        setAvoidTags(existing.avoidTags);
+        setMaxPrepMin(existing.maxPrepMin === null ? '' : String(existing.maxPrepMin));
+      }
+
+      setLoading(false);
+    })().catch((error: unknown) => {
+      console.error('プロフィールを読み込めませんでした', error);
+      if (!alive) return;
+      setNotice('プロフィールを読み込めませんでした。');
+      setLoading(false);
+    });
+
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const weightKg = parsePositive(weight);
+  const estimated =
+    mode === 'beginner' && weightKg !== null ? estimateTargets({ sex, weightKg, activity }) : null;
+  // レシピDBのタグに、自分で足したタグを足して並べる(選択中のものは全部出す)。
+  const shownTags = [...tagOptions, ...avoidTags.filter((tag) => !tagOptions.includes(tag))];
+
+  async function onSave() {
+    const trimmedName = name.trim();
+    if (trimmedName === '') {
+      setNotice('名前を入れてください。');
+      return;
+    }
+
+    const targets = mode === 'beginner' ? estimated : typedTargets();
+    if (targets === null) {
+      setNotice(
+        mode === 'beginner'
+          ? '体重を数値で入れてください。'
+          : 'kcal と P / F / C を数値で入れてください。',
+      );
+      return;
+    }
+
+    const prepText = maxPrepMin.trim();
+    const limited = prepText === '' ? undefined : (parsePositive(prepText) ?? undefined);
+    if (prepText !== '' && limited === undefined) {
+      setNotice('調理時間の上限は分を数値で入れてください。');
+      return;
+    }
+
+    setSaving(true);
+    setNotice(null);
+    try {
+      const { app } = await openDatabases();
+      const input = {
+        name: trimmedName,
+        targets,
+        avoidTags,
+        ...(limited === undefined ? {} : { maxPrepMin: limited }),
+      };
+
+      if (profileId === null) {
+        setProfileId(await saveProfile(app, input));
+      } else {
+        await updateProfile(app, profileId, input);
+      }
+
+      // 保存できたら献立画面へ移る。`/` は保存済みのプロフィールを見て月間の献立を出す。
+      // 保存できたことは移動先でも分かるよう、`saved` を渡して `/` に知らせを出させる。
+      router.replace({ pathname: '/', params: { saved: '1' } });
+    } catch (error) {
+      console.error('プロフィールを保存できませんでした', error);
+      setNotice('保存できませんでした。もう一度試してください。');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function toggleTag(tag: string) {
+    setAvoidTags((current) =>
+      current.includes(tag) ? current.filter((other) => other !== tag) : [...current, tag],
+    );
+  }
+
+  function addCustomTag() {
+    const tag = customTag.trim();
+    if (tag === '') return;
+    setAvoidTags((current) => (current.includes(tag) ? current : [...current, tag]));
+    setCustomTag('');
+  }
+
+  /** 玄人モードの4つの入力。DB の目標値は整数なので、四捨五入して返す。 */
+  function typedTargets(): NutritionTargets | null {
+    const kcal = parsePositive(typed.kcal);
+    const proteinG = parsePositive(typed.proteinG);
+    const fatG = parsePositive(typed.fatG);
+    const carbsG = parsePositive(typed.carbsG);
+    if (kcal === null || proteinG === null || fatG === null || carbsG === null) return null;
+    return {
+      kcal: Math.round(kcal),
+      proteinG: Math.round(proteinG),
+      fatG: Math.round(fatG),
+      carbsG: Math.round(carbsG),
+    };
+  }
+
+  return (
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+    >
+      <Text style={styles.heading}>プロフィール</Text>
+      <Text style={styles.lead}>1日の目標を決めます。あとから何度でも変えられます。</Text>
+
+      {loading ? (
+        <ActivityIndicator style={styles.loading} color={colors.accent} />
+      ) : (
+        <>
+          <Section title="名前">
+            <TextInput
+              style={styles.input}
+              value={name}
+              onChangeText={setName}
+              placeholder="例: ゆうま"
+              placeholderTextColor={colors.textMuted}
+            />
+          </Section>
+
+          <Section title="目標の決め方" note="身体情報から目安を出すか、数値を直接入れるかを選べます。">
+            <Choice label="入力のしかた" options={MODES} value={mode} onChange={setMode} />
+
+            {mode === 'beginner' ? (
+              <>
+                <Choice label="性別" options={SEXES} value={sex} onChange={setSex} />
+                <NumberField label="体重" unit="kg" value={weight} onChangeText={setWeight} />
+                <Choice label="運動量" options={ACTIVITIES} value={activity} onChange={setActivity} />
+                <Text style={styles.note}>低い=座り中心 / ふつう=週2〜3回 / 高い=週4回以上</Text>
+                <Text style={styles.estimate}>
+                  {estimated
+                    ? `目安: ${estimated.kcal} kcal / P ${estimated.proteinG}g / F ${estimated.fatG}g / C ${estimated.carbsG}g`
+                    : '体重を入れると目安が出ます。'}
+                </Text>
+              </>
+            ) : (
+              <View style={styles.numberGrid}>
+                <NumberField
+                  label="kcal"
+                  value={typed.kcal}
+                  onChangeText={(kcal) => setTyped((current) => ({ ...current, kcal }))}
+                />
+                <NumberField
+                  label="P (g)"
+                  value={typed.proteinG}
+                  onChangeText={(proteinG) => setTyped((current) => ({ ...current, proteinG }))}
+                />
+                <NumberField
+                  label="F (g)"
+                  value={typed.fatG}
+                  onChangeText={(fatG) => setTyped((current) => ({ ...current, fatG }))}
+                />
+                <NumberField
+                  label="C (g)"
+                  value={typed.carbsG}
+                  onChangeText={(carbsG) => setTyped((current) => ({ ...current, carbsG }))}
+                />
+              </View>
+            )}
+          </Section>
+
+          <Section title="避けたいタグ" note="このタグを持つレシピは献立に入りません。">
+            <View style={styles.tagRow}>
+              {shownTags.map((tag) => (
+                <Tag key={tag} label={tag} selected={avoidTags.includes(tag)} onPress={() => toggleTag(tag)} />
+              ))}
+            </View>
+            <View style={styles.customTagRow}>
+              <TextInput
+                style={[styles.input, styles.customTagInput]}
+                value={customTag}
+                onChangeText={setCustomTag}
+                placeholder="一覧に無いもの(例: えび)"
+                placeholderTextColor={colors.textMuted}
+                onSubmitEditing={addCustomTag}
+                returnKeyType="done"
+              />
+              <Pressable
+                accessibilityRole="button"
+                onPress={addCustomTag}
+                style={styles.addButton}
+              >
+                <Text style={styles.addButtonLabel}>追加</Text>
+              </Pressable>
+            </View>
+          </Section>
+
+          <Section title="調理時間の上限" note="1食あたり。空のままなら制限しません。">
+            <NumberField label="上限" unit="分" value={maxPrepMin} onChangeText={setMaxPrepMin} />
+          </Section>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: saving }}
+            disabled={saving}
+            onPress={onSave}
+            style={styles.saveButton}
+          >
+            <Text style={styles.saveButtonLabel}>{saving ? '保存しています…' : '保存する'}</Text>
+          </Pressable>
+
+          {notice === null ? null : <Text style={styles.notice}>{notice}</Text>}
+        </>
+      )}
+    </ScrollView>
+  );
+}
+
+/** 見出しと説明を持つまとまり。 */
+function Section({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      {note === undefined ? null : <Text style={styles.note}>{note}</Text>}
+      {children}
+    </View>
+  );
+}
+
+/** 横に並べた選択肢のうち、1つを選ぶ。 */
+function Choice<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: readonly { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <View style={styles.field}>
+      <Text style={styles.label}>{label}</Text>
+      <View style={styles.choiceRow}>
+        {options.map((option) => {
+          const selected = option.value === value;
+          return (
+            <Pressable
+              key={option.value}
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              onPress={() => onChange(option.value)}
+              style={[styles.choice, selected && styles.choiceSelected]}
+            >
+              <Text style={[styles.choiceLabel, selected && styles.choiceLabelSelected]}>
+                {option.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+/** 数値を入れる欄。`unit` があれば右に添える。 */
+function NumberField({
+  label,
+  value,
+  onChangeText,
+  unit,
+}: {
+  label: string;
+  value: string;
+  onChangeText: (value: string) => void;
+  unit?: string;
+}) {
+  return (
+    <View style={styles.field}>
+      <Text style={styles.label}>{label}</Text>
+      <View style={styles.numberInputRow}>
+        <TextInput
+          style={[styles.input, styles.numberInput]}
+          value={value}
+          onChangeText={onChangeText}
+          keyboardType="number-pad"
+          placeholder="0"
+          placeholderTextColor={colors.textMuted}
+        />
+        {unit === undefined ? null : <Text style={styles.unit}>{unit}</Text>}
+      </View>
+    </View>
+  );
+}
+
+/** 押して選ぶタグ。 */
+function Tag({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={[styles.tag, selected && styles.tagSelected]}
+    >
+      <Text style={[styles.tagLabel, selected && styles.tagLabelSelected]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** 入力欄の文字を数値にする。空・数字でない・0 以下は null。 */
+function parsePositive(text: string): number | null {
+  const value = Number(text.trim());
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  content: {
+    padding: spacing.lg,
+    paddingBottom: spacing.xxl,
+    gap: spacing.lg,
+  },
+  heading: {
+    fontSize: typography.size.heading,
+    lineHeight: typography.lineHeight.heading,
+    fontWeight: typography.weight.bold,
+    color: colors.text,
+  },
+  lead: {
+    fontSize: typography.size.body,
+    lineHeight: typography.lineHeight.body,
+    color: colors.textMuted,
+  },
+  loading: {
+    marginTop: spacing.xl,
+  },
+  section: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  sectionTitle: {
+    fontSize: typography.size.subtitle,
+    lineHeight: typography.lineHeight.subtitle,
+    fontWeight: typography.weight.semibold,
+    color: colors.text,
+  },
+  note: {
+    fontSize: typography.size.caption,
+    lineHeight: typography.lineHeight.caption,
+    color: colors.textMuted,
+  },
+  field: {
+    gap: spacing.xs,
+  },
+  label: {
+    fontSize: typography.size.caption,
+    lineHeight: typography.lineHeight.caption,
+    color: colors.textMuted,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    fontSize: typography.size.body,
+    lineHeight: typography.lineHeight.body,
+    color: colors.text,
+  },
+  choiceRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  choice: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: spacing.sm,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  choiceSelected: {
+    backgroundColor: colors.accentSoft,
+    borderColor: colors.accent,
+  },
+  choiceLabel: {
+    fontSize: typography.size.body,
+    lineHeight: typography.lineHeight.body,
+    color: colors.textMuted,
+  },
+  choiceLabelSelected: {
+    color: colors.text,
+    fontWeight: typography.weight.semibold,
+  },
+  numberGrid: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  numberInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  numberInput: {
+    flex: 1,
+  },
+  unit: {
+    fontSize: typography.size.caption,
+    lineHeight: typography.lineHeight.caption,
+    color: colors.textMuted,
+  },
+  estimate: {
+    fontSize: typography.size.body,
+    lineHeight: typography.lineHeight.body,
+    fontWeight: typography.weight.medium,
+    color: colors.text,
+  },
+  tagRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  tag: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  tagSelected: {
+    backgroundColor: colors.accentSoft,
+    borderColor: colors.accent,
+  },
+  tagLabel: {
+    fontSize: typography.size.caption,
+    lineHeight: typography.lineHeight.caption,
+    color: colors.textMuted,
+  },
+  tagLabelSelected: {
+    color: colors.text,
+    fontWeight: typography.weight.medium,
+  },
+  customTagRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  customTagInput: {
+    flex: 1,
+  },
+  addButton: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.accentSoft,
+  },
+  addButtonLabel: {
+    fontSize: typography.size.body,
+    lineHeight: typography.lineHeight.body,
+    fontWeight: typography.weight.medium,
+    color: colors.text,
+  },
+  saveButton: {
+    alignItems: 'center',
+    paddingVertical: spacing.md,
+    borderRadius: radius.lg,
+    backgroundColor: colors.accent,
+  },
+  saveButtonLabel: {
+    fontSize: typography.size.subtitle,
+    lineHeight: typography.lineHeight.subtitle,
+    fontWeight: typography.weight.semibold,
+    color: colors.surface,
+  },
+  notice: {
+    fontSize: typography.size.body,
+    lineHeight: typography.lineHeight.body,
+    fontWeight: typography.weight.semibold,
+    color: colors.text,
+  },
+});

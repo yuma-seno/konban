@@ -65,6 +65,13 @@ export type RecipesFetch = (url: string) => Promise<{
 }>;
 
 export type RecipesUpdateFailure =
+  /**
+   * 端末に置いてある版を読めなかった。差し替えの前段で、まだ何も変えていない。
+   *
+   * `install` と分けているのは、こちらが書き込みではなく置き場所の読み取りの失敗で、
+   * 空き容量を疑っても直らないため。
+   */
+  | 'storage'
   /** `manifest.json` が取れない・形が違う。 */
   | 'manifest'
   /** SQLite ファイルが取れない。 */
@@ -103,7 +110,12 @@ export async function updateRecipesDb(
   options: RecipesUpdateOptions,
 ): Promise<RecipesUpdateResult> {
   const { manifestUrl, fetch, storage } = options;
-  const current = activeRecipesVersion(storage.installedVersions());
+  const installed = readInstalledVersions(storage);
+  if (!installed) {
+    // 手元の版が分からないと新しい版があるかどうかも決められない。何も変えずに諦める。
+    return { status: 'failed', reason: 'storage' };
+  }
+  const current = activeRecipesVersion(installed);
 
   const manifest = await fetchManifest(manifestUrl, fetch);
   if (!manifest) {
@@ -124,22 +136,45 @@ export async function updateRecipesDb(
     // 開けない・版が違うファイルは置かない。ここを緩めると、壊れた DB が
     // `recipes-<版>.db` の名前で残り、次の起動がそれを開くことになる。
     if ((await storage.readVersion(pending)) !== manifest.version) {
-      storage.remove(pending);
+      tryRemove(storage, pending);
       return { status: 'failed', reason: 'corrupt' };
     }
     await storage.rename(pending, recipesDbName(manifest.version));
   } catch {
-    storage.remove(pending);
+    tryRemove(storage, pending);
     return { status: 'failed', reason: 'install' };
   }
 
-  // 置き換わったので旧版は要らない。消せなくても、次の起動が同じことをする。
-  for (const version of storage.installedVersions()) {
+  // 置き換わったので旧版は要らない。数えられなくても、消せなくても、次の起動が同じことをする。
+  for (const version of readInstalledVersions(storage) ?? []) {
     if (version !== manifest.version) {
-      storage.remove(recipesDbName(version));
+      tryRemove(storage, recipesDbName(version));
     }
   }
   return { status: 'updated', version: manifest.version };
+}
+
+/** 置いてある版。置き場所を読めない端末では null(何も分からない)。 */
+function readInstalledVersions(storage: RecipesDbStorage): number[] | null {
+  try {
+    return storage.installedVersions();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 消せなくても結果を変えない削除。
+ *
+ * 残ったファイルは次の起動が同じことをするので、ここで投げると「失敗は投げずに
+ * 結果で返す」の約束だけが破れる。消せたかどうかは結果に載せない。
+ */
+function tryRemove(storage: RecipesDbStorage, name: string): void {
+  try {
+    storage.remove(name);
+  } catch {
+    // 次の起動が消す。
+  }
 }
 
 async function fetchManifest(
