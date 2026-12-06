@@ -1,7 +1,8 @@
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, Text, View } from 'react-native';
 
-// テーマカラーとロゴは未確定なので、色は仮置き。決まったらここから差し替える。
+import { colors, spacing, typography } from '../theme';
+
 export default function HomeScreen() {
   return (
     <View style={styles.container}>
@@ -17,16 +18,18 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: colors.background,
   },
   title: {
-    fontSize: 32,
-    fontWeight: '600',
-    color: '#1a1a1a',
+    fontSize: typography.size.display,
+    lineHeight: typography.lineHeight.display,
+    fontWeight: typography.weight.semibold,
+    color: colors.text,
   },
   lead: {
-    marginTop: 8,
-    fontSize: 15,
-    color: '#666',
+    marginTop: spacing.sm,
+    fontSize: typography.size.body,
+    lineHeight: typography.lineHeight.body,
+    color: colors.textMuted,
   },
 });
