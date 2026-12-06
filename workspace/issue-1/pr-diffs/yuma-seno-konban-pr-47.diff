@@ -1,0 +1,1128 @@
+diff --git a/src/app/day/[date].tsx b/src/app/day/[date].tsx
+new file mode 100644
+index 0000000..bd59fa7
+--- /dev/null
++++ b/src/app/day/[date].tsx
+@@ -0,0 +1,203 @@
++/**
++ * 1日詳細(親 Issue §3.2)。月間俯瞰のカードをタップすると開く。
++ *
++ * 枠ごとにレシピ名・栄養・調理時間・手順を出す。申告した食事(`recipeId` が null)は
++ * 申告名(`label`)と「申告」の印を出し、調理時間と手順は無い。申告・選び直し・
++ * 買い物リストへの導線は別の子 Issue がこの画面に載せる。
++ */
++import { Redirect, router, useLocalSearchParams } from 'expo-router';
++import { StatusBar } from 'expo-status-bar';
++import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
++import { SafeAreaView } from 'react-native-safe-area-context';
++
++import { usePlanView, type PlanScreenData } from '../../plan/usePlanView';
++import {
++  dayCells,
++  dayMeals,
++  formatDayLabel,
++  formatGap,
++  formatGrams,
++  formatKcal,
++  type DayMeal,
++} from '../../plan/view';
++import { colors, radius, spacing, typography } from '../../theme';
++import type { MealType } from '../../solver/types';
++
++/** 食タイプの表示名。 */
++const MEAL_TYPE_LABELS: Record<MealType, string> = {
++  breakfast: '朝食',
++  lunch: '昼食',
++  dinner: '夕食',
++  snack: '間食',
++};
++
++export default function DayScreen() {
++  const params = useLocalSearchParams<{ date: string }>();
++  const date = typeof params.date === 'string' ? params.date : '';
++  const view = usePlanView();
++
++  if (view.kind === 'no-profile') return <Redirect href="/profile" />;
++
++  return (
++    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
++      <StatusBar style="auto" />
++      <View style={styles.header}>
++        <Pressable
++          accessibilityRole="button"
++          accessibilityLabel="月間の献立に戻る"
++          onPress={() => router.back()}
++          style={({ pressed }) => [styles.back, pressed && styles.backPressed]}
++        >
++          <Text style={styles.backText}>‹ 月間</Text>
++        </Pressable>
++        <Text style={styles.title}>{formatDayLabel(date)}</Text>
++      </View>
++
++      {view.kind === 'loading' && <ActivityIndicator color={colors.accent} />}
++      {view.kind === 'failed' && <Text style={styles.note}>{view.message}</Text>}
++      {view.kind === 'ready' && <DayDetail data={view.data} date={date} />}
++    </SafeAreaView>
++  );
++}
++
++function DayDetail({ data, date }: { data: PlanScreenData; date: string }) {
++  const cell = dayCells(data.plan, data.profile.targets).find((day) => day.date === date);
++  const meals = dayMeals(data.plan, date, data.recipes, data.steps);
++
++  return (
++    <ScrollView contentContainerStyle={styles.content}>
++      {cell && (
++        <Text style={styles.total}>
++          {`合計 ${formatKcal(cell.actual.kcal)} kcal(目標 ${formatKcal(data.profile.targets.kcal)} / 差 ${formatGap(cell.gap.kcal)})`}
++        </Text>
++      )}
++
++      {meals.length === 0 && <Text style={styles.note}>この日の献立はありません。</Text>}
++
++      {meals.map((meal) => (
++        <MealCard key={meal.slot.mealType} meal={meal} />
++      ))}
++    </ScrollView>
++  );
++}
++
++function MealCard({ meal }: { meal: DayMeal }) {
++  const { slot } = meal;
++  return (
++    <View style={styles.card}>
++      <View style={styles.cardHeader}>
++        <Text style={styles.mealType}>{MEAL_TYPE_LABELS[slot.mealType]}</Text>
++        {meal.prepMin !== null && <Text style={styles.meta}>調理 {meal.prepMin}分</Text>}
++        {slot.label !== null && <Text style={styles.declared}>申告</Text>}
++      </View>
++
++      <Text style={styles.name}>{meal.name}</Text>
++
++      <Text style={styles.nutrition}>
++        {`${formatKcal(slot.nutrition.kcal)} kcal / P ${formatGrams(slot.nutrition.proteinG)} / F ${formatGrams(slot.nutrition.fatG)} / C ${formatGrams(slot.nutrition.carbsG)}`}
++      </Text>
++
++      {meal.steps.map((step, index) => (
++        <Text key={index} style={styles.step}>
++          {`${index + 1}. ${step}`}
++        </Text>
++      ))}
++    </View>
++  );
++}
++
++const styles = StyleSheet.create({
++  screen: {
++    flex: 1,
++    backgroundColor: colors.background,
++  },
++  header: {
++    flexDirection: 'row',
++    alignItems: 'center',
++    gap: spacing.md,
++    paddingHorizontal: spacing.lg,
++    paddingVertical: spacing.md,
++  },
++  back: {
++    paddingVertical: spacing.xs,
++    paddingRight: spacing.xs,
++  },
++  backPressed: {
++    opacity: 0.5,
++  },
++  backText: {
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.textMuted,
++  },
++  title: {
++    fontSize: typography.size.title,
++    lineHeight: typography.lineHeight.title,
++    fontWeight: typography.weight.semibold,
++    color: colors.text,
++  },
++  content: {
++    paddingHorizontal: spacing.lg,
++    paddingBottom: spacing.xl,
++    gap: spacing.md,
++  },
++  total: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  card: {
++    padding: spacing.lg,
++    borderRadius: radius.lg,
++    backgroundColor: colors.surface,
++    gap: spacing.xs,
++  },
++  cardHeader: {
++    flexDirection: 'row',
++    alignItems: 'center',
++    gap: spacing.sm,
++  },
++  mealType: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    fontWeight: typography.weight.semibold,
++    color: colors.textMuted,
++  },
++  meta: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  declared: {
++    paddingHorizontal: spacing.sm,
++    borderRadius: radius.full,
++    backgroundColor: colors.accentSoft,
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  name: {
++    fontSize: typography.size.subtitle,
++    lineHeight: typography.lineHeight.subtitle,
++    fontWeight: typography.weight.medium,
++    color: colors.text,
++  },
++  nutrition: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  step: {
++    marginTop: spacing.xs,
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.text,
++  },
++  note: {
++    padding: spacing.lg,
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.textMuted,
++    textAlign: 'center',
++  },
++});
+diff --git a/src/app/index.tsx b/src/app/index.tsx
+index 0dc9777..14169e7 100644
+--- a/src/app/index.tsx
++++ b/src/app/index.tsx
+@@ -1,35 +1,218 @@
++/**
++ * 起動して最初に出る画面(親 Issue §3.2)。
++ *
++ * プロフィールがまだ無ければ初期設定(§3.1)へ送り、保存済みなら月間俯瞰を出す。
++ * 献立が無い(または今日が期間の外)ときは、この画面を開いた時点で今日から28日を
++ * 組んで保存する(`usePlanView` → `ensurePlanForDate`)。
++ *
++ * 日次の乖離は淡い表現で示す。達成感が先の画面なので、警告色も「未達」の強調も
++ * 置かない(親 Issue §3.2)。
++ */
++import { Redirect, router } from 'expo-router';
+ import { StatusBar } from 'expo-status-bar';
+-import { StyleSheet, Text, View } from 'react-native';
++import type { ReactNode } from 'react';
++import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
++import { SafeAreaView } from 'react-native-safe-area-context';
+ 
+-import { colors, spacing, typography } from '../theme';
++import { usePlanView, type PlanScreenData } from '../plan/usePlanView';
++import {
++  calendarWeeks,
++  dayCells,
++  formatGap,
++  formatKcal,
++  formatPeriodLabel,
++  type DayCell,
++} from '../plan/view';
++import { colors, radius, spacing, typography } from '../theme';
++
++/** 日曜始まりの見出し。カレンダーの並び(`calendarWeeks`)と合わせる。 */
++const WEEKDAY_LABELS = ['日', '月', '火', '水', '木', '金', '土'];
+ 
+ export default function HomeScreen() {
++  const view = usePlanView();
++
++  if (view.kind === 'no-profile') return <Redirect href="/profile" />;
++
+   return (
+-    <View style={styles.container}>
+-      <Text style={styles.title}>コンバン</Text>
+-      <Text style={styles.lead}>今日の献立を、ここに用意します。</Text>
+-      <StatusBar style="auto" />
++    <Shell>
++      {view.kind === 'loading' && <Notice text="献立を用意しています" busy />}
++      {view.kind === 'failed' && <Notice text={view.message} />}
++      {view.kind === 'ready' && <MonthOverview data={view.data} />}
++    </Shell>
++  );
++}
++
++function MonthOverview({ data }: { data: PlanScreenData }) {
++  const cells = dayCells(data.plan, data.profile.targets);
++  const weeks = calendarWeeks(cells);
++  const first = cells[0];
++  const last = cells[cells.length - 1];
++
++  return (
++    <ScrollView contentContainerStyle={styles.content}>
++      <Text style={styles.title}>{data.profile.name}さんの献立</Text>
++      {first && last && (
++        <Text style={styles.period}>{formatPeriodLabel(first.date, last.date)}</Text>
++      )}
++
++      {/* 生成時の注意書き(プロフィールの条件外の固定)。初回生成では普通は空。 */}
++      {data.warnings.map((warning) => (
++        <Text key={warning} style={styles.warning}>
++          {warning}
++        </Text>
++      ))}
++
++      <Text style={styles.legend}>数字は1日の合計 kcal と、目標との差です。</Text>
++
++      <View style={styles.weekdayRow}>
++        {WEEKDAY_LABELS.map((label) => (
++          <Text key={label} style={styles.weekday}>
++            {label}
++          </Text>
++        ))}
++      </View>
++
++      {weeks.map((week, index) => (
++        <View key={index} style={styles.week}>
++          {week.map((cell, position) =>
++            cell ? (
++              <DayCard key={cell.date} cell={cell} />
++            ) : (
++              <View key={`blank-${position}`} style={styles.cell} />
++            ),
++          )}
++        </View>
++      ))}
++    </ScrollView>
++  );
++}
++
++function DayCard({ cell }: { cell: DayCell }) {
++  return (
++    <Pressable
++      accessibilityRole="button"
++      accessibilityLabel={`${cell.dayOfMonth}日の献立を開く`}
++      onPress={() => router.push(`/day/${cell.date}`)}
++      style={({ pressed }) => [styles.cell, styles.day, pressed && styles.dayPressed]}
++    >
++      <Text style={styles.dayNumber}>{cell.dayOfMonth}</Text>
++      <Text style={styles.dayKcal}>{formatKcal(cell.actual.kcal)}</Text>
++      <Text style={styles.dayGap}>{formatGap(cell.gap.kcal)}</Text>
++    </Pressable>
++  );
++}
++
++/** 読み込み中と失敗の共通の見た目。 */
++function Notice({ text, busy = false }: { text: string; busy?: boolean }) {
++  return (
++    <View style={styles.notice}>
++      {busy && <ActivityIndicator color={colors.accent} />}
++      <Text style={styles.noticeText}>{text}</Text>
+     </View>
+   );
+ }
+ 
++/** 画面の地とステータスバー。 */
++function Shell({ children }: { children: ReactNode }) {
++  return (
++    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
++      <StatusBar style="auto" />
++      {children}
++    </SafeAreaView>
++  );
++}
++
+ const styles = StyleSheet.create({
+-  container: {
++  screen: {
+     flex: 1,
+-    alignItems: 'center',
+-    justifyContent: 'center',
+     backgroundColor: colors.background,
+   },
++  content: {
++    padding: spacing.lg,
++  },
+   title: {
+-    fontSize: typography.size.display,
+-    lineHeight: typography.lineHeight.display,
++    fontSize: typography.size.title,
++    lineHeight: typography.lineHeight.title,
+     fontWeight: typography.weight.semibold,
+     color: colors.text,
+   },
+-  lead: {
++  period: {
++    marginTop: spacing.xs,
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.textMuted,
++  },
++  warning: {
++    marginTop: spacing.md,
++    padding: spacing.md,
++    borderRadius: radius.md,
++    backgroundColor: colors.accentSoft,
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  legend: {
++    marginTop: spacing.lg,
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  weekdayRow: {
++    flexDirection: 'row',
++    gap: spacing.xs,
+     marginTop: spacing.sm,
++  },
++  weekday: {
++    flex: 1,
++    textAlign: 'center',
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  week: {
++    flexDirection: 'row',
++    gap: spacing.xs,
++    marginTop: spacing.xs,
++  },
++  cell: {
++    flex: 1,
++  },
++  day: {
++    paddingVertical: spacing.sm,
++    paddingHorizontal: spacing.xs,
++    borderRadius: radius.md,
++    backgroundColor: colors.surface,
++  },
++  dayPressed: {
++    backgroundColor: colors.accentSoft,
++  },
++  dayNumber: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    fontWeight: typography.weight.semibold,
++    color: colors.text,
++  },
++  dayKcal: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.text,
++  },
++  dayGap: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  notice: {
++    flex: 1,
++    alignItems: 'center',
++    justifyContent: 'center',
++    padding: spacing.lg,
++    gap: spacing.sm,
++  },
++  noticeText: {
+     fontSize: typography.size.body,
+     lineHeight: typography.lineHeight.body,
+     color: colors.textMuted,
++    textAlign: 'center',
+   },
+ });
+diff --git a/src/plan/ensure.test.ts b/src/plan/ensure.test.ts
+new file mode 100644
+index 0000000..0337938
+--- /dev/null
++++ b/src/plan/ensure.test.ts
+@@ -0,0 +1,145 @@
++import { describe, expect, it } from 'vitest';
++
++import { loadPlan, listPlans } from '../db/app/plans';
++import { loadProfile, saveProfile } from '../db/app/profiles';
++import { openTestAppDb } from '../db/testing';
++import type { EngineRecipe, NutritionTargets } from '../solver/types';
++import { DEFAULT_PLAN_DAYS, ensurePlanForDate, findPlanForDate, todayDate } from './ensure';
++
++const TARGETS: NutritionTargets = { kcal: 1600, proteinG: 60, fatG: 50, carbsG: 230 };
++
++function recipe(id: string, mealType: string, kcal: number, proteinG: number): EngineRecipe {
++  return {
++    id,
++    name: id,
++    mealType,
++    kcal,
++    proteinG,
++    fatG: kcal * 0.05,
++    carbsG: kcal * 0.15,
++    prepMin: 10,
++    tags: [],
++    ingredients: [],
++  };
++}
++
++/**
++ * 食タイプごとに2品ずつ。反復上限は窓(7日)より品数が少ないぶん緩むので、
++ * 28日を組める最小限のプール。
++ */
++const RECIPES: EngineRecipe[] = [
++  recipe('oats', 'breakfast', 350, 12),
++  recipe('toast', 'breakfast', 300, 8),
++  recipe('rice-bowl', 'lunch', 500, 20),
++  recipe('soba', 'lunch', 450, 18),
++  recipe('chicken', 'dinner', 650, 40),
++  recipe('salmon', 'dinner', 600, 35),
++  recipe('yogurt', 'snack', 150, 10),
++  recipe('nuts', 'snack', 200, 6),
++];
++
++async function setup() {
++  const { db } = await openTestAppDb();
++  const profileId = await saveProfile(db, { name: 'ゆうま', targets: TARGETS });
++  const profile = await loadProfile(db, profileId);
++  if (!profile) throw new Error('プロフィールを保存できませんでした');
++  return { db, profile };
++}
++
++describe('ensurePlanForDate', () => {
++  it('初回は今日から既定の日数を組み、保存して読み出せる', async () => {
++    const { db, profile } = await setup();
++
++    const { plan, warnings } = await ensurePlanForDate({
++      app: db,
++      recipes: RECIPES,
++      profile,
++      today: '2026-01-05',
++    });
++
++    expect(plan.startDate).toBe('2026-01-05');
++    expect(plan.days).toBe(DEFAULT_PLAN_DAYS);
++    // 4食ぶんの枠が全日に埋まる。
++    expect(plan.slots).toHaveLength(DEFAULT_PLAN_DAYS * 4);
++    expect(plan.slots[0].date).toBe('2026-01-05');
++    expect(plan.slots[plan.slots.length - 1].date).toBe('2026-02-01');
++    // 固定した食事は無いので、注意書きも無い。
++    expect(warnings).toEqual([]);
++
++    // 保存されていて、読み直しても同じ献立が返る。
++    expect((await listPlans(db, profile.id)).map((saved) => saved.id)).toEqual([plan.id]);
++    expect(await loadPlan(db, plan.id)).toStrictEqual(plan);
++  });
++
++  it('今日が期間に入っていれば組み直さない', async () => {
++    const { db, profile } = await setup();
++    const first = await ensurePlanForDate({
++      app: db,
++      recipes: RECIPES,
++      profile,
++      today: '2026-01-05',
++    });
++
++    const again = await ensurePlanForDate({
++      app: db,
++      recipes: RECIPES,
++      profile,
++      today: '2026-01-20',
++    });
++
++    expect(again.plan.id).toBe(first.plan.id);
++    expect(again.warnings).toEqual([]);
++    expect(await listPlans(db, profile.id)).toHaveLength(1);
++  });
++
++  it('期間が過ぎていれば、今日から組み直して別の献立として残す', async () => {
++    const { db, profile } = await setup();
++    const first = await ensurePlanForDate({
++      app: db,
++      recipes: RECIPES,
++      profile,
++      today: '2026-01-05',
++    });
++
++    // 1月5日から28日は 2月1日まで。その翌日は期間外。
++    const next = await ensurePlanForDate({
++      app: db,
++      recipes: RECIPES,
++      profile,
++      today: '2026-02-02',
++    });
++
++    expect(next.plan.id).not.toBe(first.plan.id);
++    expect(next.plan.startDate).toBe('2026-02-02');
++    expect((await listPlans(db, profile.id)).map((saved) => saved.startDate)).toEqual([
++      '2026-02-02',
++      '2026-01-05',
++    ]);
++  });
++});
++
++describe('findPlanForDate', () => {
++  const plans = [
++    { id: 2, profileId: 1, startDate: '2026-01-05', days: 28, createdAt: '' },
++    { id: 1, profileId: 1, startDate: '2025-12-01', days: 28, createdAt: '' },
++  ];
++
++  it('期間の初日と末日を含む', () => {
++    expect(findPlanForDate(plans, '2026-01-05')?.id).toBe(2);
++    expect(findPlanForDate(plans, '2026-02-01')?.id).toBe(2);
++  });
++
++  it('期間の外は null', () => {
++    expect(findPlanForDate(plans, '2026-02-02')).toBeNull();
++    expect(findPlanForDate(plans, '2025-11-30')).toBeNull();
++  });
++});
++
++describe('todayDate', () => {
++  it('端末のローカル日付を返す(UTC に寄せない)', () => {
++    // 日本では 1月5日の 23:30。UTC では同日 14:30 だが、端末の日付は 1月5日。
++    expect(todayDate(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05');
++    // 1月1日の 08:00 は UTC では前年 12月31日。端末の日付は 1月1日。
++    expect(todayDate(new Date(2026, 0, 1, 8, 0))).toBe('2026-01-01');
++  });
++});
+diff --git a/src/plan/ensure.ts b/src/plan/ensure.ts
+new file mode 100644
+index 0000000..74c0652
+--- /dev/null
++++ b/src/plan/ensure.ts
+@@ -0,0 +1,98 @@
++/**
++ * 献立画面が開ける献立を用意する(親 Issue §3.2 の初回生成)。
++ *
++ * 表示できる献立があるかどうかは「今日が期間に入っているか」で決める。期間を過ぎた
++ * 献立は残っていても今日の献立ではないので、今日から組み直して保存する。組む道は
++ * `buildPlanRequest` → `planMeals` → `savePlan` の1本で、申告からの再計算(§3.3)も
++ * 同じ `savePlan` を同じ期間に対して通る。
++ */
++import { addDays } from '../solver/model';
++import { planMeals } from '../solver/plan';
++import type { EngineRecipe } from '../solver/types';
++import type { AppDatabase } from '../db/app/driver';
++import { buildPlanRequest } from '../db/app/planRequest';
++import {
++  listPlans,
++  loadPlan,
++  savePlan,
++  type PlanSummary,
++  type StoredPlan,
++} from '../db/app/plans';
++import type { StoredProfile } from '../db/app/profiles';
++
++/**
++ * 初回に組む期間(日)。
++ *
++ * 月間の帳尻合わせが効く長さで、画面のカレンダーが4週で収まる。4週ちょうどにすると
++ * 週の途中で終わらないので、月間俯瞰が「欠けた月」に見えない。
++ */
++export const DEFAULT_PLAN_DAYS = 28;
++
++export interface EnsurePlanInput {
++  app: AppDatabase;
++  /** `recipes.db` から読んだレシピプール。 */
++  recipes: readonly EngineRecipe[];
++  profile: StoredProfile;
++  /** 今日。`YYYY-MM-DD`。 */
++  today: string;
++  /** 期間の日数。省略時は `DEFAULT_PLAN_DAYS`。 */
++  days?: number;
++}
++
++export interface EnsuredPlan {
++  plan: StoredPlan;
++  /**
++   * いま組んだときの注意書き(プロフィールの条件外の固定)。
++   *
++   * 保存しない値なので、保存済みの献立を開いたときは空になる。初回生成では固定が
++   * 無いので、実際にも空になる。
++   */
++  warnings: string[];
++}
++
++/** 今日を含む献立があれば読み出し、無ければ今日から組んで保存する。 */
++export async function ensurePlanForDate(input: EnsurePlanInput): Promise<EnsuredPlan> {
++  const existing = findPlanForDate(await listPlans(input.app, input.profile.id), input.today);
++  if (existing) {
++    const plan = await loadPlan(input.app, existing.id);
++    if (plan) return { plan, warnings: [] };
++  }
++
++  const days = input.days ?? DEFAULT_PLAN_DAYS;
++  const generated = planMeals(
++    buildPlanRequest({
++      recipes: input.recipes,
++      profile: input.profile,
++      startDate: input.today,
++      days,
++    }),
++  );
++  const planId = await savePlan(input.app, { profileId: input.profile.id, plan: generated });
++  const plan = await loadPlan(input.app, planId);
++  if (!plan) throw new Error('保存した献立を読み出せませんでした');
++  return { plan, warnings: generated.warnings };
++}
++
++/** その日を含む献立。無ければ null。同じ日を含むものが複数あれば、開始日の新しいもの。 */
++export function findPlanForDate(
++  plans: readonly PlanSummary[],
++  date: string,
++): PlanSummary | null {
++  return (
++    plans.find(
++      (plan) => plan.startDate <= date && date <= addDays(plan.startDate, plan.days - 1),
++    ) ?? null
++  );
++}
++
++/**
++ * 端末の今日(`YYYY-MM-DD`)。
++ *
++ * `planMeals` の `startDate` は端末の見ている日付で決める。UTC に寄せると、日本では
++ * 朝9時まで前日が「今日」になり、起動した日が月間俯瞰に出てこない。
++ */
++export function todayDate(now: Date = new Date()): string {
++  const month = String(now.getMonth() + 1).padStart(2, '0');
++  const day = String(now.getDate()).padStart(2, '0');
++  return `${now.getFullYear()}-${month}-${day}`;
++}
+diff --git a/src/plan/usePlanView.ts b/src/plan/usePlanView.ts
+new file mode 100644
+index 0000000..f5588b3
+--- /dev/null
++++ b/src/plan/usePlanView.ts
+@@ -0,0 +1,87 @@
++/**
++ * 献立画面に渡すデータを1か所で読み込む(親 Issue §3.2)。
++ *
++ * 月間俯瞰と1日詳細の両方がここを通るので、片方だけ古い献立や別のプロフィールを
++ * 見ることがない。画面が欲しいのは「プロフィール・今日を含む献立・レシピの手順」で、
++ * その組み立て(生成と保存)は `ensurePlanForDate` が持つ。
++ */
++import { useEffect, useState } from 'react';
++
++import { openDatabases, type Databases } from '../db';
++import type { StoredPlan } from '../db/app/plans';
++import { listProfiles, type StoredProfile } from '../db/app/profiles';
++import { loadEngineRecipes, loadRecipeSteps } from '../db/recipes/load';
++import type { EngineRecipe } from '../solver/types';
++import { ensurePlanForDate, todayDate } from './ensure';
++
++/** 献立画面が必要とするデータ一式。 */
++export interface PlanScreenData {
++  profile: StoredProfile;
++  /** 今日を含む献立。無ければこの読み込みで組んで保存したもの。 */
++  plan: StoredPlan;
++  /** いま組んだときの注意書き。保存済みを開いたときは空。 */
++  warnings: string[];
++  /** 1日詳細の調理時間を引くためのレシピ。 */
++  recipes: ReadonlyMap<string, EngineRecipe>;
++  /** 1日詳細の手順。 */
++  steps: ReadonlyMap<string, string[]>;
++}
++
++export type PlanView =
++  | { kind: 'loading' }
++  | { kind: 'no-profile' }
++  | { kind: 'failed'; message: string }
++  | { kind: 'ready'; data: PlanScreenData };
++
++/**
++ * 画面のデータを読む。プロフィールがまだ無ければ `no-profile`(初期設定へ送る)。
++ *
++ * 生成は初回だけで数十ミリ秒かかるので、読み込み中は `loading` を返す。失敗は
++ * 握りつぶさずに `failed` で返す(`PlanInputError` のメッセージはそのまま出せる)。
++ */
++export function usePlanView(): PlanView {
++  const [view, setView] = useState<PlanView>({ kind: 'loading' });
++
++  useEffect(() => {
++    let alive = true;
++    loadPlanScreen().then(
++      (data) => {
++        if (alive) setView(data ? { kind: 'ready', data } : { kind: 'no-profile' });
++      },
++      (error: unknown) => {
++        if (alive) setView({ kind: 'failed', message: messageOf(error) });
++      },
++    );
++    return () => {
++      alive = false;
++    };
++  }, []);
++
++  return view;
++}
++
++/** 端末の DB から画面のデータを読む。プロフィールが無ければ null。 */
++export async function loadPlanScreen(
++  databases?: Databases,
++  today: string = todayDate(),
++): Promise<PlanScreenData | null> {
++  const { app, recipes } = databases ?? (await openDatabases());
++  const [profile] = await listProfiles(app);
++  if (!profile) return null;
++
++  const pool = await loadEngineRecipes(recipes);
++  const steps = await loadRecipeSteps(recipes);
++  const { plan, warnings } = await ensurePlanForDate({ app, recipes: pool, profile, today });
++
++  return {
++    profile,
++    plan,
++    warnings,
++    recipes: new Map(pool.map((recipe) => [recipe.id, recipe])),
++    steps,
++  };
++}
++
++function messageOf(error: unknown): string {
++  return error instanceof Error ? error.message : String(error);
++}
+diff --git a/src/plan/view.test.ts b/src/plan/view.test.ts
+new file mode 100644
+index 0000000..30a1797
+--- /dev/null
++++ b/src/plan/view.test.ts
+@@ -0,0 +1,170 @@
++import { describe, expect, it } from 'vitest';
++
++import type { StoredMealSlot, StoredPlan } from '../db/app/plans';
++import type { EngineRecipe, MealType, NutritionTargets } from '../solver/types';
++import {
++  calendarWeeks,
++  dayCells,
++  dayMeals,
++  formatDayLabel,
++  formatGap,
++  formatKcal,
++  formatPeriodLabel,
++} from './view';
++
++const TARGETS: NutritionTargets = { kcal: 1600, proteinG: 60, fatG: 50, carbsG: 230 };
++
++const nutrition = (kcal: number): NutritionTargets => ({
++  kcal,
++  proteinG: 20,
++  fatG: 10,
++  carbsG: 40,
++});
++
++function slot(
++  date: string,
++  mealType: MealType,
++  recipeId: string | null,
++  kcal: number,
++  label: string | null = null,
++): StoredMealSlot {
++  return {
++    date,
++    mealType,
++    recipeId,
++    name: label ?? recipeId ?? '外食',
++    label,
++    nutrition: nutrition(kcal),
++    fixed: recipeId === null,
++  };
++}
++
++function plan(slots: StoredMealSlot[]): StoredPlan {
++  return { id: 1, profileId: 1, startDate: slots[0].date, days: 28, createdAt: '', slots };
++}
++
++describe('dayCells', () => {
++  it('その日の食事の合計と、素の日次目標との差を出す', () => {
++    const cells = dayCells(
++      plan([
++        slot('2026-01-05', 'breakfast', 'oats', 400),
++        slot('2026-01-05', 'dinner', 'chicken', 1200),
++        // 申告で 1,000 kcal 食べた日は、レシピの有無によらず合計に入る。
++        slot('2026-01-06', 'dinner', null, 1000, 'ラーメン'),
++      ]),
++      TARGETS,
++    );
++
++    expect(cells.map((cell) => cell.date)).toEqual(['2026-01-05', '2026-01-06']);
++    expect(cells[0].actual.kcal).toBe(1600);
++    expect(cells[0].gap.kcal).toBe(0);
++    expect(cells[1].actual.kcal).toBe(1000);
++    expect(cells[1].gap.kcal).toBe(-600);
++  });
++});
++
++describe('calendarWeeks', () => {
++  it('日曜始まりの週に並べ、期間の前後は空の枠で埋める', () => {
++    // 2026年1月5日は月曜。28日ぶんなので、前を1枠、後ろを6枠ぶん埋める。
++    const cells = dayCells(
++      plan(
++        Array.from({ length: 4 }, (_, week) =>
++          slot(`2026-01-${String(5 + week * 7).padStart(2, '0')}`, 'dinner', 'chicken', 600),
++        ),
++      ),
++      TARGETS,
++    );
++
++    const weeks = calendarWeeks(cells);
++    expect(weeks[0].map((cell) => cell?.dayOfMonth ?? null)).toEqual([
++      null,
++      5,
++      12,
++      19,
++      26,
++      null,
++      null,
++    ]);
++  });
++
++  it('カードが無ければ空(期間のない献立でも落ちない)', () => {
++    expect(calendarWeeks([])).toEqual([]);
++  });
++});
++
++describe('dayMeals', () => {
++  const recipes = new Map<string, EngineRecipe>([
++    [
++      'chicken',
++      {
++        id: 'chicken',
++        name: '鶏むねの照り焼き',
++        mealType: 'dinner',
++        kcal: 650,
++        proteinG: 40,
++        fatG: 20,
++        carbsG: 60,
++        prepMin: 20,
++        tags: [],
++        ingredients: [],
++      },
++    ],
++  ]);
++  const steps = new Map([['chicken', ['鶏むねを切る', '焼いてたれを絡める']]]);
++
++  it('レシピの食事は保存した名前と、レシピの調理時間・手順を出す', () => {
++    // 名前は保存した1食が持つ(レシピDBの版が上がってレシピが消えても表示が残る)。
++    const saved = { ...slot('2026-01-05', 'dinner', 'chicken', 650), name: '鶏むねの照り焼き' };
++    const [meal] = dayMeals(plan([saved]), '2026-01-05', recipes, steps);
++
++    expect(meal).toMatchObject({
++      name: '鶏むねの照り焼き',
++      prepMin: 20,
++      steps: ['鶏むねを切る', '焼いてたれを絡める'],
++    });
++    expect(meal.slot.nutrition.kcal).toBe(650);
++  });
++
++  it('申告の食事は label を名前として出し、手順を持たない', () => {
++    const [meal] = dayMeals(
++      plan([slot('2026-01-06', 'dinner', null, 900, '飲み会')]),
++      '2026-01-06',
++      recipes,
++      steps,
++    );
++
++    expect(meal).toMatchObject({ name: '飲み会', prepMin: null, steps: [] });
++  });
++
++  it('その日の枠だけを返す', () => {
++    const meals = dayMeals(
++      plan([
++        slot('2026-01-05', 'dinner', 'chicken', 650),
++        slot('2026-01-06', 'dinner', 'chicken', 650),
++      ]),
++      '2026-01-05',
++      recipes,
++      steps,
++    );
++
++    expect(meals.map((meal) => meal.slot.date)).toEqual(['2026-01-05']);
++  });
++});
++
++describe('表記', () => {
++  it('日付は月日と曜日で出す', () => {
++    expect(formatDayLabel('2026-01-05')).toBe('1月5日(月)');
++  });
++
++  it('期間は年が同じなら終わり側の年を省く', () => {
++    expect(formatPeriodLabel('2026-01-05', '2026-02-01')).toBe('2026年1月5日 〜 2月1日');
++    expect(formatPeriodLabel('2025-12-20', '2026-01-16')).toBe('2025年12月20日 〜 2026年1月16日');
++  });
++
++  it('kcal は桁区切り、差は符号つき', () => {
++    expect(formatKcal(1580.4)).toBe('1,580');
++    expect(formatGap(-20.3)).toBe('-20');
++    expect(formatGap(15)).toBe('+15');
++    expect(formatGap(0.2)).toBe('±0');
++  });
++});
+diff --git a/src/plan/view.ts b/src/plan/view.ts
+new file mode 100644
+index 0000000..9b1aee6
+--- /dev/null
++++ b/src/plan/view.ts
+@@ -0,0 +1,154 @@
++/**
++ * 保存済みの献立を、画面に並べる形へひらく(親 Issue §3.2)。
++ *
++ * 月間俯瞰のカードと1日詳細の食事は、どちらも保存した1食(`StoredMealSlot`)から作る。
++ * レシピ名と栄養は保存した1食が持ち、調理時間と手順だけを `recipes.db` から引く。
++ * 献立に保存しないのは、レシピDBの版が上がってレシピが消えても献立の表示と栄養が
++ * 残るようにするため(`app.db` のスキーマの注記を参照)。
++ */
++import type { StoredMealSlot, StoredPlan } from '../db/app/plans';
++import { NUTRIENTS, type EngineRecipe, type NutritionTargets } from '../solver/types';
++import { subtractNutrition, zeroNutrition } from '../solver/model';
++
++/** 月間俯瞰の1日ぶんのカード。 */
++export interface DayCell {
++  date: string;
++  /** その月の日。カードの見出しに出す。 */
++  dayOfMonth: number;
++  /** その日の食事の合計。 */
++  actual: NutritionTargets;
++  /**
++   * その日の合計 − 素の日次目標。負なら足りていない。
++   *
++   * 保存した献立には持ち越し補正つきの日次目標(`DayPlan.target`)が無い。`savePlan` は
++   * 1食ずつしか保存せず、補正は解き直しのたびに変わる解き直しの内部値だから。
++   * 補正は「前の日の食い足りなさを翌日以降に配る」ための値なので、補正後の目標を
++   * 基準にすると、前の日に足りなかっただけでその日が目標超過に見えてしまう。
++   * だからカードの差は素の日次目標(`StoredProfile.targets`)と比べる。
++   */
++  gap: NutritionTargets;
++}
++
++/** 1日詳細の1食。 */
++export interface DayMeal {
++  /** 保存した1食。栄養と、申告かどうかの印はここが持つ。 */
++  slot: StoredMealSlot;
++  /** 表示する名前。レシピの食事はレシピ名、申告の食事は申告名(`label`)。 */
++  name: string;
++  /** 調理時間(分)。申告の食事と、レシピDBから消えたレシピは null。 */
++  prepMin: number | null;
++  /** 手順。無いときは空。 */
++  steps: string[];
++}
++
++/** 保存済み献立を、日付ごとのカードにする。日付順。 */
++export function dayCells(plan: StoredPlan, targets: NutritionTargets): DayCell[] {
++  const totals = new Map<string, NutritionTargets>();
++  for (const slot of plan.slots) {
++    const total = totals.get(slot.date) ?? zeroNutrition();
++    for (const nutrient of NUTRIENTS) total[nutrient] += slot.nutrition[nutrient];
++    totals.set(slot.date, total);
++  }
++
++  return [...totals.entries()]
++    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
++    .map(([date, actual]) => ({
++      date,
++      dayOfMonth: Number(date.slice(8, 10)),
++      actual,
++      gap: subtractNutrition(actual, targets),
++    }));
++}
++
++/**
++ * カードを日曜始まりの週に並べる。期間の前後は null で埋める。
++ *
++ * 月初の曜日がそろって見えるように、1日目の前は空の枠にする。週の途中で終わる月も
++ * 同じく埋めるので、どの週も7枠になる。
++ */
++export function calendarWeeks(cells: readonly DayCell[]): (DayCell | null)[][] {
++  const first = cells[0];
++  if (!first) return [];
++
++  const padded: (DayCell | null)[] = [
++    ...Array.from({ length: weekdayOf(first.date) }, () => null),
++    ...cells,
++  ];
++  while (padded.length % 7 !== 0) padded.push(null);
++
++  const weeks: (DayCell | null)[][] = [];
++  for (let start = 0; start < padded.length; start += 7) {
++    weeks.push(padded.slice(start, start + 7));
++  }
++  return weeks;
++}
++
++/**
++ * その日の1食ずつを、1日詳細に並べる形にする。日付が献立に無ければ空。
++ *
++ * 申告の食事(`recipeId` が null)は `label` を名前として出す。レシピの食事に
++ * 調理時間と手順を添えるのは、買い物ではなく「その日に何を作るか」が画面の目的だから。
++ */
++export function dayMeals(
++  plan: StoredPlan,
++  date: string,
++  recipes: ReadonlyMap<string, EngineRecipe>,
++  steps: ReadonlyMap<string, string[]>,
++): DayMeal[] {
++  return plan.slots
++    .filter((slot) => slot.date === date)
++    .map((slot) => ({
++      slot,
++      name: slot.label ?? slot.name,
++      prepMin: slot.recipeId === null ? null : (recipes.get(slot.recipeId)?.prepMin ?? null),
++      steps: slot.recipeId === null ? [] : (steps.get(slot.recipeId) ?? []),
++    }));
++}
++
++/** 日曜を 0 とした曜日。日付は `YYYY-MM-DD`。 */
++function weekdayOf(date: string): number {
++  return new Date(`${date}T00:00:00Z`).getUTCDay();
++}
++
++const WEEKDAY_LABELS = ['日', '月', '火', '水', '木', '金', '土'] as const;
++
++/** 桁区切りの数。端末の Intl 設定に表記を委ねると、同じ値が端末で違って見える。 */
++export function formatKcal(value: number): string {
++  return String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
++}
++
++/** 目標との差。符号を必ず付ける(合計ではなく差であることが読み取れるように)。 */
++export function formatGap(value: number): string {
++  const rounded = Math.round(value);
++  if (rounded === 0) return '±0';
++  return `${rounded > 0 ? '+' : '-'}${formatKcal(Math.abs(rounded))}`;
++}
++
++/** グラム。小数第1位まで(保存した栄養は小数を持つ)。 */
++export function formatGrams(value: number): string {
++  return `${value.toFixed(1)}g`;
++}
++
++/** 画面に出す日付。「1月5日(月)」。 */
++export function formatDayLabel(date: string): string {
++  const parsed = parseDate(date);
++  return `${parsed.month}月${parsed.day}日(${WEEKDAY_LABELS[weekdayOf(date)]})`;
++}
++
++/** 画面に出す期間。年が同じなら終わり側の年は省く。 */
++export function formatPeriodLabel(first: string, last: string): string {
++  const start = parseDate(first);
++  const end = parseDate(last);
++  const endLabel =
++    start.year === end.year
++      ? `${end.month}月${end.day}日`
++      : `${end.year}年${end.month}月${end.day}日`;
++  return `${start.year}年${start.month}月${start.day}日 〜 ${endLabel}`;
++}
++
++/** `YYYY-MM-DD` を年月日に分ける。 */
++function parseDate(date: string): { year: number; month: number; day: number } {
++  const [year, month, day] = date.split('-').map(Number);
++  return { year, month, day };
++}
++
