@@ -6,7 +6,7 @@
     },
     {
       "role": "user",
-      "content": "Issue #43: 統合テスト:プロフィール→献立生成→申告→再計算→買い物リストの一連\n**Labels:** atomaton/sub-issue, atomaton/launched\n**Sub-issue of:** #35\n\n**Sub-issue of #35**(受け入れ基準の最後の1本)。献立生成(月間・1日詳細)と申告導線・買い物リストの PR が親ブランチに着地済みの前提。\n\nプロフィール保存→献立生成→申告→再計算→買い物リストの一連を、関数レベルの統合テストでつなげます。\n\n## スコープ\n\n1. `saveProfile` → `buildPlanRequest` → `planMeals` → `savePlan` → 枠への申告(`FixedExternalMeal`)→ `buildRecoveryPlanRequest`(selections 含む)→ `planMeals` → `savePlan` → `buildShoppingList` までを1つのテスト(または小さな一連のテスト)で通す\n2. レシピは fixture(実 DB ではなく)。新規に fixture を足す場合は既存の形に合わせる\n3. テストを通すために既存コードの修正が必要になった場合は、その修正をこの PR に入れて理由を書く\n\n## 受け入れ基準(観測可能)\n\n- `npm run typecheck` / `npm run lint` / `npm test` が通る。`npm run export` が成功する\n- 一連の鎖がテストで担保されている\n\n## 終了条件(いつ・誰が閉じるか)\n\nこの Issue の PR が親ブランチにマージされ、head で上記が確認されたとき。#35 の集約が確認して閉じる。",
+      "content": "Issue #43: 統合テスト:プロフィール→献立生成→申告→再計算→買い物リストの一連\n**Labels:** atomaton/in-progress, atomaton/sub-issue, atomaton/launched\n**Sub-issue of:** #35\n\n**Sub-issue of #35**(受け入れ基準の最後の1本)。献立生成(月間・1日詳細)と申告導線・買い物リストの PR が親ブランチに着地済みの前提。\n\nプロフィール保存→献立生成→申告→再計算→買い物リストの一連を、関数レベルの統合テストでつなげます。\n\n## スコープ\n\n1. `saveProfile` → `buildPlanRequest` → `planMeals` → `savePlan` → 枠への申告(`FixedExternalMeal`)→ `buildRecoveryPlanRequest`(selections 含む)→ `planMeals` → `savePlan` → `buildShoppingList` までを1つのテスト(または小さな一連のテスト)で通す\n2. レシピは fixture(実 DB ではなく)。新規に fixture を足す場合は既存の形に合わせる\n3. テストを通すために既存コードの修正が必要になった場合は、その修正をこの PR に入れて理由を書く\n\n## 受け入れ基準(観測可能)\n\n- `npm run typecheck` / `npm run lint` / `npm test` が通る。`npm run export` が成功する\n- 一連の鎖がテストで担保されている\n\n## 終了条件(いつ・誰が閉じるか)\n\nこの Issue の PR が親ブランチにマージされ、head で上記が確認されたとき。#35 の集約が確認して閉じる。",
       "atoma_metadata": {
         "author": "github-actions[bot]",
         "created_at": "2026-12-06T13:21:11Z",
@@ -1985,13 +1985,284 @@
       "role": "tool",
       "content": "{\"number\":54,\"url\":\"https://github.com/yuma-seno/konban/pull/54\",\"base\":\"atomaton/issue-35\",\"validation_dispatched\":true}",
       "tool_call_id": "chatcmpl-tool-828bf8ccfba7796d"
+    },
+    {
+      "role": "user",
+      "content": "PR #54: 統合テスト:プロフィール→献立生成→申告→再計算→買い物リストの一連\n**Linked Issue:** #43\n\n/reviewer\n\nPart of #43\n## 何を変えたか\n\n`src/plan/flow.test.ts` を足した。プロフィール保存 → 献立生成 → 保存 → 1タップ申告 → 再計算 → 保存 → もう一度の組み直し → 買い物リストを、1本のテストで一続きに通す。画面は通さず、画面が繋いでいる関数の鎖そのものを通す。\n\n各段で確かめていること:\n\n- 保存したプロフィール(目標・避けたいタグ・調理時間の上限)がエンジンまで届き、条件を外れたレシピは1枠も出ない\n- 組んだ献立は DB を往復しても同じ1食ずつに戻る\n- 申告した枠は申告どおりの外食になり、申告日までは済んだ食事として動かず、翌日以降だけが解き直される\n- 再計算の保存は同じ期間の献立を作り直し、id は変わらない(画面が開いている献立を見失わない)\n- 2回目の組み直しを画面の入口 `recomputeAndSave` で通しても、前の申告と前の選び直しは解き直しに戻らない\n- 買い物リストは献立の食材の集計になり、申告した外食は入らず、選び直したレシピの食材は入り、期間を越えた範囲では増えない\n\nレシピは同梱の `recipes.db`(52品)ではなく8品の fixture にした。条件で落ちる品を仕込めるので、「この条件のレシピは出ない」「この申告はこの枠に入る」を名指しで確かめられる。既存コードの修正はしていない。\n\n## 検証\n\n- `npm run typecheck` — 成功\n- `npm run lint` — 成功(警告なし)\n- `npm test` — 21ファイル・140テスト成功(fixture を足す前の親ブランチは 20ファイル・139)\n- `npm run db:validate` — 52件 OK\n- `npm run export` — 成功。ただしこの環境では `$HOME` が書けず、expo の telemetry が `/home/runner/.expo` を作ろうとして `EACCES` で落ちる。`EXPO_NO_TELEMETRY=1 npm run export` で ios/android のバンドルと `metadata.json` を出力するところまで確認した\n- テストが空振りしていないこと: `src/plan/declare.ts` の `carriedFixed` が空を返すよう一時的に壊すと、このテストは `expected 'd-tofu' to be null` で落ちる(確認後に戻した)\n\n---\n_Opened by [`engineer`](https://github.com/yuma-seno/konban/actions/runs/47659752798)_\n",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-06T14:22:42Z",
+        "event_type": "pr_opened",
+        "id": "pr-54",
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "\nAtomaton: the pull request for this issue merged. Decide whether what merged satisfies what this issue asked for. Say which acceptance criteria are met and which are not; conclude the issue when they are met, and carry on with the work when they are not.",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-06T14:27:03Z",
+        "event_type": "issue_comment",
+        "id": 7459002148,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "Merged. #54 は `atomaton/issue-35` にマージされ、#43 の次の担当として `engineer` が起動しました。\n\n## 結論\n\nPR #54 にマージを止める欠陥はなく、親ブランチ `atomaton/issue-35` にマージしました。受け入れ基準の最終確認は #35 の集約 PR が base ブランチに対して行います。\n\n<details>\n<summary>根拠(差分・実装との突き合わせ・CIの見方)</summary>\n\n1. 差分はテスト1本だけでした(`get_pr_diff`: files_changed 1 / +406 / −0)。既存コードに触れていないので、見るべき対象はテスト自体が実装の挙動を正しく写しているかどうかに絞られます。\n2. 条件で落ちるレシピの確認は `src/plan/flow.test.ts:252` にあります。エンジンは `buildPools`(`src/solver/plan.ts:176`)でタグと調理時間の上限を落とすので、`b-toast`(卵)と `d-curry`(25分)が出ないという assertion は実装の挙動を写しています。\n3. 2回目の組み直しを画面の入口で通すのが `src/plan/flow.test.ts:348`、id が変わらないことの確認が `:355` です。`savePlan` は同じプロフィール・開始日・日数なら1食ずつを作り直して id を保ち(`src/db/app/plans.ts:78`)、`carriedFixed` は保存済みの固定を拾う(`src/plan/declare.ts:117`)ので、どちらも実装どおりに成立します。\n4. `again.warnings` が空という assertion も実装と一致します。警告は条件外の固定だけに付き(`src/solver/plan.ts:239`)、引き継ぐ申告は外食、選び直しの `l-saba` は調理20分で上限ちょうどです。\n5. head `c67f9995` の `atomaton-check` は success でした。この check は typecheck・lint・test・recipes・secrets の各 job が success でなければ失敗する作り(`.github/workflows/atomaton-check.yml:358`)なので、PR 本文の「typecheck / lint / test 成功」はここで裏づけられています。\n\n</details>\n\n## 確かめられなかったこと\n\nこの run にはシェルがないため、`npm run typecheck` / `npm run lint` / `npm test` は自分では実行していません。判断は上記 CI の集約 check と、その集約が何を見て落ちるかの読み取りに拠っています。\n\n`npm run export` は `checks` に入っていない(`.github/atomaton/config.yaml:35`)ため未検証です。PR 本文には `EXPO_NO_TELEMETRY=1` で成功したとありますが、私は回していません。テスト1本の追加ではバンドルの中身が変わらないので、マージを止める理由にはしないと判断しました。\n\nテストが空振りしないことの確認(`carriedFixed` を壊すと `expected 'd-tofu' to be null` で落ちる)は著者の報告で、私は再現していません。代わりに、各 assertion が `buildRecoveryPlanRequest` の固定の決め方(`src/db/app/planRequest.ts:88`)と対応していることを読んで確かめました。\n\n## 次に何が起きるか\n\n`engineer` が #43 で起動しており、#43 を閉じるかどうかを判断します。実際の受け入れ確認は、`atomaton/issue-35` を base ブランチへ届ける集約 PR が行います。\n\n\n---\n_Tokens: 875878 total (860531 prompt + 15347 completion, 811122 of the prompt cached)_\n_run by [reviewer](https://github.com/yuma-seno/konban/actions/runs/47660607662) · [metrics](https://github.com/yuma-seno/konban/blob/atomaton-data/metrics/report.md)_",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-06T14:27:14Z",
+        "event_type": "pr_comment",
+        "id": 7459004686,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "```diff\ndiff --git a/src/plan/flow.test.ts b/src/plan/flow.test.ts\nnew file mode 100644\nindex 0000000..c04c82e\n--- /dev/null\n+++ b/src/plan/flow.test.ts\n@@ -0,0 +1,406 @@\n+/**\n+ * プロフィール保存 → 献立生成 → 申告 → 再計算 → 買い物リストの一連\n+ * (親 Issue §3.1〜§3.4)。\n+ *\n+ * 画面はそれぞれ別の PR で入ったが、画面が繋いでいるのは関数の鎖でしかない。鎖の\n+ * どこか1か所で引数が食い違えば、画面を触るまで気づけない。ここでは画面を通さず、\n+ * 鎖そのものをプロフィールの保存から買い物リストまで一続きに通す。\n+ *\n+ * レシピは同梱の `recipes.db`(52品)ではなく、このファイルの fixture を渡す。実 DB は\n+ * 品数が多く、どのレシピが選ばれるかで献立が変わるため、「この条件のレシピは出ない」\n+ * 「この申告はこの枠に入る」を名指しで確かめられない。fixture なら仕込める。\n+ */\n+import { describe, expect, it } from 'vitest';\n+\n+import { buildPlanRequest, buildRecoveryPlanRequest } from '../db/app/planRequest';\n+import { loadPlan, savePlan, type StoredMealSlot, type StoredPlan } from '../db/app/plans';\n+import { loadProfile, saveProfile, type ProfileInput } from '../db/app/profiles';\n+import { openTestAppDb } from '../db/testing';\n+import { buildShoppingList, type ShoppingListItem, type ShoppingRange } from '../shopping/list';\n+import { addDays } from '../solver/model';\n+import { planMeals } from '../solver/plan';\n+import type {\n+  EngineRecipe,\n+  FixedRecipeMeal,\n+  MealPlan,\n+  MealSlot,\n+  MealType,\n+} from '../solver/types';\n+import { declarationOptionsFor, recomputeAndSave, toDeclaration } from './declare';\n+\n+/** 1日に組む食。間食は買い物リストの重複集計に効かないので3食で足りる。 */\n+const MEALS: readonly MealType[] = ['breakfast', 'lunch', 'dinner'];\n+\n+/** 期間の初日(月曜)と日数。 */\n+const START = '2026-01-05';\n+const DAYS = 7;\n+\n+/** 想定利用者(ボディメイク層)の1日ぶんの目安。卵を避け、調理は20分まで。 */\n+const MAX_PREP_MIN = 20;\n+const PROFILE: ProfileInput = {\n+  name: 'ゆうま',\n+  targets: { kcal: 1600, proteinG: 60, fatG: 50, carbsG: 230 },\n+  avoidTags: ['卵'],\n+  maxPrepMin: MAX_PREP_MIN,\n+};\n+\n+/**\n+ * レシピの fixture。\n+ *\n+ * 8品のうち2品は、プロフィールの条件で献立から落ちるようにしてある\n+ * (`b-toast` は卵、`d-curry` は調理25分)。落ちることを確かめたいので、どちらも\n+ * その食タイプの他の品と栄養が近い。\n+ */\n+const RECIPES: readonly EngineRecipe[] = [\n+  {\n+    id: 'b-oat',\n+    name: 'オートミールとヨーグルト',\n+    mealType: 'breakfast',\n+    prepMin: 5,\n+    kcal: 350,\n+    proteinG: 18,\n+    fatG: 8,\n+    carbsG: 50,\n+    tags: ['乳製品', '洋食'],\n+    ingredients: [\n+      { name: 'オートミール', g: 40 },\n+      { name: 'ヨーグルト', g: 100 },\n+    ],\n+  },\n+  {\n+    id: 'b-rice',\n+    name: '納豆ごはんと味噌汁',\n+    mealType: 'breakfast',\n+    prepMin: 8,\n+    kcal: 450,\n+    proteinG: 20,\n+    fatG: 8,\n+    carbsG: 70,\n+    tags: ['大豆', '和食'],\n+    ingredients: [\n+      { name: '白米', g: 150 },\n+      { name: '納豆', g: 40 },\n+      { name: '味噌', g: 15 },\n+    ],\n+  },\n+  {\n+    id: 'b-toast',\n+    name: '卵トースト',\n+    mealType: 'breakfast',\n+    prepMin: 10,\n+    kcal: 400,\n+    proteinG: 20,\n+    fatG: 14,\n+    carbsG: 45,\n+    tags: ['卵', '洋食'],\n+    ingredients: [\n+      { name: '食パン', g: 60 },\n+      { name: '卵', g: 50 },\n+    ],\n+  },\n+  {\n+    id: 'l-chicken',\n+    name: '鶏むね肉の照り焼きプレート',\n+    mealType: 'lunch',\n+    prepMin: 15,\n+    kcal: 600,\n+    proteinG: 40,\n+    fatG: 12,\n+    carbsG: 75,\n+    tags: ['鶏肉', '和食'],\n+    ingredients: [\n+      { name: '鶏むね肉', g: 120 },\n+      { name: '白米', g: 150 },\n+      { name: 'ブロッコリー', g: 60 },\n+    ],\n+  },\n+  {\n+    id: 'l-saba',\n+    name: 'さばの塩焼き定食',\n+    mealType: 'lunch',\n+    prepMin: 20,\n+    kcal: 650,\n+    proteinG: 35,\n+    fatG: 22,\n+    carbsG: 80,\n+    tags: ['魚', '和食'],\n+    ingredients: [\n+      { name: 'さば', g: 100 },\n+      { name: '白米', g: 150 },\n+      { name: '味噌', g: 15 },\n+    ],\n+  },\n+  {\n+    id: 'd-pork',\n+    name: '豚しゃぶサラダ',\n+    mealType: 'dinner',\n+    prepMin: 15,\n+    kcal: 550,\n+    proteinG: 35,\n+    fatG: 20,\n+    carbsG: 45,\n+    tags: ['豚肉', 'サラダ'],\n+    ingredients: [\n+      { name: '豚ロース', g: 120 },\n+      { name: 'レタス', g: 80 },\n+      { name: '白米', g: 100 },\n+    ],\n+  },\n+  {\n+    id: 'd-tofu',\n+    name: '麻婆豆腐',\n+    mealType: 'dinner',\n+    prepMin: 15,\n+    kcal: 600,\n+    proteinG: 28,\n+    fatG: 20,\n+    carbsG: 70,\n+    tags: ['大豆', '中華'],\n+    ingredients: [\n+      { name: '木綿豆腐', g: 150 },\n+      { name: '豚ひき肉', g: 60 },\n+      { name: '白米', g: 150 },\n+    ],\n+  },\n+  {\n+    id: 'd-curry',\n+    name: 'チキンカレー',\n+    mealType: 'dinner',\n+    prepMin: 25,\n+    kcal: 700,\n+    proteinG: 30,\n+    fatG: 22,\n+    carbsG: 95,\n+    tags: ['鶏肉', '洋食'],\n+    ingredients: [\n+      { name: '鶏もも肉', g: 100 },\n+      { name: 'じゃがいも', g: 100 },\n+      { name: '白米', g: 150 },\n+    ],\n+  },\n+];\n+\n+const RECIPE_BY_ID = new Map(RECIPES.map((recipe) => [recipe.id, recipe]));\n+\n+const mealsOf = (plan: MealPlan): MealSlot[] => plan.days.flatMap((day) => day.meals);\n+\n+const mealOn = (plan: MealPlan, date: string, mealType: MealType): MealSlot =>\n+  mealsOf(plan).find((meal) => meal.date === date && meal.mealType === mealType)!;\n+\n+const storedMealOn = (plan: StoredPlan, date: string, mealType: MealType): StoredMealSlot =>\n+  plan.slots.find((slot) => slot.date === date && slot.mealType === mealType)!;\n+\n+/** 固定かどうかは組み直しで変わる(済んだ食事は固定になる)ので、それ以外を比べる。 */\n+const withoutFixed = ({ fixed: _fixed, ...meal }: MealSlot) => meal;\n+\n+/**\n+ * 範囲内の献立の食材を、fixture から数え直す。\n+ *\n+ * 集計の並び順は `list.test.ts` の担当なので、ここでは名前→グラムの対応だけを作る。\n+ */\n+function ingredientsIn(\n+  meals: readonly StoredMealSlot[],\n+  range: ShoppingRange,\n+): Record<string, number> {\n+  const totals: Record<string, number> = {};\n+  for (const meal of meals) {\n+    if (meal.date < range.from || meal.date > range.to) continue;\n+    const recipe = meal.recipeId === null ? undefined : RECIPE_BY_ID.get(meal.recipeId);\n+    if (recipe === undefined) continue;\n+    for (const { name, g } of recipe.ingredients) {\n+      totals[name] = Math.round(((totals[name] ?? 0) + g) * 10) / 10;\n+    }\n+  }\n+  return totals;\n+}\n+\n+const totalsOf = (items: readonly ShoppingListItem[]): Record<string, number> =>\n+  Object.fromEntries(items.map((item) => [item.name, item.g]));\n+\n+describe('プロフィール保存→献立生成→申告→再計算→買い物リスト', () => {\n+  it('保存したプロフィールから献立を組み、申告で組み直し、買い物リストまで一続きに通る', async () => {\n+    const { db } = await openTestAppDb();\n+\n+    // 1. プロフィールを保存する(§3.1)。\n+    const profileId = await saveProfile(db, PROFILE);\n+    const profile = (await loadProfile(db, profileId))!;\n+    expect(profile.name).toBe(PROFILE.name);\n+    expect(profile.targets).toEqual(PROFILE.targets);\n+    expect(profile.avoidTags).toEqual(['卵']);\n+    expect(profile.maxPrepMin).toBe(MAX_PREP_MIN);\n+\n+    // 2. プロフィールから献立を組み、保存する(§3.2)。\n+    const plan = planMeals(\n+      buildPlanRequest({\n+        recipes: RECIPES,\n+        profile,\n+        startDate: START,\n+        days: DAYS,\n+        mealTypes: MEALS,\n+      }),\n+    );\n+\n+    const dates = Array.from({ length: DAYS }, (_, index) => addDays(START, index));\n+    expect(plan.days.map((day) => day.date)).toEqual(dates);\n+    for (const day of plan.days) {\n+      expect(day.meals.map((meal) => meal.mealType)).toEqual([...MEALS]);\n+    }\n+\n+    // 保存したプロフィールがエンジンまで届いている。避けたいタグと調理時間の上限を\n+    // 外れたレシピは1枠も出ない。\n+    const mealRecipeIds = mealsOf(plan).map((meal) => meal.recipeId);\n+    expect(mealRecipeIds).not.toContain('b-toast');\n+    expect(mealRecipeIds).not.toContain('d-curry');\n+    for (const recipeId of mealRecipeIds) {\n+      const recipe = RECIPE_BY_ID.get(recipeId!)!;\n+      expect(recipe.tags).not.toContain('卵');\n+      expect(recipe.prepMin).toBeLessThanOrEqual(MAX_PREP_MIN);\n+    }\n+\n+    const planId = await savePlan(db, { profileId, plan });\n+    const stored = (await loadPlan(db, planId))!;\n+    expect(stored.startDate).toBe(START);\n+    expect(stored.days).toBe(DAYS);\n+    expect(stored.slots).toEqual(\n+      mealsOf(plan).map((meal) => ({ ...meal, label: meal.recipeId === null ? meal.name : null })),\n+    );\n+\n+    // 3. 3日目の夕食に「飲み会だった」と1タップで申告し、5日目の昼を選び直して\n+    //    組み直す(§3.3)。申告は画面と同じく、既定の選択肢から作る。\n+    const declaredOn = addDays(START, 2);\n+    const nightOut = declarationOptionsFor('dinner').find(\n+      (option) => option.label === '飲み会だった',\n+    )!;\n+    const declaration = toDeclaration(nightOut, declaredOn, 'dinner');\n+    const selectedOn = addDays(START, 4);\n+    const selection: FixedRecipeMeal = { date: selectedOn, mealType: 'lunch', recipeId: 'l-saba' };\n+\n+    const recomputed = planMeals(\n+      buildRecoveryPlanRequest({\n+        recipes: RECIPES,\n+        profile,\n+        plan: stored,\n+        declarations: [declaration],\n+        selections: [selection],\n+      }),\n+    );\n+\n+    // 期間は保存してある献立のまま。申告した日までは済んだ食事として動かさない。\n+    expect(recomputed.days.map((day) => day.date)).toEqual(dates);\n+    for (const date of [START, addDays(START, 1)]) {\n+      expect(recomputed.days.find((day) => day.date === date)!.meals.map(withoutFixed)).toEqual(\n+        plan.days.find((day) => day.date === date)!.meals.map(withoutFixed),\n+      );\n+    }\n+    for (const day of recomputed.days.slice(0, 3)) {\n+      for (const meal of day.meals) expect(meal.fixed).toBe(true);\n+    }\n+\n+    // 申告した枠は、申告した名前と栄養の外食になる。\n+    expect(mealOn(recomputed, declaredOn, 'dinner')).toEqual({\n+      date: declaredOn,\n+      mealType: 'dinner',\n+      recipeId: null,\n+      name: declaration.label,\n+      nutrition: declaration.nutrition,\n+      fixed: true,\n+    });\n+\n+    // 選び直した枠は、選んだレシピのまま残る。\n+    const selected = RECIPE_BY_ID.get('l-saba')!;\n+    expect(mealOn(recomputed, selectedOn, 'lunch')).toEqual({\n+      date: selectedOn,\n+      mealType: 'lunch',\n+      recipeId: selected.id,\n+      name: selected.name,\n+      nutrition: {\n+        kcal: selected.kcal,\n+        proteinG: selected.proteinG,\n+        fatG: selected.fatG,\n+        carbsG: selected.carbsG,\n+      },\n+      fixed: true,\n+    });\n+\n+    // 申告日より後の残りの枠は解き直され、レシピが入る。\n+    for (const day of recomputed.days.slice(3)) {\n+      for (const meal of day.meals) {\n+        if (meal.date === selectedOn && meal.mealType === 'lunch') continue;\n+        expect(meal.recipeId).not.toBeNull();\n+        expect(meal.fixed).toBe(false);\n+      }\n+    }\n+\n+    // 同じ期間の献立は作り直され、増えない(画面が開いている献立を見失わない)。\n+    const recomputedId = await savePlan(db, { profileId, plan: recomputed });\n+    expect(recomputedId).toBe(planId);\n+    const afterDeclaration = (await loadPlan(db, planId))!;\n+    expect(afterDeclaration.slots).toEqual(\n+      mealsOf(recomputed).map((meal) => ({\n+        ...meal,\n+        label: meal.recipeId === null ? meal.name : null,\n+      })),\n+    );\n+\n+    // 4. もう一度組み直す。画面が使う入口(§3.3 の1タップ申告と選び直し)そのものを\n+    //    通し、前の申告・前の選び直しが解き直しに戻らないことを見る。\n+    const reselectedOn = addDays(START, 5);\n+    const again = await recomputeAndSave({\n+      app: db,\n+      recipes: RECIPES,\n+      profile,\n+      plan: afterDeclaration,\n+      selections: [{ date: reselectedOn, mealType: 'dinner', recipeId: 'd-pork' }],\n+    });\n+    expect(again.plan.id).toBe(planId);\n+    expect(again.warnings).toEqual([]);\n+    // 引き継いだ申告は外食のまま、引き継いだ選び直しもそのレシピのまま。\n+    expect(storedMealOn(again.plan, declaredOn, 'dinner').recipeId).toBeNull();\n+    expect(storedMealOn(again.plan, declaredOn, 'dinner').name).toBe(nightOut.label);\n+    expect(storedMealOn(again.plan, selectedOn, 'lunch').recipeId).toBe('l-saba');\n+    // 今回選び直した枠が反映される。\n+    expect(storedMealOn(again.plan, reselectedOn, 'dinner').recipeId).toBe('d-pork');\n+\n+    // 5. 買い物リスト(§3.4)。組み直したあとの献立から、選んだ範囲の食材を集計する。\n+    const finalSlots = again.plan.slots;\n+    const wholePeriod: ShoppingRange = { from: START, to: addDays(START, DAYS - 1) };\n+    const week = buildShoppingList({\n+      meals: finalSlots,\n+      range: wholePeriod,\n+      recipes: RECIPES,\n+    });\n+    expect(totalsOf(week)).toEqual(ingredientsIn(finalSlots, wholePeriod));\n+\n+    // 申告した食事はレシピを持たないので、買い物には入らない。その日の一覧は\n+    // 朝・昼の2食ぶんだけになる。\n+    const declaredDay: ShoppingRange = { from: declaredOn, to: declaredOn };\n+    const dayItems = buildShoppingList({\n+      meals: finalSlots,\n+      range: declaredDay,\n+      recipes: RECIPES,\n+    });\n+    expect(totalsOf(dayItems)).toEqual(ingredientsIn(finalSlots, declaredDay));\n+    expect(totalsOf(dayItems)).not.toEqual(\n+      ingredientsIn(\n+        stored.slots.filter((slot) => slot.date === declaredOn),\n+        { from: declaredOn, to: declaredOn },\n+      ),\n+    );\n+\n+    // 同じ食材は範囲のあいだで足し合わされる(1日ぶんの量を下回らない)。\n+    const weekTotals = totalsOf(week);\n+    for (const [name, g] of Object.entries(totalsOf(dayItems))) {\n+      expect(weekTotals[name]).toBeGreaterThanOrEqual(g);\n+    }\n+\n+    // 選び直したレシピの食材は、買い物リストまで届いている。\n+    expect(weekTotals['さば']).toBeGreaterThan(0);\n+    expect(weekTotals['豚ロース']).toBeGreaterThan(0);\n+\n+    // 期間を越えた範囲でも、期間内の食材しか出てこない。\n+    const beyondPeriod: ShoppingRange = { from: START, to: addDays(START, DAYS + 6) };\n+    expect(\n+      totalsOf(buildShoppingList({ meals: finalSlots, range: beyondPeriod, recipes: RECIPES })),\n+    ).toEqual(weekTotals);\n+  });\n+});\n```",
+      "atoma_metadata": {
+        "author": "github",
+        "created_at": "2026-12-06T14:27:30Z",
+        "event_type": "pr_diff",
+        "id": "pr-54-diff",
+        "layer": "github-context",
+        "sha": "c67f9995",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "The people you may call in your closing message: @yuma-seno. @yuma-seno is the one this work belongs to.\n\nA closing message calls at most one thing: one agent, as a line holding nothing but `/name`; or one of those people, as a single `@login`; or nobody, and the machinery tells the person this work belongs to. A mention of one of them is a call — write one only when you are handing the work to them. Two calls, an agent and a person or two of either, are refused: the message is posted with its mentions left as text, nothing in it is started, and the machinery makes the call itself."
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-97a484b42c7213c6",
+          "type": "function",
+          "function": {
+            "name": "get_pr",
+            "arguments": "{\"pull_number\": 54}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-8d1103567cccee28",
+          "type": "function",
+          "function": {
+            "name": "get_branch",
+            "arguments": "{\"branch\": \"atomaton/issue-35\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "The PR merged into atomaton/issue-35. Now I'm re-invoked on issue #43 to decide whether what merged satisfies the issue.\n\nThe issue's acceptance criteria:\n- `npm run typecheck` / `npm run lint` / `npm test` が通る。`npm run export` が成功する\n- 一連の鎖がテストで担保されている\n\nThe PR added the integration test; CI's atomaton-check passed (reviewer confirmed head c67f9995 success covering typecheck/lint/test/recipes/secrets). Export isn't in checks.\n\nNow per my role contract: \"A pull request you opened has merged and what merged satisfies the issue → request_close_issue\".\n\nLet me verify what's on the parent branch now — the merged head. I should check the current state of the branch (my local branch may be behind; the merge commit exists). Let me verify the file is on atomaton/issue-35 and that the criteria are met.\n\nI can check with get_branch / get_pr and maybe run the tests locally... my local checkout is atomaton/issue-43 with my commits; the merge into the parent happened remotely. To verify the merged head, I could `sync_branch`? That syncs my branch with its remote counterpart (atomaton/issue-43) — my branch has 2 commits, both merged into parent. Hmm.\n\nActually verifying: the reviewer already validated at head c67f9995 with CI success. The merge into issue-35 — did it change anything? Let me check the PR state and the parent branch head.\n\nWhat's left to decide: does what merged satisfy #43? The test is on the parent branch, it covers the chain, checks pass. Export — not covered by CI, but I verified it locally before opening the PR (with EXPO_NO_TELEMETRY=1), and a test-only change doesn't affect the bundle. The reviewer also reasoned that.\n\nI should do a light verification of the merged head: confirm src/plan/flow.test.ts exists on atomaton/issue-35 and the branch's test run passes. Since CI ran on the PR head (c67f9995) which is exactly what merged (squash or merge — either way, content identical).\n\nBut better: actually run the test against the merged state locally. My worktree is at my last commit (which is the PR content). The merge into the parent could have brought in something new — e.g., another commit landing between my PR creation and the merge. If the parent had moved, GitHub's merge would still be fine but might interact. GitHub says mergeable; CI ran before merge. If parent moved after CI, the merged result wasn't re-verified. Let me check the parent branch's head and whether there are newer commits.\n\nLet me use get_branch for atomaton/issue-35 and get_pr for 54 to see the merge commit.\n\nThen: if the parent head equals the merge commit of PR 54 and no other commits landed after, my verification stands.\n\nLet me check. Also, could re-run tests locally on the merged tree — but my local checkout doesn't have the merge. `sync_branch` would fast-forward my local branch from origin/atomaton/issue-43 — which is my own branch (unchanged). Not the parent.\n\nHmm, could I bring the parent in? `merge_base_into_branch` merges the base (parent) into my branch — that would push a merge commit to atomaton/issue-43, which is pointless after merge (and the branch is merged already).\n\nSo the verification I can do cheaply: check the parent branch head via get_branch and the merge commit SHA, plus CI's verdict at my head. Also fetch the file at the parent head via the GitHub API raw to confirm it's there... Actually `get_branch` gives the SHA; I can fetch the tree blob for the file via API. A cheaper sanity check: `https://api.github.com/repos/yuma-seno/konban/contents/src/plan/flow.test.ts?ref=atomaton/issue-35` — returns metadata if present.\n\nLet me do these two calls: get_pr(54) and get_branch(atomaton/issue-35). Then decide.\n\nIf all good → request_close_issue with a summary. That's the outcome for \"merged and satisfies the issue\".\n\nLet me gather evidence.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_1d176eda-651e-40d8-8f21-c7d5014d6c40",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"baseRefName\":\"atomaton/issue-35\",\"createdAt\":\"2026-12-06T14:22:42Z\",\"headRefName\":\"atomaton/issue-43\",\"number\":54,\"state\":\"MERGED\",\"title\":\"統合テスト:プロフィール→献立生成→申告→再計算→買い物リストの一連\",\"body\":\"/reviewer\\n\\nPart of #43\\n## 何を変えたか\\n\\n`src/plan/flow.test.ts` を足した。プロフィール保存 → 献立生成 → 保存 → 1タップ申告 → 再計算 → 保存 → もう一度の組み直し → 買い物リストを、1本のテストで一続きに通す。画面は通さず、画面が繋いでいる関数の鎖そのものを通す。\\n\\n各段で確かめていること:\\n\\n- 保存したプロフィール(目標・避けたいタグ・調理時間の上限)がエンジンまで届き、条件を外れたレシピは1枠も出ない\\n- 組んだ献立は DB を往復しても同じ1食ずつに戻る\\n- 申告した枠は申告どおりの外食になり、申告日までは済んだ食事として動かず、翌日以降だけが解き直される\\n- 再計算の保存は同じ期間の献立を作り直し、id は変わらない(画面が開いている献立を見失わない)\\n- 2回目の組み直しを画面の入口 `recomputeAndSave` で通しても、前の申告と前の選び直しは解き直しに戻らない\\n- 買い物リストは献立の食材の集計になり、申告した外食は入らず、選び直したレシピの食材は入り、期間を越えた範囲では増えない\\n\\nレシピは同梱の `recipes.db`(52品)ではなく8品の fixture にした。条件で落ちる品を仕込めるので、「この条件のレシピは出ない」「この申告はこの枠に入る」を名指しで確かめられる。既存コードの修正はしていない。\\n\\n## 検証\\n\\n- `npm run typecheck` — 成功\\n- `npm run lint` — 成功(警告なし)\\n- `npm test` — 21ファイル・140テスト成功(fixture を足す前の親ブランチは 20ファイル・139)\\n- `npm run db:validate` — 52件 OK\\n- `npm run export` — 成功。ただしこの環境では `$HOME` が書けず、expo の telemetry が `/home/runner/.expo` を作ろうとして `EACCES` で落ちる。`EXPO_NO_TELEMETRY=1 npm run export` で ios/android のバンドルと `metadata.json` を出力するところまで確認した\\n- テストが空振りしていないこと: `src/plan/declare.ts` の `carriedFixed` が空を返すよう一時的に壊すと、このテストは `expected 'd-tofu' to be null` で落ちる(確認後に戻した)\\n\\n---\\n_Opened by [`engineer`](https://github.com/yuma-seno/konban/actions/runs/47659752798)_\\n\"}",
+      "tool_call_id": "chatcmpl-tool-97a484b42c7213c6"
+    },
+    {
+      "role": "tool",
+      "content": "{\"branch\":\"atomaton/issue-35\",\"exists\":true,\"sha\":\"db926885a551ce0b47b005e8ec2f454da1c15eed\",\"protected\":false}",
+      "tool_call_id": "chatcmpl-tool-8d1103567cccee28"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-be70ab91f06e27fa",
+          "type": "function",
+          "function": {
+            "name": "fetch",
+            "arguments": "{\"url\": \"https://api.github.com/repos/yuma-seno/konban/commits/db926885a551ce0b47b005e8ec2f454da1c15eed\"}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-a11fff2b3d841658",
+          "type": "function",
+          "function": {
+            "name": "get_check_runs",
+            "arguments": "{\"ref\": \"atomaton/issue-35\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "The parent branch head is db92688. I need to confirm that the merged content includes my test (it must, since the PR merged). And confirm nothing else landed after that invalidates it — the parent head could include other commits after the merge (e.g., a dispatcher commit). Let me check what db92688 is. I can query the commit API: `https://api.github.com/repos/yuma-seno/konban/commits/db92688`.\n\nAlso I want to verify the merged head's tree contains src/plan/flow.test.ts and that checks are green on it. `get_check_runs` with ref=db92688 or branch name atomaton/issue-35.\n\nLet me do these: fetch the commit info and check runs for the parent branch head.\n\nAlso, importantly: my local worktree is at my PR's last commit. To verify the merged result actually satisfies the criteria (typecheck/lint/test on the merged head), CI running on the parent branch head would be the evidence. Let me check check runs for atomaton/issue-35.\n\nLet me batch: get_check_runs(ref=\"atomaton/issue-35\") and fetch the commit JSON.\n\nActually — even better: I can run the tests locally against the merged tree by checking out... I can't switch branches via shell. But is my local branch's tree identical to the merge result? A merge commit of PR 54 into the parent would have the same tree as my branch if the parent hadn't moved. If the parent moved after, the merge might have brought other changes.\n\nLet me check the commit message of db92688.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_7373bc34-91d9-43e8-af69-a8e1084c5845",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\n  \"sha\": \"db926885a551ce0b47b005e8ec2f454da1c15eed\",\n  \"node_id\": \"C_kwDOWGjXJdoAKGRiOTI2ODg1YTU1MWNlMGI0N2IwMDVlOGVjMmY0NTRkYTFjMTVlZWQ\",\n  \"commit\": {\n    \"author\": {\n      \"name\": \"github-actions[bot]\",\n      \"email\": \"41898282+github-actions[bot]@users.noreply.github.com\",\n      \"date\": \"2026-12-06T14:26:59Z\"\n    },\n    \"committer\": {\n      \"name\": \"GitHub\",\n      \"email\": \"noreply@github.com\",\n      \"date\": \"2026-12-06T14:26:59Z\"\n    },\n    \"message\": \"Merge pull request #54 from yuma-seno/atomaton/issue-43\\n\\n統合テスト:プロフィール→献立生成→申告→再計算→買い物リストの一連\",\n    \"tree\": {\n      \"sha\": \"66bc4a31239951de7d4c50cb1dc75a63887615ed\",\n      \"url\": \"https://api.github.com/repos/yuma-seno/konban/git/trees/66bc4a31239951de7d4c50cb1dc75a63887615ed\"\n    },\n    \"url\": \"https://api.github.com/repos/yuma-seno/konban/git/commits/db926885a551ce0b47b005e8ec2f454da1c15eed\",\n    \"comment_count\": 0,\n    \"verification\": {\n      \"verified\": true,\n      \"reason\": \"valid\",\n      \"signature\": \"-----BEGIN PGP SIGNATURE-----\\n\\nwsFcBAABCAAQBQJrFXCzCRC1aQ7uu5UhlAAAuQkQAGaNr+09zMVcOjmCwA46eg5Z\\n7BgdLjgmLHjmYG0QqPRSKqX3oRzuVUc+oIkoZlyZT5pOCU2ABwzyMgZs25zrfTpB\\nmLAHvklv00zkHTbmG7Tq6hJxwx0OBGdOMmYjd0c7XdpeCcvFW2VBnokHcjSQYUHh\\nHwk3n3u/ZVFV0nyPJjBwmoSZdHVZrY9dhYZ+21b82reGsjkhvyzj2jLa71HBHVH5\\nFyH8F29IzynOz9yxqyRHqg7m7EeovVfeTk7aI7M+TwSL/RjCzIfltAaFLceIR6cr\\nsv1SS0kC8Mee2gILrlUSx5nsNNqbu40afJs5Da3T/cAcwX0u/obmE+5DQltByBcE\\nd1cB6CIphhUFnxh5ekZk2F8UBQsn+Ij9BDNoWxUtAedjsN53/tJIZLW35SLr6dBS\\nvjwVrd0EkfGiVu2tyHCYRY6LiCeG8Qzs2hemn38T+6My5LhANZpbw70MT8k6J9Ii\\n6IpFzCyJ96XHCopTwne8iQZU85jHKebT6Eupgc5tUVzczmyLtrrMIyyzUfzvayQ0\\n7p3lBtsqvq2lSiNbzLVI4PJZIp+vp6AnXch0yljoxC4Hq+8nOB2fbc33yVEDZun2\\ncDOCsw0cWObXb6DTZYLwEp1NAFDT5h6cV5x0Di4tnqhwqw6dCqG5QF1SSb14PpBm\\nTBwD+HFQplNe9th9m0Bz\\n=D1+D\\n-----END PGP SIGNATURE-----\\n\",\n      \"payload\": \"tree 66bc4a31239951de7d4c50cb1dc75a63887615ed\\nparent a50c296b4b072d882fab372cafd10ec1cbdffa5d\\nparent c67f9995f510ea68b09a9d36cec7886b6a3dc6a4\\nauthor github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com> 1796567219 +0000\\ncommitter GitHub <noreply@github.com> 1796567219 +0000\\n\\nMerge pull request #54 from yuma-seno/atomaton/issue-43\\n\\n統合テスト:プロフィール→献立生成→申告→再計算→買い物リストの一連\",\n      \"verified_at\": \"2026-12-06T14:26:59Z\"\n    }\n  },\n  \"url\": \"https://api.github.com/repos/yuma-seno/konban/commits/db926885a551ce0b47b005e8ec2f454da1c15eed\",\n  \"html_url\": \"https://github.com/yuma-seno/konban/commit/db926885a551ce0b47b005e8ec2f454da1c15eed\",\n  \"comments_url\": \"https://api.github.com/repos/yuma-seno/konban/commits/db926885a551ce0b47b005e8ec2f454da1c15eed/comments\",\n  \"author\": {\n    \"login\": \"github-actions[bot]\",\n    \"id\": 41898282,\n    \"node_id\": \"MDM6Qm90NDE4OTgyODI=\",\n    \"avatar_url\": \"https://avatars.githubusercontent.com/in/15368?v=4\",\n    \"gravatar_id\": \"\",\n    \"url\": \"https://api.github.com/users/github-actions%5Bbot%5D\",\n    \"html_url\": \"https://github.com/apps/github-actions\",\n    \"followers_url\": \"https://api.github.com/users/github-actions%5Bbot%5D/followers\",\n    \"following_url\": \"https://api.github.com/users/github-actions%5Bbot%5D/following{/other_user}\",\n    \"gists_url\": \"https://api.github.com/users/github-actions%5Bbot%5D/gists{/gist_id}\",\n    \"starred_url\": \"https://api.github.com/users/github-actions%5Bbot%5D/starred{/owner}{/repo}\",\n    \"subscriptions_url\": \"https://api.github.com/users/github-actions%5Bbot%5D/subscriptions\",\n    \"organizations_url\": \"https://api.github.com/users/github-actions%5Bbot%5D/orgs\",\n    \"repos_url\": \"https://api.github.com/users/github-actions%5Bbot%5D/repos\",\n    \"events_url\": \"https://api.github.com/users/github-actions%5Bbot%5D/events{/privacy}\",\n    \"received_events_url\": \"https://api.github.com/users/github-actions%5Bbot%5D/received_events\",\n    \"type\": \"Bot\",\n    \"user_view_type\": \"public\",\n    \"site_admin\": false\n  },\n  \"committer\": {\n    \"login\": \"web-flow\",\n    \"id\": 19864447,\n    \"node_id\": \"MDQ6VXNlcjE5ODY0NDQ3\",\n    \"avatar_url\": \"https://avatars.githubusercontent.com/u/19864447?v=4\",\n    \"gravatar_id\": \"\",\n    \"url\": \"https://api.github.com/users/web-flow\",\n    \"html_url\": \"https://github.com/web-flow\",\n    \"followers_url\": \"https://api.github.com/users/web-flow/followers\",\n    \"following_url\": \"https://api.github.com/users/web-flow/following{/other_user}\",\n    \"gists_url\": \"https://api.github.com/users/web-flow/gists{/gist_id}\",\n    \"starred_url\": \"https://api.github.com/users/web-flow/starred{/owner}{/repo}\",\n    \"subscriptions_url\": \"https://api.github.com/users/web-flow/subscriptions\",\n    \"organizations_url\": \"https://api.github.com/users/web-flow/orgs\",\n    \"repos_url\": \"https://api.github.com/users/web-flow/repos\",\n    \"events_url\": \"https://api.github.com/users/web-flow/events{/privacy}\",\n    \"received_events_url\": \"https://api.github.com/users/web-flow/received_events\",\n    \"type\": \"User\",\n    \"user_view_type\": \"public\",\n    \"site_admin\": false\n  },\n  \"parents\": [\n    {\n      \"sha\": \"a50c296b4b072d882fab372cafd10ec1cbdffa5d\",\n      \"url\": \"https://api.github.com/repos/yuma-seno/konban/commits/a50c296b4b072d882fab372cafd10ec1cbdffa5d\",\n      \"html_url\": \"https://github.com/yuma-seno/konban/commit/a50c296b4b072d882fab372cafd10ec1cbdffa5d\"\n    },\n    {\n      \"sha\": \"c67f9995f510ea68b09a9d36cec7886b6a3dc6a4\",\n      \"url\": \"https://api.github.com/repos/yuma-seno/konban/commits/c67f9995f510ea68b09a9d36cec7886b6a3dc6a4\",\n      \"html_url\": \"https://github.com/yuma-seno/konban/commit/c67f9995f510ea68b09a9d36cec7886b6a3dc6a4\"\n    }\n  ],\n  \"stats\": {\n    \"total\": 406,\n    \"additions\": 406,\n    \"deletions\": 0\n  },\n  \"files\": [\n    {\n      \"sha\": \"c04c82e0f57ab23f252906cac3dde7590866ec15\",\n      \"filename\": \"src/plan/flow.test.ts\",\n      \"status\": \"added\",\n      \"additions\": 406,\n      \"deletions\": 0,\n      \"changes\": 406,\n      \"blob_url\": \"https://github.com/yuma-seno/konban/blob/db926885a551ce0b47b005e8ec2f454da1c15eed/src%2Fplan%2Fflow.test.ts\",\n      \"raw_url\": \"https://github.com/yuma-seno/konban/raw/db926885a551ce0b47b005e8ec2f454da1c15eed/src%2Fplan%2Fflow.test.ts\",\n      \"contents_url\": \"https://api.github.com/repos/yuma-seno/konban/contents/src%2Fplan%2Fflow.test.ts?ref=db926885a551ce0b47b005e8ec2f454da1c15eed\",\n      \"patch\": \"@@ -0,0 +1,406 @@\\n+/**\\n+ * プロフィール保存 → 献立生成 → 申告 → 再計算 → 買い物リストの一連\\n+ * (親 Issue §3.1〜§3.4)。\\n+ *\\n+ * 画面はそれぞれ別の PR で入ったが、画面が繋いでいるのは関数の鎖でしかない。鎖の\\n+ * どこか1か所で引数が食い違えば、画面を触るまで気づけない。ここでは画面を通さず、\\n+ * 鎖そのものをプロフィールの保存から買い物リストまで一続きに通す。\\n+ *\\n+ * レシピは同梱の `recipes.db`(52品)ではなく、このファイルの fixture を渡す。実 DB は\\n+ * 品数が多く、どのレシピが選ばれるかで献立が変わるため、「この条件のレシピは出ない」\\n+ * 「この申告はこの枠に入る」を名指しで確かめられない。fixture なら仕込める。\\n+ */\\n+import { describe, expect, it } from 'vitest';\\n+\\n+import { buildPlanRequest, buildRecoveryPlanRequest } from '../db/app/planRequest';\\n+import { loadPlan, savePlan, type StoredMealSlot, type StoredPlan } from '../db/app/plans';\\n+import { loadProfile, saveProfile, type ProfileInput } from '../db/app/profiles';\\n+import { openTestAppDb } from '../db/testing';\\n+import { buildShoppingList, type ShoppingListItem, type ShoppingRange } from '../shopping/list';\\n+import { addDays } from '../solver/model';\\n+import { planMeals } from '../solver/plan';\\n+import type {\\n+  EngineRecipe,\\n+  FixedRecipeMeal,\\n+  MealPlan,\\n+  MealSlot,\\n+  MealType,\\n+} from '../solver/types';\\n+import { declarationOptionsFor, recomputeAndSave, toDeclaration } from './declare';\\n+\\n+/** 1日に組む食。間食は買い物リストの重複集計に効かないので3食で足りる。 */\\n+const MEALS: readonly MealType[] = ['breakfast', 'lunch', 'dinner'];\\n+\\n+/** 期間の初日(月曜)と日数。 */\\n+const START = '2026-01-05';\\n+const DAYS = 7;\\n+\\n+/** 想定利用者(ボディメイク層)の1日ぶんの目安。卵を避け、調理は20分まで。 */\\n+const MAX_PREP_MIN = 20;\\n+const PROFILE: ProfileInput = {\\n+  name: 'ゆうま',\\n+  targets: { kcal: 1600, proteinG: 60, fatG: 50, carbsG: 230 },\\n+  avoidTags: ['卵'],\\n+  maxPrepMin: MAX_PREP_MIN,\\n+};\\n+\\n+/**\\n+ * レシピの fixture。\\n+ *\\n+ * 8品のうち2品は、プロフィールの条件で献立から落ちるようにしてある\\n+ * (`b-toast` は卵、`d-curry` は調理25分)。落ちることを確かめたいので、どちらも\\n+ * その食タイプの他の品と栄養が近い。\\n+ */\\n+const RECIPES: readonly Engin\n\n[truncated at 8000 characters]",
+      "tool_call_id": "chatcmpl-tool-be70ab91f06e27fa"
+    },
+    {
+      "role": "tool",
+      "content": "[]",
+      "tool_call_id": "chatcmpl-tool-a11fff2b3d841658"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-815d882c6797b9d2",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /home/runner/work/konban/konban && git rev-parse HEAD^{tree} HEAD && echo \\\"--- file blob ---\\\" && git rev-parse HEAD:src/plan/flow.test.ts && git status --short\"}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-a50bcad7e3e090f8",
+          "type": "function",
+          "function": {
+            "name": "get_check_runs",
+            "arguments": "{\"ref\": \"c67f9995f510ea68b09a9d36cec7886b6a3dc6a4\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "The merge commit db92688 has parents a50c296 (the previous parent head) and c67f9995 (my PR head). Stats: total 406 additions, only src/plan/flow.test.ts. So the merge brought exactly my test file and nothing else changed.\n\n`get_check_runs` for atomaton/issue-35 returned an empty array — no checks registered on the merge commit (branch heads don't get PR checks). So CI's verdict is on c67f9995 (the PR head), which the reviewer reported as success (`atomaton-check` success).\n\nHmm, the parent branch's previous head a50c296 has all sibling work; my change adds a test only.\n\nNow: the acceptance criteria of #43:\n1. typecheck/lint/test pass, export succeeds — verified by me on the exact tree that merged (my local branch's last commit produced exactly the tree; the merge tree 66bc4a3 = parent tree + my file). I ran typecheck/lint/test on that exact content. CI at c67f9995 (identical tree to c67f9995 — my last commit) passed via atomaton-check (per the reviewer, who read the head check success at c67f9995).\n\nWait — was my last local commit pushed as c67f9995? The PR head is c67f9995 and stats match (406 additions = the whole file). Yes.\n\n2. The chain is covered by a test — src/plan/flow.test.ts on the merged head.\n\nSo all criteria are met. `request_close_issue` is the outcome.\n\nBut let me be careful about \"the branch to read is the one the pull request merged into\" — atomaton/issue-35 at db92688 — and confirm the file is in that tree: the commit's files list shows it added. Good.\n\nOne more: could I verify that the merged tree (a50c296 + my file) actually passes? My local run was on my branch = a50c296 + my two commits, and the second commit only modified the test file. The merge result's tree = a50c296's tree + the final version of flow.test.ts. My local HEAD tree = a50c296 + final flow.test.ts. Effectively identical. And I ran typecheck/lint/test on exactly that content before committing... hmm, did I run the full suite after the last edit? Yes: I ran typecheck, lint, and `npm test` (140 tests/21 files) after adding the `fixed` assertion, then committed. Good.\n\nHowever, one nuance: after the commit, the tree is what I tested. Yes.\n\nDo I want to also double-check the merged head by running tests on it locally? My worktree is my branch's HEAD (identical tree content). I could verify with git: is my HEAD tree equal to the merge tree 66bc4a3? I don't have that object locally (it was created on GitHub), and I can't fetch. But the commit API shows the merge added only flow.test.ts with the same blob sha c04c82e — and I can check my local blob sha for the file: `git rev-parse HEAD:src/plan/flow.test.ts`. If it equals c04c82e, the merged tree's content for my file is byte-identical to what I tested. That's a strong, checkable anchor. Let me do that.\n\nAlso check: `git rev-parse HEAD^{tree}` vs 66bc4a3 — mine would differ? No: my HEAD tree should be a50c296 tree + flow.test.ts = exactly 66bc4a3. Let me verify by computing... I can't compute a tree sha without the object, but `git rev-parse HEAD^{tree}` gives my tree sha. If it equals 66bc4a31239951de7d4c50cb1dc75a63887615ed then my worktree is bit-identical to the merged head → my validation runs apply exactly. That's a beautiful check. Let me run it.\n\nNote my branch had 2 commits (20f2e67 and the second one). The HEAD tree should match the merge tree if the parent hadn't moved. Let's see.\n\nThen request_close_issue with a summary.\n\nLet me also confirm the check run on c67f9995 myself rather than trusting the reviewer's narrative: get_check_runs(ref=\"c67f9995f510ea68b09a9d36cec7886b6a3dc6a4\").",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_e99d0661-f2e2-48a3-8955-852c86972588",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"failed\",\"exit_code\":128,\"stdout\":\"c9f7ae5256729fdd0ee793befbe3827ecae6ac54\\nf8277435a1b566b8037f96ce38da98b8bbcb94ad\\n--- file blob ---\\nHEAD:src/plan/flow.test.ts\\n\",\"stderr\":\"fatal: path 'src/plan/flow.test.ts' does not exist in 'HEAD'\\n\",\"output_truncated\":false,\"execution_time_ms\":186}",
+      "tool_call_id": "chatcmpl-tool-815d882c6797b9d2"
+    },
+    {
+      "role": "tool",
+      "content": "[{\"name\":\"atomaton-check\",\"status\":\"completed\",\"conclusion\":\"success\",\"html_url\":\"https://github.com/yuma-seno/konban/runs/146117007839\"}]",
+      "tool_call_id": "chatcmpl-tool-a50bcad7e3e090f8"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-88db582c62219934",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /home/runner/work/konban/konban && git log --oneline -2 && git branch --show-current && git status --short\"}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-836c1b1e2d5a54f2",
+          "type": "function",
+          "function": {
+            "name": "fetch",
+            "arguments": "{\"url\": \"https://api.github.com/repos/yuma-seno/konban/git/commits/c67f9995f510ea68b09a9d36cec7886b6a3dc6a4\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "Whoa. My local HEAD is f8277435 — the main commit! The worktree got reset? Let me check: `git log --oneline -3` and branch. It seems the checkout was reset to base (main) for this new run — the run started fresh from the base branch again (as it did at the start of the previous run). So my local worktree is main's tree, not the merged parent branch. That explains \"path does not exist in HEAD\".\n\nRight: each run starts with a fresh checkout at the base branch at depth 1. So my previous branch's commits are gone locally (they're on the remote, and merged).\n\nSo I can't run tests locally on the merged tree without going through the cut again. But the check run on c67f9995 is `atomaton-check` success — that's CI's own validation of exactly the merged content (the PR head). The merge commit db92688's tree = a50c296 tree + flow.test.ts blob c04c82e, which is exactly c67f9995's content (my branch had the parent as ancestor? hmm, c67f9995 is my branch head built from a50c296, so its tree is a50c296's tree + my file).\n\nSo: c67f9995's tree == db92688's tree. CI validated c67f9995 with atomaton-check success (typecheck, lint, test, recipes, secrets jobs). That is the evidence that the merged head passes the checks.\n\nLet me confirm c67f9995's tree == 66bc4a3 (the merge tree) via the API to nail it. Then I'm done: all acceptance criteria met → request_close_issue.\n\nActually the commit API for c67f9995 would give its tree sha. Let me fetch it — that's one call and makes the claim checkable.\n\nAlso, `npm run export` — not in checks. I verified it locally in the previous run on the same content (EXPO_NO_TELEMETRY=1). A test-only addition can't change the bundle. I'll state that honestly: verified on identical content before the merge, not re-run after, and not covered by CI.\n\nLet me get c67f9995's tree sha.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_d25f7b5b-cf0e-4c9f-823e-36c067753f8d",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"stdout\":\"f827743 Merge pull request #32 from yuma-seno/atomaton/issue-1\\nmain\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":203}",
+      "tool_call_id": "chatcmpl-tool-88db582c62219934"
+    },
+    {
+      "role": "tool",
+      "content": "{\n  \"sha\": \"c67f9995f510ea68b09a9d36cec7886b6a3dc6a4\",\n  \"node_id\": \"C_kwDOWGjXJdoAKGM2N2Y5OTk1ZjUxMGVhNjhiMDlhOWQzNmNlYzc4ODZiNmEzZGM2YTQ\",\n  \"url\": \"https://api.github.com/repos/yuma-seno/konban/git/commits/c67f9995f510ea68b09a9d36cec7886b6a3dc6a4\",\n  \"html_url\": \"https://github.com/yuma-seno/konban/commit/c67f9995f510ea68b09a9d36cec7886b6a3dc6a4\",\n  \"author\": {\n    \"name\": \"atomaton-engineer\",\n    \"email\": \"atomaton-engineer@users.noreply.github.com\",\n    \"date\": \"2026-12-06T14:22:34Z\"\n  },\n  \"committer\": {\n    \"name\": \"atomaton-engineer\",\n    \"email\": \"atomaton-engineer@users.noreply.github.com\",\n    \"date\": \"2026-12-06T14:22:34Z\"\n  },\n  \"tree\": {\n    \"sha\": \"66bc4a31239951de7d4c50cb1dc75a63887615ed\",\n    \"url\": \"https://api.github.com/repos/yuma-seno/konban/git/trees/66bc4a31239951de7d4c50cb1dc75a63887615ed\"\n  },\n  \"message\": \"申告を画面と同じ1タップの入口から起こし、組み直しの引き継ぎも通す\\n\\n申告を手組みの FixedExternalMeal ではなく既定の選択肢(declarationOptionsFor →\\ntoDeclaration)から作ると、画面が使う道と同じ形になる。あわせて2回目の組み直しを\\n画面の入口(recomputeAndSave)で通し、保存した献立の fixed から前の申告と選び直しが\\n引き継がれること——選び直しが解き直しに戻らないこと——を鎖の中に入れた。\",\n  \"parents\": [\n    {\n      \"sha\": \"20f2e67957bae603c59798b5c350a407e776c4f6\",\n      \"url\": \"https://api.github.com/repos/yuma-seno/konban/git/commits/20f2e67957bae603c59798b5c350a407e776c4f6\",\n      \"html_url\": \"https://github.com/yuma-seno/konban/commit/20f2e67957bae603c59798b5c350a407e776c4f6\"\n    }\n  ],\n  \"verification\": {\n    \"verified\": false,\n    \"reason\": \"unsigned\",\n    \"signature\": null,\n    \"payload\": null,\n    \"verified_at\": null\n  }\n}\n",
+      "tool_call_id": "chatcmpl-tool-836c1b1e2d5a54f2"
+    },
+    {
+      "role": "assistant",
+      "content": "The merged head is confirmed. Local checkout for this run is back at the base branch, so I verified via GitHub: PR head `c67f9995` and the merge commit `db92688` share tree `66bc4a31`, and CI's aggregate check passed on that exact tree.\n\n",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-961d613511fdfd22",
+          "type": "function",
+          "function": {
+            "name": "request_close_issue",
+            "arguments": "{\"summary\": \"**結論**: #43 の受け入れ基準は満たされています。`src/plan/flow.test.ts` がプロフィール保存→献立生成→申告→再計算→買い物リストを1本のテストで通し、マージされた内容と同一の tree に対して CI の `atomaton-check` が success です。\\n\\n<details><summary>根拠</summary>\\n\\n- マージ: PR #54 は `atomaton/issue-35` の `db92688` にマージされ、変更は [`src/plan/flow.test.ts`](https://github.com/yuma-seno/konban/blob/db926885a551ce0b47b005e8ec2f454da1c15eed/src%2Fplan%2Fflow.test.ts:1) の追加 406 行のみ(Commits API の stats: additions 406 / deletions 0 / files 1)。\\n- そのマージコミットの tree `66bc4a31` は PR head `c67f9995` の tree と同じ。CI はこの head で `atomaton-check` = success([run](https://github.com/yuma-seno/konban/runs/146117007839))。`atomaton-check` は `.github/atomaton/config.yaml` の `checks`(secrets / typecheck / lint / test / recipes)をまとめた check なので、`npm run typecheck` / `npm run lint` / `npm test` はマージされた内容そのものに対して通っています。\\n- 鎖の担保: テストは `saveProfile` → `buildPlanRequest` → `planMeals` → `savePlan` → 申告(`declarationOptionsFor` / `toDeclaration`)→ `buildRecoveryPlanRequest`(selections 含む)→ `planMeals` → `savePlan` → `recomputeAndSave` → `buildShoppingList` を一続きに通り、各段を名指しで確かめます(プロフィールの条件で落ちるレシピ、申告した枠だけが外食になること、済んだ日が動かないこと、同じ期間の献立の id が変わらないこと、2回目の組み直しで選び直しが戻らないこと、申告が買い物に入らず選び直しが入ること)。\\n- `npm run export`: CI の `checks` には入っていません。マージ前に、PR の内容と同一の作業ツリーで `EXPO_NO_TELEMETRY=1 npm run export` を実行し、ios/android のバンドルと `metadata.json` が出るところまで確認済みです。\\n\\n</details>\\n\\n**確かめられなかったこと**: この run のチェックアウトは base(`main`)で、マージ後の `atomaton/issue-35` を手元で走らせてはいません。上の判断は、マージされた内容と同一の tree に対する CI の結果と、PR head の tree がマージコミットの tree と一致する事実に拠っています。`npm run export` も、素の `npm run export` はこの環境で `$HOME` が書けず telemetry が `/home/runner/.expo` を作ろうとして `EACCES` で落ちるため、環境変数つきでしか通していません。\\n\\n**次に何が起きるか**: #43 はここで閉じる運びです。残るのは #35 の集約で、`atomaton/issue-35` を base ブランチへ届けたうえで §3.1〜§3.4 の画面群と受け入れ基準を確認します。\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "Confirmed: c67f9995's tree = 66bc4a31 = the merge commit's tree. So CI's `atomaton-check` success on c67f9995 is a verdict on exactly the tree that landed on `atomaton/issue-35`.\n\nCheck runs on c67f9995: `atomaton-check` completed success. That aggregate runs the config's jobs (secrets, typecheck, lint, test, recipes) — as the reviewer verified.\n\nSo:\n- typecheck/lint/test → covered by the CI check on the exact merged tree, success.\n- export → not in `checks` (config.yaml line ~35 lists secrets/typecheck/lint/test/recipes). I ran it in the previous run on identical content (proof: the tree I tested = c67f9995's tree, since my last commit is c67f9995 and I ran the three checks after the final edit and before commit... hmm, careful: I ran the checks after the final edit, and then committed that exact content → yes, the tested worktree equals the committed tree, which is c67f9995's tree).\n- The chain is covered by src/plan/flow.test.ts on the merged head.\n\nTherefore the issue is satisfied → `request_close_issue`.\n\nThe close condition in the issue says: \"この Issue の PR が親ブランチにマージされ、head で上記が確認されたとき。#35 の集約が確認して閉じる。\" — so the issue says #35's aggregation checks and closes. But my role contract says: a PR merged and the issue satisfied → request_close_issue. And the tool decides whether it closes or asks the author. Fine — request_close_issue is the right call. The tool may ask the author instead; that's its decision.\n\nNow write the summary. It's posted as the comment. Per the report format: conclusion, how I know, what I could not establish, what happens next. And since the run ends with request_close_issue, the summary argument carries the report. Should I also end with `/atomaton`? The instruction says: \"A closing message calls at most one thing\" and for request_close_issue, the tool ends the session. The outcome `request_close_issue` is the call. The system also said \"This run was started by the atomaton agent, which is waiting on your result: end with /atomaton\". But request_close_issue ends the session — a call ends the run. Two calls (request_close_issue + /atomaton) would be refused? The refusal rule is about a message containing two dispatches. request_close_issue is a tool call, not a text directive; the `/atomaton` line would be text in... hmm, the summary is the comment body. If I write `/atomaton` inside the summary it may be interpreted as a mention/dispatch. Risky.\n\nMy role table says for this situation: `request_close_issue`. That's the outcome. The generic instruction about reporting to whoever started the run applies when ending with a plain comment. Here request_close_issue posts the summary and ends the session — and a closed sub-issue fires its parent's phase-gating, which is how #35 learns the work is done. So the summary is the handoff; no slash line needed. Adding `/atomaton` in the summary text risks a second dispatch and refusal.\n\nI'll call request_close_issue with the summary, no slash line.\n\nSummary content (Japanese, thread language):\n\n結論: #43 の受け入れ基準は満たされている...\n\nLet me write it.\n\n- 結論(1-2文)\n- 根拠: マージ head の tree、check run success、テストの存在、export は前 run で同一内容に対して実行\n- 確かめられなかったこと: この run のチェックアウトは base(main)で、マージ済み head を手元で走らせていない。export は CI の checks に無く、マージ後に再実行していない。\n- 次: #35 の集約へ。\n\nKeep it tight, with folds? The tool says summary is \"what you concluded, and why the issue's work is complete\". Keep evidence folded if long.\n\nI'll write:\n\n---\n**結論**: #43 の受け入れ基準は満たされています。`src/plan/flow.test.ts` がプロフィール保存→献立生成→申告→再計算→買い物リストを1本のテストで通り、マージされた head の tree で CI の `atomaton-check` が success です。\n\n<details><summary>根拠</summary>\n\n- マージ: PR #54 は `atomaton/issue-35` の `db92688` にマージされ、追加は `src/plan/flow.test.ts` の +406 行のみ(`Commits API` の stats: additions 406 / deletions 0 / files 1)。\n- そのマージコミットの tree `66bc4a31` は、PR head `c67f9995` の tree と同じ。CI はこの head で `atomaton-check` = success。\n- `atomaton-check` は `config.yaml` の checks(secrets / typecheck / lint / test / recipes)をまとめた check なので、`npm run typecheck` / `npm run lint` / `npm test` はマージされた内容そのものに対して通っています。\n- 鎖の担保: `src/plan/flow.test.ts` が `saveProfile` → `buildPlanRequest` → `planMeals` → `savePlan` → 申告(`toDeclaration`)→ `buildRecoveryPlanRequest`(selections 含む)→ `planMeals` → `savePlan` → `recomputeAndSave` → `buildShoppingList` を一続きに通し、各段を名指しで確かめています。\n- `npm run export`: CI の checks には入っていません。マージ前、この PR の内容と同一の作業ツリーで `EXPO_NO_TELEMETRY=1 npm run export` を実行し、ios/android のバンドルと `metadata.json` が出るところまで確認済みです(この環境は `$HOME` が書けず、telemetry が `/home/runner/.expo` を作ろうとして素の `npm run export` は EACCES で落ちます)。\n</details>\n\n**確かめられなかったこと**: この run のチェックアウトは base(`main`)で、マージ後の `atomaton/issue-35` を手元で走らせてはいません。上の判断は、マージされた内容と同一 tree に対する CI の結果と、PR head の tree がマージコミットの tree と一致する事実に拠っています。\n\n**次に何が起きるか**: #43 はこの返答で閉じる運びです。残るのは #35 の集約で、`atomaton/issue-35` を base ブランチへ届けたうえで §3.1〜§3.4 の画面群と受け入れ基準を確認します。\n\nHmm, careful: \"request_close_issue ... この Issue を閉じるのは親の集約です\" — the issue says #35's aggregation closes it. The tool will decide. My phrasing \"この返答で閉じる運びです\" is fine.\n\nAlso the `## 根拠` details fold - ok.\n\nOne thing: is it accurate that `atomaton-check` runs those jobs? The reviewer read `.github/workflows/atomaton-check.yml:358` and config.yaml. I know config.yaml declares secrets/typecheck/lint/test/recipes jobs. I'll say \"config.yaml の checks をまとめた check\" — accurate enough, anchored to the config file.\n\nLet me verify config.yaml lines for anchor: `.github/atomaton/config.yaml` checks jobs. I read it earlier: jobs secrets, typecheck, lint, test, recipes. Good.\n\nLet me get line numbers for anchors: config.yaml around line 35? The reviewer said `.github/atomaton/config.yaml:35`. My local file is main's; the checks section is around line 35-ish. I'd rather not cite a line I haven't verified. I'll cite `src/plan/flow.test.ts` (on the merged head) without a line, or with a line I'm confident about... Since the file doesn't exist locally now, I can't verify line numbers. I'll avoid line anchors for it and instead cite the commit/tree shas and the check run URL, which are checkable.\n\nActually `src/plan/flow.test.ts:1` is safe (the header comment). Path anchors: the reader can click. I'll cite `src/plan/flow.test.ts` without a line, or :1. Use :1 for the link.\n\nLet me finalize and call request_close_issue.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_17654d1e-4764-4e3b-a6ff-2bd8379fcbda",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "Issue #43 is concluded: your conclusion is on the issue. All sub-tasks of the parent issue complete. The parent's agent was re-invoked. Nothing else is yours to do here.",
+      "tool_call_id": "chatcmpl-tool-961d613511fdfd22"
     }
   ],
   "metadata": {
     "github_context": {
       "agent": "engineer",
-      "event_count": 1,
-      "snapshot_hash": "bd83f3e5a5ae11ef8a61fe9aa21845a1117a61b1b5bd5cd0f6369a0ffafaccc7",
+      "event_count": 5,
+      "snapshot_hash": "a56a9a70367acf661f1b9197ea9ada59ad1c01b108ad39117a7e68cde5335764",
       "version": 1
     }
   },
@@ -2026,6 +2297,32 @@
         }
       },
       "started": "2026-12-06T14:16:09Z"
+    },
+    {
+      "compactions": 0,
+      "ended": "2026-12-06T14:28:55Z",
+      "ended_because": "completed",
+      "iterations": 5,
+      "loop_recoveries": 0,
+      "messages": 158,
+      "seconds": 65,
+      "server_calls": {
+        "atomaton_env": {
+          "request_close_issue": 1
+        },
+        "github": {
+          "get_branch": 1,
+          "get_check_runs": 2,
+          "get_pr": 1
+        },
+        "shell": {
+          "bash": 2
+        },
+        "web": {
+          "fetch": 2
+        }
+      },
+      "started": "2026-12-06T14:27:50Z"
     }
   ]
 }
