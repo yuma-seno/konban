@@ -1,0 +1,87 @@
+/**
+ * 献立画面に渡すデータを1か所で読み込む(親 Issue §3.2)。
+ *
+ * 月間俯瞰と1日詳細の両方がここを通るので、片方だけ古い献立や別のプロフィールを
+ * 見ることがない。画面が欲しいのは「プロフィール・今日を含む献立・レシピの手順」で、
+ * その組み立て(生成と保存)は `ensurePlanForDate` が持つ。
+ */
+import { useEffect, useState } from 'react';
+
+import { openDatabases, type Databases } from '../db';
+import type { StoredPlan } from '../db/app/plans';
+import { listProfiles, type StoredProfile } from '../db/app/profiles';
+import { loadEngineRecipes, loadRecipeSteps } from '../db/recipes/load';
+import type { EngineRecipe } from '../solver/types';
+import { ensurePlanForDate, todayDate } from './ensure';
+
+/** 献立画面が必要とするデータ一式。 */
+export interface PlanScreenData {
+  profile: StoredProfile;
+  /** 今日を含む献立。無ければこの読み込みで組んで保存したもの。 */
+  plan: StoredPlan;
+  /** いま組んだときの注意書き。保存済みを開いたときは空。 */
+  warnings: string[];
+  /** 1日詳細の調理時間を引くためのレシピ。 */
+  recipes: ReadonlyMap<string, EngineRecipe>;
+  /** 1日詳細の手順。 */
+  steps: ReadonlyMap<string, string[]>;
+}
+
+export type PlanView =
+  | { kind: 'loading' }
+  | { kind: 'no-profile' }
+  | { kind: 'failed'; message: string }
+  | { kind: 'ready'; data: PlanScreenData };
+
+/**
+ * 画面のデータを読む。プロフィールがまだ無ければ `no-profile`(初期設定へ送る)。
+ *
+ * 生成は初回だけで数十ミリ秒かかるので、読み込み中は `loading` を返す。失敗は
+ * 握りつぶさずに `failed` で返す(`PlanInputError` のメッセージはそのまま出せる)。
+ */
+export function usePlanView(): PlanView {
+  const [view, setView] = useState<PlanView>({ kind: 'loading' });
+
+  useEffect(() => {
+    let alive = true;
+    loadPlanScreen().then(
+      (data) => {
+        if (alive) setView(data ? { kind: 'ready', data } : { kind: 'no-profile' });
+      },
+      (error: unknown) => {
+        if (alive) setView({ kind: 'failed', message: messageOf(error) });
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  return view;
+}
+
+/** 端末の DB から画面のデータを読む。プロフィールが無ければ null。 */
+export async function loadPlanScreen(
+  databases?: Databases,
+  today: string = todayDate(),
+): Promise<PlanScreenData | null> {
+  const { app, recipes } = databases ?? (await openDatabases());
+  const [profile] = await listProfiles(app);
+  if (!profile) return null;
+
+  const pool = await loadEngineRecipes(recipes);
+  const steps = await loadRecipeSteps(recipes);
+  const { plan, warnings } = await ensurePlanForDate({ app, recipes: pool, profile, today });
+
+  return {
+    profile,
+    plan,
+    warnings,
+    recipes: new Map(pool.map((recipe) => [recipe.id, recipe])),
+    steps,
+  };
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
