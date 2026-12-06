@@ -1,0 +1,13 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { Resvg } = require('/tmp/render-tools/node_modules/@resvg/resvg-js');
+const [svgPath, pngPath, width] = process.argv.slice(2);
+const w = Number(width);
+let svg = readFileSync(svgPath, 'utf8');
+const vb = svg.match(/viewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"/);
+const h = Math.round(w * Number(vb[2]) / Number(vb[1]));
+svg = svg.replace(/<svg([^>]*)>/, (m, attrs) => `<svg${attrs.replace(/\s(width|height)="[^"]*"/g,'')} width="${w}" height="${h}">`);
+const img = new Resvg(svg, { font:{loadSystemFonts:true} }).render();
+writeFileSync(pngPath, img.asPng());
+console.log(`${pngPath} ${img.width}x${img.height}`);

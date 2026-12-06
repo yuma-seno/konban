@@ -8,7 +8,7 @@
   <g fill="none" stroke="#2e6b5c" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
     <g transform="translate(104 44)">
       <!-- コ -->
-      <path d="M 26.5 3.5 H 3.5 V 36.5 H 26.5"/>
+      <path d="M 3.5 3.5 H 26.5 V 36.5 H 3.5"/>
     </g>
     <g transform="translate(144 44)">
       <!-- ン -->
@@ -19,8 +19,8 @@
       <!-- バ(ハ + 濁点) -->
       <path d="M 14 12 L 5 36"/>
       <path d="M 18 12 L 29 34"/>
-      <path d="M 20 7 L 23 3"/>
-      <path d="M 26 7 L 29 3"/>
+      <path stroke-width="5.5" d="M 20 6 L 23 3"/>
+      <path stroke-width="5.5" d="M 29 6 L 32 3"/>
     </g>
     <g transform="translate(224 44)">
       <!-- ン -->
