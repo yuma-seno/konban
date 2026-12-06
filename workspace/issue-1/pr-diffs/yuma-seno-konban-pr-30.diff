@@ -1,0 +1,313 @@
+diff --git a/src/db/app/planRequest.test.ts b/src/db/app/planRequest.test.ts
+index 07c6099..dd32869 100644
+--- a/src/db/app/planRequest.test.ts
++++ b/src/db/app/planRequest.test.ts
+@@ -1,9 +1,15 @@
+ import { describe, expect, it } from 'vitest';
+ 
+ import { addDays } from '../../solver/model';
+-import { planMeals } from '../../solver/plan';
++import { PlanInputError, planMeals } from '../../solver/plan';
+ import { loadRecipePool } from '../../solver/testing';
+-import type { FixedExternalMeal, MealPlan, MealSlot } from '../../solver/types';
++import type {
++  FixedExternalMeal,
++  FixedRecipeMeal,
++  MealPlan,
++  MealSlot,
++  MealType,
++} from '../../solver/types';
+ import { openTestAppDb } from '../testing';
+ import { buildPlanRequest, buildRecoveryPlanRequest } from './planRequest';
+ import { loadPlan, savePlan, type StoredPlan } from './plans';
+@@ -14,15 +20,26 @@ const RECIPES = loadRecipePool();
+ const START = '2026-01-05';
+ const DAYS = 7;
+ 
++/** 間食なしの3食で組んだ献立。食数の引き継ぎを見るために使う。 */
++const THREE_MEALS: readonly MealType[] = ['breakfast', 'lunch', 'dinner'];
++
+ /** 想定利用者(ボディメイク層)の1日ぶんの目安。卵は避けたい食材として持たせる。 */
+ const TARGETS = { kcal: 1600, proteinG: 60, fatG: 50, carbsG: 230 };
+ 
+ /** 保存済みのプロフィールから献立を組み、DB に往復させたところまでを用意する。 */
+-async function savedPlan() {
++async function savedPlan(mealTypes?: readonly MealType[]) {
+   const { db } = await openTestAppDb();
+   const profileId = await saveProfile(db, { name: 'ゆうま', targets: TARGETS, avoidTags: ['卵'] });
+   const profile = (await loadProfile(db, profileId))!;
+-  const plan = planMeals(buildPlanRequest({ recipes: RECIPES, profile, startDate: START, days: DAYS }));
++  const plan = planMeals(
++    buildPlanRequest({
++      recipes: RECIPES,
++      profile,
++      startDate: START,
++      days: DAYS,
++      ...(mealTypes === undefined ? {} : { mealTypes }),
++    }),
++  );
+   const planId = await savePlan(db, { profileId, plan });
+   const stored = (await loadPlan(db, planId))!;
+   return { db, profile, plan, stored };
+@@ -31,6 +48,9 @@ async function savedPlan() {
+ const mealsOn = (plan: MealPlan, date: string): MealSlot[] =>
+   plan.days.find((day) => day.date === date)!.meals;
+ 
++const mealOn = (plan: MealPlan, date: string, mealType: MealType): MealSlot =>
++  mealsOn(plan, date).find((meal) => meal.mealType === mealType)!;
++
+ /** 固定かどうかは組み直しで変わる(済んだ食事は固定になる)ので、それ以外を比べる。 */
+ const withoutFixed = ({ fixed: _fixed, ...meal }: MealSlot) => meal;
+ 
+@@ -39,6 +59,14 @@ const meanKcal = (plan: MealPlan, from: number, to: number): number => {
+   return days.reduce((sum, day) => sum + day.actual.kcal, 0) / days.length;
+ };
+ 
++/** 1タップ申告。栄養は申告された実測値(外食1回ぶん)。 */
++const eaten = (date: string, mealType: MealType, label: string): FixedExternalMeal => ({
++  date,
++  mealType,
++  nutrition: { kcal: 900, proteinG: 30, fatG: 35, carbsG: 95 },
++  label,
++});
++
+ describe('buildPlanRequest', () => {
+   it('保存したプロフィールの制約を反映した献立を組み、保存して読み出せる', async () => {
+     const { plan, stored } = await savedPlan();
+@@ -152,4 +180,120 @@ describe('buildRecoveryPlanRequest', () => {
+       fixed: true,
+     });
+   });
++
++  it('4食未満で組んだ献立は、申告して組み直しても同じ食タイプで組む', async () => {
++    const { profile, plan, stored } = await savedPlan(THREE_MEALS);
++    const declaredOn = addDays(START, 2);
++
++    const recomputed = planMeals(
++      buildRecoveryPlanRequest({
++        recipes: RECIPES,
++        profile,
++        plan: stored,
++        declarations: [eaten(declaredOn, 'dinner', '外食(焼肉)')],
++      }),
++    );
++
++    // 申告のあとも3食のまま。解き直された日も食タイプは増えない。
++    for (const day of recomputed.days) {
++      expect(day.meals.map((meal) => meal.mealType)).toEqual(THREE_MEALS);
++    }
++    // 申告日より前は保存してある献立のまま。食べていない食事は足さない。
++    for (const date of [START, addDays(START, 1)]) {
++      expect(mealsOn(recomputed, date).map(withoutFixed)).toEqual(
++        mealsOn(plan, date).map(withoutFixed),
++      );
++    }
++    for (const meal of recomputed.days.slice(3).flatMap((day) => day.meals)) {
++      expect(meal.recipeId).not.toBeNull();
++      expect(meal.fixed).toBe(false);
++    }
++  });
++
++  it('献立にない食タイプの申告は、対象外として弾く', async () => {
++    const { profile, stored } = await savedPlan(THREE_MEALS);
++
++    // 食タイプは保存した献立からしか広げない。申告の食タイプまで足すと、間食の枠を
++    // 持たない済んだ日が空き枠になり、エンジンが食べていない間食で埋めてしまう。
++    expect(() =>
++      planMeals(
++        buildRecoveryPlanRequest({
++          recipes: RECIPES,
++          profile,
++          plan: stored,
++          declarations: [eaten(addDays(START, 2), 'snack', '間食(プロテイン)')],
++        }),
++      ),
++    ).toThrow(PlanInputError);
++  });
++
++  it('申告日より後に選び直した枠は、組み直しても選んだレシピのまま固定する', async () => {
++    const { profile, plan, stored } = await savedPlan();
++    const selectedOn = addDays(START, 4);
++    const before = mealOn(plan, selectedOn, 'dinner').recipeId;
++    // 卵を使わない別の夕食を選び直す。避けたいタグの警告を出さずに済む。
++    const picked = RECIPES.find(
++      (recipe) =>
++        recipe.mealType === 'dinner' && recipe.id !== before && !recipe.tags.includes('卵'),
++    )!;
++    const selection: FixedRecipeMeal = {
++      date: selectedOn,
++      mealType: 'dinner',
++      recipeId: picked.id,
++    };
++
++    const recomputed = planMeals(
++      buildRecoveryPlanRequest({
++        recipes: RECIPES,
++        profile,
++        plan: stored,
++        declarations: [eaten(START, 'dinner', '外食(焼肉)')],
++        selections: [selection],
++      }),
++    );
++
++    // 選んだ枠は申告日より後でも動かない。
++    expect(mealOn(recomputed, selectedOn, 'dinner')).toEqual({
++      date: selectedOn,
++      mealType: 'dinner',
++      recipeId: picked.id,
++      name: picked.name,
++      nutrition: {
++        kcal: picked.kcal,
++        proteinG: picked.proteinG,
++        fatG: picked.fatG,
++        carbsG: picked.carbsG,
++      },
++      fixed: true,
++    });
++    // 同じ日の他の枠は解き直される。
++    const others = mealsOn(recomputed, selectedOn).filter((meal) => meal.mealType !== 'dinner');
++    for (const meal of others) expect(meal.fixed).toBe(false);
++  });
++
++  it('同じ枠に申告と選び直しがあれば、実際に食べた申告を採る', async () => {
++    const { profile, plan, stored } = await savedPlan();
++    const date = addDays(START, 1);
++    const before = mealOn(plan, date, 'dinner').recipeId;
++    const picked = RECIPES.find(
++      (recipe) =>
++        recipe.mealType === 'dinner' && recipe.id !== before && !recipe.tags.includes('卵'),
++    )!;
++
++    const recomputed = planMeals(
++      buildRecoveryPlanRequest({
++        recipes: RECIPES,
++        profile,
++        plan: stored,
++        declarations: [eaten(date, 'dinner', '外食(焼肉)')],
++        selections: [{ date, mealType: 'dinner', recipeId: picked.id }],
++      }),
++    );
++
++    expect(mealOn(recomputed, date, 'dinner')).toMatchObject({
++      recipeId: null,
++      name: '外食(焼肉)',
++      fixed: true,
++    });
++  });
+ });
+diff --git a/src/db/app/planRequest.ts b/src/db/app/planRequest.ts
+index 4b18a96..0d3debf 100644
+--- a/src/db/app/planRequest.ts
++++ b/src/db/app/planRequest.ts
+@@ -5,12 +5,14 @@
+  * (`toNutritionProfile`)と固定の組み立てを1か所に集めておくと、避けたいタグや
+  * 調理時間の上限が抜けたまま生成されることがない。
+  */
+-import type {
+-  EngineRecipe,
+-  FixedExternalMeal,
+-  FixedMeal,
+-  MealType,
+-  PlanRequest,
++import {
++  MEAL_TYPES,
++  type EngineRecipe,
++  type FixedExternalMeal,
++  type FixedMeal,
++  type FixedRecipeMeal,
++  type MealType,
++  type PlanRequest,
+ } from '../../solver/types';
+ import type { StoredMealSlot, StoredPlan } from './plans';
+ import { toNutritionProfile, type StoredProfile } from './profiles';
+@@ -46,6 +48,13 @@ export interface RecoveryPlanRequestInput {
+   plan: StoredPlan;
+   /** 利用者が1タップで申告した食事(「ラーメン食べた」「飲み会だった」)。 */
+   declarations: readonly FixedExternalMeal[];
++  /**
++   * 利用者が選び直した枠と、選んだレシピ。申告日より後の枠もここに入れて渡す。
++   *
++   * 保存はしない(`app.db` のスキーマは選び直しを持たない)ので、呼び出し側が毎回
++   * 渡す。同じ枠に申告があれば、実際に食べた申告のほうを採る。
++   */
++  selections?: readonly FixedRecipeMeal[];
+ }
+ 
+ /**
+@@ -55,36 +64,64 @@ export interface RecoveryPlanRequestInput {
+  * 日々の過不足をエンジンが翌日以降へ持ち越すため。期間を「明日から」に縮めると、
+  * 今日までの帳尻が消えて、申告した分がどこにも効かなくなる。
+  *
+- * 固定するのは「最後に申告した日まで」の食事と、申告そのもの。そこまでは済んだ
+- * こととして動かさず、その日より後の日を解き直す。申告が空なら何も固定せず、
+- * 同じ期間を最初から組み直す。
++ * 固定するのは「最後に申告した日まで」の食事、申告そのもの、利用者が選び直した枠。
++ * そこまでは済んだこととして動かさず、その日より後の日を解き直す。申告が空なら
++ * 選び直した枠だけを固定して、同じ期間を最初から組み直す。
++ *
++ * 1日に組む食タイプは保存してある献立から引き継ぐ。渡さないとエンジンの既定(4食)に
++ * なり、3食で組んだ献立が申告のたびに4食へ増える。
+  */
+ export function buildRecoveryPlanRequest(input: RecoveryPlanRequestInput): PlanRequest {
+-  const { recipes, plan, declarations } = input;
++  const { recipes, plan, declarations, selections = [] } = input;
+   const lastDeclaredDate = declarations.reduce(
+     (latest, declaration) => (declaration.date > latest ? declaration.date : latest),
+     '',
+   );
+-  const declared = new Set(declarations.map(slotKey));
+   const knownRecipes = new Set(recipes.map((recipe) => recipe.id));
+ 
+-  const fixed: FixedMeal[] = [];
+-  for (const slot of plan.slots) {
+-    if (slot.date > lastDeclaredDate) continue;
+-    // 同じ枠に申告があれば、そちらがその枠の食事になる。
+-    if (!declared.has(slotKey(slot))) fixed.push(toFixedMeal(slot, knownRecipes));
+-  }
+-  fixed.push(...declarations);
++  // 同じ枠を2回固定するとエンジンは `PlanInputError` で落ちる。1枠に1つだけ残す。
++  // 実際に食べた申告 > 選び直し > 保存してある食事、の順で優先する。
++  const chosen = new Map<string, FixedMeal>();
++  for (const selection of selections) chosen.set(slotKey(selection), selection);
++  for (const declaration of declarations) chosen.set(slotKey(declaration), declaration);
++
++  const eaten = plan.slots
++    .filter((slot) => slot.date <= lastDeclaredDate && !chosen.has(slotKey(slot)))
++    .map((slot) => toFixedMeal(slot, knownRecipes));
++  const fixed: FixedMeal[] = [...eaten, ...chosen.values()];
++
++  const mealTypes = carriedMealTypes(plan.slots);
+ 
+   return {
+     recipes,
+     profile: toNutritionProfile(input.profile),
+     startDate: plan.startDate,
+     days: plan.days,
++    ...(mealTypes === undefined ? {} : { mealTypes }),
+     fixed,
+   };
+ }
+ 
++/**
++ * 組み直しでも同じ食タイプで組むために、保存してある献立から食タイプを拾う。
++ *
++ * エンジンに渡せる `mealTypes` は期間共通の1本なので、日によって食タイプが違う献立は
++ * すべての日の和集合を採る。積集合にすると、ある日だけにある食タイプ——そこに載って
++ * いる済んだ食事——が対象外になり、`PlanInputError` で落ちる。
++ *
++ * 申告の食タイプは足さない。足すと、その食タイプを持たない済んだ日にも空き枠ができ、
++ * エンジンが食べていない食事でその枠を埋める(`planMeals` は空き枠に必ず1品を置く)。
++ * 済んだ日の栄養と持ち越し補正が変わり、保存し直せば履歴にも残る。献立にない食タイプの
++ * 申告は、エンジンが「この献立の対象外」として弾く。
++ *
++ * 献立に1枠もないときは、引き継ぐものが無いので既定(4食)に任せる。
++ */
++function carriedMealTypes(slots: readonly StoredMealSlot[]): MealType[] | undefined {
++  const carried = new Set(slots.map((slot) => slot.mealType));
++  if (carried.size === 0) return undefined;
++  return MEAL_TYPES.filter((mealType) => carried.has(mealType));
++}
++
+ function slotKey(slot: { date: string; mealType: MealType }): string {
+   return `${slot.date}:${slot.mealType}`;
+ }
