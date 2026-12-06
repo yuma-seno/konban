@@ -1,0 +1,999 @@
+diff --git a/README.md b/README.md
+index b0e799c..cc407d4 100644
+--- a/README.md
++++ b/README.md
+@@ -10,8 +10,9 @@
+ ## いまの状態
+ 
+ 環境構築・基盤、レシピデータ、献立生成エンジン、買い物リスト抽出、`app.db` の
+-データ層(プロフィール・献立・申告の保存と読み出し)が入っています。画面と課金・同期・
+-Supabase への配信は未実装です。
++データ層(プロフィール・献立・申告の保存と読み出し)、レシピDBの差分更新(受け取り側だけ)が
++入っています。画面と課金・同期は未実装で、レシピDBの配信先(Supabase Storage の CD)も
++まだ繋いでいません。
+ 
+ | 層 | 選択 |
+ | --- | --- |
+@@ -100,13 +101,20 @@ scripts/            db:validate / db:recipes などの小さな道具
+ | 中身 | プロフィール・献立・リカバリーの状態 | レシピ・食材・手順と栄養素 |
+ | 書き込み | する | しない(`PRAGMA query_only`) |
+ | 置き場所 | 端末のドキュメント領域 | アプリに同梱し、初回に複製 |
+-| 更新 | マイグレーション(`PRAGMA user_version`) | アプリの更新と一緒に差し替え |
++| 更新 | マイグレーション(`PRAGMA user_version`) | 版つきファイルの差し替え(アプリの更新・配信の両方) |
+ 
+ レシピはユーザーのデータではないので、バックアップ・削除・マイグレーションの対象に
+ しません。差し替えは `recipes/*.yaml` を直して `npm run db:recipes` を走らせ、
+ `src/db/recipes/version.ts` の版を上げるだけです。端末側は新しい版のファイルを展開し、
+ 古い版を消します。
+ 
++アプリを更新しなくても、配信されている新しい版を受け取れます。配信側は `recipes.db` と、
++`{version, dbUrl}` を持つ `manifest.json` を置きます。`updateInstalledRecipesDb`
++(`src/db/recipes/update.ts` が本体)が manifest の版を手元の版と比べ、新しいときだけ
++`dbUrl` を取得して `recipes-<版>.db` として置き、旧版を消します。同版・圏外・404・
++壊れたファイルでは何も変えず、いまの DB のまま動きます(オフラインファースト)。
++取得先の URL と `fetch` は引数で受け取るので、配信先を決めるのは呼び出し側です。
++
+ `app.db` のマイグレーションは `src/db/app/migrations.ts` の配列に SQL を足す形です。
+ 適用済みの版は SQLite 自身の `PRAGMA user_version` に記録します。列名は Drizzle の
+ スキーマ(`src/db/app/schema.ts`)と揃え、`src/db/schema.test.ts` が突き合わせます。
+diff --git a/src/db/app/planRequest.test.ts b/src/db/app/planRequest.test.ts
+index 07c6099..dd32869 100644
+--- a/src/db/app/planRequest.test.ts
++++ b/src/db/app/planRequest.test.ts
+@@ -1,9 +1,15 @@
+ import { describe, expect, it } from 'vitest';
+ 
+ import { addDays } from '../../solver/model';
+-import { planMeals } from '../../solver/plan';
++import { PlanInputError, planMeals } from '../../solver/plan';
+ import { loadRecipePool } from '../../solver/testing';
+-import type { FixedExternalMeal, MealPlan, MealSlot } from '../../solver/types';
++import type {
++  FixedExternalMeal,
++  FixedRecipeMeal,
++  MealPlan,
++  MealSlot,
++  MealType,
++} from '../../solver/types';
+ import { openTestAppDb } from '../testing';
+ import { buildPlanRequest, buildRecoveryPlanRequest } from './planRequest';
+ import { loadPlan, savePlan, type StoredPlan } from './plans';
+@@ -14,15 +20,26 @@ const RECIPES = loadRecipePool();
+ const START = '2026-01-05';
+ const DAYS = 7;
+ 
++/** 間食なしの3食で組んだ献立。食数の引き継ぎを見るために使う。 */
++const THREE_MEALS: readonly MealType[] = ['breakfast', 'lunch', 'dinner'];
++
+ /** 想定利用者(ボディメイク層)の1日ぶんの目安。卵は避けたい食材として持たせる。 */
+ const TARGETS = { kcal: 1600, proteinG: 60, fatG: 50, carbsG: 230 };
+ 
+ /** 保存済みのプロフィールから献立を組み、DB に往復させたところまでを用意する。 */
+-async function savedPlan() {
++async function savedPlan(mealTypes?: readonly MealType[]) {
+   const { db } = await openTestAppDb();
+   const profileId = await saveProfile(db, { name: 'ゆうま', targets: TARGETS, avoidTags: ['卵'] });
+   const profile = (await loadProfile(db, profileId))!;
+-  const plan = planMeals(buildPlanRequest({ recipes: RECIPES, profile, startDate: START, days: DAYS }));
++  const plan = planMeals(
++    buildPlanRequest({
++      recipes: RECIPES,
++      profile,
++      startDate: START,
++      days: DAYS,
++      ...(mealTypes === undefined ? {} : { mealTypes }),
++    }),
++  );
+   const planId = await savePlan(db, { profileId, plan });
+   const stored = (await loadPlan(db, planId))!;
+   return { db, profile, plan, stored };
+@@ -31,6 +48,9 @@ async function savedPlan() {
+ const mealsOn = (plan: MealPlan, date: string): MealSlot[] =>
+   plan.days.find((day) => day.date === date)!.meals;
+ 
++const mealOn = (plan: MealPlan, date: string, mealType: MealType): MealSlot =>
++  mealsOn(plan, date).find((meal) => meal.mealType === mealType)!;
++
+ /** 固定かどうかは組み直しで変わる(済んだ食事は固定になる)ので、それ以外を比べる。 */
+ const withoutFixed = ({ fixed: _fixed, ...meal }: MealSlot) => meal;
+ 
+@@ -39,6 +59,14 @@ const meanKcal = (plan: MealPlan, from: number, to: number): number => {
+   return days.reduce((sum, day) => sum + day.actual.kcal, 0) / days.length;
+ };
+ 
++/** 1タップ申告。栄養は申告された実測値(外食1回ぶん)。 */
++const eaten = (date: string, mealType: MealType, label: string): FixedExternalMeal => ({
++  date,
++  mealType,
++  nutrition: { kcal: 900, proteinG: 30, fatG: 35, carbsG: 95 },
++  label,
++});
++
+ describe('buildPlanRequest', () => {
+   it('保存したプロフィールの制約を反映した献立を組み、保存して読み出せる', async () => {
+     const { plan, stored } = await savedPlan();
+@@ -152,4 +180,120 @@ describe('buildRecoveryPlanRequest', () => {
+       fixed: true,
+     });
+   });
++
++  it('4食未満で組んだ献立は、申告して組み直しても同じ食タイプで組む', async () => {
++    const { profile, plan, stored } = await savedPlan(THREE_MEALS);
++    const declaredOn = addDays(START, 2);
++
++    const recomputed = planMeals(
++      buildRecoveryPlanRequest({
++        recipes: RECIPES,
++        profile,
++        plan: stored,
++        declarations: [eaten(declaredOn, 'dinner', '外食(焼肉)')],
++      }),
++    );
++
++    // 申告のあとも3食のまま。解き直された日も食タイプは増えない。
++    for (const day of recomputed.days) {
++      expect(day.meals.map((meal) => meal.mealType)).toEqual(THREE_MEALS);
++    }
++    // 申告日より前は保存してある献立のまま。食べていない食事は足さない。
++    for (const date of [START, addDays(START, 1)]) {
++      expect(mealsOn(recomputed, date).map(withoutFixed)).toEqual(
++        mealsOn(plan, date).map(withoutFixed),
++      );
++    }
++    for (const meal of recomputed.days.slice(3).flatMap((day) => day.meals)) {
++      expect(meal.recipeId).not.toBeNull();
++      expect(meal.fixed).toBe(false);
++    }
++  });
++
++  it('献立にない食タイプの申告は、対象外として弾く', async () => {
++    const { profile, stored } = await savedPlan(THREE_MEALS);
++
++    // 食タイプは保存した献立からしか広げない。申告の食タイプまで足すと、間食の枠を
++    // 持たない済んだ日が空き枠になり、エンジンが食べていない間食で埋めてしまう。
++    expect(() =>
++      planMeals(
++        buildRecoveryPlanRequest({
++          recipes: RECIPES,
++          profile,
++          plan: stored,
++          declarations: [eaten(addDays(START, 2), 'snack', '間食(プロテイン)')],
++        }),
++      ),
++    ).toThrow(PlanInputError);
++  });
++
++  it('申告日より後に選び直した枠は、組み直しても選んだレシピのまま固定する', async () => {
++    const { profile, plan, stored } = await savedPlan();
++    const selectedOn = addDays(START, 4);
++    const before = mealOn(plan, selectedOn, 'dinner').recipeId;
++    // 卵を使わない別の夕食を選び直す。避けたいタグの警告を出さずに済む。
++    const picked = RECIPES.find(
++      (recipe) =>
++        recipe.mealType === 'dinner' && recipe.id !== before && !recipe.tags.includes('卵'),
++    )!;
++    const selection: FixedRecipeMeal = {
++      date: selectedOn,
++      mealType: 'dinner',
++      recipeId: picked.id,
++    };
++
++    const recomputed = planMeals(
++      buildRecoveryPlanRequest({
++        recipes: RECIPES,
++        profile,
++        plan: stored,
++        declarations: [eaten(START, 'dinner', '外食(焼肉)')],
++        selections: [selection],
++      }),
++    );
++
++    // 選んだ枠は申告日より後でも動かない。
++    expect(mealOn(recomputed, selectedOn, 'dinner')).toEqual({
++      date: selectedOn,
++      mealType: 'dinner',
++      recipeId: picked.id,
++      name: picked.name,
++      nutrition: {
++        kcal: picked.kcal,
++        proteinG: picked.proteinG,
++        fatG: picked.fatG,
++        carbsG: picked.carbsG,
++      },
++      fixed: true,
++    });
++    // 同じ日の他の枠は解き直される。
++    const others = mealsOn(recomputed, selectedOn).filter((meal) => meal.mealType !== 'dinner');
++    for (const meal of others) expect(meal.fixed).toBe(false);
++  });
++
++  it('同じ枠に申告と選び直しがあれば、実際に食べた申告を採る', async () => {
++    const { profile, plan, stored } = await savedPlan();
++    const date = addDays(START, 1);
++    const before = mealOn(plan, date, 'dinner').recipeId;
++    const picked = RECIPES.find(
++      (recipe) =>
++        recipe.mealType === 'dinner' && recipe.id !== before && !recipe.tags.includes('卵'),
++    )!;
++
++    const recomputed = planMeals(
++      buildRecoveryPlanRequest({
++        recipes: RECIPES,
++        profile,
++        plan: stored,
++        declarations: [eaten(date, 'dinner', '外食(焼肉)')],
++        selections: [{ date, mealType: 'dinner', recipeId: picked.id }],
++      }),
++    );
++
++    expect(mealOn(recomputed, date, 'dinner')).toMatchObject({
++      recipeId: null,
++      name: '外食(焼肉)',
++      fixed: true,
++    });
++  });
+ });
+diff --git a/src/db/app/planRequest.ts b/src/db/app/planRequest.ts
+index 4b18a96..0d3debf 100644
+--- a/src/db/app/planRequest.ts
++++ b/src/db/app/planRequest.ts
+@@ -5,12 +5,14 @@
+  * (`toNutritionProfile`)と固定の組み立てを1か所に集めておくと、避けたいタグや
+  * 調理時間の上限が抜けたまま生成されることがない。
+  */
+-import type {
+-  EngineRecipe,
+-  FixedExternalMeal,
+-  FixedMeal,
+-  MealType,
+-  PlanRequest,
++import {
++  MEAL_TYPES,
++  type EngineRecipe,
++  type FixedExternalMeal,
++  type FixedMeal,
++  type FixedRecipeMeal,
++  type MealType,
++  type PlanRequest,
+ } from '../../solver/types';
+ import type { StoredMealSlot, StoredPlan } from './plans';
+ import { toNutritionProfile, type StoredProfile } from './profiles';
+@@ -46,6 +48,13 @@ export interface RecoveryPlanRequestInput {
+   plan: StoredPlan;
+   /** 利用者が1タップで申告した食事(「ラーメン食べた」「飲み会だった」)。 */
+   declarations: readonly FixedExternalMeal[];
++  /**
++   * 利用者が選び直した枠と、選んだレシピ。申告日より後の枠もここに入れて渡す。
++   *
++   * 保存はしない(`app.db` のスキーマは選び直しを持たない)ので、呼び出し側が毎回
++   * 渡す。同じ枠に申告があれば、実際に食べた申告のほうを採る。
++   */
++  selections?: readonly FixedRecipeMeal[];
+ }
+ 
+ /**
+@@ -55,36 +64,64 @@ export interface RecoveryPlanRequestInput {
+  * 日々の過不足をエンジンが翌日以降へ持ち越すため。期間を「明日から」に縮めると、
+  * 今日までの帳尻が消えて、申告した分がどこにも効かなくなる。
+  *
+- * 固定するのは「最後に申告した日まで」の食事と、申告そのもの。そこまでは済んだ
+- * こととして動かさず、その日より後の日を解き直す。申告が空なら何も固定せず、
+- * 同じ期間を最初から組み直す。
++ * 固定するのは「最後に申告した日まで」の食事、申告そのもの、利用者が選び直した枠。
++ * そこまでは済んだこととして動かさず、その日より後の日を解き直す。申告が空なら
++ * 選び直した枠だけを固定して、同じ期間を最初から組み直す。
++ *
++ * 1日に組む食タイプは保存してある献立から引き継ぐ。渡さないとエンジンの既定(4食)に
++ * なり、3食で組んだ献立が申告のたびに4食へ増える。
+  */
+ export function buildRecoveryPlanRequest(input: RecoveryPlanRequestInput): PlanRequest {
+-  const { recipes, plan, declarations } = input;
++  const { recipes, plan, declarations, selections = [] } = input;
+   const lastDeclaredDate = declarations.reduce(
+     (latest, declaration) => (declaration.date > latest ? declaration.date : latest),
+     '',
+   );
+-  const declared = new Set(declarations.map(slotKey));
+   const knownRecipes = new Set(recipes.map((recipe) => recipe.id));
+ 
+-  const fixed: FixedMeal[] = [];
+-  for (const slot of plan.slots) {
+-    if (slot.date > lastDeclaredDate) continue;
+-    // 同じ枠に申告があれば、そちらがその枠の食事になる。
+-    if (!declared.has(slotKey(slot))) fixed.push(toFixedMeal(slot, knownRecipes));
+-  }
+-  fixed.push(...declarations);
++  // 同じ枠を2回固定するとエンジンは `PlanInputError` で落ちる。1枠に1つだけ残す。
++  // 実際に食べた申告 > 選び直し > 保存してある食事、の順で優先する。
++  const chosen = new Map<string, FixedMeal>();
++  for (const selection of selections) chosen.set(slotKey(selection), selection);
++  for (const declaration of declarations) chosen.set(slotKey(declaration), declaration);
++
++  const eaten = plan.slots
++    .filter((slot) => slot.date <= lastDeclaredDate && !chosen.has(slotKey(slot)))
++    .map((slot) => toFixedMeal(slot, knownRecipes));
++  const fixed: FixedMeal[] = [...eaten, ...chosen.values()];
++
++  const mealTypes = carriedMealTypes(plan.slots);
+ 
+   return {
+     recipes,
+     profile: toNutritionProfile(input.profile),
+     startDate: plan.startDate,
+     days: plan.days,
++    ...(mealTypes === undefined ? {} : { mealTypes }),
+     fixed,
+   };
+ }
+ 
++/**
++ * 組み直しでも同じ食タイプで組むために、保存してある献立から食タイプを拾う。
++ *
++ * エンジンに渡せる `mealTypes` は期間共通の1本なので、日によって食タイプが違う献立は
++ * すべての日の和集合を採る。積集合にすると、ある日だけにある食タイプ——そこに載って
++ * いる済んだ食事——が対象外になり、`PlanInputError` で落ちる。
++ *
++ * 申告の食タイプは足さない。足すと、その食タイプを持たない済んだ日にも空き枠ができ、
++ * エンジンが食べていない食事でその枠を埋める(`planMeals` は空き枠に必ず1品を置く)。
++ * 済んだ日の栄養と持ち越し補正が変わり、保存し直せば履歴にも残る。献立にない食タイプの
++ * 申告は、エンジンが「この献立の対象外」として弾く。
++ *
++ * 献立に1枠もないときは、引き継ぐものが無いので既定(4食)に任せる。
++ */
++function carriedMealTypes(slots: readonly StoredMealSlot[]): MealType[] | undefined {
++  const carried = new Set(slots.map((slot) => slot.mealType));
++  if (carried.size === 0) return undefined;
++  return MEAL_TYPES.filter((mealType) => carried.has(mealType));
++}
++
+ function slotKey(slot: { date: string; mealType: MealType }): string {
+   return `${slot.date}:${slot.mealType}`;
+ }
+diff --git a/src/db/index.ts b/src/db/index.ts
+index dbf513e..7a9c0ef 100644
+--- a/src/db/index.ts
++++ b/src/db/index.ts
+@@ -3,12 +3,14 @@ import { openRecipesDb, type RecipesDatabase } from './recipesDb';
+ 
+ export type { AppDatabase } from './appDb';
+ export type { RecipesDatabase } from './recipesDb';
++export { updateInstalledRecipesDb } from './recipesDb';
++export type { RecipesUpdateResult } from './recipes/update';
+ 
+ /** アプリが使う2つの DB。役割が違うので、置き場所も寿命も別にしてある。 */
+ export type Databases = {
+   /** ユーザーデータ。マイグレーションで版を上げる。 */
+   app: AppDatabase;
+-  /** 同梱のレシピ。読み取り専用で、アプリの版と一緒に入れ替わる。 */
++  /** 同梱のレシピ。読み取り専用で、アプリの版か配信された新しい版に入れ替わる。 */
+   recipes: RecipesDatabase;
+ };
+ 
+diff --git a/src/db/recipes/update.test.ts b/src/db/recipes/update.test.ts
+new file mode 100644
+index 0000000..ada72a8
+--- /dev/null
++++ b/src/db/recipes/update.test.ts
+@@ -0,0 +1,283 @@
++import {
++  existsSync,
++  mkdtempSync,
++  readdirSync,
++  readFileSync,
++  renameSync,
++  rmSync,
++  writeFileSync,
++} from 'node:fs';
++import { tmpdir } from 'node:os';
++import { join } from 'node:path';
++import { DatabaseSync } from 'node:sqlite';
++
++import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
++
++import {
++  recipesDbName,
++  updateRecipesDb,
++  type RecipesDbStorage,
++  type RecipesFetch,
++} from './update';
++import { RECIPES_DB_VERSION } from './version';
++
++const MANIFEST_URL = 'https://cdn.example.com/recipes/manifest.json';
++const NEXT = RECIPES_DB_VERSION + 1;
++const NEXT_DB_URL = `https://cdn.example.com/recipes/recipes-${NEXT}.db`;
++
++/** 同梱版の中身。版だけ差し替えた「配信されてきた DB」を作る元にする。 */
++const bundledDb = readFileSync(new URL('../../../assets/db/recipes.db', import.meta.url));
++
++/** 配信されてきた DB の材料を置く場所。端末のドキュメント領域とは混ぜない。 */
++const sourceDir = mkdtempSync(join(tmpdir(), 'konban-recipes-source-'));
++
++/**
++ * テスト用の置き場所。端末の expo-file-system を node:fs と node:sqlite で満たす。
++ * `src/db/testing.ts` の `nodeSqlRunner` と同じ考え方。
++ */
++function nodeStorage(dir: string): RecipesDbStorage {
++  const path = (name: string) => join(dir, name);
++  return {
++    installedVersions: () =>
++      readdirSync(dir).flatMap((name) => {
++        const match = /^recipes-(\d+)\.db$/.exec(name);
++        return match ? [Number(match[1])] : [];
++      }),
++
++    readVersion: async (name) => {
++      if (!existsSync(path(name))) {
++        return null;
++      }
++      let db: DatabaseSync | null = null;
++      try {
++        db = new DatabaseSync(path(name));
++        const row = db.prepare('PRAGMA user_version').get();
++        return Number(row?.user_version);
++      } catch {
++        return null;
++      } finally {
++        db?.close();
++      }
++    },
++
++    write: async (name, bytes) => {
++      writeFileSync(path(name), bytes);
++    },
++
++    rename: async (from, to) => {
++      renameSync(path(from), path(to));
++    },
++
++    remove: (name) => {
++      rmSync(path(name), { force: true });
++    },
++  };
++}
++
++/** 版だけが違う本物のレシピDB(中身は同梱版と同じ)。 */
++function dbBytes(version: number): Uint8Array<ArrayBuffer> {
++  const path = join(sourceDir, `source-${version}.db`);
++  writeFileSync(path, bundledDb);
++  const db = new DatabaseSync(path);
++  try {
++    db.exec(`PRAGMA user_version = ${version}`);
++  } finally {
++    db.close();
++  }
++  // `readFileSync` の Buffer は長さがファイルと一致するとは限らないので、写す。
++  const source = readFileSync(path);
++  const bytes = new Uint8Array(source.byteLength);
++  bytes.set(source);
++  return bytes;
++}
++
++/** スタブ。`routes` に無い URL は圏外として投げる。 */
++function stubFetch(routes: Record<string, () => Response>): {
++  fetch: RecipesFetch;
++  calls: string[];
++} {
++  const calls: string[] = [];
++  return {
++    calls,
++    fetch: async (url) => {
++      calls.push(url);
++      const route = routes[url];
++      if (!route) {
++        throw new Error(`unexpected fetch: ${url}`);
++      }
++      return route();
++    },
++  };
++}
++
++function manifest(version: number, dbUrl = NEXT_DB_URL): Response {
++  return new Response(JSON.stringify({ version, dbUrl }));
++}
++
++describe('updateRecipesDb', () => {
++  let dir: string;
++  let storage: RecipesDbStorage;
++
++  beforeEach(() => {
++    dir = mkdtempSync(join(tmpdir(), 'konban-recipes-update-'));
++    storage = nodeStorage(dir);
++    // 起動済みの端末と同じ状態: 同梱版が置いてある。
++    writeFileSync(join(dir, recipesDbName(RECIPES_DB_VERSION)), bundledDb);
++  });
++
++  afterEach(() => {
++    rmSync(dir, { recursive: true, force: true });
++  });
++
++  afterAll(() => {
++    rmSync(sourceDir, { recursive: true, force: true });
++  });
++
++  it('新しい版があれば取得して版つきの名前で置き、旧版を消す', async () => {
++    const { fetch, calls } = stubFetch({
++      [MANIFEST_URL]: () => manifest(NEXT),
++      [NEXT_DB_URL]: () => new Response(dbBytes(NEXT)),
++    });
++
++    const result = await updateRecipesDb({ manifestUrl: MANIFEST_URL, fetch, storage });
++
++    expect(result).toEqual({ status: 'updated', version: NEXT });
++    expect(calls).toEqual([MANIFEST_URL, NEXT_DB_URL]);
++    // 旧版が消え、書きかけのファイルも残らない。
++    expect(readdirSync(dir)).toEqual([recipesDbName(NEXT)]);
++    expect(storage.installedVersions()).toEqual([NEXT]);
++    expect(await storage.readVersion(recipesDbName(NEXT))).toBe(NEXT);
++  });
++
++  it('マニフェストの版が同じなら取得しない', async () => {
++    const { fetch, calls } = stubFetch({
++      [MANIFEST_URL]: () => manifest(RECIPES_DB_VERSION),
++    });
++
++    const result = await updateRecipesDb({ manifestUrl: MANIFEST_URL, fetch, storage });
++
++    expect(result).toEqual({ status: 'current', version: RECIPES_DB_VERSION });
++    expect(calls).toEqual([MANIFEST_URL]);
++    expect(readdirSync(dir)).toEqual([recipesDbName(RECIPES_DB_VERSION)]);
++  });
++
++  it('置いてある版のほうが新しければ、古いマニフェストで取得しない', async () => {
++    writeFileSync(join(dir, recipesDbName(NEXT)), dbBytes(NEXT));
++    const { fetch, calls } = stubFetch({
++      [MANIFEST_URL]: () => manifest(RECIPES_DB_VERSION),
++    });
++
++    const result = await updateRecipesDb({ manifestUrl: MANIFEST_URL, fetch, storage });
++
++    expect(result).toEqual({ status: 'current', version: NEXT });
++    expect(calls).toEqual([MANIFEST_URL]);
++  });
++
++  it('何も置いていなくても同梱版の版で比較する', async () => {
++    // アプリを更新した直後。端末にはまだ何も置いていないが、同梱版がある。
++    rmSync(join(dir, recipesDbName(RECIPES_DB_VERSION)));
++    const { fetch, calls } = stubFetch({
++      [MANIFEST_URL]: () => manifest(RECIPES_DB_VERSION),
++    });
++
++    const result = await updateRecipesDb({ manifestUrl: MANIFEST_URL, fetch, storage });
++
++    expect(result).toEqual({ status: 'current', version: RECIPES_DB_VERSION });
++    expect(calls).toEqual([MANIFEST_URL]);
++  });
++
++  it('マニフェストが 404 なら何も変えない', async () => {
++    const { fetch } = stubFetch({
++      [MANIFEST_URL]: () => new Response('', { status: 404 }),
++    });
++
++    const result = await updateRecipesDb({ manifestUrl: MANIFEST_URL, fetch, storage });
++
++    expect(result).toEqual({ status: 'failed', reason: 'manifest' });
++    expect(readdirSync(dir)).toEqual([recipesDbName(RECIPES_DB_VERSION)]);
++  });
++
++  it('圏外で取得が投げても何も変えない', async () => {
++    const fetch: RecipesFetch = async () => {
++      throw new Error('Network request failed');
++    };
++
++    const result = await updateRecipesDb({ manifestUrl: MANIFEST_URL, fetch, storage });
++
++    expect(result).toEqual({ status: 'failed', reason: 'manifest' });
++    expect(readdirSync(dir)).toEqual([recipesDbName(RECIPES_DB_VERSION)]);
++  });
++
++  it('マニフェストの形が想定と違えば何も変えない', async () => {
++    const bodies = [
++      JSON.stringify({ version: String(NEXT), dbUrl: NEXT_DB_URL }),
++      JSON.stringify({ version: NEXT }),
++      JSON.stringify({ dbUrl: NEXT_DB_URL }),
++      'not json',
++    ];
++
++    for (const body of bodies) {
++      const { fetch } = stubFetch({ [MANIFEST_URL]: () => new Response(body) });
++      expect(await updateRecipesDb({ manifestUrl: MANIFEST_URL, fetch, storage })).toEqual({
++        status: 'failed',
++        reason: 'manifest',
++      });
++    }
++    expect(readdirSync(dir)).toEqual([recipesDbName(RECIPES_DB_VERSION)]);
++  });
++
++  it('SQLite ファイルが 404 なら何も変えない', async () => {
++    const { fetch } = stubFetch({
++      [MANIFEST_URL]: () => manifest(NEXT),
++      [NEXT_DB_URL]: () => new Response('', { status: 404 }),
++    });
++
++    const result = await updateRecipesDb({ manifestUrl: MANIFEST_URL, fetch, storage });
++
++    expect(result).toEqual({ status: 'failed', reason: 'download' });
++    expect(readdirSync(dir)).toEqual([recipesDbName(RECIPES_DB_VERSION)]);
++  });
++
++  it('開けないファイルは置かずに何も変えない', async () => {
++    const { fetch } = stubFetch({
++      [MANIFEST_URL]: () => manifest(NEXT),
++      [NEXT_DB_URL]: () => new Response('これは SQLite ではない'),
++    });
++
++    const result = await updateRecipesDb({ manifestUrl: MANIFEST_URL, fetch, storage });
++
++    expect(result).toEqual({ status: 'failed', reason: 'corrupt' });
++    expect(readdirSync(dir)).toEqual([recipesDbName(RECIPES_DB_VERSION)]);
++  });
++
++  it('置けなかったときも何も変えない', async () => {
++    const failing: RecipesDbStorage = {
++      ...storage,
++      write: async () => {
++        throw new Error('ENOSPC: no space left on device');
++      },
++    };
++    const { fetch } = stubFetch({
++      [MANIFEST_URL]: () => manifest(NEXT),
++      [NEXT_DB_URL]: () => new Response(dbBytes(NEXT)),
++    });
++
++    const result = await updateRecipesDb({ manifestUrl: MANIFEST_URL, fetch, storage: failing });
++
++    expect(result).toEqual({ status: 'failed', reason: 'install' });
++    expect(readdirSync(dir)).toEqual([recipesDbName(RECIPES_DB_VERSION)]);
++  });
++
++  it('版がマニフェストと違うファイルは置かずに何も変えない', async () => {
++    const { fetch } = stubFetch({
++      [MANIFEST_URL]: () => manifest(NEXT),
++      // 版を上げたつもりの DB が、実は別の版の中身だった。
++      [NEXT_DB_URL]: () => new Response(dbBytes(NEXT + 1)),
++    });
++
++    const result = await updateRecipesDb({ manifestUrl: MANIFEST_URL, fetch, storage });
++
++    expect(result).toEqual({ status: 'failed', reason: 'corrupt' });
++    expect(readdirSync(dir)).toEqual([recipesDbName(RECIPES_DB_VERSION)]);
++  });
++});
+diff --git a/src/db/recipes/update.ts b/src/db/recipes/update.ts
+new file mode 100644
+index 0000000..cdfe49e
+--- /dev/null
++++ b/src/db/recipes/update.ts
+@@ -0,0 +1,185 @@
++import { RECIPES_DB_VERSION } from './version';
++
++/** 端末に置くレシピDBのファイル名。版ごとに別ファイルにして、開く側が新しいものを選ぶ。 */
++export function recipesDbName(version: number): string {
++  return `recipes-${version}.db`;
++}
++
++/**
++ * いま使う版。同梱版と、置いてある版のうち一番新しいもの。
++ *
++ * 同梱版を必ず含めるのは、アプリを更新して同梱版が上がったときに、配信されている
++ * 古い版へ戻さないため。開く側(`openRecipesDb`)も同じ規則で選ぶ。
++ */
++export function activeRecipesVersion(installed: number[]): number {
++  return Math.max(RECIPES_DB_VERSION, ...installed);
++}
++
++/**
++ * 書きかけのファイル名。
++ *
++ * `recipes-<版>.db` の名前は開けると確かめたものだけに使う。ダウンロードの途中で
++ * 落ちても、中途半端なファイルがその名前で残らないようにする。
++ */
++function pendingDbName(version: number): string {
++  return `recipes-${version}.pending.db`;
++}
++
++/**
++ * レシピDBの置き場所。端末では expo-file-system、テストでは node:fs。
++ *
++ * 取得(URL と fetch)だけでなくファイル操作も口にしているのは、ダウンロードから
++ * 差し替えまでを実ファイル・実 SQLite で試すため。端末側の実装そのものはこの環境で
++ * 動かせないので、判断(置いてよいか)をテストできるこちら側に寄せてある。
++ */
++export type RecipesDbStorage = {
++  /** ドキュメント領域にある `recipes-<版>.db` の版。 */
++  installedVersions(): number[];
++  /** その名前のファイルを SQLite として開き `PRAGMA user_version` を返す。開けなければ null。 */
++  readVersion(name: string): Promise<number | null>;
++  /** その名前のファイルに書き出す(無ければ作る)。 */
++  write(name: string, bytes: Uint8Array): Promise<void>;
++  /** その名前のファイルを別名に移す。 */
++  rename(from: string, to: string): Promise<void>;
++  /** その名前のファイルを消す。無ければ何もしない。 */
++  remove(name: string): void;
++};
++
++/**
++ * 配信側が置く `manifest.json` の、アプリが読む部分。
++ * `dbUrl` は SQLite ファイルの絶対 URL。
++ */
++export type RecipesManifest = {
++  version: number;
++  dbUrl: string;
++};
++
++/**
++ * 取得の口。端末では `fetch` をそのまま渡す。
++ * 使うのはこの3つだけなので、`Response` 全体ではなく必要な形で受ける。
++ */
++export type RecipesFetch = (url: string) => Promise<{
++  ok: boolean;
++  json(): Promise<unknown>;
++  arrayBuffer(): Promise<ArrayBuffer>;
++}>;
++
++export type RecipesUpdateFailure =
++  /** `manifest.json` が取れない・形が違う。 */
++  | 'manifest'
++  /** SQLite ファイルが取れない。 */
++  | 'download'
++  /** 取れたが SQLite として開けない、または版が manifest と違う。 */
++  | 'corrupt'
++  /** 端末に置けなかった(空き容量など)。 */
++  | 'install';
++
++export type RecipesUpdateResult =
++  /** 新しい版を置いた。次に `openRecipesDb()` したときからその版になる。 */
++  | { status: 'updated'; version: number }
++  /** 置いてある版と同じか古い。取得していない。 */
++  | { status: 'current'; version: number }
++  /** 何も変えられなかった。いまの DB のまま続く。 */
++  | { status: 'failed'; reason: RecipesUpdateFailure };
++
++export type RecipesUpdateOptions = {
++  /** `manifest.json` の URL。配信先は呼び出し側が決める。 */
++  manifestUrl: string;
++  fetch: RecipesFetch;
++  storage: RecipesDbStorage;
++};
++
++/**
++ * 配信されている新しい版のレシピDBに入れ替える。起動時に呼ぶ想定。
++ *
++ * 失敗は投げずに結果で返す。オフラインファーストなので、配信が落ちている・圏外・
++ * 落ちてきたファイルが壊れている、のいずれでも手元の DB のまま動き続ける。
++ * 新しい版が無ければ何もしない(ダウンロードもしない)。
++ *
++ * 入れ替え先は `recipes-<版>.db`。同梱版と同じ名前にするので、開く側
++ * (`openRecipesDb`)は「置いてある中で一番新しい版」を選ぶだけでよい。
++ */
++export async function updateRecipesDb(
++  options: RecipesUpdateOptions,
++): Promise<RecipesUpdateResult> {
++  const { manifestUrl, fetch, storage } = options;
++  const current = activeRecipesVersion(storage.installedVersions());
++
++  const manifest = await fetchManifest(manifestUrl, fetch);
++  if (!manifest) {
++    return { status: 'failed', reason: 'manifest' };
++  }
++  if (manifest.version <= current) {
++    return { status: 'current', version: current };
++  }
++
++  const bytes = await download(manifest.dbUrl, fetch);
++  if (!bytes) {
++    return { status: 'failed', reason: 'download' };
++  }
++
++  const pending = pendingDbName(manifest.version);
++  try {
++    await storage.write(pending, bytes);
++    // 開けない・版が違うファイルは置かない。ここを緩めると、壊れた DB が
++    // `recipes-<版>.db` の名前で残り、次の起動がそれを開くことになる。
++    if ((await storage.readVersion(pending)) !== manifest.version) {
++      storage.remove(pending);
++      return { status: 'failed', reason: 'corrupt' };
++    }
++    await storage.rename(pending, recipesDbName(manifest.version));
++  } catch {
++    storage.remove(pending);
++    return { status: 'failed', reason: 'install' };
++  }
++
++  // 置き換わったので旧版は要らない。消せなくても、次の起動が同じことをする。
++  for (const version of storage.installedVersions()) {
++    if (version !== manifest.version) {
++      storage.remove(recipesDbName(version));
++    }
++  }
++  return { status: 'updated', version: manifest.version };
++}
++
++async function fetchManifest(
++  manifestUrl: string,
++  fetch: RecipesFetch,
++): Promise<RecipesManifest | null> {
++  try {
++    const response = await fetch(manifestUrl);
++    if (!response.ok) {
++      return null;
++    }
++    const body: unknown = await response.json();
++    return isManifest(body) ? body : null;
++  } catch {
++    return null;
++  }
++}
++
++function isManifest(value: unknown): value is RecipesManifest {
++  if (typeof value !== 'object' || value === null) {
++    return false;
++  }
++  const manifest = value as Partial<RecipesManifest>;
++  return (
++    typeof manifest.version === 'number' &&
++    Number.isInteger(manifest.version) &&
++    manifest.version >= 1 &&
++    typeof manifest.dbUrl === 'string' &&
++    manifest.dbUrl.length > 0
++  );
++}
++
++async function download(url: string, fetch: RecipesFetch): Promise<Uint8Array | null> {
++  try {
++    const response = await fetch(url);
++    if (!response.ok) {
++      return null;
++    }
++    return new Uint8Array(await response.arrayBuffer());
++  } catch {
++    return null;
++  }
++}
+diff --git a/src/db/recipesDb.ts b/src/db/recipesDb.ts
+index 03579dc..a2c9e46 100644
+--- a/src/db/recipesDb.ts
++++ b/src/db/recipesDb.ts
+@@ -4,48 +4,121 @@ import { File, Paths } from 'expo-file-system';
+ import * as SQLite from 'expo-sqlite';
+ 
+ import * as schema from './recipes/schema';
+-import { RECIPES_DB_VERSION } from './recipes/version';
++import {
++  activeRecipesVersion,
++  recipesDbName,
++  updateRecipesDb,
++  type RecipesDbStorage,
++  type RecipesFetch,
++  type RecipesUpdateResult,
++} from './recipes/update';
+ 
+ /** `recipes/*.yaml` から `npm run db:recipes` が作る、アプリに焼きこむ DB。 */
+ const BUNDLED_RECIPES_DB = require('../../assets/db/recipes.db');
+ 
+-const INSTALLED_RECIPES_DB = `recipes-${RECIPES_DB_VERSION}.db`;
+-
+ export type RecipesDatabase = ExpoSQLiteDatabase<typeof schema>;
+ 
+ /**
+- * 同梱のレシピDBを読み取り専用で開く。
++ * 端末のドキュメント領域のどこにレシピDBを置くか。
++ *
++ * 同梱版は初回に複製し、以降は起動時の差分更新(`updateRecipesDb`)が新しい版を
++ * `recipes-<版>.db` として置く。読み書きは差分更新と共有する。
++ */
++const documentRecipesStorage: RecipesDbStorage = {
++  installedVersions() {
++    return Paths.document.list().flatMap((entry) => {
++      const match = /^recipes-(\d+)\.db$/.exec(Paths.basename(entry));
++      return match ? [Number(match[1])] : [];
++    });
++  },
++
++  async readVersion(name) {
++    const file = new File(Paths.document, name);
++    // 開くと空のファイルができてしまうので、無いものは開かない。
++    if (!file.exists) {
++      return null;
++    }
++    let sqlite: SQLite.SQLiteDatabase | null = null;
++    try {
++      sqlite = await SQLite.openDatabaseAsync(name, {}, Paths.document.uri);
++      const row = await sqlite.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
++      return row ? Number(row.user_version) : null;
++    } catch {
++      // SQLite として開けないファイル(壊れたダウンロード)。版は分からない。
++      return null;
++    } finally {
++      await sqlite?.closeAsync();
++    }
++  },
++
++  async write(name, bytes) {
++    await new File(Paths.document, name).write(bytes);
++  },
++
++  async rename(from, to) {
++    new File(Paths.document, from).rename(to);
++  },
++
++  remove(name) {
++    const file = new File(Paths.document, name);
++    if (file.exists) {
++      file.delete();
++    }
++  },
++};
++
++/**
++ * レシピDBを読み取り専用で開く。
+  *
+- * 焼きこんだ DB はアプリの版に固定されているので、初回だけドキュメント領域へ
+- * `recipes-<版>.db` として複製し、以後はそれを開く。版を上げると別のファイルに
+- * なるため、古い版は残らず消す。
++ * 差分更新で降りてきた版があればそれを、無ければ同梱の DB を初回にドキュメント
++ * 領域へ `recipes-<版>.db` として複製して開く。版が上がると別のファイルになるため、
++ * 古い版は残らず消す。
+  */
+ export async function openRecipesDb(): Promise<RecipesDatabase> {
+-  await installBundledRecipesDb();
++  const name = await installRecipesDb();
+ 
+-  const sqlite = await SQLite.openDatabaseAsync(INSTALLED_RECIPES_DB, {}, Paths.document.uri);
++  const sqlite = await SQLite.openDatabaseAsync(name, {}, Paths.document.uri);
+   // レシピはアプリから書き換えない。守りはコードの作法ではなく SQLite に置く。
+   await sqlite.execAsync('PRAGMA query_only = ON');
+   return drizzle(sqlite, { schema });
+ }
+ 
+-async function installBundledRecipesDb(): Promise<void> {
++/**
++ * 起動時に呼ぶ差分更新。配信先(`manifest.json` の URL)と取得の口を渡す。
++ *
++ * 失敗しても投げず、いま置いてある DB のまま動き続ける。呼ぶかどうかと時期は
++ * UI 層が決めるが、`openRecipesDb()` より先に呼ぶ(開いた版のファイルを消すため)。
++ */
++export function updateInstalledRecipesDb(options: {
++  manifestUrl: string;
++  fetch: RecipesFetch;
++}): Promise<RecipesUpdateResult> {
++  return updateRecipesDb({ ...options, storage: documentRecipesStorage });
++}
++
++/** 開くレシピDBを用意して、そのファイル名を返す。 */
++async function installRecipesDb(): Promise<string> {
++  const installed = documentRecipesStorage.installedVersions();
++  // 同梱版より新しいものは差分更新で降りてきた版で、中身もアプリより新しい。
++  const version = activeRecipesVersion(installed);
++  if (!installed.includes(version)) {
++    await copyBundledRecipesDb(recipesDbName(version));
++  }
++
++  for (const other of installed) {
++    if (other !== version) {
++      documentRecipesStorage.remove(recipesDbName(other));
++    }
++  }
++  return recipesDbName(version);
++}
++
++async function copyBundledRecipesDb(name: string): Promise<void> {
+   const asset = Asset.fromModule(BUNDLED_RECIPES_DB);
+   await asset.downloadAsync();
+   const bundledUri = asset.localUri;
+   if (!bundledUri) {
+     throw new Error('同梱のレシピDBを端末に展開できませんでした');
+   }
+-
+-  const installed = new File(Paths.document, INSTALLED_RECIPES_DB);
+-  if (!installed.exists) {
+-    await new File(bundledUri).copy(installed);
+-  }
+-
+-  for (const entry of Paths.document.list()) {
+-    const name = Paths.basename(entry);
+-    if (name !== INSTALLED_RECIPES_DB && /^recipes-\d+\.db$/.test(name)) {
+-      entry.delete();
+-    }
+-  }
++  await new File(bundledUri).copy(new File(Paths.document, name));
+ }
