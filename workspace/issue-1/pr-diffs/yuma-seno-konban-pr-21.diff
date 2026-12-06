@@ -1,0 +1,414 @@
+diff --git a/recipes/anko-toast-breakfast.yaml b/recipes/anko-toast-breakfast.yaml
+new file mode 100644
+index 0000000..9a80433
+--- /dev/null
++++ b/recipes/anko-toast-breakfast.yaml
+@@ -0,0 +1,20 @@
++# あんバタートーストにヨーグルト。炭水化物を主役にした朝食。
++id: anko-toast-breakfast
++name: あんバタートーストとヨーグルト
++mealType: breakfast
++prepMin: 8
++kcal: 351
++proteinG: 10.3
++fatG: 11.7
++carbsG: 51.2
++fiberG: 2.8
++saltG: 1.0
++tags: [和食, 乳]
++ingredients:
++  - {name: 食パン, g: 60}
++  - {name: こしあん, g: 40}
++  - {name: バター, g: 8}
++  - {name: 無糖ヨーグルト, g: 80}
++steps:
++  - 食パンをトーストしてバターをぬる。
++  - こしあんをのせ、無糖ヨーグルトを添える。
+diff --git a/recipes/apple-honey-snack.yaml b/recipes/apple-honey-snack.yaml
+new file mode 100644
+index 0000000..c68ad82
+--- /dev/null
++++ b/recipes/apple-honey-snack.yaml
+@@ -0,0 +1,18 @@
++# 甘さをおさえた果物の間食。
++id: apple-honey-snack
++name: りんごのはちみつ煮
++mealType: snack
++prepMin: 10
++kcal: 163
++proteinG: 0.4
++fatG: 0.6
++carbsG: 39.0
++fiberG: 2.8
++saltG: 0.0
++tags: [間食]
++ingredients:
++  - {name: りんご, g: 200}
++  - {name: はちみつ, g: 10}
++steps:
++  - りんごはいちょう切りにする。
++  - 耐熱皿に入れてはちみつをかけ、電子レンジで3分加熱する。
+diff --git a/recipes/granola-yogurt-breakfast.yaml b/recipes/granola-yogurt-breakfast.yaml
+new file mode 100644
+index 0000000..823c375
+--- /dev/null
++++ b/recipes/granola-yogurt-breakfast.yaml
+@@ -0,0 +1,19 @@
++# 切ってかけるだけの朝食。
++id: granola-yogurt-breakfast
++name: グラノーラヨーグルト
++mealType: breakfast
++prepMin: 3
++kcal: 354
++proteinG: 8.0
++fatG: 11.2
++carbsG: 55.4
++fiberG: 2.9
++saltG: 0.3
++tags: [洋食, 乳]
++ingredients:
++  - {name: グラノーラ, g: 50}
++  - {name: 無糖ヨーグルト, g: 100}
++  - {name: バナナ, g: 80}
++steps:
++  - バナナは輪切りにする。
++  - 器にヨーグルトとバナナを入れ、グラノーラをかける。
+diff --git a/recipes/grilled-corn-snack.yaml b/recipes/grilled-corn-snack.yaml
+new file mode 100644
+index 0000000..2e53aa7
+--- /dev/null
++++ b/recipes/grilled-corn-snack.yaml
+@@ -0,0 +1,18 @@
++# 腹持ちのよい野菜の間食。
++id: grilled-corn-snack
++name: 焼きとうもろこし
++mealType: snack
++prepMin: 12
++kcal: 149
++proteinG: 5.8
++fatG: 2.6
++carbsG: 25.7
++fiberG: 3.5
++saltG: 0.7
++tags: [和食, 間食]
++ingredients:
++  - {name: とうもろこし, g: 150}
++  - {name: しょうゆ, g: 5}
++steps:
++  - とうもろこしは皮をむいてオーブントースターで焼く。
++  - しょうゆをかけて仕上げる。
+diff --git a/recipes/grilled-mochi-snack.yaml b/recipes/grilled-mochi-snack.yaml
+new file mode 100644
+index 0000000..7f56434
+--- /dev/null
++++ b/recipes/grilled-mochi-snack.yaml
+@@ -0,0 +1,19 @@
++# 焼いた餅にしょうゆをからめてのりを巻く間食。
++id: grilled-mochi-snack
++name: 磯部焼き餅
++mealType: snack
++prepMin: 8
++kcal: 230
++proteinG: 4.8
++fatG: 0.6
++carbsG: 51.2
++fiberG: 0.7
++saltG: 0.7
++tags: [和食, 間食]
++ingredients:
++  - {name: 切り餅, g: 100}
++  - {name: しょうゆ, g: 5}
++  - {name: 焼きのり, g: 1}
++steps:
++  - 餅は半分に切ってオーブントースターで焼く。
++  - しょうゆをからめて焼きのりを巻く。
+diff --git a/recipes/kinako-toast-snack.yaml b/recipes/kinako-toast-snack.yaml
+new file mode 100644
+index 0000000..580cb06
+--- /dev/null
++++ b/recipes/kinako-toast-snack.yaml
+@@ -0,0 +1,19 @@
++# 半枚の食パンにきなこと はちみつをのせた甘い間食。
++id: kinako-toast-snack
++name: きなこはちみつトースト
++mealType: snack
++prepMin: 5
++kcal: 155
++proteinG: 4.8
++fatG: 2.4
++carbsG: 28.6
++fiberG: 1.9
++saltG: 0.5
++tags: [和食, 間食]
++ingredients:
++  - {name: 食パン, g: 40}
++  - {name: きなこ, g: 6}
++  - {name: はちみつ, g: 10}
++steps:
++  - 食パンは耳を残したまま半分に切る。
++  - トーストしてはちみつをぬり、きなこをふる。
+diff --git a/recipes/mushroom-pasta-lunch.yaml b/recipes/mushroom-pasta-lunch.yaml
+new file mode 100644
+index 0000000..0624a39
+--- /dev/null
++++ b/recipes/mushroom-pasta-lunch.yaml
+@@ -0,0 +1,23 @@
++# きのことベーコンの和風パスタ。
++id: mushroom-pasta-lunch
++name: きのこの和風パスタ
++mealType: lunch
++prepMin: 15
++kcal: 475
++proteinG: 16.1
++fatG: 15.3
++carbsG: 68.2
++fiberG: 4.9
++saltG: 1.8
++tags: [洋食, 麺, 豚肉]
++ingredients:
++  - {name: 乾パスタ, g: 90}
++  - {name: しめじ, g: 60}
++  - {name: ベーコン, g: 15}
++  - {name: オリーブオイル, g: 8}
++  - {name: しょうゆ, g: 10}
++  - {name: 大葉, g: 2}
++steps:
++  - パスタは表示どおりにゆでる。
++  - フライパンにオリーブオイルときのこ、ベーコンを炒める。
++  - パスタを加えてしょうゆで味を調え、大葉を散らす。
+diff --git a/recipes/natto-egg-rice-lunch.yaml b/recipes/natto-egg-rice-lunch.yaml
+new file mode 100644
+index 0000000..e1889cb
+--- /dev/null
++++ b/recipes/natto-egg-rice-lunch.yaml
+@@ -0,0 +1,23 @@
++# 納豆と卵のごはん。味噌汁を添えた昼食。
++id: natto-egg-rice-lunch
++name: 納豆卵かけごはんと味噌汁
++mealType: lunch
++prepMin: 10
++kcal: 424
++proteinG: 16.1
++fatG: 7.8
++carbsG: 72.5
++fiberG: 6.1
++saltG: 2.3
++tags: [和食, 卵]
++ingredients:
++  - {name: 白米, g: 180}
++  - {name: 納豆, g: 40}
++  - {name: 卵, g: 25}
++  - {name: 味噌, g: 10}
++  - {name: 顆粒だし, g: 2}
++  - {name: ねぎ, g: 10}
++steps:
++  - 白米は炊いておく(分量は炊きあがり)。
++  - ごはんに納豆と卵をのせて混ぜる。
++  - 味噌と顆粒だしで味噌汁を作り、ねぎを加える。
+diff --git a/recipes/onigiri-snack.yaml b/recipes/onigiri-snack.yaml
+new file mode 100644
+index 0000000..13186d7
+--- /dev/null
++++ b/recipes/onigiri-snack.yaml
+@@ -0,0 +1,19 @@
++# 梅おにぎり。炊いたごはんを握るだけの間食。
++id: onigiri-snack
++name: 梅おにぎり
++mealType: snack
++prepMin: 5
++kcal: 178
++proteinG: 3.2
++fatG: 0.4
++carbsG: 40.4
++fiberG: 2.3
++saltG: 1.8
++tags: [和食, 間食]
++ingredients:
++  - {name: 白米, g: 110}
++  - {name: 梅干し, g: 12}
++  - {name: 焼きのり, g: 1}
++steps:
++  - 白米は炊いておく(分量は炊きあがり)。
++  - ごはんを握って梅干しを包み、焼きのりを巻く。
+diff --git a/recipes/oshiruko-snack.yaml b/recipes/oshiruko-snack.yaml
+new file mode 100644
+index 0000000..a5eee81
+--- /dev/null
++++ b/recipes/oshiruko-snack.yaml
+@@ -0,0 +1,18 @@
++# あんと餅の温かい間食。
++id: oshiruko-snack
++name: おしるこ
++mealType: snack
++prepMin: 8
++kcal: 175
++proteinG: 3.4
++fatG: 0.4
++carbsG: 39.3
++fiberG: 1.9
++saltG: 0.0
++tags: [和食, 間食]
++ingredients:
++  - {name: こしあん, g: 50}
++  - {name: 切り餅, g: 30}
++steps:
++  - 餅は半分に切って焼く。
++  - 鍋であんと水100mlを温め、餅を入れて煮る。
+diff --git a/recipes/pancake-breakfast.yaml b/recipes/pancake-breakfast.yaml
+new file mode 100644
+index 0000000..71a2665
+--- /dev/null
++++ b/recipes/pancake-breakfast.yaml
+@@ -0,0 +1,22 @@
++# 休日の朝食に。甘いものが食べたい朝に向く。
++id: pancake-breakfast
++name: ホットケーキ
++mealType: breakfast
++prepMin: 15
++kcal: 359
++proteinG: 9.6
++fatG: 10.9
++carbsG: 55.7
++fiberG: 0.9
++saltG: 1.0
++tags: [洋食, 卵, 乳]
++ingredients:
++  - {name: ホットケーキミックス, g: 60}
++  - {name: 牛乳, g: 50}
++  - {name: 卵, g: 25}
++  - {name: はちみつ, g: 10}
++  - {name: バター, g: 5}
++steps:
++  - ホットケーキミックスに牛乳と卵を加えて混ぜる。
++  - フライパンにバターを溶かして両面を焼く。
++  - はちみつをかける。
+diff --git a/recipes/tofu-ankake-rice.yaml b/recipes/tofu-ankake-rice.yaml
+new file mode 100644
+index 0000000..0e59253
+--- /dev/null
++++ b/recipes/tofu-ankake-rice.yaml
+@@ -0,0 +1,27 @@
++# 豆腐と野菜のあんをごはんにかける晩ごはん。
++id: tofu-ankake-rice
++name: 豆腐と野菜のあんかけごはん
++mealType: dinner
++prepMin: 20
++kcal: 463
++proteinG: 13.7
++fatG: 10.7
++carbsG: 78.1
++fiberG: 6.1
++saltG: 1.5
++tags: [和食, 豆腐, 丼]
++ingredients:
++  - {name: 白米, g: 180}
++  - {name: 木綿豆腐, g: 100}
++  - {name: 白菜, g: 60}
++  - {name: しめじ, g: 30}
++  - {name: にんじん, g: 20}
++  - {name: 片栗粉, g: 5}
++  - {name: しょうゆ, g: 10}
++  - {name: みりん, g: 5}
++  - {name: ごま油, g: 5}
++steps:
++  - 白米は炊いておく(分量は炊きあがり)。
++  - フライパンにごま油を熱し、豆腐と野菜を炒める。
++  - しょうゆとみりんを加え、水溶き片栗粉でとろみをつける。
++  - ごはんにかける。
+diff --git a/recipes/tomato-tuna-pasta.yaml b/recipes/tomato-tuna-pasta.yaml
+new file mode 100644
+index 0000000..09941d8
+--- /dev/null
++++ b/recipes/tomato-tuna-pasta.yaml
+@@ -0,0 +1,23 @@
++# 夜のパスタ。炭水化物をしっかりとりたい日に。
++id: tomato-tuna-pasta
++name: トマトとツナのパスタ
++mealType: dinner
++prepMin: 20
++kcal: 520
++proteinG: 21.2
++fatG: 13.7
++carbsG: 78.0
++fiberG: 5.1
++saltG: 0.4
++tags: [洋食, 麺, 魚]
++ingredients:
++  - {name: 乾パスタ, g: 100}
++  - {name: ツナ缶(水煮), g: 30}
++  - {name: トマト, g: 80}
++  - {name: なす, g: 60}
++  - {name: オリーブオイル, g: 10}
++  - {name: 粉チーズ, g: 5}
++steps:
++  - パスタは表示どおりにゆでる。
++  - フライパンでなすをオリーブオイルで炒め、ツナとトマトを加えて煮る。
++  - パスタを和えて粉チーズをふる。
+diff --git a/recipes/vegetable-udon.yaml b/recipes/vegetable-udon.yaml
+new file mode 100644
+index 0000000..d0a48f8
+--- /dev/null
++++ b/recipes/vegetable-udon.yaml
+@@ -0,0 +1,23 @@
++# 麺と野菜で炭水化物をとる昼食。
++id: vegetable-udon
++name: 野菜たっぷりうどん
++mealType: lunch
++prepMin: 15
++kcal: 399
++proteinG: 16.4
++fatG: 6.6
++carbsG: 68.6
++fiberG: 4.9
++saltG: 4.2
++tags: [和食, 麺, 卵]
++ingredients:
++  - {name: ゆでうどん, g: 300}
++  - {name: 卵, g: 50}
++  - {name: ほうれん草, g: 50}
++  - {name: にんじん, g: 20}
++  - {name: 顆粒だし, g: 2}
++  - {name: しょうゆ, g: 10}
++steps:
++  - 鍋に水400mlと顆粒だしを沸かし、しょうゆで味をつける。
++  - ほうれん草とにんじんを加えて煮て、うどんを入れる。
++  - 溶き卵を回し入れ、火を止める。
+diff --git a/src/db/recipes/version.ts b/src/db/recipes/version.ts
+index 7d4ad41..b4544f6 100644
+--- a/src/db/recipes/version.ts
++++ b/src/db/recipes/version.ts
+@@ -7,4 +7,4 @@
+  * 端末には `recipes-<版>.db` として置き、版が上がると新しいファイルを展開して
+  * 古い版を消す。
+  */
+-export const RECIPES_DB_VERSION = 3;
++export const RECIPES_DB_VERSION = 4;
+diff --git a/src/solver/plan.test.ts b/src/solver/plan.test.ts
+index f2fa0e2..bc2cda9 100644
+--- a/src/solver/plan.test.ts
++++ b/src/solver/plan.test.ts
+@@ -4,6 +4,7 @@ import {
+   DAILY_MAX_TOLERANCE_RATIO,
+   DAILY_TOLERANCE_RATIO,
+   PERIOD_TOLERANCE_RATIO,
++  REPEAT_WINDOW_DAYS,
+   addDays,
+   repeatCap,
+ } from './model';
+@@ -116,6 +117,17 @@ describe('planMeals', () => {
+     }
+   });
+ 
++  it('どの食タイプも、1週間に必要な数より品数が多い', () => {
++    // プールが窓の日数より少ないと反復上限が2回以上になり、少ない顔ぶれを毎週
++    // 回すことになる。38件プールの間食4品(上限2)がそれで、栄養の偏った
++    // boiled-egg-snack が毎週必ず入り、日次タンパク質が 28% ずれた(#20)。
++    // 品数を減らすと日次乖離のテストが理由を言わずに落ちる。
++    for (const mealType of MEAL_TYPES) {
++      const poolSize = RECIPES.filter((recipe) => recipe.mealType === mealType).length;
++      expect(poolSize).toBeGreaterThan(REPEAT_WINDOW_DAYS);
++    }
++  });
++
+   it('調理時間の上限はプロフィール由来の任意制約として効く', () => {
+     const result = plan({ profile: { ...PROFILE, maxPrepMin: 20 } });
