@@ -1,9 +1,8 @@
-import { drizzle, type ExpoSQLiteDatabase } from 'drizzle-orm/expo-sqlite';
 import { Asset } from 'expo-asset';
 import { File, Paths } from 'expo-file-system';
 import * as SQLite from 'expo-sqlite';
 
-import * as schema from './recipes/schema';
+import { drizzleRecipesDb, type RecipesDatabase } from './recipes/driver';
 import {
   activeRecipesVersion,
   recipesDbName,
@@ -13,10 +12,10 @@ import {
   type RecipesUpdateResult,
 } from './recipes/update';
 
+export type { RecipesDatabase };
+
 /** `recipes/*.yaml` から `npm run db:recipes` が作る、アプリに焼きこむ DB。 */
 const BUNDLED_RECIPES_DB = require('../../assets/db/recipes.db');
-
-export type RecipesDatabase = ExpoSQLiteDatabase<typeof schema>;
 
 /**
  * 端末のドキュメント領域のどこにレシピDBを置くか。
@@ -80,7 +79,12 @@ export async function openRecipesDb(): Promise<RecipesDatabase> {
   const sqlite = await SQLite.openDatabaseAsync(name, {}, Paths.document.uri);
   // レシピはアプリから書き換えない。守りはコードの作法ではなく SQLite に置く。
   await sqlite.execAsync('PRAGMA query_only = ON');
-  return drizzle(sqlite, { schema });
+  // クエリは `recipes/driver.ts` の口を通す。テスト(node:sqlite)と同じクエリを
+  // 本物の SQLite で流すため(app.db と同じ理由。`app/driver.ts` を参照)。
+  return drizzleRecipesDb({
+    rows: (source, params) =>
+      sqlite.prepareSync(source).executeForRawResultSync(params).getAllSync(),
+  });
 }
 
 /**
