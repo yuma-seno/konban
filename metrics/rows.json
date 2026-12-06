@@ -7135,5 +7135,58 @@
         "started": "2026-12-06T14:54:45Z"
       }
     ]
+  },
+  {
+    "path": "sessions/pr-66/reviewer.json",
+    "agent": "reviewer",
+    "messages": 45,
+    "calls": 28,
+    "failed": 0,
+    "refused": 0,
+    "skills": [],
+    "reported": true,
+    "tools": {
+      "list": 2,
+      "glob": 2,
+      "read": 10,
+      "grep": 6,
+      "get_issue": 1,
+      "get_issue_comments": 2,
+      "get_pr_reviews": 1,
+      "list_pr_review_comments": 1,
+      "get_pr": 1,
+      "get_check_runs": 1,
+      "check_merge_readiness": 1
+    },
+    "acts": {},
+    "runs": [
+      {
+        "compactions": 0,
+        "ended": "2026-12-06T17:54:36Z",
+        "ended_because": "completed",
+        "iterations": 13,
+        "loop_recoveries": 0,
+        "messages": 45,
+        "seconds": 254,
+        "server_calls": {
+          "files_readonly": {
+            "glob": 2,
+            "grep": 6,
+            "list": 2,
+            "read": 10
+          },
+          "github": {
+            "check_merge_readiness": 1,
+            "get_check_runs": 1,
+            "get_issue": 1,
+            "get_issue_comments": 2,
+            "get_pr": 1,
+            "get_pr_reviews": 1,
+            "list_pr_review_comments": 1
+          }
+        },
+        "started": "2026-12-06T17:50:22Z"
+      }
+    ]
   }
 ]
