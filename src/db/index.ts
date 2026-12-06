@@ -3,12 +3,14 @@ import { openRecipesDb, type RecipesDatabase } from './recipesDb';
 
 export type { AppDatabase } from './appDb';
 export type { RecipesDatabase } from './recipesDb';
+export { updateInstalledRecipesDb } from './recipesDb';
+export type { RecipesUpdateResult } from './recipes/update';
 
 /** アプリが使う2つの DB。役割が違うので、置き場所も寿命も別にしてある。 */
 export type Databases = {
   /** ユーザーデータ。マイグレーションで版を上げる。 */
   app: AppDatabase;
-  /** 同梱のレシピ。読み取り専用で、アプリの版と一緒に入れ替わる。 */
+  /** 同梱のレシピ。読み取り専用で、アプリの版か配信された新しい版に入れ替わる。 */
   recipes: RecipesDatabase;
 };
 
