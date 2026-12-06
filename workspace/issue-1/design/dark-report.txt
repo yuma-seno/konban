@@ -1,0 +1,7 @@
+accent #2e6b5c on dark 2.38
+accentSoft #d9e4db on dark 11.34
+number #16453c on dark 1.38
+background #f3f1e9 on dark 13.10
+notice #835422 on dark 2.30
+noticeSoft #f5ead7 on dark 12.44
+moon #b8792e on dark 4.10
