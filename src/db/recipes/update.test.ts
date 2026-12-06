@@ -280,4 +280,73 @@ describe('updateRecipesDb', () => {
     expect(result).toEqual({ status: 'failed', reason: 'corrupt' });
     expect(readdirSync(dir)).toEqual([recipesDbName(RECIPES_DB_VERSION)]);
   });
+
+  it('旧版が消せなくても新しい版は置けているので成功として返す', async () => {
+    const failing: RecipesDbStorage = {
+      ...storage,
+      remove: () => {
+        throw new Error('EBUSY: resource busy or locked');
+      },
+    };
+    const { fetch } = stubFetch({
+      [MANIFEST_URL]: () => manifest(NEXT),
+      [NEXT_DB_URL]: () => new Response(dbBytes(NEXT)),
+    });
+
+    const result = await updateRecipesDb({ manifestUrl: MANIFEST_URL, fetch, storage: failing });
+
+    expect(result).toEqual({ status: 'updated', version: NEXT });
+    // 消せなかった旧版だけが残る(次の起動が消す)。書きかけのファイルは残らない。
+    expect(readdirSync(dir).sort()).toEqual(
+      [recipesDbName(RECIPES_DB_VERSION), recipesDbName(NEXT)].sort(),
+    );
+    expect(await storage.readVersion(recipesDbName(NEXT))).toBe(NEXT);
+  });
+
+  it('差し替えのあとに置いてある版を数えられなくても成功として返す', async () => {
+    let calls = 0;
+    const failing: RecipesDbStorage = {
+      ...storage,
+      installedVersions: () => {
+        calls += 1;
+        // 1回目は差し替えるかどうかの判断、2回目は旧版を数えるところ。
+        if (calls > 1) {
+          throw new Error('EACCES: permission denied');
+        }
+        return storage.installedVersions();
+      },
+    };
+    const { fetch } = stubFetch({
+      [MANIFEST_URL]: () => manifest(NEXT),
+      [NEXT_DB_URL]: () => new Response(dbBytes(NEXT)),
+    });
+
+    const result = await updateRecipesDb({ manifestUrl: MANIFEST_URL, fetch, storage: failing });
+
+    expect(result).toEqual({ status: 'updated', version: NEXT });
+    expect(readdirSync(dir).sort()).toEqual(
+      [recipesDbName(RECIPES_DB_VERSION), recipesDbName(NEXT)].sort(),
+    );
+    expect(await storage.readVersion(recipesDbName(NEXT))).toBe(NEXT);
+  });
+
+  it('置いてある版を数えられなければ何も変えずに失敗で返す', async () => {
+    const failing: RecipesDbStorage = {
+      ...storage,
+      installedVersions: () => {
+        throw new Error('EACCES: permission denied');
+      },
+    };
+    const { fetch, calls } = stubFetch({
+      [MANIFEST_URL]: () => manifest(NEXT),
+      [NEXT_DB_URL]: () => new Response(dbBytes(NEXT)),
+    });
+
+    const result = await updateRecipesDb({ manifestUrl: MANIFEST_URL, fetch, storage: failing });
+
+    // 手元の版が分からないので、新しい版があるかを決められない。取得もしない。
+    expect(result).toEqual({ status: 'failed', reason: 'storage' });
+    expect(calls).toEqual([]);
+    expect(readdirSync(dir)).toEqual([recipesDbName(RECIPES_DB_VERSION)]);
+  });
 });
