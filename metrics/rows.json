@@ -1210,6 +1210,83 @@
     ]
   },
   {
+    "path": "sessions/issue-20/archive/engineer-1.json",
+    "agent": "engineer",
+    "messages": 3,
+    "calls": 0,
+    "failed": 0,
+    "refused": 0,
+    "skills": [],
+    "reported": false,
+    "tools": {},
+    "acts": {},
+    "runs": []
+  },
+  {
+    "path": "sessions/issue-20/archive/engineer-2.json",
+    "agent": "engineer",
+    "messages": 3,
+    "calls": 0,
+    "failed": 0,
+    "refused": 0,
+    "skills": [],
+    "reported": false,
+    "tools": {},
+    "acts": {},
+    "runs": []
+  },
+  {
+    "path": "sessions/issue-20/engineer.json",
+    "agent": "engineer",
+    "messages": 124,
+    "calls": 61,
+    "failed": 0,
+    "refused": 0,
+    "skills": [
+      "japanese"
+    ],
+    "reported": true,
+    "tools": {
+      "bash": 47,
+      "read": 4,
+      "commit_and_push": 1,
+      "write": 8,
+      "load_skill": 1
+    },
+    "acts": {
+      "other": 22,
+      "edit": 25
+    },
+    "runs": [
+      {
+        "compactions": 2,
+        "ended": "2026-12-06T03:21:00Z",
+        "ended_because": "completed",
+        "iterations": 77,
+        "loop_recoveries": 0,
+        "messages": 124,
+        "seconds": 1325,
+        "server_calls": {
+          "files": {
+            "read": 5,
+            "write": 8
+          },
+          "github": {
+            "commit_and_push": 1,
+            "get_branch": 2
+          },
+          "shell": {
+            "bash": 67
+          },
+          "web": {
+            "fetch": 1
+          }
+        },
+        "started": "2026-12-06T02:58:55Z"
+      }
+    ]
+  },
+  {
     "path": "sessions/issue-3/engineer.json",
     "agent": "engineer",
     "messages": 223,
