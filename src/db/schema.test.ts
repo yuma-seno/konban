@@ -5,7 +5,7 @@ import { getTableColumns } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import { migrateAppDb } from './app/migrations';
-import { profiles } from './app/schema';
+import { mealSlots, plans, profiles } from './app/schema';
 import { ingredients, recipes, steps } from './recipes/schema';
 import { RECIPES_DB_VERSION } from './recipes/version';
 import { nodeSqlRunner, tableColumnNames } from './testing';
@@ -29,7 +29,10 @@ describe('app.db', () => {
     const db = new DatabaseSync(':memory:');
     await migrateAppDb(nodeSqlRunner(db));
 
-    expect(tableColumnNames(db, 'profiles')).toEqual(drizzleColumnNames(getTableColumns(profiles)));
+    const tables = { profiles, plans, meal_slots: mealSlots };
+    for (const [name, table] of Object.entries(tables)) {
+      expect(tableColumnNames(db, name), name).toEqual(drizzleColumnNames(getTableColumns(table)));
+    }
   });
 });
 
