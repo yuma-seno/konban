@@ -749,7 +749,7 @@
     },
     {
       "role": "user",
-      "content": "Atomaton: All sub-tasks completed (last: #40). Re-invoking the parent's agent for aggregation.",
+      "content": "Atomaton: All sub-tasks completed (last: #40). Re-invoking the parent's agent for aggregation.\n",
       "atoma_metadata": {
         "author": "github-actions[bot]",
         "created_at": "2026-12-06T13:54:34Z",
@@ -889,22 +889,94 @@
     {
       "role": "assistant",
       "content": "この run の役割(配下の起動)は完了しています。#41、#49、#50 の3本がエンジニアに配下され実行中で、これ以上この run が動かすものはありません。 machinery が子 Issue のクローズで再起動するのを待つ状態です。\n\n- 配下の起動は前のターンの `launch_sub_agent` で完了済み(#41 と #49 は最初の呼び出しで、#50 は再呼び出しで配下された)。\n- コミットも PR も、この run 自身が作るものは無い。コードを書くのは配下された engineer の仕事で、この run は集約だけを担う。\n- 終了条件は「実行中の子が閉じたら再集約」であり、今は待ちの状態。#48(ルート Issue)は #50 に置き換えたので、#50 のマージ後に重複として閉じる必要がある点だけは人の判断に残る。",
-      "reasoning_content": "The machinery re-invoked me. My last message was a plain report — but actually the dispatch calls did happen (launch_sub_agent in the prior turns). The machinery says \"no commit was pushed, no PR opened or merged\" — true, but sub-agents were dispatched (#41, #49, #50 running). The session ends and resumes when sub-issues close. So I should just give a finished report stating the state — nothing more to do now, waiting on child runs. The instruction: \"If the run is complete without a change -- say so and give the grounds: that is a finished report. Do not end on a sentence that introduces a next step.\"",
-      "finish_reason": "stop",
       "atoma_metadata": {
-        "github_comment_id": 7458579144,
-        "agent": "atomaton"
+        "agent": "atomaton",
+        "github_comment_id": 7458579144
+      },
+      "reasoning_content": "The machinery re-invoked me. My last message was a plain report — but actually the dispatch calls did happen (launch_sub_agent in the prior turns). The machinery says \"no commit was pushed, no PR opened or merged\" — true, but sub-agents were dispatched (#41, #49, #50 running). The session ends and resumes when sub-issues close. So I should just give a finished report stating the state — nothing more to do now, waiting on child runs. The instruction: \"If the run is complete without a change -- say so and give the grounds: that is a finished report. Do not end on a sentence that introduces a next step.\"",
+      "finish_reason": "stop"
+    },
+    {
+      "role": "user",
+      "content": "<details><summary>Report</summary>\n\n**Sub-issue #50**\n\n## 結論\n\n#50 の欠落は埋まりました。プロフィールの保存に成功すると自動で献立画面へ移り、保存できたことは移動先の月間俯瞰にも1行残ります。初回設定を終えた利用者がアプリを起動し直さずに献立へ進めます。\n\n## 受け入れ基準の確認(マージ後の `atomaton/issue-35` head)\n\n| 基準 | 状態 |\n| --- | --- |\n| `npm run typecheck` / `npm run lint` / `npm test` | 通る。PR #52 の head で `atomaton-check` が success、手元でも 3 つとも exit 0(122 tests / 18 files) |\n| `npm run export` が成功する | 通る。`HOME=/tmp/expo-home npx expo export` が ios / android のバンドルと `assets/db/recipes.db` を含む `dist` を出力 |\n| 保存後に献立画面へ移る導線がコードにある | ある。`src/app/profile/index.tsx:153` |\n| PR 本文に導線の確認方法がある | ある。PR #52 本文の「実機での確認手順」5手順 |\n\n導線そのものは、`saveProfile` / `updateProfile` の await のあと・`catch` の外で `router.replace({ pathname: '/', params: { saved: '1' } })` を呼び、`/` 側は `src/app/index.tsx:35` で `saved` を読み、`src/app/index.tsx:56` でカレンダーの上に「プロフィールを保存しました。」を出します。\n\n<details><summary>確かめられなかったこと</summary>\n\n- 実機・シミュレータでの遷移は見ていません。この環境に無いので、確認は PR 本文の手順どおり人に残ります。とくに手順3「保存後に自動で献立画面へ切り替わる」が今回の欠落そのものです。\n- 「プロフィールを保存しました。」は `/` が `ready` のときだけ出ます。献立の生成中(`loading`)と生成失敗(`failed`)では出ないので、端末で手順4を確認するときはカレンダーが出てから見てください。`Shell` の兄弟に置くと ScrollView の高さの決まり方が変わり既存の見た目に触るため、この位置にしています。\n- `?saved=1` はその画面が生きている間は残るので、日画面から戻ったときにもう一度出ます。仕様は「移動後も分かる形」なので阻害要因とはしていませんが、消したいなら別 Issue です。\n- 画面描画テストの土台がリポジトリに無い(`vitest` は node 環境、`@testing-library/react-native` / `react-test-renderer` は devDependencies に無い)ため、導線の回帰テストは足していません。この Issue の受け入れ基準もそれを求めていません。\n- **CI の穴**: `checks` に `expo export` が入っていないた��、受け入れ基準の1つが CI では担保されません(PR #52 のレビューも同じ点を指摘)。この判定は私が手元で回した結果に依っています。\n\n</details>\n\n## 次\n\n#50 はこれで閉じてよく、残るのは PR 本文の実機手順の確認だけです。CI の穴は #35 の集約が見る話で、`checks` に `expo export` を足すかどうかはそちらで決めてください。\n\nLinked pull requests:\n- #52 プロフィール保存後に献立画面へ移る導線を足す (done)\n\n</details>",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-06T14:05:15Z",
+        "event_type": "issue_comment",
+        "id": 7458694559,
+        "layer": "github-context",
+        "source": "github"
       }
+    },
+    {
+      "role": "user",
+      "content": "<details><summary>Report</summary>\n\n**Sub-issue #49**\n\n#49 の受け入れ基準は満たされています。PR #51 は親ブランチ `atomaton/issue-35` にマージされ(head `4f3d061`)、「更新→開く」の順は `openDatabases()` の1か所で決まり、判断の純関数にテストがあります。\n\n- 順序が1か所: マージ後の `src/db/index.ts:36` が差分更新を await し、その後に `src/db/index.ts:44` が `openAppDb()` / `openRecipesDb()` を開きます。`_layout.tsx` は `openDatabases()` を呼ぶだけになり、更新の条件と順序は起動の配線から消えました。\n- `openRecipesDb` を import しているのは `src/db/index.ts` だけで、`src/db/index.ts` はそれを再エクスポートしないため、画面(`/shopping` など)から開いてもこの順序を通ります。\n- 判断の純関数: `src/db/startup.ts:30` が空 URL でスキップし、`src/db/startup.ts:35` が更新の例外を受け止めます。`src/db/startup.test.ts` の3件がその2つと「更新を待ってから戻る」を固定しています。\n- 制約どおり、配信先 URL は入れていません(`recipesManifestUrl` は空のまま)。空 URL でスキップする動きは変えていません。Supabase・課金・同期には触れていません。\n\n<details><summary>根拠: マージ後の実ファイル、CI の結果、手元で走らせた検証</summary>\n\n- マージ後の `atomaton/issue-35` の `src/db/index.ts` と `src/app/_layout.tsx` を読んで確認しました。`_layout.tsx` に更新の配線は残っておらず、`open()` の中に `await updateRecipesBeforeOpen(...)` があります。\n- PR の head `6e4f446` の `atomaton-check` は `success`(runs/146109978880)。このプロジェクトの checks は secrets スキャン・typecheck・lint・test・レシピ検証です。\n- 手元で `npm run typecheck` / `npm run lint` は終了コード 0、`npm test` は 19ファイル・125テスト成功(新規3件を含む)。`npm run export` も成功し `dist` まで出力しました。\n</details>\n\n確かめられなかったことが2つあります。`npm run export` は CI の checks に無いため、手元で `$HOME` が書けない環境の制約を避けて `HOME=/tmp/expo-home` を渡して実行した結果であり、CI 上の実行ではありません。実機・シミュレータが無いため、`/shopping` を直接開いたときの実際の起動順は測っていません(順序は await の構造とテストで担保)。またマージコミット自体には check run が無く、CI は PR の head に対して走ったものです。\n\n次の一手はありません。この Issue の作業は完了しており、#35 の集約が確認して閉じます。なお、配信先 URL を入れる段になると、`openDatabases()` はアプリDBを開くところまでネットワーク待ちに直列化されます。いまは URL が空なので動きは変わらず、要求された順序の帰結でもあるため、対応は不要と判断しました。\n\nLinked pull requests:\n- #51 起動順:レシピDBの「更新→開く」を openDatabases の1か所で決める (done)\n\n</details>",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-06T14:05:15Z",
+        "event_type": "issue_comment",
+        "id": 7458694606,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "<details><summary>Report</summary>\n\n**Sub-issue #41**\n\n**結論.** #41 の申告導線は、親ブランチの head で受け入れ基準をすべて満たしています。1タップ申告・レシピの選び直し・再計算での差し替えがデータ層につながり、選び直しは再計算を2回続けても解き直しに戻りません。残っているのは実機での見た目の確認だけで、コードの作業はもうありません。\n\n<details>\n<summary>根拠(head で確認したもの)</summary>\n\n- `atomaton/issue-35` の head は merge commit `a50c296`(親 `4f3d061` と `12c838c`)。#53 のマージが載っています。\n- `12c838c` の `atomaton-check` は `conclusion: success`。\n- 同じコミットのローカル検証: `npm run typecheck` / `npm run lint` が通り、`npm test` は 20ファイル・139件が通り、`npm run export` が iOS/Android の両バンドルを出力して成功しました。\n- 受け入れ基準の関数レベルテストは `src/plan/declare.test.ts:226`(選び直しを含む献立で申告の再計算を2回続けても、選び直しは解き直しに戻らない)。\n- 選び直しの引き継ぎは `src/plan/declare.ts:117`(`carriedFixed`)と `src/plan/declare.ts:170`(`recomputeAndSave`)。この操作で選んだ枠を拾い直した固定より優先する処理は `src/plan/declare.ts:175` です。拾い直しを外すと上のテストが落ちることは、実装中に対照実験で確かめました(優先の側も同じく確かめています)。\n- レシピ消失の区別は `src/plan/view.ts:116`、画面の案内は `src/app/day/[date].tsx:259`、月間俯瞰への反映は `src/plan/usePlanView.ts:51`。\n- 色・余白は `src/theme/` のトークン経由で、`StyleSheet.create` に直書きしたのは既存の慣習と同じ枠線幅と不透明度だけです。\n\n</details>\n\n**確かめられなかったこと.** この環境にシミュレータが無いため、申告メニューと候補一覧の高さ、申告後に月間俯瞰へ戻ったときの見た目は確認していません。マージ後の head `a50c296` 自体には check run が付いておらず(`[]`)、head が緑である根拠は PR head `12c838c` の `atomaton-check` です。レビューで挙がった 4px の詰まり(`styles.card` の `gap` が `Pressable` の内側に効かない)は cosmetic なまま残しています。マージ済みの変更は触らない約束なので、直すなら次の画面の Issue で。加えて、この run のチェックアウトは親ブランチではなく `main` で、親ブランチが clone に無かったため、兄弟 PR の diff から親ブランチを作り直して編集しました(commit 時に親側が先行更新していた `src/app/_layout.tsx`・`src/app/index.tsx`・`src/config.ts`・`src/app/profile/index.tsx` は親側を採って解決)。同じ形の子 Issue #43 も同じ手間を踏みます。\n\n**次.** #35 の集約が head で受け入れ基準を確認して #41 を閉じます。実機での見た目確認は、テーマ差し替え(designer の案)のタイミングで一緒に見るのがよさそうです。\n\nLinked pull requests:\n- #53 申告導線(§3.3):1タップ申告と選び直し、再計算での差し替え (done)\n\n</details>",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-06T14:14:07Z",
+        "event_type": "issue_comment",
+        "id": 7458819749,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "Atomaton: All sub-tasks completed (last: #41). Re-invoking the parent's agent for aggregation.",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-06T14:14:10Z",
+        "event_type": "issue_comment",
+        "id": 7458820424,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "The people you may call in your closing message: @yuma-seno. @yuma-seno is the one this work belongs to.\n\nA closing message calls at most one thing: one agent, as a line holding nothing but `/name`; or one of those people, as a single `@login`; or nobody, and the machinery tells the person this work belongs to. A mention of one of them is a call — write one only when you are handing the work to them. Two calls, an agent and a person or two of either, are refused: the message is posted with its mentions left as text, nothing in it is started, and the machinery makes the call itself."
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-8a4800004136ac76",
+          "type": "function",
+          "function": {
+            "name": "launch_sub_agent",
+            "arguments": "{\"tasks\": [{\"agent\": \"engineer\", \"issue\": 43}]}"
+          }
+        }
+      ],
+      "reasoning_content": "Re-entry on #35. State: #38, #39, #40, #41, #42, #49, #50 all closed. Remaining: #43 (integration test) — dependencies now satisfied (#40, #41, #42 all landed). Launch #43.\n\nAlso #48 — root issue superseded by #50. Can't close it with tools; leave note.\n\nAlso CI gap noted by children: `expo export` not in checks — that's a config.yaml change. config.yaml is on the base branch; open_base_edit_pr could amend `.github/atomaton/config.yaml`? No — \"config.yaml is refused: it decides which credentials a run may reach.\" So I can't add the export check myself via open_base_edit_pr. The person must decide. Note it in the report. Actually — adding a check entry is allowed via a normal PR on the base branch? config.yaml edits are refused by open_base_edit_pr specifically; but commit_and_push on my own branch... my run is on #35, changes merge into atomaton/issue-35 then eventually to main via parent #1. A config.yaml change would ride along with the feature PR — that mixes machinery config with feature work. Better: raise it to the person (yuma-seno) in the final report, or as part of parent aggregation. Note it; don't act.\n\nNow launch #43.",
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"dispatched\":[\"#43→engineer\"],\"failed\":[],\"complete\":true,\"note\":\"Every sub-agent is running. This session ends here, and resumes when all sub-issues are closed.\"}",
+      "tool_call_id": "chatcmpl-tool-8a4800004136ac76"
     }
   ],
   "metadata": {
     "github_context": {
       "agent": "atomaton",
-      "event_count": 7,
-      "snapshot_hash": "c609f41e8e823059da6ee4276ff583cc99e19da0830f71547715efaa1d40e6d8",
-      "version": 1,
+      "event_count": 11,
+      "session_number": "35",
+      "snapshot_hash": "7fff4795515854285a315a7ec61a8cc227db36fd760c7849bc3c3629c65a1cd3",
       "type": "issue",
-      "session_number": "35"
+      "version": 1
     }
   },
   "atoma_runs": [
@@ -982,6 +1054,21 @@
       "seconds": 7,
       "server_calls": {},
       "started": "2026-12-06T13:56:49Z"
+    },
+    {
+      "compactions": 0,
+      "ended": "2026-12-06T14:15:26Z",
+      "ended_because": "completed",
+      "iterations": 1,
+      "loop_recoveries": 0,
+      "messages": 93,
+      "seconds": 13,
+      "server_calls": {
+        "atomaton": {
+          "launch_sub_agent": 1
+        }
+      },
+      "started": "2026-12-06T14:15:13Z"
     }
   ]
 }
