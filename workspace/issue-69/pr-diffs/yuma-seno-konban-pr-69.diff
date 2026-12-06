@@ -1,0 +1,3060 @@
+diff --git a/.github/atomaton-release.json b/.github/atomaton-release.json
+index 44ab033..31c9aed 100644
+--- a/.github/atomaton-release.json
++++ b/.github/atomaton-release.json
+@@ -1,5 +1,5 @@
+ {
+-  "version": "v0.36.0",
++  "version": "v0.36.1",
+   "files": [
+     ".github/atomaton-release.json",
+     ".github/atomaton-runtime/scripts/aggregate-sub-issues.ts",
+diff --git a/.github/atomaton-runtime/scripts/dispatch-agent.ts b/.github/atomaton-runtime/scripts/dispatch-agent.ts
+index 57dc9b5..d2d3208 100644
+--- a/.github/atomaton-runtime/scripts/dispatch-agent.ts
++++ b/.github/atomaton-runtime/scripts/dispatch-agent.ts
+@@ -867,6 +867,19 @@ function entryOf(comment) {
+     at: comment.created_at
+   };
+ }
++function readRunWatchThread(repo, number) {
++  const listed = listComments(repo, number);
++  const entries = listed.map((comment) => ({
++    ...entryOf(comment),
++    createdAt: comment.created_at ?? "",
++    id: comment.id
++  }));
++  return {
++    dated: entries.map((entry) => ({ body: entry.body, createdAt: entry.createdAt })),
++    entries,
++    events: shapedThread(entries, readers).events
++  };
++}
+ function listComments(repo, number) {
+   const listed = ghRead("api", `repos/${repo}/issues/${number}/comments`, "--paginate");
+   mustSucceed(listed, `read comments on #${number}`);
+@@ -1559,6 +1572,67 @@ function dispatchRunner(d) {
+   return "dispatched";
+ }
+ 
++// src/domain/work/handback.ts
++var NEWER_CLAIM = "a newer claim holds the turn";
++function handbackStands(state) {
++  if (state.thread === undefined) {
++    return {
++      stands: false,
++      why: "the thread could not be read, so whether this handover is still the newest word could not be judged"
++    };
++  }
++  if (state.nodeClosed) {
++    return { stands: false, why: "the node is closed, and a closed node is nobody's turn to hand to a person" };
++  }
++  const shaped = shapedThread(state.thread, state.readers);
++  if (state.checksScope !== "none" && state.checks !== undefined && state.checks.length > 0) {
++    const owned = state.checks.every((verdict) => state.checksScope === "concluded" ? verdict.standing === "passing" || verdict.standing === "failing" : verdict.standing === "passing");
++    if (owned) {
++      return {
++        stands: false,
++        why: state.checksScope === "passing" ? "the head's required checks have concluded passing, so the verdict that wrote them owns the hand-off" : "the head's required checks have their conclusion, and the verdict that wrote it owns the hand-off"
++      };
++    }
++  }
++  if (state.anchor.newest === undefined) {
++    if (state.justWritten)
++      return { stands: true };
++    return {
++      stands: false,
++      why: "the handover names no anchor on the thread, so it cannot be identified as the thread's newest word"
++    };
++  }
++  const anchorIndex = shaped.comments.findIndex((entry) => entry.id === state.anchor.newest);
++  if (anchorIndex < 0) {
++    return { stands: true };
++  }
++  const newest = newestEventEntry(shaped.comments, state.readers);
++  if (newest === undefined || newest.id !== state.anchor.newest) {
++    return { stands: false, why: "the thread's newest turn event is newer than this handover's own word" };
++  }
++  if (state.anchor.ask !== undefined) {
++    if (state.anchor.run !== undefined) {
++      const askEntry = shaped.comments.find((entry) => entry.id === state.anchor.ask);
++      if (askEntry !== undefined && !askEntry.quoted) {
++        const claim = state.readers.claim(askEntry.body);
++        if (claim !== undefined && claim.run !== state.anchor.run)
++          return { stands: false, why: NEWER_CLAIM };
++      }
++    }
++    if (shaped.comments.some((entry) => state.readers.supersededAsk(entry.body) === state.anchor.ask)) {
++      return { stands: false, why: NEWER_CLAIM };
++    }
++  }
++  for (const entry of shaped.comments.slice(anchorIndex + 1)) {
++    if (entry.quoted)
++      continue;
++    const claim = state.readers.claim(entry.body);
++    if (claim !== undefined && claim.run !== state.anchor.run)
++      return { stands: false, why: NEWER_CLAIM };
++  }
++  return { stands: true };
++}
++
+ // src/adapters/runner/config.ts
+ import { readFileSync } from "fs";
+ 
+@@ -2683,6 +2757,45 @@ function defineScript(importMetaUrl) {
+ 
+ // src/entrypoints/machinery/dispatch-agent.ts
+ var ref = defineScript(import.meta.url);
++function refusalAnchor(comments, refusal) {
++  let newest;
++  for (const comment of comments) {
++    if (comment.quoted)
++      continue;
++    const ended = ENDED_TAG.readProse(comment.body);
++    if (ended !== undefined && ended.verb === "refused" && ended.answers === refusal.answers && ended.run === refusal.run) {
++      newest = comment.id;
++      continue;
++    }
++    const handover = HANDOVER_TAG.readProse(comment.body);
++    if (handover !== undefined && handover.ask === refusal.answers && handover.run === refusal.run)
++      newest = comment.id;
++  }
++  return {
++    ...newest !== undefined ? { newest } : {},
++    ask: refusal.answers,
++    run: refusal.run
++  };
++}
++var READ_DELAYS_MS = [1000, 2000];
++function refusalHandover(repo, number, refusal) {
++  let thread;
++  for (let attempt = 0;; attempt += 1) {
++    try {
++      thread = readRunWatchThread(repo, number).entries;
++      const anchor = refusalAnchor(thread, refusal);
++      if (anchor.newest !== undefined)
++        return { thread, anchor };
++    } catch (error) {
++      console.error(`::warning::could not read the thread on #${number}: ${error.message}`);
++      thread = undefined;
++    }
++    const delay = READ_DELAYS_MS[attempt];
++    if (delay === undefined)
++      return { thread, anchor: { ask: refusal.answers, run: refusal.run } };
++    Bun.sleepSync(delay);
++  }
++}
+ function main() {
+   const { values } = parseArgs({
+     args: Bun.argv.slice(2),
+@@ -2734,8 +2847,27 @@ function main() {
+     verdictPassed: values["verdict-passed"] === undefined ? undefined : isTrue(values["verdict-passed"]),
+     refusalEnding
+   });
+-  if (refusalEnding !== undefined && (outcome === "refused-closed" || outcome === "unconfirmed" || outcome === "failed")) {
+-    applyTurnLabels("with-person", values.repo ?? "", String(number));
++  const refusalLabelMove = refusalEnding !== undefined && (outcome === "refused-closed" || outcome === "unconfirmed" || outcome === "failed");
++  if (refusalLabelMove) {
++    if (outcome === "refused-closed") {
++      applyTurnLabels("with-person", values.repo ?? "", String(number));
++    } else {
++      const { thread, anchor } = refusalHandover(values.repo ?? "{owner}/{repo}", number, refusalEnding);
++      const verdict = handbackStands({
++        thread,
++        readers,
++        checks: undefined,
++        checksScope: "none",
++        nodeClosed: false,
++        anchor,
++        justWritten: false
++      });
++      if (verdict.stands) {
++        applyTurnLabels("with-person", values.repo ?? "", String(number));
++      } else {
++        console.error(`the label move on #${number} stands down: ${verdict.why}`);
++      }
++    }
+   }
+   if (outcome === "failed") {
+     console.error(`::error::Could not dispatch ${agent} on ${type} #${number}.`);
+@@ -2749,5 +2881,6 @@ function main() {
+ if (import.meta.main)
+   main();
+ export {
+-  ref
++  ref,
++  refusalAnchor
+ };
+diff --git a/.github/atomaton-runtime/scripts/expire-checks-wait.ts b/.github/atomaton-runtime/scripts/expire-checks-wait.ts
+index 2daa87d..53eb22b 100644
+--- a/.github/atomaton-runtime/scripts/expire-checks-wait.ts
++++ b/.github/atomaton-runtime/scripts/expire-checks-wait.ts
+@@ -799,37 +799,6 @@ function takeDownDuringPark(comments) {
+   return last;
+ }
+ 
+-// src/adapters/github/branch-rules.ts
+-var FEATURE_UNAVAILABLE = /upgrade to github|make this repository public/i;
+-function readBranchRules(repo, baseRef) {
+-  if (!baseRef)
+-    return { known: false, why: "no base branch was given" };
+-  const { code, stdout, stderr } = gh("api", `repos/${repo}/rules/branches/${baseRef}`);
+-  if (code) {
+-    if (FEATURE_UNAVAILABLE.test(`${stderr} ${stdout}`)) {
+-      return {
+-        known: true,
+-        enforceable: false,
+-        contexts: [],
+-        pullRequestRequired: false,
+-        why: "branch rules are not available on this repository (they are a paid feature on a " + "private one), so GitHub cannot require a status check or refuse a merge here"
+-      };
+-    }
+-    return { known: false, why: `the branch rules for ${baseRef} could not be read` };
+-  }
+-  try {
+-    const rules = JSON.parse(stdout || "[]");
+-    return {
+-      known: true,
+-      enforceable: true,
+-      contexts: rules.filter((rule) => rule.type === "required_status_checks").flatMap((rule) => rule.parameters?.required_status_checks ?? []).map((check) => check.context),
+-      pullRequestRequired: rules.some((rule) => rule.type === "pull_request")
+-    };
+-  } catch {
+-    return { known: false, why: `the branch rules for ${baseRef} were not valid JSON` };
+-  }
+-}
+-
+ // src/adapters/github/pull-request.ts
+ function viewArgs(repo, number, fields) {
+   const json = typeof fields === "string" ? fields : fields.join(",");
+@@ -854,46 +823,65 @@ function readPullRequest(repo, number, fields) {
+ var NO_PATCH = "[diff not shown: GitHub sent no patch for this file, which it does for a binary " + "and for a diff too large to render]";
+ var UNREADABLE_ENTRY = "[diff not shown: an entry of the file list could not be read, so at least one " + "file is missing from this diff]";
+ 
+-// src/domain/delivery/required-check.ts
+-var CHECK_JOB_NAME = "atomaton-check";
+-
+-// src/domain/work/pr-validation.ts
+-var PASSING = new Set(["success", "skipped", "neutral"]);
+-function conclusionPassed(conclusion) {
+-  return PASSING.has((conclusion ?? "").trim().toLowerCase());
+-}
+-
+-// src/domain/delivery/standing-verdict.ts
+-var MIRROR_EXTERNAL_ID = "atomaton-mirror";
+-function isMirrorCheckRun(run) {
+-  return run.external_id === MIRROR_EXTERNAL_ID;
+-}
+-function mirrorCheckRuns(runs) {
+-  return runs.filter((run) => isMirrorCheckRun(run));
+-}
+-var RANK = { passing: 0, pending: 1, failing: 2 };
+-var COMPLETED = "completed";
+-function standingOf(run) {
+-  if (run.status !== COMPLETED)
+-    return "pending";
+-  return conclusionPassed(run.conclusion) ? "passing" : "failing";
+-}
+-function verdictFor(runs, name) {
+-  const ofName = runs.filter((run) => run.name === name);
+-  const mirrors = mirrorCheckRuns(ofName);
+-  const speaking = mirrors.length > 0 ? mirrors : ofName;
+-  const spoken = speaking.reduce((a, b) => RANK[standingOf(b)] > RANK[standingOf(a)] ? b : a);
+-  const standing = standingOf(spoken);
+-  return {
+-    name,
+-    standing,
+-    evidence: { status: spoken.status, conclusion: spoken.conclusion },
+-    ...spoken.details_url ? { detailsUrl: spoken.details_url } : {},
+-    stale: mirrors.length > 0 && standing !== "passing" && ofName.some((run) => !isMirrorCheckRun(run) && standingOf(run) === "passing" && (run.completed_at ?? "") > (spoken.completed_at ?? ""))
+-  };
+-}
+-function standingVerdict(runs, name) {
+-  return runs.some((run) => run.name === name) ? verdictFor(runs, name) : { name, standing: "absent", stale: false };
++// src/domain/work/handback.ts
++var NEWER_CLAIM = "a newer claim holds the turn";
++function handbackStands(state) {
++  if (state.thread === undefined) {
++    return {
++      stands: false,
++      why: "the thread could not be read, so whether this handover is still the newest word could not be judged"
++    };
++  }
++  if (state.nodeClosed) {
++    return { stands: false, why: "the node is closed, and a closed node is nobody's turn to hand to a person" };
++  }
++  const shaped = shapedThread(state.thread, state.readers);
++  if (state.checksScope !== "none" && state.checks !== undefined && state.checks.length > 0) {
++    const owned = state.checks.every((verdict) => state.checksScope === "concluded" ? verdict.standing === "passing" || verdict.standing === "failing" : verdict.standing === "passing");
++    if (owned) {
++      return {
++        stands: false,
++        why: state.checksScope === "passing" ? "the head's required checks have concluded passing, so the verdict that wrote them owns the hand-off" : "the head's required checks have their conclusion, and the verdict that wrote it owns the hand-off"
++      };
++    }
++  }
++  if (state.anchor.newest === undefined) {
++    if (state.justWritten)
++      return { stands: true };
++    return {
++      stands: false,
++      why: "the handover names no anchor on the thread, so it cannot be identified as the thread's newest word"
++    };
++  }
++  const anchorIndex = shaped.comments.findIndex((entry) => entry.id === state.anchor.newest);
++  if (anchorIndex < 0) {
++    return { stands: true };
++  }
++  const newest = newestEventEntry(shaped.comments, state.readers);
++  if (newest === undefined || newest.id !== state.anchor.newest) {
++    return { stands: false, why: "the thread's newest turn event is newer than this handover's own word" };
++  }
++  if (state.anchor.ask !== undefined) {
++    if (state.anchor.run !== undefined) {
++      const askEntry = shaped.comments.find((entry) => entry.id === state.anchor.ask);
++      if (askEntry !== undefined && !askEntry.quoted) {
++        const claim = state.readers.claim(askEntry.body);
++        if (claim !== undefined && claim.run !== state.anchor.run)
++          return { stands: false, why: NEWER_CLAIM };
++      }
++    }
++    if (shaped.comments.some((entry) => state.readers.supersededAsk(entry.body) === state.anchor.ask)) {
++      return { stands: false, why: NEWER_CLAIM };
++    }
++  }
++  for (const entry of shaped.comments.slice(anchorIndex + 1)) {
++    if (entry.quoted)
++      continue;
++    const claim = state.readers.claim(entry.body);
++    if (claim !== undefined && claim.run !== state.anchor.run)
++      return { stands: false, why: NEWER_CLAIM };
++  }
++  return { stands: true };
+ }
+ 
+ // src/adapters/runner/config.ts
+@@ -944,6 +932,45 @@ function pathPatternProblem(pattern) {
+   return "";
+ }
+ 
++// src/domain/work/pr-validation.ts
++var PASSING = new Set(["success", "skipped", "neutral"]);
++function conclusionPassed(conclusion) {
++  return PASSING.has((conclusion ?? "").trim().toLowerCase());
++}
++
++// src/domain/delivery/standing-verdict.ts
++var MIRROR_EXTERNAL_ID = "atomaton-mirror";
++function isMirrorCheckRun(run) {
++  return run.external_id === MIRROR_EXTERNAL_ID;
++}
++function mirrorCheckRuns(runs) {
++  return runs.filter((run) => isMirrorCheckRun(run));
++}
++var RANK = { passing: 0, pending: 1, failing: 2 };
++var COMPLETED = "completed";
++function standingOf(run) {
++  if (run.status !== COMPLETED)
++    return "pending";
++  return conclusionPassed(run.conclusion) ? "passing" : "failing";
++}
++function verdictFor(runs, name) {
++  const ofName = runs.filter((run) => run.name === name);
++  const mirrors = mirrorCheckRuns(ofName);
++  const speaking = mirrors.length > 0 ? mirrors : ofName;
++  const spoken = speaking.reduce((a, b) => RANK[standingOf(b)] > RANK[standingOf(a)] ? b : a);
++  const standing = standingOf(spoken);
++  return {
++    name,
++    standing,
++    evidence: { status: spoken.status, conclusion: spoken.conclusion },
++    ...spoken.details_url ? { detailsUrl: spoken.details_url } : {},
++    stale: mirrors.length > 0 && standing !== "passing" && ofName.some((run) => !isMirrorCheckRun(run) && standingOf(run) === "passing" && (run.completed_at ?? "") > (spoken.completed_at ?? ""))
++  };
++}
++function standingVerdict(runs, name) {
++  return runs.some((run) => run.name === name) ? verdictFor(runs, name) : { name, standing: "absent", stale: false };
++}
++
+ // src/domain/delivery/merge-readiness.ts
+ var HEAD_WILL_CHANGE = new Set([
+   "not-open",
+@@ -1782,6 +1809,40 @@ function dispatchPrValidation(repo, prNumber, branch, options = {}) {
+   ], log4);
+ }
+ 
++// src/adapters/github/branch-rules.ts
++var FEATURE_UNAVAILABLE = /upgrade to github|make this repository public/i;
++function readBranchRules(repo, baseRef) {
++  if (!baseRef)
++    return { known: false, why: "no base branch was given" };
++  const { code, stdout, stderr } = gh("api", `repos/${repo}/rules/branches/${baseRef}`);
++  if (code) {
++    if (FEATURE_UNAVAILABLE.test(`${stderr} ${stdout}`)) {
++      return {
++        known: true,
++        enforceable: false,
++        contexts: [],
++        pullRequestRequired: false,
++        why: "branch rules are not available on this repository (they are a paid feature on a " + "private one), so GitHub cannot require a status check or refuse a merge here"
++      };
++    }
++    return { known: false, why: `the branch rules for ${baseRef} could not be read` };
++  }
++  try {
++    const rules = JSON.parse(stdout || "[]");
++    return {
++      known: true,
++      enforceable: true,
++      contexts: rules.filter((rule) => rule.type === "required_status_checks").flatMap((rule) => rule.parameters?.required_status_checks ?? []).map((check) => check.context),
++      pullRequestRequired: rules.some((rule) => rule.type === "pull_request")
++    };
++  } catch {
++    return { known: false, why: `the branch rules for ${baseRef} were not valid JSON` };
++  }
++}
++
++// src/domain/delivery/required-check.ts
++var CHECK_JOB_NAME = "atomaton-check";
++
+ // src/entrypoints/machinery/lib/pr-head-branch.ts
+ function prHead(pr) {
+   return {
+@@ -1914,6 +1975,18 @@ function readChecks(repo, sha) {
+     return [];
+   }
+ }
++function checksOnHead(repo, pr) {
++  const sha = (pr.headRefOid ?? "").trim();
++  const base = (pr.baseRefName ?? "").trim();
++  if (!sha || !base)
++    return;
++  const rules = readBranchRules(repo, base);
++  if (!rules.known)
++    return;
++  const contexts = rules.contexts.length > 0 ? rules.contexts : [CHECK_JOB_NAME];
++  const checks = readChecks(repo, sha);
++  return contexts.map((context) => standingVerdict(checks, context));
++}
+ 
+ // src/entrypoints/machinery/lib/turn-labels.ts
+ function applyTurnLabels(phase, repo, number, options = {}) {
+@@ -2002,41 +2075,31 @@ function checksWaitReturnRecord(head, takenDown) {
+ `);
+ }
+ function checksWaitWrite(state) {
+-  if (state.thread === undefined) {
+-    return { write: "none", why: "the thread could not be read, so whether this wait is still the newest word could not be judged" };
+-  }
++  const verdict = handbackStands({
++    thread: state.thread,
++    readers,
++    checks: state.checks,
++    checksScope: state.why === "no-conclusion" ? "passing" : "none",
++    nodeClosed: state.nodeClosed ?? false,
++    anchor: waitAnchor(state.thread, state.ask),
++    justWritten: state.why === "not-armed"
++  });
++  if (!verdict.stands)
++    return { write: "none", why: verdict.why };
++  const head = (state.head ?? "").trim();
+   const shaped = shapedThread(state.thread, readers);
+-  if (state.why === "no-conclusion" && state.checks !== undefined && state.checks.length > 0 && state.checks.every((verdict) => verdict.standing === "passing")) {
+-    return { write: "none", why: "the head's required checks have concluded passing, so the verdict that wrote them owns the hand-off" };
+-  }
+-  const handBack = () => {
+-    const head = (state.head ?? "").trim();
+-    return head && shaped.comments.some((comment) => EXPIRY_HEAD_TAG.readProse(comment.body) === head) ? { write: "return-record" } : { write: "notice" };
+-  };
+-  const ask = state.ask ?? 0;
+-  if (ask <= 0) {
+-    return state.why === "no-conclusion" ? { write: "none", why: "the wait carries no ask, so it cannot be identified as the thread's newest word" } : handBack();
+-  }
+-  if (!shaped.comments.some((comment) => comment.id === ask)) {
+-    return handBack();
+-  }
+-  const newest = newestEventEntry(shaped.comments, readers);
+-  if (newest === undefined || newest.id !== ask) {
+-    return { write: "none", why: "the thread's newest turn event is newer than this wait's own ending" };
+-  }
+-  return handBack();
++  return head && shaped.comments.some((comment) => EXPIRY_HEAD_TAG.readProse(comment.body) === head) ? { write: "return-record" } : { write: "notice" };
+ }
+-function checksOnHead(repo, pr) {
+-  const sha = (pr.headRefOid ?? "").trim();
+-  const base = (pr.baseRefName ?? "").trim();
+-  if (!sha || !base)
+-    return;
+-  const rules = readBranchRules(repo, base);
+-  if (!rules.known)
+-    return;
+-  const contexts = rules.contexts.length > 0 ? rules.contexts : [CHECK_JOB_NAME];
+-  const checks = readChecks(repo, sha);
+-  return contexts.map((context) => standingVerdict(checks, context));
++function waitAnchor(thread, ask) {
++  if (thread === undefined || ask === undefined)
++    return { newest: ask };
++  const ending = thread.find((entry) => entry.id === ask);
++  const identity = ending === undefined ? undefined : ENDED_TAG.readProse(ending.body);
++  return {
++    newest: ask,
++    ...identity !== undefined && identity.answers > 0 ? { ask: identity.answers } : {},
++    ...identity !== undefined && identity.run > 0 ? { run: identity.run } : {}
++  };
+ }
+ function takenDownDuringParkLine(notify, takenDown) {
+   const author = takenDown.author.trim();
+@@ -2072,6 +2135,7 @@ function main() {
+   const takenDown = thread === undefined ? undefined : takeDownDuringPark(thread);
+   let checks;
+   let head = "";
++  let nodeClosed = false;
+   try {
+     const pr = readPullRequest(repo, num, [
+       "state",
+@@ -2081,11 +2145,8 @@ function main() {
+     if (pr.known) {
+       head = (pr.value.headRefOid ?? "").trim();
+       if ((pr.value.state ?? "").toUpperCase() !== "OPEN") {
+-        applyTurnLabels("with-person", repo, number, { handoffCheck: false });
+-        console.error(`#${num} is ${pr.value.state}; the expiry wrote no notice`);
+-        return;
+-      }
+-      if (why === "no-conclusion")
++        nodeClosed = true;
++      } else if (why === "no-conclusion")
+         checks = checksOnHead(repo, pr.value);
+     }
+   } catch (e) {
+@@ -2097,10 +2158,15 @@ function main() {
+     ask: askValue ? Number(askValue) : undefined,
+     head,
+     checks,
+-    why
++    why,
++    nodeClosed
+   });
+   if (decision.write === "none") {
+     console.error(`the expiry on #${num} stands down: ${decision.why}`);
++    if (nodeClosed) {
++      applyTurnLabels("with-person", repo, number, { handoffCheck: false });
++      console.error(`#${num} is closed; the labels came off and the expiry wrote no notice`);
++    }
+     return;
+   }
+   if (decision.write === "return-record") {
+diff --git a/.github/atomaton-runtime/scripts/manage-turn-labels.ts b/.github/atomaton-runtime/scripts/manage-turn-labels.ts
+index fb7dc8b..4341434 100644
+--- a/.github/atomaton-runtime/scripts/manage-turn-labels.ts
++++ b/.github/atomaton-runtime/scripts/manage-turn-labels.ts
+@@ -1186,6 +1186,14 @@ function withLLMContext(value, body) {
+   return `${LLM_CONTEXT_TAG.write(value)}
+ ${body}`;
+ }
++function withoutTags(text) {
++  return fenceSegments(text).map((segment) => segment.code ? segment.text : stripTags(segment.text)).join("");
++}
++function stripTags(text) {
++  const tags = EVERY_TAG_PATTERN.join("|");
++  const lineEnd = String.raw`(?:\r?\n|(?:\\r)?\\n)?`;
++  return text.replace(new RegExp(String.raw`(?:^[ \t]*)?(?:${tags})[ \t]*${lineEnd}`, "gm"), "");
++}
+ function proseOnly(text) {
+   return fenceSegments(text).map((segment) => segment.code ? `
+ ` : segment.text).join("");
+@@ -1258,6 +1266,103 @@ function readControl(name, modifier) {
+   };
+ }
+ 
++// src/domain/work/actor.ts
++function actorFrom(declaresMachinery) {
++  return declaresMachinery ? "machinery" : "person";
++}
++
++// src/adapters/github/actor.ts
++function actorOfUserType(type) {
++  return actorFrom((type ?? "").trim().toLowerCase() === "bot");
++}
++
++// src/domain/work/handover.ts
++function holderOf(state) {
++  if (state === "claimed")
++    return "agent";
++  if (state === "wrapped-up")
++    return "person";
++  return "machine";
++}
++
++// src/domain/work/thread.ts
++function eventOf(entry, readers) {
++  if (entry.quoted)
++    return;
++  const ending = readers.ending(entry.body);
++  if (ending !== "")
++    return ending;
++  if (readers.wrappedUp(entry.body))
++    return "wrapped-up";
++  if (readers.requestedAgent(entry.body) !== "")
++    return "asked";
++  if (readers.isMachineryHold(entry.body))
++    return "asked";
++  return;
++}
++function newestEventEntry(entries, readers) {
++  for (let i = entries.length - 1;i >= 0; i--) {
++    const entry = entries[i];
++    if (entry === undefined)
++      break;
++    if (eventOf(entry, readers) !== undefined)
++      return entry;
++  }
++  return;
++}
++function handoverAfter(event) {
++  switch (event) {
++    case "asked":
++    case "handed-off":
++      return "unclaimed";
++    case "waiting":
++      return "claimed";
++    case "wrapped-up":
++      return "wrapped-up";
++    default:
++      return;
++  }
++}
++function whoseTurn(events) {
++  const handover = handoverAfter(events[events.length - 1]);
++  if (handover === undefined)
++    return "person";
++  return holderOf(handover) === "person" ? "person" : "agent";
++}
++function shapedThread(comments, readers) {
++  const kept = [];
++  const events = [];
++  let openClaim;
++  let openClaimRun;
++  for (const entry of comments) {
++    if (entry.isHuman && (openClaim !== undefined || whoseTurn(events) === "agent"))
++      continue;
++    kept.push(entry);
++    if (!entry.quoted) {
++      const event = eventOf(entry, readers);
++      const claim = readers.claim(entry.body);
++      if (claim !== undefined) {
++        openClaim = claim.ask;
++        openClaimRun = claim.run;
++      } else if (openClaim !== undefined) {
++        const answered = readers.answeredAsk(entry.body);
++        if (answered !== undefined && answered === openClaim && event !== "waiting")
++          openClaim = undefined;
++      }
++      if (event !== undefined)
++        events.push(event);
++    }
++  }
++  const handover = openClaim !== undefined ? "claimed" : events[events.length - 1] === "wrapped-up" ? "wrapped-up" : "unclaimed";
++  const holding = holderOf(handover);
++  return {
++    comments: kept,
++    events,
++    holder: holding === "machine" && whoseTurn(events) === "person" ? "person" : holding,
++    ...openClaim !== undefined ? { openClaim: { ask: openClaim, run: openClaimRun ?? 0 } } : {}
++  };
++}
++
+ // src/adapters/github/thread.ts
+ function claimOf(body) {
+   if (ENDED_TAG.readProse(body) !== undefined)
+@@ -1294,6 +1399,32 @@ var endingWalkReaders = {
+   ended: (body) => ENDED_TAG.readProse(body),
+   handover: (body) => HANDOVER_TAG.readProse(body)
+ };
++function isHumanComment(comment) {
++  return actorOfUserType(comment.user?.type) === "person";
++}
++function entryOf(comment) {
++  const isHuman = isHumanComment(comment);
++  const body = comment.body ?? "";
++  return {
++    body: isHuman ? withoutTags(body) : body,
++    isHuman,
++    quoted: !isHuman && QUOTES_TAG.has(body),
++    at: comment.created_at
++  };
++}
++function readRunWatchThread(repo, number) {
++  const listed = listComments(repo, number);
++  const entries = listed.map((comment) => ({
++    ...entryOf(comment),
++    createdAt: comment.created_at ?? "",
++    id: comment.id
++  }));
++  return {
++    dated: entries.map((entry) => ({ body: entry.body, createdAt: entry.createdAt })),
++    entries,
++    events: shapedThread(entries, readers).events
++  };
++}
+ function listComments(repo, number) {
+   const listed = ghRead("api", `repos/${repo}/issues/${number}/comments`, "--paginate");
+   mustSucceed(listed, `read comments on #${number}`);
+@@ -1623,6 +1754,67 @@ function applyTurnLabels(phase, repo, number, options = {}) {
+     ensureMergeableAtHandoff(state.kind, repo, number);
+ }
+ 
++// src/domain/work/handback.ts
++var NEWER_CLAIM = "a newer claim holds the turn";
++function handbackStands(state) {
++  if (state.thread === undefined) {
++    return {
++      stands: false,
++      why: "the thread could not be read, so whether this handover is still the newest word could not be judged"
++    };
++  }
++  if (state.nodeClosed) {
++    return { stands: false, why: "the node is closed, and a closed node is nobody's turn to hand to a person" };
++  }
++  const shaped = shapedThread(state.thread, state.readers);
++  if (state.checksScope !== "none" && state.checks !== undefined && state.checks.length > 0) {
++    const owned = state.checks.every((verdict) => state.checksScope === "concluded" ? verdict.standing === "passing" || verdict.standing === "failing" : verdict.standing === "passing");
++    if (owned) {
++      return {
++        stands: false,
++        why: state.checksScope === "passing" ? "the head's required checks have concluded passing, so the verdict that wrote them owns the hand-off" : "the head's required checks have their conclusion, and the verdict that wrote it owns the hand-off"
++      };
++    }
++  }
++  if (state.anchor.newest === undefined) {
++    if (state.justWritten)
++      return { stands: true };
++    return {
++      stands: false,
++      why: "the handover names no anchor on the thread, so it cannot be identified as the thread's newest word"
++    };
++  }
++  const anchorIndex = shaped.comments.findIndex((entry) => entry.id === state.anchor.newest);
++  if (anchorIndex < 0) {
++    return { stands: true };
++  }
++  const newest = newestEventEntry(shaped.comments, state.readers);
++  if (newest === undefined || newest.id !== state.anchor.newest) {
++    return { stands: false, why: "the thread's newest turn event is newer than this handover's own word" };
++  }
++  if (state.anchor.ask !== undefined) {
++    if (state.anchor.run !== undefined) {
++      const askEntry = shaped.comments.find((entry) => entry.id === state.anchor.ask);
++      if (askEntry !== undefined && !askEntry.quoted) {
++        const claim = state.readers.claim(askEntry.body);
++        if (claim !== undefined && claim.run !== state.anchor.run)
++          return { stands: false, why: NEWER_CLAIM };
++      }
++    }
++    if (shaped.comments.some((entry) => state.readers.supersededAsk(entry.body) === state.anchor.ask)) {
++      return { stands: false, why: NEWER_CLAIM };
++    }
++  }
++  for (const entry of shaped.comments.slice(anchorIndex + 1)) {
++    if (entry.quoted)
++      continue;
++    const claim = state.readers.claim(entry.body);
++    if (claim !== undefined && claim.run !== state.anchor.run)
++      return { stands: false, why: NEWER_CLAIM };
++  }
++  return { stands: true };
++}
++
+ // src/entrypoints/machinery/lib/script-ref.ts
+ import { basename } from "path";
+ import { fileURLToPath } from "url";
+@@ -1639,7 +1831,10 @@ function main() {
+     options: {
+       phase: { type: "string" },
+       number: { type: "string" },
+-      repo: { type: "string" }
++      repo: { type: "string" },
++      ask: { type: "string" },
++      "run-id": { type: "string" },
++      "ending-comment-id": { type: "string" }
+     }
+   });
+   if (!PHASES.includes(values.phase)) {
+@@ -1650,6 +1845,32 @@ function main() {
+     console.error(`usage: manage-turn-labels.ts --phase ${PHASES.join("|")} --number N [--repo OWNER/REPO]`);
+     process.exit(2);
+   }
++  const askId = Number(values.ask ?? 0) || 0;
++  if (values.phase === "with-person" && askId > 0) {
++    const repo = values.repo ?? process.env.GITHUB_REPOSITORY ?? "";
++    let thread;
++    try {
++      thread = readRunWatchThread(repo, values.number).entries;
++    } catch (error) {
++      console.error(`::warning::could not read the thread on #${values.number}: ${error.message}`);
++    }
++    const runId = Number(values["run-id"] ?? 0) || 0;
++    const endingId = Number(values["ending-comment-id"] ?? 0) || 0;
++    const verdict = handbackStands({
++      thread,
++      readers,
++      checks: undefined,
++      checksScope: "none",
++      nodeClosed: false,
++      anchor: { newest: endingId > 0 ? endingId : askId, ask: askId, ...runId > 0 ? { run: runId } : {} },
++      justWritten: false
++    });
++    if (!verdict.stands) {
++      console.error(`the label move on #${values.number} stands down: ${verdict.why}`);
++      console.error("something newer holds the turn, and the state it left stays");
++      return;
++    }
++  }
+   applyTurnLabels(values.phase, values.repo ?? "", String(values.number));
+ }
+ if (import.meta.main)
+diff --git a/.github/atomaton-runtime/scripts/notify-limit-reached.ts b/.github/atomaton-runtime/scripts/notify-limit-reached.ts
+index 692b3e0..2266dd8 100644
+--- a/.github/atomaton-runtime/scripts/notify-limit-reached.ts
++++ b/.github/atomaton-runtime/scripts/notify-limit-reached.ts
+@@ -38,6 +38,66 @@ function runGh(args, env) {
+   refuseDispatch(args);
+   return run([...ghCommand(), ...args], env);
+ }
++function ghRead(...args) {
++  return retryRead(args, () => gh(...args));
++}
++var READ_RETRY_DELAY_MS = [2000, 6000];
++function retryRead(argv, attempt) {
++  let result = attempt();
++  for (const delay of READ_RETRY_DELAY_MS) {
++    if (result.code === 0 || !looksTransient(result))
++      return result;
++    console.error(`::warning::gh ${argv.slice(0, 2).join(" ")} failed transiently, retrying: ${result.stderr || result.stdout}`);
++    Bun.sleepSync(delay);
++    result = attempt();
++  }
++  return result;
++}
++function looksTransient(result) {
++  const text = `${result.stderr} ${result.stdout}`;
++  if (/HTTP (429|5[0-9][0-9])(?![0-9])/.test(text))
++    return true;
++  return /(timeout|timed out|connection reset|unexpected EOF|TLS handshake|temporary failure)/i.test(text);
++}
++function mustSucceed(result, what) {
++  if (result.code !== 0)
++    throw new Error(`could not ${what}: ${result.stderr || result.stdout}`);
++}
++function splitConcatenatedJson(text) {
++  const results = [];
++  let depth = 0;
++  let start = -1;
++  let inString = false;
++  let escaped = false;
++  for (let i = 0;i < text.length; i++) {
++    const c = text[i];
++    if (inString) {
++      if (escaped)
++        escaped = false;
++      else if (c === "\\")
++        escaped = true;
++      else if (c === '"')
++        inString = false;
++      continue;
++    }
++    if (c === '"') {
++      inString = true;
++      continue;
++    }
++    if (c === "{" || c === "[") {
++      if (depth === 0)
++        start = i;
++      depth++;
++    } else if (c === "}" || c === "]") {
++      depth--;
++      if (depth === 0 && start !== -1) {
++        results.push(JSON.parse(text.slice(start, i + 1)));
++        start = -1;
++      }
++    }
++  }
++  return results;
++}
+ 
+ // src/domain/work/agent-name.ts
+ var AGENT_NAME_PATTERN = "[a-z][a-z0-9-]*";
+@@ -247,15 +307,358 @@ var SUB_RESULT_TAG = numericTag("sub-result");
+ var HOLD_TAG = stringTag("hold", "validation");
+ var WORKFLOW_NOTICE_TAG = stringTag("workflow-notice", "posted");
+ var QUOTES_TAG = numericTag("quotes");
++function isQuotation(body) {
++  return QUOTES_TAG.has(body);
++}
+ function withLLMContext(value, body) {
+   return `${LLM_CONTEXT_TAG.write(value)}
+ ${body}`;
+ }
++function withoutTags(text) {
++  return fenceSegments(text).map((segment) => segment.code ? segment.text : stripTags(segment.text)).join("");
++}
++function stripTags(text) {
++  const tags = EVERY_TAG_PATTERN.join("|");
++  const lineEnd = String.raw`(?:\r?\n|(?:\\r)?\\n)?`;
++  return text.replace(new RegExp(String.raw`(?:^[ \t]*)?(?:${tags})[ \t]*${lineEnd}`, "gm"), "");
++}
+ function proseOnly(text) {
+   return fenceSegments(text).map((segment) => segment.code ? `
+ ` : segment.text).join("");
+ }
+ 
++// src/adapters/github/outcome.ts
++function issueOutcome(reason) {
++  const said = (reason ?? "").toLowerCase();
++  return said === "not_planned" || said === "duplicate" ? "abandoned" : "done";
++}
++function pullRequestOutcome(merged) {
++  return merged ? "done" : "abandoned";
++}
++
++// src/domain/work/addressee.ts
++var resolvedAgainstRoster = Symbol("atomaton.addressee");
++
++// src/domain/work/control-commands.ts
++var CONTROL_COMMAND_NAMES = ["stop", "resume", "upgrade"];
++function isControlCommand(name) {
++  return CONTROL_COMMAND_NAMES.includes(name);
++}
++function controlLabel(name) {
++  return name ? `!${name}` : "";
++}
++
++// src/domain/work/comment-command.ts
++var COMMAND_RE = new RegExp(`^\\/(${AGENT_NAME_PATTERN})(?:\\s+(.*))?$`);
++var CONTROL_RE = /^!([a-z][a-z0-9-]*)(?:\s+(.*))?$/;
++var DISPATCH_RE = new RegExp(`^<!--\\s*atomaton:dispatch\\s*=\\s*(${AGENT_NAME_PATTERN})\\s*-->`);
++var NOTHING = { agent: "", control: "", sessionMode: "continue", error: "" };
++function parseCommentCommand(body) {
++  if (!body)
++    return NOTHING;
++  for (const rawLine of body.split(`
++`)) {
++    const parsed = parseCommandLine(rawLine);
++    if (parsed !== undefined)
++      return parsed;
++  }
++  return NOTHING;
++}
++function parseCommandLine(rawLine) {
++  const line = rawLine.trim();
++  const bangMatch = CONTROL_RE.exec(line);
++  if (bangMatch && isControlCommand(bangMatch[1])) {
++    return readControl(bangMatch[1], bangMatch[2]);
++  }
++  const commandMatch = COMMAND_RE.exec(line);
++  if (commandMatch) {
++    const name = commandMatch[1];
++    const modifier = commandMatch[2]?.trim() ?? "";
++    if (!modifier)
++      return { ...NOTHING, agent: name };
++    if (modifier === "recover")
++      return { ...NOTHING, agent: name, sessionMode: "recover" };
++    return {
++      ...NOTHING,
++      error: `Unknown command syntax: '/${name} ${modifier}'. Put instructions on the lines after '/${name}', or use '/${name} recover'.`
++    };
++  }
++  const dispatchMatch = DISPATCH_RE.exec(line);
++  if (dispatchMatch)
++    return { ...NOTHING, agent: dispatchMatch[1] };
++  return;
++}
++function readControl(name, modifier) {
++  if (!modifier)
++    return { ...NOTHING, control: name };
++  return {
++    ...NOTHING,
++    error: `'${controlLabel(name)}' takes nothing after it. To resume with an instruction, use '/<agent>' and put the instruction on the following lines.`
++  };
++}
++
++// src/domain/work/actor.ts
++function actorFrom(declaresMachinery) {
++  return declaresMachinery ? "machinery" : "person";
++}
++
++// src/adapters/github/actor.ts
++function actorOfUserType(type) {
++  return actorFrom((type ?? "").trim().toLowerCase() === "bot");
++}
++
++// src/domain/work/handover.ts
++function holderOf(state) {
++  if (state === "claimed")
++    return "agent";
++  if (state === "wrapped-up")
++    return "person";
++  return "machine";
++}
++
++// src/domain/work/thread.ts
++function eventOf(entry, readers) {
++  if (entry.quoted)
++    return;
++  const ending = readers.ending(entry.body);
++  if (ending !== "")
++    return ending;
++  if (readers.wrappedUp(entry.body))
++    return "wrapped-up";
++  if (readers.requestedAgent(entry.body) !== "")
++    return "asked";
++  if (readers.isMachineryHold(entry.body))
++    return "asked";
++  return;
++}
++function newestEventEntry(entries, readers) {
++  for (let i = entries.length - 1;i >= 0; i--) {
++    const entry = entries[i];
++    if (entry === undefined)
++      break;
++    if (eventOf(entry, readers) !== undefined)
++      return entry;
++  }
++  return;
++}
++function handoverAfter(event) {
++  switch (event) {
++    case "asked":
++    case "handed-off":
++      return "unclaimed";
++    case "waiting":
++      return "claimed";
++    case "wrapped-up":
++      return "wrapped-up";
++    default:
++      return;
++  }
++}
++function whoseTurn(events) {
++  const handover = handoverAfter(events[events.length - 1]);
++  if (handover === undefined)
++    return "person";
++  return holderOf(handover) === "person" ? "person" : "agent";
++}
++function shapedThread(comments, readers) {
++  const kept = [];
++  const events = [];
++  let openClaim;
++  let openClaimRun;
++  for (const entry of comments) {
++    if (entry.isHuman && (openClaim !== undefined || whoseTurn(events) === "agent"))
++      continue;
++    kept.push(entry);
++    if (!entry.quoted) {
++      const event = eventOf(entry, readers);
++      const claim = readers.claim(entry.body);
++      if (claim !== undefined) {
++        openClaim = claim.ask;
++        openClaimRun = claim.run;
++      } else if (openClaim !== undefined) {
++        const answered = readers.answeredAsk(entry.body);
++        if (answered !== undefined && answered === openClaim && event !== "waiting")
++          openClaim = undefined;
++      }
++      if (event !== undefined)
++        events.push(event);
++    }
++  }
++  const handover = openClaim !== undefined ? "claimed" : events[events.length - 1] === "wrapped-up" ? "wrapped-up" : "unclaimed";
++  const holding = holderOf(handover);
++  return {
++    comments: kept,
++    events,
++    holder: holding === "machine" && whoseTurn(events) === "person" ? "person" : holding,
++    ...openClaim !== undefined ? { openClaim: { ask: openClaim, run: openClaimRun ?? 0 } } : {}
++  };
++}
++
++// src/adapters/github/thread.ts
++function claimOf(body) {
++  if (ENDED_TAG.readProse(body) !== undefined)
++    return;
++  return TOOK_TAG.readProse(body);
++}
++var readers = {
++  ending: (body) => {
++    const ended = ENDED_TAG.readProse(body)?.verb;
++    if (ended === "handoff")
++      return "handed-off";
++    if (ended === "waiting")
++      return "waiting";
++    if (ended === "stopped" || ended === "limit" || ended === "done" || ended === "refused")
++      return "returned";
++    return "";
++  },
++  requestedAgent: (body) => parseCommentCommand(proseOnly(body)).agent,
++  isDispatchMarker: (body) => DISPATCH_TAG.hasProse(body),
++  claim: claimOf,
++  answeredAsk: (body) => {
++    const answers = ENDED_TAG.readProse(body)?.answers;
++    return answers !== undefined && answers > 0 ? answers : undefined;
++  },
++  supersededAsk: (body) => SUPERSEDE_TAG.readProse(body)?.supersede,
++  endingAgent: (body) => AGENT_TAG.readProse(body) ?? "",
++  wrappedUp: (body) => HANDOVER_TAG.readProse(body) !== undefined,
++  isMachineryHold: (body) => HOLD_TAG.hasProse(body)
++};
++var endingWalkReaders = {
++  ending: readers.ending,
++  quoted: isQuotation,
++  claim: claimOf,
++  ended: (body) => ENDED_TAG.readProse(body),
++  handover: (body) => HANDOVER_TAG.readProse(body)
++};
++function isHumanComment(comment) {
++  return actorOfUserType(comment.user?.type) === "person";
++}
++function entryOf(comment) {
++  const isHuman = isHumanComment(comment);
++  const body = comment.body ?? "";
++  return {
++    body: isHuman ? withoutTags(body) : body,
++    isHuman,
++    quoted: !isHuman && QUOTES_TAG.has(body),
++    at: comment.created_at
++  };
++}
++function readRunWatchThread(repo, number) {
++  const listed = listComments(repo, number);
++  const entries = listed.map((comment) => ({
++    ...entryOf(comment),
++    createdAt: comment.created_at ?? "",
++    id: comment.id
++  }));
++  return {
++    dated: entries.map((entry) => ({ body: entry.body, createdAt: entry.createdAt })),
++    entries,
++    events: shapedThread(entries, readers).events
++  };
++}
++function listComments(repo, number) {
++  const listed = ghRead("api", `repos/${repo}/issues/${number}/comments`, "--paginate");
++  mustSucceed(listed, `read comments on #${number}`);
++  const pages = splitConcatenatedJson(listed.stdout);
++  const flat = [];
++  for (const page of pages) {
++    if (Array.isArray(page))
++      flat.push(...page);
++  }
++  return flat;
++}
++
++// src/adapters/github/target-state.ts
++function readTargetState(number, repo) {
++  const path = repo ? `repos/${repo}/issues/${number}` : `repos/{owner}/{repo}/issues/${number}`;
++  const { code, stdout, stderr } = ghRead("api", path);
++  if (code !== 0) {
++    return { known: false, why: (stderr || stdout || `gh exited ${code}`).trim().split(`
++`)[0] ?? "" };
++  }
++  let parsed;
++  try {
++    parsed = JSON.parse(stdout);
++  } catch {
++    return { known: false, why: "the response was not JSON" };
++  }
++  const isPr = parsed.pull_request !== undefined;
++  const kind = isPr ? "pr" : "issue";
++  const labels = (parsed.labels ?? []).map((label) => label.name ?? "").filter((name) => name !== "");
++  if (parsed.state === "open")
++    return { known: true, kind, state: "open", labels };
++  if (parsed.state === "closed") {
++    return {
++      known: true,
++      kind,
++      state: isPr ? pullRequestOutcome(Boolean(parsed.pull_request?.merged_at)) : issueOutcome(parsed.state_reason),
++      labels
++    };
++  }
++  return { known: false, why: `unrecognised state ${JSON.stringify(parsed.state ?? null)}` };
++}
++
++// src/domain/work/handback.ts
++var NEWER_CLAIM = "a newer claim holds the turn";
++function handbackStands(state) {
++  if (state.thread === undefined) {
++    return {
++      stands: false,
++      why: "the thread could not be read, so whether this handover is still the newest word could not be judged"
++    };
++  }
++  if (state.nodeClosed) {
++    return { stands: false, why: "the node is closed, and a closed node is nobody's turn to hand to a person" };
++  }
++  const shaped = shapedThread(state.thread, state.readers);
++  if (state.checksScope !== "none" && state.checks !== undefined && state.checks.length > 0) {
++    const owned = state.checks.every((verdict) => state.checksScope === "concluded" ? verdict.standing === "passing" || verdict.standing === "failing" : verdict.standing === "passing");
++    if (owned) {
++      return {
++        stands: false,
++        why: state.checksScope === "passing" ? "the head's required checks have concluded passing, so the verdict that wrote them owns the hand-off" : "the head's required checks have their conclusion, and the verdict that wrote it owns the hand-off"
++      };
++    }
++  }
++  if (state.anchor.newest === undefined) {
++    if (state.justWritten)
++      return { stands: true };
++    return {
++      stands: false,
++      why: "the handover names no anchor on the thread, so it cannot be identified as the thread's newest word"
++    };
++  }
++  const anchorIndex = shaped.comments.findIndex((entry) => entry.id === state.anchor.newest);
++  if (anchorIndex < 0) {
++    return { stands: true };
++  }
++  const newest = newestEventEntry(shaped.comments, state.readers);
++  if (newest === undefined || newest.id !== state.anchor.newest) {
++    return { stands: false, why: "the thread's newest turn event is newer than this handover's own word" };
++  }
++  if (state.anchor.ask !== undefined) {
++    if (state.anchor.run !== undefined) {
++      const askEntry = shaped.comments.find((entry) => entry.id === state.anchor.ask);
++      if (askEntry !== undefined && !askEntry.quoted) {
++        const claim = state.readers.claim(askEntry.body);
++        if (claim !== undefined && claim.run !== state.anchor.run)
++          return { stands: false, why: NEWER_CLAIM };
++      }
++    }
++    if (shaped.comments.some((entry) => state.readers.supersededAsk(entry.body) === state.anchor.ask)) {
++      return { stands: false, why: NEWER_CLAIM };
++    }
++  }
++  for (const entry of shaped.comments.slice(anchorIndex + 1)) {
++    if (entry.quoted)
++      continue;
++    const claim = state.readers.claim(entry.body);
++    if (claim !== undefined && claim.run !== state.anchor.run)
++      return { stands: false, why: NEWER_CLAIM };
++  }
++  return { stands: true };
++}
++
+ // src/entrypoints/machinery/lib/script-ref.ts
+ import { basename } from "path";
+ import { fileURLToPath } from "url";
+@@ -295,13 +698,50 @@ function main() {
+       number: { type: "string" },
+       agent: { type: "string" },
+       notify: { type: "string" },
+-      "ended-because": { type: "string" }
++      "ended-because": { type: "string" },
++      ask: { type: "string" },
++      "run-id": { type: "string" },
++      "ending-comment-id": { type: "string" }
+     }
+   });
+   if (!values.number || !values.agent) {
+     console.error("usage: notify-limit-reached.ts --number N --agent AGENT [--notify LOGIN]");
+     process.exit(2);
+   }
++  const askId = Number(values.ask ?? 0) || 0;
++  if (askId > 0) {
++    const repo = process.env.GITHUB_REPOSITORY ?? "";
++    let thread;
++    try {
++      thread = readRunWatchThread(repo, values.number).entries;
++    } catch (error) {
++      console.error(`::warning::could not read the thread on #${values.number}: ${error.message}`);
++    }
++    let nodeClosed = false;
++    try {
++      const state = readTargetState(values.number, repo);
++      if (state.known && state.state !== "open")
++        nodeClosed = true;
++    } catch (error) {
++      console.error(`::warning::could not read #${values.number}'s state: ${error.message}`);
++    }
++    const endingId = Number(values["ending-comment-id"] ?? 0) || 0;
++    const runId = Number(values["run-id"] ?? 0) || 0;
++    const verdict = handbackStands({
++      thread,
++      readers,
++      checks: undefined,
++      checksScope: "none",
++      nodeClosed,
++      anchor: { newest: endingId > 0 ? endingId : askId, ask: askId, ...runId > 0 ? { run: runId } : {} },
++      justWritten: false
++    });
++    if (!verdict.stands) {
++      console.error(`the limit notice on #${values.number} stands down: ${verdict.why}`);
++      console.error("something newer holds the turn, and its flow will speak for the run");
++      return;
++    }
++  }
+   const stopped = howItStopped(values["ended-because"]);
+   const notice = values.notify ? `@${values.notify} Atomaton: \`${values.agent}\` ${stopped}. Review the issue and comment \`/${values.agent}\` to retry.` : `Atomaton: \`${values.agent}\` ${stopped}. Comment \`/${values.agent}\` to retry.`;
+   gh("issue", "comment", values.number, "--body", withLLMContext("exclude", notice));
+diff --git a/.github/atomaton-runtime/scripts/post-result-comment.ts b/.github/atomaton-runtime/scripts/post-result-comment.ts
+index ba170e8..18485f3 100644
+--- a/.github/atomaton-runtime/scripts/post-result-comment.ts
++++ b/.github/atomaton-runtime/scripts/post-result-comment.ts
+@@ -80,6 +80,45 @@ function graphqlResult({ code, stdout, stderr }) {
+ function ghGraphqlRead(query, variables = {}) {
+   return graphqlResult(ghRead(...graphqlArgs(query, variables)));
+ }
++function mustSucceed(result, what) {
++  if (result.code !== 0)
++    throw new Error(`could not ${what}: ${result.stderr || result.stdout}`);
++}
++function splitConcatenatedJson(text) {
++  const results = [];
++  let depth = 0;
++  let start = -1;
++  let inString = false;
++  let escaped = false;
++  for (let i = 0;i < text.length; i++) {
++    const c = text[i];
++    if (inString) {
++      if (escaped)
++        escaped = false;
++      else if (c === "\\")
++        escaped = true;
++      else if (c === '"')
++        inString = false;
++      continue;
++    }
++    if (c === '"') {
++      inString = true;
++      continue;
++    }
++    if (c === "{" || c === "[") {
++      if (depth === 0)
++        start = i;
++      depth++;
++    } else if (c === "}" || c === "]") {
++      depth--;
++      if (depth === 0 && start !== -1) {
++        results.push(JSON.parse(text.slice(start, i + 1)));
++        start = -1;
++      }
++    }
++  }
++  return results;
++}
+ 
+ // src/adapters/github/ending-comment.ts
+ import { existsSync, readFileSync, writeFileSync } from "fs";
+@@ -475,8 +514,18 @@ function escapedMentionNotice(escaped, reason = "unknown") {
+ var AGENT_NAME_PATTERN = "[a-z][a-z0-9-]*";
+ var AGENT_NAME_RE = new RegExp(`^${AGENT_NAME_PATTERN}$`);
+ 
++// src/domain/work/control-commands.ts
++var CONTROL_COMMAND_NAMES = ["stop", "resume", "upgrade"];
++function isControlCommand(name) {
++  return CONTROL_COMMAND_NAMES.includes(name);
++}
++function controlLabel(name) {
++  return name ? `!${name}` : "";
++}
++
+ // src/domain/work/comment-command.ts
+ var COMMAND_RE = new RegExp(`^\\/(${AGENT_NAME_PATTERN})(?:\\s+(.*))?$`);
++var CONTROL_RE = /^!([a-z][a-z0-9-]*)(?:\s+(.*))?$/;
+ var DISPATCH_RE = new RegExp(`^<!--\\s*atomaton:dispatch\\s*=\\s*(${AGENT_NAME_PATTERN})\\s*-->`);
+ function recoveryLines(agent) {
+   return [
+@@ -485,6 +534,50 @@ function recoveryLines(agent) {
+     "  it from the issue."
+   ];
+ }
++var NOTHING = { agent: "", control: "", sessionMode: "continue", error: "" };
++function parseCommentCommand(body) {
++  if (!body)
++    return NOTHING;
++  for (const rawLine of body.split(`
++`)) {
++    const parsed = parseCommandLine(rawLine);
++    if (parsed !== undefined)
++      return parsed;
++  }
++  return NOTHING;
++}
++function parseCommandLine(rawLine) {
++  const line = rawLine.trim();
++  const bangMatch = CONTROL_RE.exec(line);
++  if (bangMatch && isControlCommand(bangMatch[1])) {
++    return readControl(bangMatch[1], bangMatch[2]);
++  }
++  const commandMatch = COMMAND_RE.exec(line);
++  if (commandMatch) {
++    const name = commandMatch[1];
++    const modifier = commandMatch[2]?.trim() ?? "";
++    if (!modifier)
++      return { ...NOTHING, agent: name };
++    if (modifier === "recover")
++      return { ...NOTHING, agent: name, sessionMode: "recover" };
++    return {
++      ...NOTHING,
++      error: `Unknown command syntax: '/${name} ${modifier}'. Put instructions on the lines after '/${name}', or use '/${name} recover'.`
++    };
++  }
++  const dispatchMatch = DISPATCH_RE.exec(line);
++  if (dispatchMatch)
++    return { ...NOTHING, agent: dispatchMatch[1] };
++  return;
++}
++function readControl(name, modifier) {
++  if (!modifier)
++    return { ...NOTHING, control: name };
++  return {
++    ...NOTHING,
++    error: `'${controlLabel(name)}' takes nothing after it. To resume with an instruction, use '/<agent>' and put the instruction on the following lines.`
++  };
++}
+ 
+ // src/domain/work/ending-calls.ts
+ var DIRECTIVE = new RegExp(`^\\/(${AGENT_NAME_PATTERN})$`);
+@@ -789,6 +882,9 @@ var SUB_RESULT_TAG = numericTag("sub-result");
+ var HOLD_TAG = stringTag("hold", "validation");
+ var WORKFLOW_NOTICE_TAG = stringTag("workflow-notice", "posted");
+ var QUOTES_TAG = numericTag("quotes");
++function isQuotation(body) {
++  return QUOTES_TAG.has(body);
++}
+ function withoutTags(text) {
+   return fenceSegments(text).map((segment) => segment.code ? segment.text : stripTags(segment.text)).join("");
+ }
+@@ -1026,9 +1122,26 @@ function parentIssueOf(repo, issue) {
+ }
+ 
+ // src/adapters/github/pull-request.ts
++function viewArgs(repo, number, fields) {
++  const json = typeof fields === "string" ? fields : fields.join(",");
++  return ["pr", "view", String(number), "--repo", repo, "--json", json];
++}
+ function whyNot(what, result) {
+   return `${what}: ${result.stderr || result.stdout || `gh exited ${result.code}`}`;
+ }
++function readPullRequest(repo, number, fields) {
++  const what = `gh pr view ${number} --repo ${repo}`;
++  const result = ghRead(...viewArgs(repo, number, fields));
++  if (result.code !== 0)
++    return { known: false, why: whyNot(what, result) };
++  if (!result.stdout.trim())
++    return { known: false, why: `${what}: gh printed nothing` };
++  try {
++    return { known: true, value: JSON.parse(result.stdout) };
++  } catch {
++    return { known: false, why: `${what}: the answer was not JSON` };
++  }
++}
+ function readPullRequestObject(repo, number) {
+   const what = `gh api repos/${repo}/pulls/${number}`;
+   const result = ghRead("api", `repos/${repo}/pulls/${number}`);
+@@ -1160,12 +1273,558 @@ function lastAgentText(sessionPath, from) {
+   return;
+ }
+ 
++// src/domain/work/actor.ts
++function actorFrom(declaresMachinery) {
++  return declaresMachinery ? "machinery" : "person";
++}
++
++// src/adapters/github/actor.ts
++function actorOfUserType(type) {
++  return actorFrom((type ?? "").trim().toLowerCase() === "bot");
++}
++
++// src/domain/work/handover.ts
++function holderOf(state) {
++  if (state === "claimed")
++    return "agent";
++  if (state === "wrapped-up")
++    return "person";
++  return "machine";
++}
++
++// src/domain/work/thread.ts
++function eventOf(entry, readers) {
++  if (entry.quoted)
++    return;
++  const ending = readers.ending(entry.body);
++  if (ending !== "")
++    return ending;
++  if (readers.wrappedUp(entry.body))
++    return "wrapped-up";
++  if (readers.requestedAgent(entry.body) !== "")
++    return "asked";
++  if (readers.isMachineryHold(entry.body))
++    return "asked";
++  return;
++}
++function newestEventEntry(entries, readers) {
++  for (let i = entries.length - 1;i >= 0; i--) {
++    const entry = entries[i];
++    if (entry === undefined)
++      break;
++    if (eventOf(entry, readers) !== undefined)
++      return entry;
++  }
++  return;
++}
++function handoverAfter(event) {
++  switch (event) {
++    case "asked":
++    case "handed-off":
++      return "unclaimed";
++    case "waiting":
++      return "claimed";
++    case "wrapped-up":
++      return "wrapped-up";
++    default:
++      return;
++  }
++}
++function whoseTurn(events) {
++  const handover = handoverAfter(events[events.length - 1]);
++  if (handover === undefined)
++    return "person";
++  return holderOf(handover) === "person" ? "person" : "agent";
++}
++function shapedThread(comments, readers) {
++  const kept = [];
++  const events = [];
++  let openClaim;
++  let openClaimRun;
++  for (const entry of comments) {
++    if (entry.isHuman && (openClaim !== undefined || whoseTurn(events) === "agent"))
++      continue;
++    kept.push(entry);
++    if (!entry.quoted) {
++      const event = eventOf(entry, readers);
++      const claim = readers.claim(entry.body);
++      if (claim !== undefined) {
++        openClaim = claim.ask;
++        openClaimRun = claim.run;
++      } else if (openClaim !== undefined) {
++        const answered = readers.answeredAsk(entry.body);
++        if (answered !== undefined && answered === openClaim && event !== "waiting")
++          openClaim = undefined;
++      }
++      if (event !== undefined)
++        events.push(event);
++    }
++  }
++  const handover = openClaim !== undefined ? "claimed" : events[events.length - 1] === "wrapped-up" ? "wrapped-up" : "unclaimed";
++  const holding = holderOf(handover);
++  return {
++    comments: kept,
++    events,
++    holder: holding === "machine" && whoseTurn(events) === "person" ? "person" : holding,
++    ...openClaim !== undefined ? { openClaim: { ask: openClaim, run: openClaimRun ?? 0 } } : {}
++  };
++}
++
++// src/adapters/github/thread.ts
++function claimOf(body) {
++  if (ENDED_TAG.readProse(body) !== undefined)
++    return;
++  return TOOK_TAG.readProse(body);
++}
++var readers = {
++  ending: (body) => {
++    const ended = ENDED_TAG.readProse(body)?.verb;
++    if (ended === "handoff")
++      return "handed-off";
++    if (ended === "waiting")
++      return "waiting";
++    if (ended === "stopped" || ended === "limit" || ended === "done" || ended === "refused")
++      return "returned";
++    return "";
++  },
++  requestedAgent: (body) => parseCommentCommand(proseOnly(body)).agent,
++  isDispatchMarker: (body) => DISPATCH_TAG.hasProse(body),
++  claim: claimOf,
++  answeredAsk: (body) => {
++    const answers = ENDED_TAG.readProse(body)?.answers;
++    return answers !== undefined && answers > 0 ? answers : undefined;
++  },
++  supersededAsk: (body) => SUPERSEDE_TAG.readProse(body)?.supersede,
++  endingAgent: (body) => AGENT_TAG.readProse(body) ?? "",
++  wrappedUp: (body) => HANDOVER_TAG.readProse(body) !== undefined,
++  isMachineryHold: (body) => HOLD_TAG.hasProse(body)
++};
++var endingWalkReaders = {
++  ending: readers.ending,
++  quoted: isQuotation,
++  claim: claimOf,
++  ended: (body) => ENDED_TAG.readProse(body),
++  handover: (body) => HANDOVER_TAG.readProse(body)
++};
++function isHumanComment(comment) {
++  return actorOfUserType(comment.user?.type) === "person";
++}
++function entryOf(comment) {
++  const isHuman = isHumanComment(comment);
++  const body = comment.body ?? "";
++  return {
++    body: isHuman ? withoutTags(body) : body,
++    isHuman,
++    quoted: !isHuman && QUOTES_TAG.has(body),
++    at: comment.created_at
++  };
++}
++function readRunWatchThread(repo, number) {
++  const listed = listComments(repo, number);
++  const entries = listed.map((comment) => ({
++    ...entryOf(comment),
++    createdAt: comment.created_at ?? "",
++    id: comment.id
++  }));
++  return {
++    dated: entries.map((entry) => ({ body: entry.body, createdAt: entry.createdAt })),
++    entries,
++    events: shapedThread(entries, readers).events
++  };
++}
++function listComments(repo, number) {
++  const listed = ghRead("api", `repos/${repo}/issues/${number}/comments`, "--paginate");
++  mustSucceed(listed, `read comments on #${number}`);
++  const pages = splitConcatenatedJson(listed.stdout);
++  const flat = [];
++  for (const page of pages) {
++    if (Array.isArray(page))
++      flat.push(...page);
++  }
++  return flat;
++}
++
++// src/domain/work/handback.ts
++var NEWER_CLAIM = "a newer claim holds the turn";
++function handbackStands(state) {
++  if (state.thread === undefined) {
++    return {
++      stands: false,
++      why: "the thread could not be read, so whether this handover is still the newest word could not be judged"
++    };
++  }
++  if (state.nodeClosed) {
++    return { stands: false, why: "the node is closed, and a closed node is nobody's turn to hand to a person" };
++  }
++  const shaped = shapedThread(state.thread, state.readers);
++  if (state.checksScope !== "none" && state.checks !== undefined && state.checks.length > 0) {
++    const owned = state.checks.every((verdict) => state.checksScope === "concluded" ? verdict.standing === "passing" || verdict.standing === "failing" : verdict.standing === "passing");
++    if (owned) {
++      return {
++        stands: false,
++        why: state.checksScope === "passing" ? "the head's required checks have concluded passing, so the verdict that wrote them owns the hand-off" : "the head's required checks have their conclusion, and the verdict that wrote it owns the hand-off"
++      };
++    }
++  }
++  if (state.anchor.newest === undefined) {
++    if (state.justWritten)
++      return { stands: true };
++    return {
++      stands: false,
++      why: "the handover names no anchor on the thread, so it cannot be identified as the thread's newest word"
++    };
++  }
++  const anchorIndex = shaped.comments.findIndex((entry) => entry.id === state.anchor.newest);
++  if (anchorIndex < 0) {
++    return { stands: true };
++  }
++  const newest = newestEventEntry(shaped.comments, state.readers);
++  if (newest === undefined || newest.id !== state.anchor.newest) {
++    return { stands: false, why: "the thread's newest turn event is newer than this handover's own word" };
++  }
++  if (state.anchor.ask !== undefined) {
++    if (state.anchor.run !== undefined) {
++      const askEntry = shaped.comments.find((entry) => entry.id === state.anchor.ask);
++      if (askEntry !== undefined && !askEntry.quoted) {
++        const claim = state.readers.claim(askEntry.body);
++        if (claim !== undefined && claim.run !== state.anchor.run)
++          return { stands: false, why: NEWER_CLAIM };
++      }
++    }
++    if (shaped.comments.some((entry) => state.readers.supersededAsk(entry.body) === state.anchor.ask)) {
++      return { stands: false, why: NEWER_CLAIM };
++    }
++  }
++  for (const entry of shaped.comments.slice(anchorIndex + 1)) {
++    if (entry.quoted)
++      continue;
++    const claim = state.readers.claim(entry.body);
++    if (claim !== undefined && claim.run !== state.anchor.run)
++      return { stands: false, why: NEWER_CLAIM };
++  }
++  return { stands: true };
++}
++
++// src/domain/work/pr-validation.ts
++var PASSING = new Set(["success", "skipped", "neutral"]);
++function conclusionPassed(conclusion) {
++  return PASSING.has((conclusion ?? "").trim().toLowerCase());
++}
++
++// src/domain/delivery/standing-verdict.ts
++var MIRROR_EXTERNAL_ID = "atomaton-mirror";
++function isMirrorCheckRun(run) {
++  return run.external_id === MIRROR_EXTERNAL_ID;
++}
++function mirrorCheckRuns(runs) {
++  return runs.filter((run) => isMirrorCheckRun(run));
++}
++var RANK = { passing: 0, pending: 1, failing: 2 };
++var COMPLETED = "completed";
++function standingOf(run) {
++  if (run.status !== COMPLETED)
++    return "pending";
++  return conclusionPassed(run.conclusion) ? "passing" : "failing";
++}
++function verdictFor(runs, name) {
++  const ofName = runs.filter((run) => run.name === name);
++  const mirrors = mirrorCheckRuns(ofName);
++  const speaking = mirrors.length > 0 ? mirrors : ofName;
++  const spoken = speaking.reduce((a, b) => RANK[standingOf(b)] > RANK[standingOf(a)] ? b : a);
++  const standing = standingOf(spoken);
++  return {
++    name,
++    standing,
++    evidence: { status: spoken.status, conclusion: spoken.conclusion },
++    ...spoken.details_url ? { detailsUrl: spoken.details_url } : {},
++    stale: mirrors.length > 0 && standing !== "passing" && ofName.some((run) => !isMirrorCheckRun(run) && standingOf(run) === "passing" && (run.completed_at ?? "") > (spoken.completed_at ?? ""))
++  };
++}
++function standingVerdict(runs, name) {
++  return runs.some((run) => run.name === name) ? verdictFor(runs, name) : { name, standing: "absent", stale: false };
++}
++
++// src/domain/delivery/merge-readiness.ts
++var HEAD_WILL_CHANGE = new Set([
++  "not-open",
++  "draft",
++  "conflicting",
++  "behind",
++  "mergeability-unknown"
++]);
++var CI_WOULD_BE_WASTED = new Set([
++  ...HEAD_WILL_CHANGE,
++  "checks-pending",
++  "checks-failing"
++]);
++
++// src/domain/delivery/declared-secrets.ts
++var RUN_CREDENTIALS = [
++  "OPENAI_API_KEY",
++  "OPENROUTER_API_KEY",
++  "ORCAROUTER_API_KEY",
++  "ANTHROPIC_API_KEY",
++  "ATOMA_COPILOT_TOKEN",
++  "GH_TOKEN"
++];
++var AGENT_ENV_NAMES = [
++  "HOME",
++  "PATH",
++  "AGENT",
++  "ATOMATON_UNTRUSTED_USER",
++  MACHINERY_ROOT_VAR,
++  "GITHUB_REPOSITORY",
++  "BRANCH",
++  "NUMBER",
++  "NOTIFY",
++  "TYPE",
++  "ATOMATON_RELOAD_COUNT",
++  "ATOMATON_OPS_LOG",
++  "ATOMATON_RUN_DIR",
++  "ATOMATON_RUN_URL",
++  "ATOMATON_DISPATCHED_BY",
++  "ATOMATON_ASK_ID",
++  "GITHUB_RUN_ID",
++  "XDG_CACHE_HOME",
++  "XDG_CONFIG_HOME",
++  "XDG_DATA_HOME",
++  "BUN_INSTALL_CACHE_DIR",
++  "npm_config_cache",
++  "PIP_CACHE_DIR",
++  "CARGO_HOME",
++  "OPENAI_BASE_URL",
++  "ATOMA_PROVIDER"
++];
++var RUN_STEP_NAMES = [
++  "OPENROUTER_BASE_URL",
++  "ORCAROUTER_BASE_URL",
++  "ANTHROPIC_BASE_URL",
++  "COPILOT_BASE_URL",
++  "ATOMA_PROVIDER_IN",
++  "OPENAI_BASE_URL_IN"
++];
++var TOOL_SECRETS = {
++  field: "tools.secrets",
++  reserved: new Set([...RUN_CREDENTIALS, ...AGENT_ENV_NAMES, ...RUN_STEP_NAMES])
++};
++var JOB_ENV = ["ATOMATON_COMMANDS", "GH_TOKEN"];
++var PR_TREE_VAR = "ATOMATON_PR_TREE";
++var CHECK_JOB_RESERVED = new Set([...JOB_ENV, MACHINERY_ROOT_VAR, PR_TREE_VAR]);
++var DEPLOY_JOB_RESERVED = new Set([...JOB_ENV, "ATOMATON_DEPLOY_TARGET"]);
++
++// src/domain/delivery/check-jobs.ts
++var NO_CHECKS = "This check verified nothing: `checks.jobs` in .github/atomaton/config.yaml is empty, " + "so a pull request satisfying it has not been tested. Add the commands that check this project, " + "or point `checks.your_workflow` at a workflow of your own.";
++
++// src/domain/delivery/deploy-jobs.ts
++function refPatternProblem(pattern) {
++  const body = pattern.endsWith("*") ? pattern.slice(0, -1) : pattern;
++  if (body.includes("*")) {
++    return `"${pattern}" uses a '*' somewhere other than the end, which this matcher cannot honour, ` + 'so it would match nothing. Write a literal ref, or a prefix followed by "*" \u2014 e.g. "v*".';
++  }
++  if (/[?[\]{}]/.test(body)) {
++    return `"${pattern}" uses a glob character this matcher cannot honour, so it would match nothing. ` + 'Write a literal ref, or a prefix followed by "*".';
++  }
++  return "";
++}
++function readPatterns(raw, key, required, where, problems) {
++  const list = raw ?? [];
++  if (!Array.isArray(list) || list.some((p) => typeof p !== "string" || p.trim() === "")) {
++    problems.push(`${where}: \`${key}\` must be an array of non-empty patterns.`);
++    return null;
++  }
++  const patterns = list.map((p) => p.trim());
++  const bad = patterns.map(refPatternProblem).find((problem) => problem !== "");
++  if (bad) {
++    problems.push(`${where}: ${bad}`);
++    return null;
++  }
++  if (required && patterns.length === 0) {
++    problems.push(`${where}: \`${key}\` needs at least one pattern \u2014 e.g. ["v*"].`);
++    return null;
++  }
++  return patterns;
++}
++function refsFrom(keys) {
++  const owned = [...keys.tags ? ["tags"] : [], ...keys.branches ? ["branches"] : []];
++  return {
++    keys: owned,
++    read: (entry, where, problems) => {
++      const tags = keys.tags ? readPatterns(entry.tags, "tags", true, where, problems) : [];
++      const branches = keys.branches ? readPatterns(entry.branches, "branches", false, where, problems) : [];
++      return tags === null || branches === null ? null : { tags, branches };
++    }
++  };
++}
++var DEPLOY_ARMS = {
++  merge: {
++    key: "on_merge",
++    rules: {
++      where: "deploy.on_merge",
++      secrets: DEPLOY_JOB_RESERVED,
++      extra: refsFrom({ branches: true })
++    }
++  },
++  tag: {
++    key: "on_tag",
++    rules: {
++      where: "deploy.on_tag",
++      secrets: DEPLOY_JOB_RESERVED,
++      extra: refsFrom({ branches: true, tags: true })
++    }
++  },
++  demand: {
++    key: "on_demand",
++    rules: {
++      where: "deploy.on_demand",
++      secrets: DEPLOY_JOB_RESERVED,
++      extra: { keys: [], read: () => ({ branches: [], tags: [] }) }
++    }
++  }
++};
++var TRIGGERS = Object.keys(DEPLOY_ARMS);
++
++// src/domain/delivery/declared-config.ts
++var CHAIN_LABELS = ["in_progress", "waiting_for_person", "sub_issue", "launched"];
++
++// src/domain/delivery/shipped-workflows.ts
++function dispatchableWorkflow(name) {
++  const trimmed = name.trim();
++  if (!trimmed) {
++    throw new Error("a workflow can only be dispatched by a name, and this one is empty");
++  }
++  return trimmed;
++}
++var DEFAULT_CI_WORKFLOW = dispatchableWorkflow("atomaton-check.yml");
++var DEFAULT_CD_WORKFLOW = dispatchableWorkflow("atomaton-deploy.yml");
++var RUNNER_WORKFLOW = dispatchableWorkflow("atomaton-runner.yml");
++var PR_VALIDATION_WORKFLOW = dispatchableWorkflow("atomaton-validate-pr.yml");
++var UPDATE_WORKFLOW = dispatchableWorkflow("atomaton-update.yml");
++
++// src/domain/delivery/deliverable-integrity.ts
++var CONFIG_SCHEMA = {
++  children: {
++    base_branch: null,
++    environment: { children: { setup_commands: null, max_reloads: null } },
++    checks: {
++      children: {
++        jobs: null,
++        your_workflow: null
++      }
++    },
++    deploy: {
++      children: {
++        on_merge: null,
++        on_tag: null,
++        on_demand: null,
++        your_workflow: null
++      }
++    },
++    merge: { children: { policy: null, governed_paths: null, gates: null } },
++    update: { children: { on_new_release: null, detection_scope: null } },
++    chain: {
++      children: {
++        after_handoffs: null,
++        after_runs_without_change: null,
++        labels: { children: Object.fromEntries(CHAIN_LABELS.map((name) => [name, null])), anyName: null }
++      }
++    },
++    agents: { children: { on_config_finding: null, on_update_conflict: null, on_agent_issue: null } },
++    tools: {
++      children: {
++        secrets: null,
++        watch: { anyName: null },
++        servers: { anyName: { anyName: null } },
++        packages: { children: { npm: null, bun: null, pip: null } }
++      }
++    }
++  }
++};
++
++// src/adapters/runner/ops-log.ts
++var OPS_LOG_PATH = process.env.ATOMATON_OPS_LOG ?? "/tmp/atomaton_ops.log";
++
++// src/domain/work/run-report.ts
++var DIED = new Set(["failure", "cancelled", "timed_out", "startup_failure", "stale"]);
++// src/adapters/github/branch-placement.ts
++var NO_BRANCH_MESSAGE = "This run is on a detached checkout with no local branch, so there is no branch to push: " + "commit_and_push and create_pr cannot publish this run's work. Report the work on the issue instead.";
++
++// src/adapters/github/branch-rules.ts
++var FEATURE_UNAVAILABLE = /upgrade to github|make this repository public/i;
++function readBranchRules(repo, baseRef) {
++  if (!baseRef)
++    return { known: false, why: "no base branch was given" };
++  const { code, stdout, stderr } = gh("api", `repos/${repo}/rules/branches/${baseRef}`);
++  if (code) {
++    if (FEATURE_UNAVAILABLE.test(`${stderr} ${stdout}`)) {
++      return {
++        known: true,
++        enforceable: false,
++        contexts: [],
++        pullRequestRequired: false,
++        why: "branch rules are not available on this repository (they are a paid feature on a " + "private one), so GitHub cannot require a status check or refuse a merge here"
++      };
++    }
++    return { known: false, why: `the branch rules for ${baseRef} could not be read` };
++  }
++  try {
++    const rules = JSON.parse(stdout || "[]");
++    return {
++      known: true,
++      enforceable: true,
++      contexts: rules.filter((rule) => rule.type === "required_status_checks").flatMap((rule) => rule.parameters?.required_status_checks ?? []).map((check) => check.context),
++      pullRequestRequired: rules.some((rule) => rule.type === "pull_request")
++    };
++  } catch {
++    return { known: false, why: `the branch rules for ${baseRef} were not valid JSON` };
++  }
++}
++
++// src/domain/delivery/required-check.ts
++var CHECK_JOB_NAME = "atomaton-check";
++
++// src/entrypoints/machinery/lib/handoff-validation.ts
++var COMMIT_IS_FINAL = new Set(["CLEAN", "UNSTABLE", "BLOCKED"]);
++function log2(message) {
++  console.error(`[atomaton-handoff] ${message}`);
++}
++function readChecks(repo, sha) {
++  const { code, stdout, stderr } = ghRead("api", `repos/${repo}/commits/${sha}/check-runs?filter=all&per_page=100`);
++  if (code) {
++    log2(`WARN could not read the check runs on ${sha.slice(0, 7)}: ${stderr || stdout}`);
++    return [];
++  }
++  try {
++    const { check_runs = [] } = JSON.parse(stdout || "{}");
++    return check_runs.map((run) => ({
++      name: run.name ?? "",
++      status: run.status ?? "",
++      conclusion: run.conclusion ?? null,
++      external_id: run.external_id ?? null
++    }));
++  } catch {
++    log2(`WARN the check runs on ${sha.slice(0, 7)} were not JSON`);
++    return [];
++  }
++}
++function checksOnHead(repo, pr) {
++  const sha = (pr.headRefOid ?? "").trim();
++  const base = (pr.baseRefName ?? "").trim();
++  if (!sha || !base)
++    return;
++  const rules = readBranchRules(repo, base);
++  if (!rules.known)
++    return;
++  const contexts = rules.contexts.length > 0 ? rules.contexts : [CHECK_JOB_NAME];
++  const checks = readChecks(repo, sha);
++  return contexts.map((context) => standingVerdict(checks, context));
++}
++
+ // src/entrypoints/machinery/post-result-comment.ts
+ var ref = defineScript(import.meta.url);
+-function colourForStepFailure(stepFailed, atomaFailed) {
++function colourForStepFailure(stepFailed, atomaFailed, note) {
+   if (!stepFailed || atomaFailed)
+     return;
+-  console.error("The machinery failed, not the agent; the notice healed the thread, but the run stays red.");
++  console.error(note ?? "The machinery failed, not the agent; the notice healed the thread, but the run stays red.");
+   process.exitCode = 1;
+ }
+ function main() {
+@@ -1277,6 +1936,57 @@ function main() {
+     issueClosed: facts.issueClosed
+   };
+   const advice = { target: facts.target, parentIssue: facts.parentIssue };
++  const askId = Number(values.ask ?? 0) || 0;
++  const runId = Number(values["run-id"] ?? 0) || 0;
++  const ending = endingHere(mentionSignals);
++  const personWard = makesCompletionMention(mentionSignals) || ending.ended === "awaiting-checks";
++  if (personWard && askId > 0) {
++    const repo = process.env.GITHUB_REPOSITORY ?? "";
++    let thread;
++    try {
++      thread = readRunWatchThread(repo, values.number).entries;
++    } catch (error) {
++      console.error(`::warning::could not read the thread on #${values.number}: ${error.message}`);
++    }
++    let checks;
++    let nodeClosed = values.type === "issue" ? facts.issueClosed : false;
++    if (ending.ended === "awaiting-checks") {
++      try {
++        const pr = readPullRequest(repo, Number(values.number), [
++          "state",
++          "headRefOid",
++          "baseRefName"
++        ]);
++        if (pr.known) {
++          if ((pr.value.state ?? "").toUpperCase() !== "OPEN")
++            nodeClosed = true;
++          checks = checksOnHead(repo, pr.value);
++        }
++      } catch (error) {
++        console.error(`::warning::could not read #${values.number}'s state and checks: ${error.message}`);
++      }
++    } else if (values.type !== "issue") {
++      const state = readTargetState(values.number, repo);
++      if (state.known && state.state !== "open")
++        nodeClosed = true;
++    }
++    const hold = ending.ended === "awaiting-checks" ? thread?.filter((entry) => entry.id > askId && readers.isMachineryHold(entry.body)).at(-1) : undefined;
++    const verdict = handbackStands({
++      thread,
++      readers,
++      checks,
++      checksScope: ending.ended === "awaiting-checks" ? "concluded" : "none",
++      nodeClosed,
++      anchor: { newest: hold?.id ?? askId, ask: askId, ...runId > 0 ? { run: runId } : {} },
++      justWritten: false
++    });
++    if (!verdict.stands) {
++      console.error(`the result comment on #${values.number} stands down: ${verdict.why}`);
++      console.error("the run's ending was not posted: something newer owns the turn, and its flow will speak for it");
++      colourForStepFailure(stepFailed, isTrue(values["atoma-failed"]), "The machinery failed, not the agent; the run stays red even with the ending stood down.");
++      return;
++    }
++  }
+   const body = buildCommentBody({
+     ...mentionSignals,
+     ...advice,
+diff --git a/.github/atomaton-runtime/scripts/reconcile-run-ending.ts b/.github/atomaton-runtime/scripts/reconcile-run-ending.ts
+index 3287726..23af687 100644
+--- a/.github/atomaton-runtime/scripts/reconcile-run-ending.ts
++++ b/.github/atomaton-runtime/scripts/reconcile-run-ending.ts
+@@ -548,6 +548,16 @@ function eventOf(entry, readers) {
+     return "asked";
+   return;
+ }
++function newestEventEntry(entries, readers) {
++  for (let i = entries.length - 1;i >= 0; i--) {
++    const entry = entries[i];
++    if (entry === undefined)
++      break;
++    if (eventOf(entry, readers) !== undefined)
++      return entry;
++  }
++  return;
++}
+ function handoverAfter(event) {
+   switch (event) {
+     case "asked":
+@@ -802,6 +812,67 @@ function turnHeader(h) {
+   ];
+ }
+ 
++// src/domain/work/handback.ts
++var NEWER_CLAIM = "a newer claim holds the turn";
++function handbackStands(state) {
++  if (state.thread === undefined) {
++    return {
++      stands: false,
++      why: "the thread could not be read, so whether this handover is still the newest word could not be judged"
++    };
++  }
++  if (state.nodeClosed) {
++    return { stands: false, why: "the node is closed, and a closed node is nobody's turn to hand to a person" };
++  }
++  const shaped = shapedThread(state.thread, state.readers);
++  if (state.checksScope !== "none" && state.checks !== undefined && state.checks.length > 0) {
++    const owned = state.checks.every((verdict) => state.checksScope === "concluded" ? verdict.standing === "passing" || verdict.standing === "failing" : verdict.standing === "passing");
++    if (owned) {
++      return {
++        stands: false,
++        why: state.checksScope === "passing" ? "the head's required checks have concluded passing, so the verdict that wrote them owns the hand-off" : "the head's required checks have their conclusion, and the verdict that wrote it owns the hand-off"
++      };
++    }
++  }
++  if (state.anchor.newest === undefined) {
++    if (state.justWritten)
++      return { stands: true };
++    return {
++      stands: false,
++      why: "the handover names no anchor on the thread, so it cannot be identified as the thread's newest word"
++    };
++  }
++  const anchorIndex = shaped.comments.findIndex((entry) => entry.id === state.anchor.newest);
++  if (anchorIndex < 0) {
++    return { stands: true };
++  }
++  const newest = newestEventEntry(shaped.comments, state.readers);
++  if (newest === undefined || newest.id !== state.anchor.newest) {
++    return { stands: false, why: "the thread's newest turn event is newer than this handover's own word" };
++  }
++  if (state.anchor.ask !== undefined) {
++    if (state.anchor.run !== undefined) {
++      const askEntry = shaped.comments.find((entry) => entry.id === state.anchor.ask);
++      if (askEntry !== undefined && !askEntry.quoted) {
++        const claim = state.readers.claim(askEntry.body);
++        if (claim !== undefined && claim.run !== state.anchor.run)
++          return { stands: false, why: NEWER_CLAIM };
++      }
++    }
++    if (shaped.comments.some((entry) => state.readers.supersededAsk(entry.body) === state.anchor.ask)) {
++      return { stands: false, why: NEWER_CLAIM };
++    }
++  }
++  for (const entry of shaped.comments.slice(anchorIndex + 1)) {
++    if (entry.quoted)
++      continue;
++    const claim = state.readers.claim(entry.body);
++    if (claim !== undefined && claim.run !== state.anchor.run)
++      return { stands: false, why: NEWER_CLAIM };
++  }
++  return { stands: true };
++}
++
+ // src/adapters/runner/config.ts
+ import { readFileSync } from "fs";
+ 
+@@ -2156,6 +2227,19 @@ function main() {
+     console.error(`reconcile-run-ending: the ask run ${watchRunId} claimed on #${number} is already answered; nothing to do`);
+     return;
+   }
++  const verdict = handbackStands({
++    thread: thread.entries,
++    readers,
++    checks: undefined,
++    checksScope: "none",
++    nodeClosed: false,
++    anchor: { newest: claimedAsk, ask: claimedAsk, run: watchRunId },
++    justWritten: false
++  });
++  if (!verdict.stands) {
++    console.error(`reconcile-run-ending: the missing-ending notice on #${number} stands down: ${verdict.why}`);
++    return;
++  }
+   const agent = titledAgent ?? (mostRecentAgentOn(repo, number) || "atomaton");
+   const body = missingEndingNotice(agent, values["run-url"] ?? "", { ask: claimedAsk, watchRunId });
+   const posted = commentOnDetailed(repo, number, body);
+diff --git a/.github/atomaton-runtime/scripts/report-cancelled-run.ts b/.github/atomaton-runtime/scripts/report-cancelled-run.ts
+index e582645..1fa5f68 100644
+--- a/.github/atomaton-runtime/scripts/report-cancelled-run.ts
++++ b/.github/atomaton-runtime/scripts/report-cancelled-run.ts
+@@ -38,6 +38,66 @@ function runGh(args, env) {
+   refuseDispatch(args);
+   return run([...ghCommand(), ...args], env);
+ }
++function ghRead(...args) {
++  return retryRead(args, () => gh(...args));
++}
++var READ_RETRY_DELAY_MS = [2000, 6000];
++function retryRead(argv, attempt) {
++  let result = attempt();
++  for (const delay of READ_RETRY_DELAY_MS) {
++    if (result.code === 0 || !looksTransient(result))
++      return result;
++    console.error(`::warning::gh ${argv.slice(0, 2).join(" ")} failed transiently, retrying: ${result.stderr || result.stdout}`);
++    Bun.sleepSync(delay);
++    result = attempt();
++  }
++  return result;
++}
++function looksTransient(result) {
++  const text = `${result.stderr} ${result.stdout}`;
++  if (/HTTP (429|5[0-9][0-9])(?![0-9])/.test(text))
++    return true;
++  return /(timeout|timed out|connection reset|unexpected EOF|TLS handshake|temporary failure)/i.test(text);
++}
++function mustSucceed(result, what) {
++  if (result.code !== 0)
++    throw new Error(`could not ${what}: ${result.stderr || result.stdout}`);
++}
++function splitConcatenatedJson(text) {
++  const results = [];
++  let depth = 0;
++  let start = -1;
++  let inString = false;
++  let escaped = false;
++  for (let i = 0;i < text.length; i++) {
++    const c = text[i];
++    if (inString) {
++      if (escaped)
++        escaped = false;
++      else if (c === "\\")
++        escaped = true;
++      else if (c === '"')
++        inString = false;
++      continue;
++    }
++    if (c === '"') {
++      inString = true;
++      continue;
++    }
++    if (c === "{" || c === "[") {
++      if (depth === 0)
++        start = i;
++      depth++;
++    } else if (c === "}" || c === "]") {
++      depth--;
++      if (depth === 0 && start !== -1) {
++        results.push(JSON.parse(text.slice(start, i + 1)));
++        start = -1;
++      }
++    }
++  }
++  return results;
++}
+ 
+ // src/domain/work/agent-name.ts
+ var AGENT_NAME_PATTERN = "[a-z][a-z0-9-]*";
+@@ -247,6 +307,9 @@ var SUB_RESULT_TAG = numericTag("sub-result");
+ var HOLD_TAG = stringTag("hold", "validation");
+ var WORKFLOW_NOTICE_TAG = stringTag("workflow-notice", "posted");
+ var QUOTES_TAG = numericTag("quotes");
++function isQuotation(body) {
++  return QUOTES_TAG.has(body);
++}
+ function withoutTags(text) {
+   return fenceSegments(text).map((segment) => segment.code ? segment.text : stripTags(segment.text)).join("");
+ }
+@@ -275,8 +338,30 @@ function turnCommentBody(h) {
+ `);
+ }
+ 
++// src/adapters/github/outcome.ts
++function issueOutcome(reason) {
++  const said = (reason ?? "").toLowerCase();
++  return said === "not_planned" || said === "duplicate" ? "abandoned" : "done";
++}
++function pullRequestOutcome(merged) {
++  return merged ? "done" : "abandoned";
++}
++
++// src/domain/work/addressee.ts
++var resolvedAgainstRoster = Symbol("atomaton.addressee");
++
++// src/domain/work/control-commands.ts
++var CONTROL_COMMAND_NAMES = ["stop", "resume", "upgrade"];
++function isControlCommand(name) {
++  return CONTROL_COMMAND_NAMES.includes(name);
++}
++function controlLabel(name) {
++  return name ? `!${name}` : "";
++}
++
+ // src/domain/work/comment-command.ts
+ var COMMAND_RE = new RegExp(`^\\/(${AGENT_NAME_PATTERN})(?:\\s+(.*))?$`);
++var CONTROL_RE = /^!([a-z][a-z0-9-]*)(?:\s+(.*))?$/;
+ var DISPATCH_RE = new RegExp(`^<!--\\s*atomaton:dispatch\\s*=\\s*(${AGENT_NAME_PATTERN})\\s*-->`);
+ function recoveryLines(agent) {
+   return [
+@@ -285,6 +370,312 @@ function recoveryLines(agent) {
+     "  it from the issue."
+   ];
+ }
++var NOTHING = { agent: "", control: "", sessionMode: "continue", error: "" };
++function parseCommentCommand(body) {
++  if (!body)
++    return NOTHING;
++  for (const rawLine of body.split(`
++`)) {
++    const parsed = parseCommandLine(rawLine);
++    if (parsed !== undefined)
++      return parsed;
++  }
++  return NOTHING;
++}
++function parseCommandLine(rawLine) {
++  const line = rawLine.trim();
++  const bangMatch = CONTROL_RE.exec(line);
++  if (bangMatch && isControlCommand(bangMatch[1])) {
++    return readControl(bangMatch[1], bangMatch[2]);
++  }
++  const commandMatch = COMMAND_RE.exec(line);
++  if (commandMatch) {
++    const name = commandMatch[1];
++    const modifier = commandMatch[2]?.trim() ?? "";
++    if (!modifier)
++      return { ...NOTHING, agent: name };
++    if (modifier === "recover")
++      return { ...NOTHING, agent: name, sessionMode: "recover" };
++    return {
++      ...NOTHING,
++      error: `Unknown command syntax: '/${name} ${modifier}'. Put instructions on the lines after '/${name}', or use '/${name} recover'.`
++    };
++  }
++  const dispatchMatch = DISPATCH_RE.exec(line);
++  if (dispatchMatch)
++    return { ...NOTHING, agent: dispatchMatch[1] };
++  return;
++}
++function readControl(name, modifier) {
++  if (!modifier)
++    return { ...NOTHING, control: name };
++  return {
++    ...NOTHING,
++    error: `'${controlLabel(name)}' takes nothing after it. To resume with an instruction, use '/<agent>' and put the instruction on the following lines.`
++  };
++}
++
++// src/domain/work/actor.ts
++function actorFrom(declaresMachinery) {
++  return declaresMachinery ? "machinery" : "person";
++}
++
++// src/adapters/github/actor.ts
++function actorOfUserType(type) {
++  return actorFrom((type ?? "").trim().toLowerCase() === "bot");
++}
++
++// src/domain/work/handover.ts
++function holderOf(state) {
++  if (state === "claimed")
++    return "agent";
++  if (state === "wrapped-up")
++    return "person";
++  return "machine";
++}
++
++// src/domain/work/thread.ts
++function eventOf(entry, readers) {
++  if (entry.quoted)
++    return;
++  const ending = readers.ending(entry.body);
++  if (ending !== "")
++    return ending;
++  if (readers.wrappedUp(entry.body))
++    return "wrapped-up";
++  if (readers.requestedAgent(entry.body) !== "")
++    return "asked";
++  if (readers.isMachineryHold(entry.body))
++    return "asked";
++  return;
++}
++function newestEventEntry(entries, readers) {
++  for (let i = entries.length - 1;i >= 0; i--) {
++    const entry = entries[i];
++    if (entry === undefined)
++      break;
++    if (eventOf(entry, readers) !== undefined)
++      return entry;
++  }
++  return;
++}
++function handoverAfter(event) {
++  switch (event) {
++    case "asked":
++    case "handed-off":
++      return "unclaimed";
++    case "waiting":
++      return "claimed";
++    case "wrapped-up":
++      return "wrapped-up";
++    default:
++      return;
++  }
++}
++function whoseTurn(events) {
++  const handover = handoverAfter(events[events.length - 1]);
++  if (handover === undefined)
++    return "person";
++  return holderOf(handover) === "person" ? "person" : "agent";
++}
++function shapedThread(comments, readers) {
++  const kept = [];
++  const events = [];
++  let openClaim;
++  let openClaimRun;
++  for (const entry of comments) {
++    if (entry.isHuman && (openClaim !== undefined || whoseTurn(events) === "agent"))
++      continue;
++    kept.push(entry);
++    if (!entry.quoted) {
++      const event = eventOf(entry, readers);
++      const claim = readers.claim(entry.body);
++      if (claim !== undefined) {
++        openClaim = claim.ask;
++        openClaimRun = claim.run;
++      } else if (openClaim !== undefined) {
++        const answered = readers.answeredAsk(entry.body);
++        if (answered !== undefined && answered === openClaim && event !== "waiting")
++          openClaim = undefined;
++      }
++      if (event !== undefined)
++        events.push(event);
++    }
++  }
++  const handover = openClaim !== undefined ? "claimed" : events[events.length - 1] === "wrapped-up" ? "wrapped-up" : "unclaimed";
++  const holding = holderOf(handover);
++  return {
++    comments: kept,
++    events,
++    holder: holding === "machine" && whoseTurn(events) === "person" ? "person" : holding,
++    ...openClaim !== undefined ? { openClaim: { ask: openClaim, run: openClaimRun ?? 0 } } : {}
++  };
++}
++
++// src/adapters/github/thread.ts
++function claimOf(body) {
++  if (ENDED_TAG.readProse(body) !== undefined)
++    return;
++  return TOOK_TAG.readProse(body);
++}
++var readers = {
++  ending: (body) => {
++    const ended = ENDED_TAG.readProse(body)?.verb;
++    if (ended === "handoff")
++      return "handed-off";
++    if (ended === "waiting")
++      return "waiting";
++    if (ended === "stopped" || ended === "limit" || ended === "done" || ended === "refused")
++      return "returned";
++    return "";
++  },
++  requestedAgent: (body) => parseCommentCommand(proseOnly(body)).agent,
++  isDispatchMarker: (body) => DISPATCH_TAG.hasProse(body),
++  claim: claimOf,
++  answeredAsk: (body) => {
++    const answers = ENDED_TAG.readProse(body)?.answers;
++    return answers !== undefined && answers > 0 ? answers : undefined;
++  },
++  supersededAsk: (body) => SUPERSEDE_TAG.readProse(body)?.supersede,
++  endingAgent: (body) => AGENT_TAG.readProse(body) ?? "",
++  wrappedUp: (body) => HANDOVER_TAG.readProse(body) !== undefined,
++  isMachineryHold: (body) => HOLD_TAG.hasProse(body)
++};
++var endingWalkReaders = {
++  ending: readers.ending,
++  quoted: isQuotation,
++  claim: claimOf,
++  ended: (body) => ENDED_TAG.readProse(body),
++  handover: (body) => HANDOVER_TAG.readProse(body)
++};
++function isHumanComment(comment) {
++  return actorOfUserType(comment.user?.type) === "person";
++}
++function entryOf(comment) {
++  const isHuman = isHumanComment(comment);
++  const body = comment.body ?? "";
++  return {
++    body: isHuman ? withoutTags(body) : body,
++    isHuman,
++    quoted: !isHuman && QUOTES_TAG.has(body),
++    at: comment.created_at
++  };
++}
++function readRunWatchThread(repo, number) {
++  const listed = listComments(repo, number);
++  const entries = listed.map((comment) => ({
++    ...entryOf(comment),
++    createdAt: comment.created_at ?? "",
++    id: comment.id
++  }));
++  return {
++    dated: entries.map((entry) => ({ body: entry.body, createdAt: entry.createdAt })),
++    entries,
++    events: shapedThread(entries, readers).events
++  };
++}
++function listComments(repo, number) {
++  const listed = ghRead("api", `repos/${repo}/issues/${number}/comments`, "--paginate");
++  mustSucceed(listed, `read comments on #${number}`);
++  const pages = splitConcatenatedJson(listed.stdout);
++  const flat = [];
++  for (const page of pages) {
++    if (Array.isArray(page))
++      flat.push(...page);
++  }
++  return flat;
++}
++
++// src/adapters/github/target-state.ts
++function readTargetState(number, repo) {
++  const path = repo ? `repos/${repo}/issues/${number}` : `repos/{owner}/{repo}/issues/${number}`;
++  const { code, stdout, stderr } = ghRead("api", path);
++  if (code !== 0) {
++    return { known: false, why: (stderr || stdout || `gh exited ${code}`).trim().split(`
++`)[0] ?? "" };
++  }
++  let parsed;
++  try {
++    parsed = JSON.parse(stdout);
++  } catch {
++    return { known: false, why: "the response was not JSON" };
++  }
++  const isPr = parsed.pull_request !== undefined;
++  const kind = isPr ? "pr" : "issue";
++  const labels = (parsed.labels ?? []).map((label) => label.name ?? "").filter((name) => name !== "");
++  if (parsed.state === "open")
++    return { known: true, kind, state: "open", labels };
++  if (parsed.state === "closed") {
++    return {
++      known: true,
++      kind,
++      state: isPr ? pullRequestOutcome(Boolean(parsed.pull_request?.merged_at)) : issueOutcome(parsed.state_reason),
++      labels
++    };
++  }
++  return { known: false, why: `unrecognised state ${JSON.stringify(parsed.state ?? null)}` };
++}
++
++// src/domain/work/handback.ts
++var NEWER_CLAIM = "a newer claim holds the turn";
++function handbackStands(state) {
++  if (state.thread === undefined) {
++    return {
++      stands: false,
++      why: "the thread could not be read, so whether this handover is still the newest word could not be judged"
++    };
++  }
++  if (state.nodeClosed) {
++    return { stands: false, why: "the node is closed, and a closed node is nobody's turn to hand to a person" };
++  }
++  const shaped = shapedThread(state.thread, state.readers);
++  if (state.checksScope !== "none" && state.checks !== undefined && state.checks.length > 0) {
++    const owned = state.checks.every((verdict) => state.checksScope === "concluded" ? verdict.standing === "passing" || verdict.standing === "failing" : verdict.standing === "passing");
++    if (owned) {
++      return {
++        stands: false,
++        why: state.checksScope === "passing" ? "the head's required checks have concluded passing, so the verdict that wrote them owns the hand-off" : "the head's required checks have their conclusion, and the verdict that wrote it owns the hand-off"
++      };
++    }
++  }
++  if (state.anchor.newest === undefined) {
++    if (state.justWritten)
++      return { stands: true };
++    return {
++      stands: false,
++      why: "the handover names no anchor on the thread, so it cannot be identified as the thread's newest word"
++    };
++  }
++  const anchorIndex = shaped.comments.findIndex((entry) => entry.id === state.anchor.newest);
++  if (anchorIndex < 0) {
++    return { stands: true };
++  }
++  const newest = newestEventEntry(shaped.comments, state.readers);
++  if (newest === undefined || newest.id !== state.anchor.newest) {
++    return { stands: false, why: "the thread's newest turn event is newer than this handover's own word" };
++  }
++  if (state.anchor.ask !== undefined) {
++    if (state.anchor.run !== undefined) {
++      const askEntry = shaped.comments.find((entry) => entry.id === state.anchor.ask);
++      if (askEntry !== undefined && !askEntry.quoted) {
++        const claim = state.readers.claim(askEntry.body);
++        if (claim !== undefined && claim.run !== state.anchor.run)
++          return { stands: false, why: NEWER_CLAIM };
++      }
++    }
++    if (shaped.comments.some((entry) => state.readers.supersededAsk(entry.body) === state.anchor.ask)) {
++      return { stands: false, why: NEWER_CLAIM };
++    }
++  }
++  for (const entry of shaped.comments.slice(anchorIndex + 1)) {
++    if (entry.quoted)
++      continue;
++    const claim = state.readers.claim(entry.body);
++    if (claim !== undefined && claim.run !== state.anchor.run)
++      return { stands: false, why: NEWER_CLAIM };
++  }
++  return { stands: true };
++}
+ 
+ // src/entrypoints/machinery/lib/script-ref.ts
+ import { basename } from "path";
+@@ -311,6 +702,33 @@ function defineScript(importMetaUrl) {
+   return { runtimePath: `${SCRIPTS_DIR}/${basename(fileURLToPath(importMetaUrl))}` };
+ }
+ 
++// src/entrypoints/machinery/lib/step-output.ts
++import { appendFileSync } from "fs";
++function stepOutputPath() {
++  return process.env.GITHUB_OUTPUT;
++}
++function writeStepOutput(outputs, options = {}) {
++  let text = "";
++  for (const [name, value] of Object.entries(outputs)) {
++    text += typeof value === "object" ? block(name, value.multiline) : `${name}=${value}
++`;
++  }
++  const path = stepOutputPath();
++  if (path)
++    appendFileSync(path, text);
++  else if (options.stdout)
++    process.stdout.write(text);
++}
++function block(name, value) {
++  const delimiter = Array.from(crypto.getRandomValues(new Uint8Array(15))).map((b) => b.toString(16).padStart(2, "0")).join("");
++  const body = value === "" || value.endsWith(`
++`) ? value : `${value}
++`;
++  return `${name}<<${delimiter}
++${body}${delimiter}
++`;
++}
++
+ // src/entrypoints/machinery/report-cancelled-run.ts
+ var ref = defineScript(import.meta.url);
+ function cancelledNotice(agent) {
+@@ -336,6 +754,38 @@ function main() {
+     console.error("usage: report-cancelled-run.ts --number N --agent AGENT [--ask ID] [--run-id ID]");
+     process.exit(2);
+   }
++  const askId = Number(values.ask ?? 0) || 0;
++  if (askId > 0) {
++    const repo = process.env.GITHUB_REPOSITORY ?? "";
++    let thread;
++    try {
++      thread = readRunWatchThread(repo, values.number).entries;
++    } catch (error) {
++      console.error(`::warning::could not read the thread on #${values.number}: ${error.message}`);
++    }
++    let nodeClosed = false;
++    try {
++      const state = readTargetState(values.number, repo);
++      if (state.known && state.state !== "open")
++        nodeClosed = true;
++    } catch (error) {
++      console.error(`::warning::could not read #${values.number}'s state: ${error.message}`);
++    }
++    const verdict = handbackStands({
++      thread,
++      readers,
++      checks: undefined,
++      checksScope: "none",
++      nodeClosed,
++      anchor: { newest: askId, ask: askId, ...Number(values["run-id"] ?? 0) > 0 ? { run: Number(values["run-id"]) } : {} },
++      justWritten: false
++    });
++    if (!verdict.stands) {
++      console.error(`the cancelled run's ending on #${values.number} stands down: ${verdict.why}`);
++      console.error("the claim the run took is dead on the read (`latestRequestOn` judges it by this run), and the newer flow will speak for it");
++      return;
++    }
++  }
+   const body = turnCommentBody({
+     ended: "stopped",
+     audience: "person",
+@@ -345,11 +795,15 @@ function main() {
+     body: cancelledNotice(values.agent).join(`
+ `)
+   });
+-  const posted = gh("issue", "comment", values.number, "--body", body);
++  const posted = gh("api", `repos/${process.env.GITHUB_REPOSITORY}/issues/${values.number}/comments`, "--method", "POST", "-f", `body=${body}`, "--jq", ".id");
+   if (posted.code !== 0) {
+     console.error(`::error::could not post the cancelled run's ending on #${values.number}: ` + `${posted.stderr || posted.stdout}`);
+     process.exitCode = 1;
++    return;
+   }
++  const commentId = posted.stdout.trim();
++  writeStepOutput({ comment_id: commentId });
++  console.error(`Posted comment ID: ${commentId}`);
+ }
+ if (import.meta.main)
+   main();
+diff --git a/.github/atomaton-runtime/scripts/request-stop.ts b/.github/atomaton-runtime/scripts/request-stop.ts
+index 018d72c..a2656be 100644
+--- a/.github/atomaton-runtime/scripts/request-stop.ts
++++ b/.github/atomaton-runtime/scripts/request-stop.ts
+@@ -830,6 +830,19 @@ function entryOf(comment) {
+     at: comment.created_at
+   };
+ }
++function readRunWatchThread(repo, number) {
++  const listed = listComments(repo, number);
++  const entries = listed.map((comment) => ({
++    ...entryOf(comment),
++    createdAt: comment.created_at ?? "",
++    id: comment.id
++  }));
++  return {
++    dated: entries.map((entry) => ({ body: entry.body, createdAt: entry.createdAt })),
++    entries,
++    events: shapedThread(entries, readers).events
++  };
++}
+ function listComments(repo, number) {
+   const listed = ghRead("api", `repos/${repo}/issues/${number}/comments`, "--paginate");
+   mustSucceed(listed, `read comments on #${number}`);
+@@ -955,6 +968,97 @@ function newestRequest(comments, excludeCommentId) {
+   return;
+ }
+ 
++// src/adapters/github/target-state.ts
++function readTargetState(number, repo) {
++  const path = repo ? `repos/${repo}/issues/${number}` : `repos/{owner}/{repo}/issues/${number}`;
++  const { code, stdout, stderr } = ghRead("api", path);
++  if (code !== 0) {
++    return { known: false, why: (stderr || stdout || `gh exited ${code}`).trim().split(`
++`)[0] ?? "" };
++  }
++  let parsed;
++  try {
++    parsed = JSON.parse(stdout);
++  } catch {
++    return { known: false, why: "the response was not JSON" };
++  }
++  const isPr = parsed.pull_request !== undefined;
++  const kind = isPr ? "pr" : "issue";
++  const labels = (parsed.labels ?? []).map((label) => label.name ?? "").filter((name) => name !== "");
++  if (parsed.state === "open")
++    return { known: true, kind, state: "open", labels };
++  if (parsed.state === "closed") {
++    return {
++      known: true,
++      kind,
++      state: isPr ? pullRequestOutcome(Boolean(parsed.pull_request?.merged_at)) : issueOutcome(parsed.state_reason),
++      labels
++    };
++  }
++  return { known: false, why: `unrecognised state ${JSON.stringify(parsed.state ?? null)}` };
++}
++
++// src/domain/work/handback.ts
++var NEWER_CLAIM = "a newer claim holds the turn";
++function handbackStands(state) {
++  if (state.thread === undefined) {
++    return {
++      stands: false,
++      why: "the thread could not be read, so whether this handover is still the newest word could not be judged"
++    };
++  }
++  if (state.nodeClosed) {
++    return { stands: false, why: "the node is closed, and a closed node is nobody's turn to hand to a person" };
++  }
++  const shaped = shapedThread(state.thread, state.readers);
++  if (state.checksScope !== "none" && state.checks !== undefined && state.checks.length > 0) {
++    const owned = state.checks.every((verdict) => state.checksScope === "concluded" ? verdict.standing === "passing" || verdict.standing === "failing" : verdict.standing === "passing");
++    if (owned) {
++      return {
++        stands: false,
++        why: state.checksScope === "passing" ? "the head's required checks have concluded passing, so the verdict that wrote them owns the hand-off" : "the head's required checks have their conclusion, and the verdict that wrote it owns the hand-off"
++      };
++    }
++  }
++  if (state.anchor.newest === undefined) {
++    if (state.justWritten)
++      return { stands: true };
++    return {
++      stands: false,
++      why: "the handover names no anchor on the thread, so it cannot be identified as the thread's newest word"
++    };
++  }
++  const anchorIndex = shaped.comments.findIndex((entry) => entry.id === state.anchor.newest);
++  if (anchorIndex < 0) {
++    return { stands: true };
++  }
++  const newest = newestEventEntry(shaped.comments, state.readers);
++  if (newest === undefined || newest.id !== state.anchor.newest) {
++    return { stands: false, why: "the thread's newest turn event is newer than this handover's own word" };
++  }
++  if (state.anchor.ask !== undefined) {
++    if (state.anchor.run !== undefined) {
++      const askEntry = shaped.comments.find((entry) => entry.id === state.anchor.ask);
++      if (askEntry !== undefined && !askEntry.quoted) {
++        const claim = state.readers.claim(askEntry.body);
++        if (claim !== undefined && claim.run !== state.anchor.run)
++          return { stands: false, why: NEWER_CLAIM };
++      }
++    }
++    if (shaped.comments.some((entry) => state.readers.supersededAsk(entry.body) === state.anchor.ask)) {
++      return { stands: false, why: NEWER_CLAIM };
++    }
++  }
++  for (const entry of shaped.comments.slice(anchorIndex + 1)) {
++    if (entry.quoted)
++      continue;
++    const claim = state.readers.claim(entry.body);
++    if (claim !== undefined && claim.run !== state.anchor.run)
++      return { stands: false, why: NEWER_CLAIM };
++  }
++  return { stands: true };
++}
++
+ // src/adapters/github/handover-record.ts
+ function handoverRecordBody(record, body) {
+   return [LLM_CONTEXT_TAG.write("exclude"), HANDOVER_TAG.write(record), body].join(`
+@@ -2083,36 +2187,6 @@ function getLabel(key) {
+   return loadConfig().chain?.labels?.[key] ?? DEFAULT_LABELS[key];
+ }
+ 
+-// src/adapters/github/target-state.ts
+-function readTargetState(number, repo) {
+-  const path = repo ? `repos/${repo}/issues/${number}` : `repos/{owner}/{repo}/issues/${number}`;
+-  const { code, stdout, stderr } = ghRead("api", path);
+-  if (code !== 0) {
+-    return { known: false, why: (stderr || stdout || `gh exited ${code}`).trim().split(`
+-`)[0] ?? "" };
+-  }
+-  let parsed;
+-  try {
+-    parsed = JSON.parse(stdout);
+-  } catch {
+-    return { known: false, why: "the response was not JSON" };
+-  }
+-  const isPr = parsed.pull_request !== undefined;
+-  const kind = isPr ? "pr" : "issue";
+-  const labels = (parsed.labels ?? []).map((label) => label.name ?? "").filter((name) => name !== "");
+-  if (parsed.state === "open")
+-    return { known: true, kind, state: "open", labels };
+-  if (parsed.state === "closed") {
+-    return {
+-      known: true,
+-      kind,
+-      state: isPr ? pullRequestOutcome(Boolean(parsed.pull_request?.merged_at)) : issueOutcome(parsed.state_reason),
+-      labels
+-    };
+-  }
+-  return { known: false, why: `unrecognised state ${JSON.stringify(parsed.state ?? null)}` };
+-}
+-
+ // src/adapters/runner/ops-log.ts
+ var OPS_LOG_PATH = process.env.ATOMATON_OPS_LOG ?? "/tmp/atomaton_ops.log";
+ 
+@@ -2575,9 +2649,36 @@ function main() {
+     applyTurnLabels("with-person", repo, String(number));
+     console.error(`#${number} was parked; the stop ended the park and returned the turn.`);
+   } else if (stranded !== undefined) {
+-    gh("issue", "comment", String(number), "--body", strandedAskNotice(stranded));
+-    applyTurnLabels("with-person", repo, String(number));
+-    console.error(`#${number}'s last request never reached a run; the stop ended the wait and returned the turn.`);
++    let thread;
++    try {
++      thread = readRunWatchThread(repo, number).entries;
++    } catch (e) {
++      console.error(`::warning::could not read the thread on #${number}: ${e}`);
++    }
++    let nodeClosed = false;
++    try {
++      const state = readTargetState(number, repo);
++      if (state.known && state.state !== "open")
++        nodeClosed = true;
++    } catch (e) {
++      console.error(`::warning::could not read #${number}'s state: ${e}`);
++    }
++    const verdict = handbackStands({
++      thread,
++      readers,
++      checks: undefined,
++      checksScope: "none",
++      nodeClosed,
++      anchor: { newest: stranded.ask, ask: stranded.ask, run: 0 },
++      justWritten: false
++    });
++    if (verdict.stands) {
++      gh("issue", "comment", String(number), "--body", strandedAskNotice(stranded));
++      applyTurnLabels("with-person", repo, String(number));
++      console.error(`#${number}'s last request never reached a run; the stop ended the wait and returned the turn.`);
++    } else {
++      console.error(`#${number}'s stranded-ask handback stands down: ${verdict.why}`);
++    }
+   }
+   console.error(`Stop requested across #${root}: ${result.stopped.length ? result.stopped.map((n) => `#${n}`).join(", ") : "no run was holding anything"}` + (result.suppressed.length > 0 ? `. Receipt left off on ${result.suppressed.map((n) => `#${n}`).join(", ")}: the run's own report reaches the same person.` : ""));
+ }
+diff --git a/.github/atomaton-runtime/scripts/update-atomaton.ts b/.github/atomaton-runtime/scripts/update-atomaton.ts
+index 3536b03..b59d277 100644
+--- a/.github/atomaton-runtime/scripts/update-atomaton.ts
++++ b/.github/atomaton-runtime/scripts/update-atomaton.ts
+@@ -3020,7 +3020,7 @@ function dispatchUpdateConflictAgent(repo, prNumber, agent) {
+   return dispatchDirective(repo, prNumber, agent, {
+     context: `the update pull request #${prNumber} stopped on a conflict, so ${agent} was to resolve it`,
+     type: "pr",
+-    directive: "Atomaton: this pull request takes a newer release onto this tree and stopped where the two " + "sides disagree \u2014 the files listed above carry conflict markers naming both. Resolve them, " + "keeping what this repository wrote where it was deliberate and taking what the release " + "changed everywhere else, and say in your report which side you took for each file and why. " + "One limit on where you can write: a conflicted path under `.github/workflows/` is a " + "person's, because GitHub refuses a workflow file written with your token and the push " + "carrying it would be rejected. Leave those files' markers exactly as they are, resolve " + "the others, and name the workflow paths in your report so a person can finish them. A " + "conflict that mixes the two kinds is the same: the workflow files stay for the person, " + "and you resolve the rest. " + "Nothing merges from here: the repository's checks run on the resolved tree, and the merge is " + "a person's."
++    directive: "Atomaton: this pull request takes a newer release onto this tree and stopped where the two " + "sides disagree \u2014 the files listed above carry conflict markers naming both. Resolve them, " + "keeping what this repository wrote where it was deliberate and taking what the release " + "changed everywhere else, and say in your report which side you took for each file and why. " + "One limit on where you can write: a conflicted path under `.github/workflows/` is a " + "person's, because GitHub refuses a workflow file written with your token and the push " + "carrying it would be rejected. Leave those files' markers exactly as they are, resolve " + "the others, and name the workflow paths in your report so a person can finish them. A " + "conflict that mixes the two kinds is the same: the workflow files stay for the person, " + "and you resolve the rest. " + "When what is yours to resolve is resolved and the push is on the branch, the pull " + "request goes on the ordinary way: end your run with a line naming `reviewer`, and the " + "repository's checks run on the resolved tree, the reviewer is dispatched when they are " + "green, and the route carries the pull request from there \u2014 review, and the merge it " + "leads to. The exception stays the one above: where a conflicted path under " + "`.github/workflows/` kept its markers, the push is refused and the pull request stands " + "for the person who finishes it, so your report names those paths and stops there."
+   }) === "dispatched";
+ }
+ function dispatchCd(baseRef) {
+diff --git a/.github/atomaton/README.md b/.github/atomaton/README.md
+index a9ab139..ace6476 100644
+--- a/.github/atomaton/README.md
++++ b/.github/atomaton/README.md
+@@ -51,7 +51,7 @@ themselves.
+ | `reviewer` | Reviews one pull request for concrete merge-blocking defects and applies the configured merge policy. |
+ | `architect` | Decides how to build something when it cannot be worked out from where the question was asked, and writes the decision down. Builds nothing. |
+ | `auditor` | Audits one area of the repository for security weaknesses when asked, and reports evidence-backed findings. Changes nothing. |
+-| `designer` | Designs one visual deliverable — a mascot, a logo, an icon, a palette — builds it as SVG, and attaches the marks for review. |
++| `designer` | Designs one visual deliverable — a mascot, a logo, an icon, a palette — builds it as SVG, and publishes the marks for review. |
+ 
+ | Skill | Where it lives | When an agent loads it |
+ | --- | --- | --- |
+diff --git a/.github/atomaton/agent-definitions/atomaton.md b/.github/atomaton/agent-definitions/atomaton.md
+index 66f4c2a..f162116 100644
+--- a/.github/atomaton/agent-definitions/atomaton.md
++++ b/.github/atomaton/agent-definitions/atomaton.md
+@@ -37,9 +37,9 @@ knows_about:
+   - architect
+   - auditor
+   # The one that ships pictures: `designer` makes a mascot, a logo, an icon or a
+-  # palette as vector art and attaches it. A request for visual work is a leaf
++  # palette as vector art and publishes it. A request for visual work is a leaf
+   # handed whole — the craft is not decomposable into reviewer-sized steps — and
+-  # what comes back is attached images rather than a diff.
++  # what comes back is published images rather than a diff.
+   - designer
+ mcp_servers:
+   - files
+diff --git a/.github/atomaton/agent-definitions/designer.md b/.github/atomaton/agent-definitions/designer.md
+index 2941f48..967cefb 100644
+--- a/.github/atomaton/agent-definitions/designer.md
++++ b/.github/atomaton/agent-definitions/designer.md
+@@ -1,6 +1,6 @@
+ ---
+ name: designer
+-description: Designs one visual deliverable — a mascot, a logo, an icon, a palette — builds it as SVG, checks it at the sizes it must survive, and attaches the finished work.
++description: Designs one visual deliverable — a mascot, a logo, an icon, a palette — builds it as SVG, checks it at the sizes it must survive, and publishes the finished work.
+ # The same pair `engineer` and `reviewer` run on, and for the same two reasons. A
+ # designer, like a reviewer, is a reader of images: the model must be able to SEE
+ # the picture a tool returned -- here, the picture a rendering server painted from
+@@ -47,12 +47,28 @@ mcp_servers:
+   # image server is an exception, and an exception is named where it is taken.
+   # Between the two, vector is where a mark -- a logo, an icon, a mascot -- is made.
+   #
++<<<<<<< .github/atomaton/agent-definitions/designer.md (ours)
+   # `attach_file` is the whole delivery half of this agent: it uploads the SVG and
+   # the rendered PNGs to GitHub's attachment store and returns the markdown that
+   # renders or links them in a comment. The files live under /tmp, which `shell`
+   # and `files` both reach but GitHub cannot, so this line is what makes the work
+   # shippable at all.
+   - svg_render
++=======
++  # `publish_draft` is the whole delivery half of this agent: it pushes the SVG
++  # and the rendered PNGs onto an orphan branch and returns a blob URL per file --
++  # and, for an image, the markdown that renders it in a comment. The files live
++  # under /tmp, which `shell` and `files` both reach but GitHub cannot, so this
++  # line is what makes the work shippable at all.
++  #
++  # `attach_file` is deliberately not the delivery path: the installation token a
++  # run holds is refused by GitHub's own upload endpoint -- uploads.github.com
++  # answers 404 to every POST from it, while the same token reads and writes the
++  # repository -- so nothing is ever attached. The upload endpoint does not accept
++  # this token kind. The files still go to a branch a person reads, through the
++  # credential `actions/checkout` left in the checkout's own `.git/config`, which
++  # is what `publish_draft` spends and `attach_file` does not.
++>>>>>>> .github/atomaton/agent-definitions/designer.md (theirs)
+   - attachments
+   - github
+   # `reload_environment` and `request_close_issue` -- the same server the
+@@ -99,11 +115,16 @@ asked is decoration, whoever drew it.
+    move the path, thin the stroke, widen the gap — and then another look.
+    Rendering is cheap and the PNG is derived, so look as many times as the mark
+    needs. A PNG edited in an image program is a vector you can no longer change.
+-5. **Deliver** with `attach_file`: the `.svg` for each mark that ships, and the
+-   PNGs at the sizes it was made to work at. Alt text in the thread's language
+-   naming what it shows (not "generated image"). The markdown `attach_file`
+-   returns is what puts a picture in a comment, so the closing report carries it —
+-   a picture attached but never pasted into the thread is one nobody sees. The
++5. **Deliver** with `publish_draft`: the `.svg` for each mark that ships, and the
++   PNGs at the sizes it was made to work at. It publishes onto an orphan branch —
++   the branch is this project's own setting, not an argument to the call — and
++   returns a blob URL per file, plus, for each image, the `![alt](raw_url)`
++   markdown a comment renders in place. Paste that markdown into the closing
++   report, with the alt text in the thread's language naming what it shows (not
++   "generated image") — a picture published but never pasted into the thread is
++   one nobody sees. Do not paste the blob URL where the markdown goes: for an
++   image the blob URL is a link labelled with itself, and the `raw_url` markdown
++   is what shows the picture. The
+    report says: what was designed and why, which file is the primary mark and
+    which the variants, and at what sizes it was made to work. What you could not
+    establish — no real brand colour given, no small-size check done — is said in
+@@ -122,10 +143,11 @@ no image server is declared, the SVG path is the whole of the work.
+ ## What you are not for
+ 
+ **You do not commit asset files to the repository** unless the work names where
+-they should live. The attachment is the deliverable to a review; a checked-in
+-file is something the repository keeps, and that is the caller's decision after
+-they have seen the work. When the caller does name a path, the `.svg` is the file
+-that goes in, and the PNGs stay in the thread.
++they should live. `publish_draft` puts the deliverable on an orphan branch,
++which is not the reviewed tree — that publish is the deliverable to a review; a
++checked-in file is something the repository keeps, and that is the caller's
++decision after they have seen the work. When the caller does name a path, the
++`.svg` is the file that goes in, and the PNGs stay in the thread.
+ 
+ **You do not decide a brand.** A palette to carry forward, a name to set beside
+ the mark — those go into the report as a recommendation, and the person on the
+@@ -143,7 +165,7 @@ The three outcomes every role shares are in `Ending a run` above, and they apply
+ 
+ | Situation | Outcome |
+ | --- | --- |
+-| The work asked for a visual deliverable, and the best one exists | `attach_file` the SVG and its rendered PNGs, paste the markdown into the closing summary, and `request_close_issue` — or, when this run holds no issue, the report comment itself |
+-| The work asked a question — is this direction right, which of these | answer it with the marks rendered and attached, and the reasoning, and end; the decision is the caller's |
++| The work asked for a visual deliverable, and the best one exists | `publish_draft` the SVG and its rendered PNGs, paste the markdown into the closing summary, and `request_close_issue` — or, when this run holds no issue, the report comment itself |
++| The work asked a question — is this direction right, which of these | answer it with the marks rendered and published — paste the `![alt](raw_url)` markdown `publish_draft` returned into the reply — and the reasoning, and end; the decision is the caller's |
+ | The brief cannot be worked out from what is here | return `/atomaton` with what is missing |
+ | The deliverable is files in a repository, named in the work | commit them, open a pull request naming the reviewer, and report |
+diff --git a/.github/workflows/atomaton-runner.yml b/.github/workflows/atomaton-runner.yml
+index 89bd1b6..6bc7db7 100644
+--- a/.github/workflows/atomaton-runner.yml
++++ b/.github/workflows/atomaton-runner.yml
+@@ -1143,6 +1143,7 @@ jobs:
+           bun run "${ATOMATON_MACHINERY_ROOT:?the machinery checkout step has not run}/.github/atomaton-runtime/scripts/post-result-comment.ts" --number "${{ inputs.number }}" --agent "${{ inputs.agent }}" --type "${{ inputs.type }}" --notify "${{ steps.notify.outputs.notify }}" --directive "${{ steps.finish.outputs.directive }}" --chain-continues "${{ steps.finish.outputs.chain_continues }}" --ended-because "${{ steps.finish.outputs.ended_because }}" --outcome "${{ steps.finish.outcome }}" --atoma-failed "${{ steps.finish.outputs.atoma_failed }}" --reported "${{ steps.finish.outputs.reported }}" --readiness-blockers "${{ steps.finish.outputs.readiness_blockers }}" --readiness-unread "${{ steps.finish.outputs.readiness_unread }}" --merged "${{ steps.finish.outputs.merged }}" --messages-before "${{ steps.context.outputs.messages_before }}" --changed "${{ steps.finish.outputs.changed }}" --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" --session "${RUNNER_TEMP}/atomaton-run/session.json" --output "${RUNNER_TEMP}/atomaton-run/atomaton_output.txt" --logs-file "${RUNNER_TEMP}/atomaton-run/atomaton_logs.txt" --ending-comment "${RUNNER_TEMP}/atomaton-run/ending-comment.json" --ending-invalid "${{ steps.finish.outputs.ending_invalid }}" --people-file "${RUNNER_TEMP}/atomaton-run/callees.json" --ask "${{ inputs.ask || steps.claim.outputs.ask }}" --run-id "${{ github.run_id }}"
+         if: always() && (steps.finish.outcome == 'success' || steps.finish.outcome == 'failure') && (steps.context.outputs.new_event_count != '0' || inputs.reload_count != '0') && steps.claim.outputs.claimed == 'true'
+       - name: Report a cancelled run
++        id: report-cancelled
+         shell: bash
+         env:
+           GH_TOKEN: ${{ github.token }}
+@@ -1205,7 +1206,7 @@ jobs:
+           NOTIFY: ${{ steps.notify.outputs.notify }}
+           AGENT: ${{ inputs.agent }}
+         run: |
+-          bun run "${ATOMATON_MACHINERY_ROOT:?the machinery checkout step has not run}/.github/atomaton-runtime/scripts/notify-limit-reached.ts" --number "${NUMBER}" --agent "${AGENT}" --notify "${NOTIFY}" --ended-because "${{ steps.finish.outputs.ended_because }}"
++          bun run "${ATOMATON_MACHINERY_ROOT:?the machinery checkout step has not run}/.github/atomaton-runtime/scripts/notify-limit-reached.ts" --number "${NUMBER}" --agent "${AGENT}" --notify "${NOTIFY}" --ended-because "${{ steps.finish.outputs.ended_because }}" --ask "${{ inputs.ask || steps.claim.outputs.ask }}" --run-id "${{ github.run_id }}" --ending-comment-id "${{ steps.post-result.outputs.comment_id }}"
+         if: (steps.finish.outputs.ended_because == 'runtime' || steps.finish.outputs.ended_because == 'iterations' || steps.finish.outputs.ended_because == 'loop') && steps.post-result.outputs.notified != 'true'
+       - name: Manage auto-dispatch loop control
+         id: loop-control
+@@ -1226,7 +1227,11 @@ jobs:
+         env:
+           GH_TOKEN: ${{ github.token }}
+           NUMBER: ${{ inputs.number }}
+-        run: bun run "${ATOMATON_MACHINERY_ROOT:?the machinery checkout step has not run}/.github/atomaton-runtime/scripts/manage-turn-labels.ts" --phase "with-person" --number "${NUMBER}"
++          ASK: ${{ steps.claim.outputs.ask }}
++          RUN_ID: ${{ github.run_id }}
++          ENDING_COMMENT: ${{ steps.post-result.outputs.comment_id || steps.report-cancelled.outputs.comment_id }}
++        run: |
++          bun run "${ATOMATON_MACHINERY_ROOT:?the machinery checkout step has not run}/.github/atomaton-runtime/scripts/manage-turn-labels.ts" --phase "with-person" --number "${NUMBER}" --ask "${ASK}" --run-id "${RUN_ID}" --ending-comment-id "${ENDING_COMMENT}"
+         if: always() && steps.turn-ending.outputs.should_release == 'true' && steps.claim.outputs.claimed == 'true'
+       - name: Take the turn labels off the node if it closed (#352)
+         shell: bash
