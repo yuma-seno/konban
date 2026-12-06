@@ -47,14 +47,6 @@ mcp_servers:
   # image server is an exception, and an exception is named where it is taken.
   # Between the two, vector is where a mark -- a logo, an icon, a mascot -- is made.
   #
-<<<<<<< .github/atomaton/agent-definitions/designer.md (ours)
-  # `attach_file` is the whole delivery half of this agent: it uploads the SVG and
-  # the rendered PNGs to GitHub's attachment store and returns the markdown that
-  # renders or links them in a comment. The files live under /tmp, which `shell`
-  # and `files` both reach but GitHub cannot, so this line is what makes the work
-  # shippable at all.
-  - svg_render
-=======
   # `publish_draft` is the whole delivery half of this agent: it pushes the SVG
   # and the rendered PNGs onto an orphan branch and returns a blob URL per file --
   # and, for an image, the markdown that renders it in a comment. The files live
@@ -68,7 +60,7 @@ mcp_servers:
   # this token kind. The files still go to a branch a person reads, through the
   # credential `actions/checkout` left in the checkout's own `.git/config`, which
   # is what `publish_draft` spends and `attach_file` does not.
->>>>>>> .github/atomaton/agent-definitions/designer.md (theirs)
+  - svg_render
   - attachments
   - github
   # `reload_environment` and `request_close_issue` -- the same server the
