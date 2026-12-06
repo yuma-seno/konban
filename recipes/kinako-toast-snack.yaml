@@ -1,0 +1,19 @@
+# 半枚の食パンにきなこと はちみつをのせた甘い間食。
+id: kinako-toast-snack
+name: きなこはちみつトースト
+mealType: snack
+prepMin: 5
+kcal: 155
+proteinG: 4.8
+fatG: 2.4
+carbsG: 28.6
+fiberG: 1.9
+saltG: 0.5
+tags: [和食, 間食]
+ingredients:
+  - {name: 食パン, g: 40}
+  - {name: きなこ, g: 6}
+  - {name: はちみつ, g: 10}
+steps:
+  - 食パンは耳を残したまま半分に切る。
+  - トーストしてはちみつをぬり、きなこをふる。

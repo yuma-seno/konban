@@ -1,0 +1,23 @@
+# きのことベーコンの和風パスタ。
+id: mushroom-pasta-lunch
+name: きのこの和風パスタ
+mealType: lunch
+prepMin: 15
+kcal: 475
+proteinG: 16.1
+fatG: 15.3
+carbsG: 68.2
+fiberG: 4.9
+saltG: 1.8
+tags: [洋食, 麺, 豚肉]
+ingredients:
+  - {name: 乾パスタ, g: 90}
+  - {name: しめじ, g: 60}
+  - {name: ベーコン, g: 15}
+  - {name: オリーブオイル, g: 8}
+  - {name: しょうゆ, g: 10}
+  - {name: 大葉, g: 2}
+steps:
+  - パスタは表示どおりにゆでる。
+  - フライパンにオリーブオイルときのこ、ベーコンを炒める。
+  - パスタを加えてしょうゆで味を調え、大葉を散らす。

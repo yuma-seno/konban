@@ -1,0 +1,18 @@
+# 甘さをおさえた果物の間食。
+id: apple-honey-snack
+name: りんごのはちみつ煮
+mealType: snack
+prepMin: 10
+kcal: 163
+proteinG: 0.4
+fatG: 0.6
+carbsG: 39.0
+fiberG: 2.8
+saltG: 0.0
+tags: [間食]
+ingredients:
+  - {name: りんご, g: 200}
+  - {name: はちみつ, g: 10}
+steps:
+  - りんごはいちょう切りにする。
+  - 耐熱皿に入れてはちみつをかけ、電子レンジで3分加熱する。

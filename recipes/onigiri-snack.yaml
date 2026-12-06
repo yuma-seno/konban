@@ -1,0 +1,19 @@
+# 梅おにぎり。炊いたごはんを握るだけの間食。
+id: onigiri-snack
+name: 梅おにぎり
+mealType: snack
+prepMin: 5
+kcal: 178
+proteinG: 3.2
+fatG: 0.4
+carbsG: 40.4
+fiberG: 2.3
+saltG: 1.8
+tags: [和食, 間食]
+ingredients:
+  - {name: 白米, g: 110}
+  - {name: 梅干し, g: 12}
+  - {name: 焼きのり, g: 1}
+steps:
+  - 白米は炊いておく(分量は炊きあがり)。
+  - ごはんを握って梅干しを包み、焼きのりを巻く。

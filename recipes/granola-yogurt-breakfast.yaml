@@ -1,0 +1,19 @@
+# 切ってかけるだけの朝食。
+id: granola-yogurt-breakfast
+name: グラノーラヨーグルト
+mealType: breakfast
+prepMin: 3
+kcal: 354
+proteinG: 8.0
+fatG: 11.2
+carbsG: 55.4
+fiberG: 2.9
+saltG: 0.3
+tags: [洋食, 乳]
+ingredients:
+  - {name: グラノーラ, g: 50}
+  - {name: 無糖ヨーグルト, g: 100}
+  - {name: バナナ, g: 80}
+steps:
+  - バナナは輪切りにする。
+  - 器にヨーグルトとバナナを入れ、グラノーラをかける。

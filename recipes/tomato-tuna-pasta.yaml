@@ -1,0 +1,23 @@
+# 夜のパスタ。炭水化物をしっかりとりたい日に。
+id: tomato-tuna-pasta
+name: トマトとツナのパスタ
+mealType: dinner
+prepMin: 20
+kcal: 520
+proteinG: 21.2
+fatG: 13.7
+carbsG: 78.0
+fiberG: 5.1
+saltG: 0.4
+tags: [洋食, 麺, 魚]
+ingredients:
+  - {name: 乾パスタ, g: 100}
+  - {name: ツナ缶(水煮), g: 30}
+  - {name: トマト, g: 80}
+  - {name: なす, g: 60}
+  - {name: オリーブオイル, g: 10}
+  - {name: 粉チーズ, g: 5}
+steps:
+  - パスタは表示どおりにゆでる。
+  - フライパンでなすをオリーブオイルで炒め、ツナとトマトを加えて煮る。
+  - パスタを和えて粉チーズをふる。
