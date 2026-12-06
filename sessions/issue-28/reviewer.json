@@ -18,7 +18,7 @@
     },
     {
       "role": "user",
-      "content": "PR #30: リカバリー再計算の修正:食数の引き継ぎと選び直し枠の固定\n**Linked Issue:** #28\n\n/reviewer\n\nPart of #28\nPart of #28\n\n`src/db/app/planRequest.ts` の `buildRecoveryPlanRequest` を2点直しました。UI と `app.db` のスキーマには触れていません。\n\n**1. 食タイプ(食数)の引き継ぎ** — 保存した献立の1食ずつと申告から食タイプを拾い、`mealTypes` としてエンジンに渡します。渡さないとエンジンは既定の4食で組む(`src/solver/plan.ts:90`)ので、3食で組んだ献立は申告のたびに4食へ増えていました。\n\n日によって食タイプが違う献立は、期間共通の `mealTypes` に載せられる範囲として**和集合**を採ります。積集合にすると、ある日だけにある食タイプ——そこに載っている済んだ食事や申告——が `mealTypes` から外れ、`planMeals` が `PlanInputError`(「この献立の対象外です」)で落ちるためです(`src/solver/plan.ts:226`)。代償として、ある日だけ間食があった献立は、解き直す日にも間食の枠が増えます。\n\n申告の食タイプも和集合に足します。3食の献立に「間食を食べた」と申告できるようにするためです。献立に1枠もないときは引き継ぐものが無いので、既定の4食に任せます。\n\n**2. 選び直した枠の固定** — `RecoveryPlanRequestInput.selections`(任意、`FixedRecipeMeal[]`)を足し、`fixed` に含めます。申告日より後の枠も固定されます。選び直しは `app.db` に保存しない(スキーマ変更はこの Issue の対象外)ので、呼び出し側が毎回渡します。\n\n同じ枠に申告と選び直しが重なったときは、実際に食べた申告を採ります。同じ枠を2回固定すると `planMeals` が `PlanInputError` で落ちる(`src/solver/plan.ts:231`)ため、1枠1つに畳んでから渡します。\n\n## 検証(手元で実行)\n\n- `npm run typecheck` → exit 0\n- `npm run lint` → exit 0\n- `npm test` → `Test Files 10 passed (10)` / `Tests 60 passed (60)`(変更前は 56。追加4件)\n\n追加したテスト(`src/db/app/planRequest.test.ts`、メモリ上の本物の SQLite):\n\n- 3食で組んだ献立に外食を申告すると、申告後も全7日が同じ3食タイプのままで、解き直された日はレシピで埋まる\n- 3食の献立に「間食」を申告すると、その日は間食つきの4枠になり、申告した間食が `fixed` で残る\n- 申告日より後(5日目)の夕食を選び直すと、その枠は選んだレシピのまま `fixed` で残り、同じ日の他の枠は解き直される\n- 同じ枠に申告���選び直しを両方渡すと、申告(外食)が採られて落ちない\n\n## 確認できていないこと\n\n- 選び直しの UI は後続 Issue です。この入口が画面から呼ばれる経路はまだありません。\n- `savePlan` は選び直しを保存しないので、再計算を2回続けると、呼び出し側が `selections` を渡し直さない限りその枠は解き直されます。UI を作るときに、選び直しの状態をどこに持つかを決める必要があります。\n\n---\n_Opened by [`engineer`](https://github.com/yuma-seno/konban/actions/runs/47648743551)_\n",
+      "content": "PR #30: リカバリー再計算の修正:食数の引き継ぎと選び直し枠の固定\n**Labels:** atomaton/in-progress\n**Linked Issue:** #28\n\n/reviewer\n\nPart of #28\n`src/db/app/planRequest.ts` の `buildRecoveryPlanRequest` を2点直しました。UI と `app.db` のスキーマには触れていません。\n\n**1. 食タイプ(食数)の引き継ぎ** — 保存した献立の1食ずつから食タイプを拾い、`mealTypes` としてエンジンに渡します。渡さないとエンジンは既定の4食で組む(`src/solver/plan.ts:90`)ので、3食で組んだ献立は申告のたびに4食へ増えていました。\n\n食タイプは**保存した献立からだけ**決めます。申告の食タイプは足しません。足すと、その食タイプの枠を持たない済んだ日が空き枠になり、エンジンは空き枠に必ず1品を置く(`src/solver/plan.ts:128`、`src/solver/plan.ts:352`)ので、利用者が食べていない食事がその日に入ります。済んだ日の栄養と持ち越し補正が変わり、`savePlan` が期間の枠を書き直すため履歴にも残ります。\n\nその結果、献立にない食タイプの申告はエンジンが `PlanInputError`(「この献立の対象外です」、`src/solver/plan.ts:226`)で弾きます。3食の献立で「間食を食べた」と申告できるようにするには、済んだ日を閉じる手段(エンジン側の変更)が要るので、この Issue の外です。\n\n日によって食タイプが違う献立は、期間共通の `mealTypes` に載せられる範囲として和集合を採ります。積集合にすると、ある日だけにある食タイプの済んだ食事が対象外になり同じ `PlanInputError` で落ちるためです。ただし `planMeals` の出力は全日同じ食タイプなので、通常の経路では作れません。\n\n**2. 選び直した枠の固定** — `RecoveryPlanRequestInput.selections`(任意、`FixedRecipeMeal[]`)を足し、`fixed` に含めます。申告日より後の枠も固定されます。選び直しは `app.db` に保存しない(スキーマ変更はこの Issue の対象外)ので、呼び出し側が毎回渡します。食タイプは献立の範囲内で、献立にない枠は申告と同じく対象外として弾かれます。\n\n同じ枠に申告と選び直しが重なったときは、実際に食べた申告を採ります。同じ枠を2回固定すると `planMeals` が `PlanInputError` で落ちる(`src/solver/plan.ts:231`)ため、1枠1つに畳んでから渡します。\n\n## 検証(手元で実行)\n\n- `npm run typecheck` → exit 0\n- `npm run lint` → exit 0\n- `npm test` → `Test Files 10 passed (10)` / `Tests 60 passed (60)`(変更前は 56。追加4件)\n\n修正の前後を実測しました。3食の献立に3日目の間食を申告したとき、修正前の入力(申告の食タイプも足した4食)では `2026-01-05` に `apple-honey-snack`、`2026-01-06` に `kinako-toast-snack` が入り、済んだ日の kcal が 1558 → 1721 に増えました。修正後は `mealTypes` が保存した献立の3食のままです(確認用の捨てのテストで測り、リポジトリには残していません)。\n\n追加したテスト(`src/db/app/planRequest.test.ts`、メモリ上の本物の SQLite):\n\n- 3食で組んだ献立に3日目の外食を申告すると、申告後も全7日が同じ3食タイプのままで、申告日より前の2日は保存した献立と一致し(食べていない食事を足さない)、解き直された日はレシピで埋まる\n- 献立にない食タイプ(3食の献立への間食)を申告すると `PlanInputError` で弾かれる\n- 申告日より後(5日目)の夕食を選び直すと、その枠は選んだレシピのまま `fixed` で残り、同じ日の他の枠は解き直される\n- 同じ枠に申告と選び直しを両方渡すと、申告(外食)が採られて落ちない\n\n## 確認できていないこと\n\n- 選び直しの UI は後続 Issue です。この入口が画面から呼ばれる経路はまだありません。\n- `savePlan` は選び直しを保存しないので、再計算を2回続けると、呼び出し側が `selections` を渡し直さない限りその枠は解き直されます。UI を作るときに、選び直しの状態をどこに持つかを決める必要があります。\n- 3食の献立では「間食を食べた」と申告できません(エラーになる)。UI を作るときに、申告の選択肢を献立の食タイプに絞るか、済んだ日を閉じるエンジン変更を別に立てるかの判断が要ります。\n\n---\n_Opened by [`engineer`](https://github.com/yuma-seno/konban/actions/runs/47648743551)_\n",
       "atoma_metadata": {
         "author": "github-actions[bot]",
         "created_at": "2026-12-06T12:23:29Z",
@@ -30,14 +30,14 @@
     },
     {
       "role": "user",
-      "content": "```diff\ndiff --git a/src/db/app/planRequest.test.ts b/src/db/app/planRequest.test.ts\nindex 07c6099..61f0e76 100644\n--- a/src/db/app/planRequest.test.ts\n+++ b/src/db/app/planRequest.test.ts\n@@ -3,7 +3,13 @@ import { describe, expect, it } from 'vitest';\n import { addDays } from '../../solver/model';\n import { planMeals } from '../../solver/plan';\n import { loadRecipePool } from '../../solver/testing';\n-import type { FixedExternalMeal, MealPlan, MealSlot } from '../../solver/types';\n+import type {\n+  FixedExternalMeal,\n+  FixedRecipeMeal,\n+  MealPlan,\n+  MealSlot,\n+  MealType,\n+} from '../../solver/types';\n import { openTestAppDb } from '../testing';\n import { buildPlanRequest, buildRecoveryPlanRequest } from './planRequest';\n import { loadPlan, savePlan, type StoredPlan } from './plans';\n@@ -14,15 +20,26 @@ const RECIPES = loadRecipePool();\n const START = '2026-01-05';\n const DAYS = 7;\n \n+/** 間食なしの3食で組んだ献立。食数の引き継ぎを見るために使う。 */\n+const THREE_MEALS: readonly MealType[] = ['breakfast', 'lunch', 'dinner'];\n+\n /** 想定利用者(ボディメイク層)の1日ぶんの目安。卵は避けたい食材として持たせる。 */\n const TARGETS = { kcal: 1600, proteinG: 60, fatG: 50, carbsG: 230 };\n \n /** 保存済みのプロフィールから献立を組み、DB に往復させたところまでを用意する。 */\n-async function savedPlan() {\n+async function savedPlan(mealTypes?: readonly MealType[]) {\n   const { db } = await openTestAppDb();\n   const profileId = await saveProfile(db, { name: 'ゆうま', targets: TARGETS, avoidTags: ['卵'] });\n   const profile = (await loadProfile(db, profileId))!;\n-  const plan = planMeals(buildPlanRequest({ recipes: RECIPES, profile, startDate: START, days: DAYS }));\n+  const plan = planMeals(\n+    buildPlanRequest({\n+      recipes: RECIPES,\n+      profile,\n+      startDate: START,\n+      days: DAYS,\n+      ...(mealTypes === undefined ? {} : { mealTypes }),\n+    }),\n+  );\n   const planId = await savePlan(db, { profileId, plan });\n   const stored = (await loadPlan(db, planId))!;\n   return { db, profile, plan, stored };\n@@ -31,6 +48,9 @@ async function savedPlan() {\n const mealsOn = (plan: MealPlan, date: string): MealSlot[] =>\n   plan.days.find((day) => day.date === date)!.meals;\n \n+const mealOn = (plan: MealPlan, date: string, mealType: MealType): MealSlot =>\n+  mealsOn(plan, date).find((meal) => meal.mealType === mealType)!;\n+\n /** 固定かどうかは組み直しで変わる(済んだ食事は固定になる)ので、それ以外を比べる。 */\n const withoutFixed = ({ fixed: _fixed, ...meal }: MealSlot) => meal;\n \n@@ -39,6 +59,14 @@ const meanKcal = (plan: MealPlan, from: number, to: number): number => {\n   return days.reduce((sum, day) => sum + day.actual.kcal, 0) / days.length;\n };\n \n+/** 1タップ申告。栄養は申告された実測値(外食1回ぶん)。 */\n+const eaten = (date: string, mealType: MealType, label: string): FixedExternalMeal => ({\n+  date,\n+  mealType,\n+  nutrition: { kcal: 900, proteinG: 30, fatG: 35, carbsG: 95 },\n+  label,\n+});\n+\n describe('buildPlanRequest', () => {\n   it('保存したプロフィールの制約を反映した献立を組み、保存して読み出せる', async () => {\n     const { plan, stored } = await savedPlan();\n@@ -152,4 +180,125 @@ describe('buildRecoveryPlanRequest', () => {\n       fixed: true,\n     });\n   });\n+\n+  it('4食未満で組んだ献立は、申告して組み直しても同じ食タイプで組む', async () => {\n+    const { profile, stored } = await savedPlan(THREE_MEALS);\n+    const declaredOn = addDays(START, 2);\n+\n+    const recomputed = planMeals(\n+      buildRecoveryPlanRequest({\n+        recipes: RECIPES,\n+        profile,\n+        plan: stored,\n+        declarations: [eaten(declaredOn, 'dinner', '外食(焼肉)')],\n+      }),\n+    );\n+\n+    // 申告のあとも3食のまま。解き直された日も食タイプは増えない。\n+    for (const day of recomputed.days) {\n+      expect(day.meals.map((meal) => meal.mealType)).toEqual(THREE_MEALS);\n+    }\n+    for (const meal of recomputed.days.slice(3).flatMap((day) => day.meals)) {\n+      expect(meal.recipeId).not.toBeNull();\n+      expect(meal.fixed).toBe(false);\n+    }\n+  });\n+\n+  it('献立にない食タイプの申告は、その食タイプを足して組み直す', async () => {\n+    const { profile, stored } = await savedPlan(THREE_MEALS);\n+\n+    const recomputed = planMeals(\n+      buildRecoveryPlanRequest({\n+        recipes: RECIPES,\n+        profile,\n+        plan: stored,\n+        declarations: [eaten(START, 'snack', '間食(プロテイン)')],\n+      }),\n+    );\n+\n+    // 申告した間食はそのまま残り、間食の枠だけが増える。\n+    expect(mealsOn(recomputed, START).map((meal) => meal.mealType)).toEqual([\n+      'breakfast',\n+      'lunch',\n+      'dinner',\n+      'snack',\n+    ]);\n+    expect(mealOn(recomputed, START, 'snack')).toMatchObject({\n+      date: START,\n+      mealType: 'snack',\n+      recipeId: null,\n+      name: '間食(プロテイン)',\n+      fixed: true,\n+    });\n+  });\n+\n+  it('申告日より後に選び直した枠は、組み直しても選んだレシピのまま固定する', async () => {\n+    const { profile, plan, stored } = await savedPlan();\n+    const selectedOn = addDays(START, 4);\n+    const before = mealOn(plan, selectedOn, 'dinner').recipeId;\n+    // 卵を使わない別の夕食を選び直す。避けたいタグの警告を出さずに済む。\n+    const picked = RECIPES.find(\n+      (recipe) =>\n+        recipe.mealType === 'dinner' && recipe.id !== before && !recipe.tags.includes('卵'),\n+    )!;\n+    const selection: FixedRecipeMeal = {\n+      date: selectedOn,\n+      mealType: 'dinner',\n+      recipeId: picked.id,\n+    };\n+\n+    const recomputed = planMeals(\n+      buildRecoveryPlanRequest({\n+        recipes: RECIPES,\n+        profile,\n+        plan: stored,\n+        declarations: [eaten(START, 'dinner', '外食(焼肉)')],\n+        selections: [selection],\n+      }),\n+    );\n+\n+    // 選んだ枠は申告日より後でも動かない。\n+    expect(mealOn(recomputed, selectedOn, 'dinner')).toEqual({\n+      date: selectedOn,\n+      mealType: 'dinner',\n+      recipeId: picked.id,\n+      name: picked.name,\n+      nutrition: {\n+        kcal: picked.kcal,\n+        proteinG: picked.proteinG,\n+        fatG: picked.fatG,\n+        carbsG: picked.carbsG,\n+      },\n+      fixed: true,\n+    });\n+    // 同じ日の他の枠は解き直される。\n+    const others = mealsOn(recomputed, selectedOn).filter((meal) => meal.mealType !== 'dinner');\n+    for (const meal of others) expect(meal.fixed).toBe(false);\n+  });\n+\n+  it('同じ枠に申告と選び直しがあれば、実際に食べた申告を採る', async () => {\n+    const { profile, plan, stored } = await savedPlan();\n+    const date = addDays(START, 1);\n+    const before = mealOn(plan, date, 'dinner').recipeId;\n+    const picked = RECIPES.find(\n+      (recipe) =>\n+        recipe.mealType === 'dinner' && recipe.id !== before && !recipe.tags.includes('卵'),\n+    )!;\n+\n+    const recomputed = planMeals(\n+      buildRecoveryPlanRequest({\n+        recipes: RECIPES,\n+        profile,\n+        plan: stored,\n+        declarations: [eaten(date, 'dinner', '外食(焼肉)')],\n+        selections: [{ date, mealType: 'dinner', recipeId: picked.id }],\n+      }),\n+    );\n+\n+    expect(mealOn(recomputed, date, 'dinner')).toMatchObject({\n+      recipeId: null,\n+      name: '外食(焼肉)',\n+      fixed: true,\n+    });\n+  });\n });\ndiff --git a/src/db/app/planRequest.ts b/src/db/app/planRequest.ts\nindex 4b18a96..47caaa7 100644\n--- a/src/db/app/planRequest.ts\n+++ b/src/db/app/planRequest.ts\n@@ -5,12 +5,14 @@\n  * (`toNutritionProfile`)と固定の組み立てを1か所に集めておくと、避けたいタグや\n  * 調理時間の上限が抜けたまま生成されることがない。\n  */\n-import type {\n-  EngineRecipe,\n-  FixedExternalMeal,\n-  FixedMeal,\n-  MealType,\n-  PlanRequest,\n+import {\n+  MEAL_TYPES,\n+  type EngineRecipe,\n+  type FixedExternalMeal,\n+  type FixedMeal,\n+  type FixedRecipeMeal,\n+  type MealType,\n+  type PlanRequest,\n } from '../../solver/types';\n import type { StoredMealSlot, StoredPlan } from './plans';\n import { toNutritionProfile, type StoredProfile } from './profiles';\n@@ -46,6 +48,13 @@ export interface RecoveryPlanRequestInput {\n   plan: StoredPlan;\n   /** 利用者が1タップで申告した食事(「ラーメン食べた」「飲み会だった」)。 */\n   declarations: readonly FixedExternalMeal[];\n+  /**\n+   * 利用者が選び直した枠と、選んだレシピ。申告日より後の枠もここに入れて渡す。\n+   *\n+   * 保存はしない(`app.db` のスキーマは選び直しを持たない)ので、呼び出し側が毎回\n+   * 渡す。同じ枠に申告があれば、実際に食べた申告のほうを採る。\n+   */\n+  selections?: readonly FixedRecipeMeal[];\n }\n \n /**\n@@ -55,36 +64,66 @@ export interface RecoveryPlanRequestInput {\n  * 日々の過不足をエンジンが翌日以降へ持ち越すため。期間を「明日から」に縮めると、\n  * 今日までの帳尻が消えて、申告した分がどこにも効かなくなる。\n  *\n- * 固定するのは「最後に申告した日まで」の食事と、申告そのもの。そこまでは済んだ\n- * こととして動かさず、その日より後の日を解き直す。申告が空なら何も固定せず、\n- * 同じ期間を最初から組み直す。\n+ * 固定するのは「最後に申告した日まで」の食事、申告そのもの、利用者が選び直した枠。\n+ * そこまでは済んだこととして動かさず、その日より後の日を解き直す。申告が空なら\n+ * 選び直した枠だけを固定して、同じ期間を最初から組み直す。\n+ *\n+ * 1日に組む食タイプは保存してある献立から引き継ぐ。渡さないとエンジンの既定(4食)に\n+ * なり、3食で組んだ献立が申告のたびに4食へ増える。\n  */\n export function buildRecoveryPlanRequest(input: RecoveryPlanRequestInput): PlanRequest {\n-  const { recipes, plan, declarations } = input;\n+  const { recipes, plan, declarations, selections = [] } = input;\n   const lastDeclaredDate = declarations.reduce(\n     (latest, declaration) => (declaration.date > latest ? declaration.date : latest),\n     '',\n   );\n-  const declared = new Set(declarations.map(slotKey));\n   const knownRecipes = new Set(recipes.map((recipe) => recipe.id));\n \n-  const fixed: FixedMeal[] = [];\n-  for (const slot of plan.slots) {\n-    if (slot.date > lastDeclaredDate) continue;\n-    // 同じ枠に申告があれば、そちらがその枠の食事になる。\n-    if (!declared.has(slotKey(slot))) fixed.push(toFixedMeal(slot, knownRecipes));\n-  }\n-  fixed.push(...declarations);\n+  // 同じ枠を2回固定するとエンジンは `PlanInputError` で落ちる。1枠に1つだけ残す。\n+  // 実際に食べた申告 > 選び直し > 保存してある食事、の順で優先する。\n+  const chosen = new Map<string, FixedMeal>();\n+  for (const selection of selections) chosen.set(slotKey(selection), selection);\n+  for (const declaration of declarations) chosen.set(slotKey(declaration), declaration);\n+\n+  const eaten = plan.slots\n+    .filter((slot) => slot.date <= lastDeclaredDate && !chosen.has(slotKey(slot)))\n+    .map((slot) => toFixedMeal(slot, knownRecipes));\n+  const fixed: FixedMeal[] = [...eaten, ...chosen.values()];\n+\n+  const mealTypes = carriedMealTypes(plan.slots, declarations);\n \n   return {\n     recipes,\n     profile: toNutritionProfile(input.profile),\n     startDate: plan.startDate,\n     days: plan.days,\n+    ...(mealTypes === undefined ? {} : { mealTypes }),\n     fixed,\n   };\n }\n \n+/**\n+ * 組み直しでも同じ食タイプで組むために、保存してある献立から食タイプを拾う。\n+ *\n+ * エンジンに渡せる `mealTypes` は期間共通の1本なので、日によって食タイプが違う献立は\n+ * すべての日の和集合を採る。積集合にすると、ある日だけにある食タイプ——そこに載って\n+ * いる済んだ食事や申告——が対象外になり、`PlanInputError` で落ちる。\n+ *\n+ * 申告の食タイプも足す。3食の献立に「間食を食べた」と申告できるようにするため。\n+ * 献立に1枠もないときは、引き継ぐものが無いので既定(4食)に任せる。\n+ */\n+function carriedMealTypes(\n+  slots: readonly StoredMealSlot[],\n+  declarations: readonly FixedExternalMeal[],\n+): MealType[] | undefined {\n+  const carried = new Set<MealType>([\n+    ...slots.map((slot) => slot.mealType),\n+    ...declarations.map((declaration) => declaration.mealType),\n+  ]);\n+  if (carried.size === 0) return undefined;\n+  return MEAL_TYPES.filter((mealType) => carried.has(mealType));\n+}\n+\n function slotKey(slot: { date: string; mealType: MealType }): string {\n   return `${slot.date}:${slot.mealType}`;\n }\n```",
+      "content": "```diff\ndiff --git a/src/db/app/planRequest.test.ts b/src/db/app/planRequest.test.ts\nindex 07c6099..dd32869 100644\n--- a/src/db/app/planRequest.test.ts\n+++ b/src/db/app/planRequest.test.ts\n@@ -1,9 +1,15 @@\n import { describe, expect, it } from 'vitest';\n \n import { addDays } from '../../solver/model';\n-import { planMeals } from '../../solver/plan';\n+import { PlanInputError, planMeals } from '../../solver/plan';\n import { loadRecipePool } from '../../solver/testing';\n-import type { FixedExternalMeal, MealPlan, MealSlot } from '../../solver/types';\n+import type {\n+  FixedExternalMeal,\n+  FixedRecipeMeal,\n+  MealPlan,\n+  MealSlot,\n+  MealType,\n+} from '../../solver/types';\n import { openTestAppDb } from '../testing';\n import { buildPlanRequest, buildRecoveryPlanRequest } from './planRequest';\n import { loadPlan, savePlan, type StoredPlan } from './plans';\n@@ -14,15 +20,26 @@ const RECIPES = loadRecipePool();\n const START = '2026-01-05';\n const DAYS = 7;\n \n+/** 間食なしの3食で組んだ献立。食数の引き継ぎを見るために使う。 */\n+const THREE_MEALS: readonly MealType[] = ['breakfast', 'lunch', 'dinner'];\n+\n /** 想定利用者(ボディメイク層)の1日ぶんの目安。卵は避けたい食材として持たせる。 */\n const TARGETS = { kcal: 1600, proteinG: 60, fatG: 50, carbsG: 230 };\n \n /** 保存済みのプロフィールから献立を組み、DB に往復させたところまでを用意する。 */\n-async function savedPlan() {\n+async function savedPlan(mealTypes?: readonly MealType[]) {\n   const { db } = await openTestAppDb();\n   const profileId = await saveProfile(db, { name: 'ゆうま', targets: TARGETS, avoidTags: ['卵'] });\n   const profile = (await loadProfile(db, profileId))!;\n-  const plan = planMeals(buildPlanRequest({ recipes: RECIPES, profile, startDate: START, days: DAYS }));\n+  const plan = planMeals(\n+    buildPlanRequest({\n+      recipes: RECIPES,\n+      profile,\n+      startDate: START,\n+      days: DAYS,\n+      ...(mealTypes === undefined ? {} : { mealTypes }),\n+    }),\n+  );\n   const planId = await savePlan(db, { profileId, plan });\n   const stored = (await loadPlan(db, planId))!;\n   return { db, profile, plan, stored };\n@@ -31,6 +48,9 @@ async function savedPlan() {\n const mealsOn = (plan: MealPlan, date: string): MealSlot[] =>\n   plan.days.find((day) => day.date === date)!.meals;\n \n+const mealOn = (plan: MealPlan, date: string, mealType: MealType): MealSlot =>\n+  mealsOn(plan, date).find((meal) => meal.mealType === mealType)!;\n+\n /** 固定かどうかは組み直しで変わる(済んだ食事は固定になる)ので、それ以外を比べる。 */\n const withoutFixed = ({ fixed: _fixed, ...meal }: MealSlot) => meal;\n \n@@ -39,6 +59,14 @@ const meanKcal = (plan: MealPlan, from: number, to: number): number => {\n   return days.reduce((sum, day) => sum + day.actual.kcal, 0) / days.length;\n };\n \n+/** 1タップ申告。栄養は申告された実測値(外食1回ぶん)。 */\n+const eaten = (date: string, mealType: MealType, label: string): FixedExternalMeal => ({\n+  date,\n+  mealType,\n+  nutrition: { kcal: 900, proteinG: 30, fatG: 35, carbsG: 95 },\n+  label,\n+});\n+\n describe('buildPlanRequest', () => {\n   it('保存したプロフィールの制約を反映した献立を組み、保存して読み出せる', async () => {\n     const { plan, stored } = await savedPlan();\n@@ -152,4 +180,120 @@ describe('buildRecoveryPlanRequest', () => {\n       fixed: true,\n     });\n   });\n+\n+  it('4食未満で組んだ献立は、申告して組み直しても同じ食タイプで組む', async () => {\n+    const { profile, plan, stored } = await savedPlan(THREE_MEALS);\n+    const declaredOn = addDays(START, 2);\n+\n+    const recomputed = planMeals(\n+      buildRecoveryPlanRequest({\n+        recipes: RECIPES,\n+        profile,\n+        plan: stored,\n+        declarations: [eaten(declaredOn, 'dinner', '外食(焼肉)')],\n+      }),\n+    );\n+\n+    // 申告のあとも3食のまま。解き直された日も食タイプは増えない。\n+    for (const day of recomputed.days) {\n+      expect(day.meals.map((meal) => meal.mealType)).toEqual(THREE_MEALS);\n+    }\n+    // 申告日より前は保存してある献立のまま。食べていない食事は足さない。\n+    for (const date of [START, addDays(START, 1)]) {\n+      expect(mealsOn(recomputed, date).map(withoutFixed)).toEqual(\n+        mealsOn(plan, date).map(withoutFixed),\n+      );\n+    }\n+    for (const meal of recomputed.days.slice(3).flatMap((day) => day.meals)) {\n+      expect(meal.recipeId).not.toBeNull();\n+      expect(meal.fixed).toBe(false);\n+    }\n+  });\n+\n+  it('献立にない食タイプの申告は、対象外として弾く', async () => {\n+    const { profile, stored } = await savedPlan(THREE_MEALS);\n+\n+    // 食タイプは保存した献立からしか広げない。申告の食タイプまで足すと、間食の枠を\n+    // 持たない済んだ日が空き枠になり、エンジンが食べていない間食で埋めてしまう。\n+    expect(() =>\n+      planMeals(\n+        buildRecoveryPlanRequest({\n+          recipes: RECIPES,\n+          profile,\n+          plan: stored,\n+          declarations: [eaten(addDays(START, 2), 'snack', '間食(プロテイン)')],\n+        }),\n+      ),\n+    ).toThrow(PlanInputError);\n+  });\n+\n+  it('申告日より後に選び直した枠は、組み直しても選んだレシピのまま固定する', async () => {\n+    const { profile, plan, stored } = await savedPlan();\n+    const selectedOn = addDays(START, 4);\n+    const before = mealOn(plan, selectedOn, 'dinner').recipeId;\n+    // 卵を使わない別の夕食を選び直す。避けたいタグの警告を出さずに済む。\n+    const picked = RECIPES.find(\n+      (recipe) =>\n+        recipe.mealType === 'dinner' && recipe.id !== before && !recipe.tags.includes('卵'),\n+    )!;\n+    const selection: FixedRecipeMeal = {\n+      date: selectedOn,\n+      mealType: 'dinner',\n+      recipeId: picked.id,\n+    };\n+\n+    const recomputed = planMeals(\n+      buildRecoveryPlanRequest({\n+        recipes: RECIPES,\n+        profile,\n+        plan: stored,\n+        declarations: [eaten(START, 'dinner', '外食(焼肉)')],\n+        selections: [selection],\n+      }),\n+    );\n+\n+    // 選んだ枠は申告日より後でも動かない。\n+    expect(mealOn(recomputed, selectedOn, 'dinner')).toEqual({\n+      date: selectedOn,\n+      mealType: 'dinner',\n+      recipeId: picked.id,\n+      name: picked.name,\n+      nutrition: {\n+        kcal: picked.kcal,\n+        proteinG: picked.proteinG,\n+        fatG: picked.fatG,\n+        carbsG: picked.carbsG,\n+      },\n+      fixed: true,\n+    });\n+    // 同じ日の他の枠は解き直される。\n+    const others = mealsOn(recomputed, selectedOn).filter((meal) => meal.mealType !== 'dinner');\n+    for (const meal of others) expect(meal.fixed).toBe(false);\n+  });\n+\n+  it('同じ枠に申告と選び直しがあれば、実際に食べた申告を採る', async () => {\n+    const { profile, plan, stored } = await savedPlan();\n+    const date = addDays(START, 1);\n+    const before = mealOn(plan, date, 'dinner').recipeId;\n+    const picked = RECIPES.find(\n+      (recipe) =>\n+        recipe.mealType === 'dinner' && recipe.id !== before && !recipe.tags.includes('卵'),\n+    )!;\n+\n+    const recomputed = planMeals(\n+      buildRecoveryPlanRequest({\n+        recipes: RECIPES,\n+        profile,\n+        plan: stored,\n+        declarations: [eaten(date, 'dinner', '外食(焼肉)')],\n+        selections: [{ date, mealType: 'dinner', recipeId: picked.id }],\n+      }),\n+    );\n+\n+    expect(mealOn(recomputed, date, 'dinner')).toMatchObject({\n+      recipeId: null,\n+      name: '外食(焼肉)',\n+      fixed: true,\n+    });\n+  });\n });\ndiff --git a/src/db/app/planRequest.ts b/src/db/app/planRequest.ts\nindex 4b18a96..0d3debf 100644\n--- a/src/db/app/planRequest.ts\n+++ b/src/db/app/planRequest.ts\n@@ -5,12 +5,14 @@\n  * (`toNutritionProfile`)と固定の組み立てを1か所に集めておくと、避けたいタグや\n  * 調理時間の上限が抜けたまま生成されることがない。\n  */\n-import type {\n-  EngineRecipe,\n-  FixedExternalMeal,\n-  FixedMeal,\n-  MealType,\n-  PlanRequest,\n+import {\n+  MEAL_TYPES,\n+  type EngineRecipe,\n+  type FixedExternalMeal,\n+  type FixedMeal,\n+  type FixedRecipeMeal,\n+  type MealType,\n+  type PlanRequest,\n } from '../../solver/types';\n import type { StoredMealSlot, StoredPlan } from './plans';\n import { toNutritionProfile, type StoredProfile } from './profiles';\n@@ -46,6 +48,13 @@ export interface RecoveryPlanRequestInput {\n   plan: StoredPlan;\n   /** 利用者が1タップで申告した食事(「ラーメン食べた」「飲み会だった」)。 */\n   declarations: readonly FixedExternalMeal[];\n+  /**\n+   * 利用者が選び直した枠と、選んだレシピ。申告日より後の枠もここに入れて渡す。\n+   *\n+   * 保存はしない(`app.db` のスキーマは選び直しを持たない)ので、呼び出し側が毎回\n+   * 渡す。同じ枠に申告があれば、実際に食べた申告のほうを採る。\n+   */\n+  selections?: readonly FixedRecipeMeal[];\n }\n \n /**\n@@ -55,36 +64,64 @@ export interface RecoveryPlanRequestInput {\n  * 日々の過不足をエンジンが翌日以降へ持ち越すため。期間を「明日から」に縮めると、\n  * 今日までの帳尻が消えて、申告した分がどこにも効かなくなる。\n  *\n- * 固定するのは「最後に申告した日まで」の食事と、申告そのもの。そこまでは済んだ\n- * こととして動かさず、その日より後の日を解き直す。申告が空なら何も固定せず、\n- * 同じ期間を最初から組み直す。\n+ * 固定するのは「最後に申告した日まで」の食事、申告そのもの、利用者が選び直した枠。\n+ * そこまでは済んだこととして動かさず、その日より後の日を解き直す。申告が空なら\n+ * 選び直した枠だけを固定して、同じ期間を最初から組み直す。\n+ *\n+ * 1日に組む食タイプは保存してある献立から引き継ぐ。渡さないとエンジンの既定(4食)に\n+ * なり、3食で組んだ献立が申告のたびに4食へ増える。\n  */\n export function buildRecoveryPlanRequest(input: RecoveryPlanRequestInput): PlanRequest {\n-  const { recipes, plan, declarations } = input;\n+  const { recipes, plan, declarations, selections = [] } = input;\n   const lastDeclaredDate = declarations.reduce(\n     (latest, declaration) => (declaration.date > latest ? declaration.date : latest),\n     '',\n   );\n-  const declared = new Set(declarations.map(slotKey));\n   const knownRecipes = new Set(recipes.map((recipe) => recipe.id));\n \n-  const fixed: FixedMeal[] = [];\n-  for (const slot of plan.slots) {\n-    if (slot.date > lastDeclaredDate) continue;\n-    // 同じ枠に申告があれば、そちらがその枠の食事になる。\n-    if (!declared.has(slotKey(slot))) fixed.push(toFixedMeal(slot, knownRecipes));\n-  }\n-  fixed.push(...declarations);\n+  // 同じ枠を2回固定するとエンジンは `PlanInputError` で落ちる。1枠に1つだけ残す。\n+  // 実際に食べた申告 > 選び直し > 保存してある食事、の順で優先する。\n+  const chosen = new Map<string, FixedMeal>();\n+  for (const selection of selections) chosen.set(slotKey(selection), selection);\n+  for (const declaration of declarations) chosen.set(slotKey(declaration), declaration);\n+\n+  const eaten = plan.slots\n+    .filter((slot) => slot.date <= lastDeclaredDate && !chosen.has(slotKey(slot)))\n+    .map((slot) => toFixedMeal(slot, knownRecipes));\n+  const fixed: FixedMeal[] = [...eaten, ...chosen.values()];\n+\n+  const mealTypes = carriedMealTypes(plan.slots);\n \n   return {\n     recipes,\n     profile: toNutritionProfile(input.profile),\n     startDate: plan.startDate,\n     days: plan.days,\n+    ...(mealTypes === undefined ? {} : { mealTypes }),\n     fixed,\n   };\n }\n \n+/**\n+ * 組み直しでも同じ食タイプで組むために、保存してある献立から食タイプを拾う。\n+ *\n+ * エンジンに渡せる `mealTypes` は期間共通の1本なので、日によって食タイプが違う献立は\n+ * すべての日の和集合を採る。積集合にすると、ある日だけにある食タイプ——そこに載って\n+ * いる済んだ食事——が対象外になり、`PlanInputError` で落ちる。\n+ *\n+ * 申告の食タイプは足さない。足すと、その食タイプを持たない済んだ日にも空き枠ができ、\n+ * エンジンが食べていない食事でその枠を埋める(`planMeals` は空き枠に必ず1品を置く)。\n+ * 済んだ日の栄養と持ち越し補正が変わり、保存し直せば履歴にも残る。献立にない食タイプの\n+ * 申告は、エンジンが「この献立の対象外」として弾く。\n+ *\n+ * 献立に1枠もないときは、引き継ぐものが無いので既定(4食)に任せる。\n+ */\n+function carriedMealTypes(slots: readonly StoredMealSlot[]): MealType[] | undefined {\n+  const carried = new Set(slots.map((slot) => slot.mealType));\n+  if (carried.size === 0) return undefined;\n+  return MEAL_TYPES.filter((mealType) => carried.has(mealType));\n+}\n+\n function slotKey(slot: { date: string; mealType: MealType }): string {\n   return `${slot.date}:${slot.mealType}`;\n }\n```",
       "atoma_metadata": {
         "author": "github",
-        "created_at": "2026-12-06T12:23:33Z",
+        "created_at": "2026-12-06T12:32:30Z",
         "event_type": "pr_diff",
         "id": "pr-30-diff",
         "layer": "github-context",
-        "sha": "0f565c43",
+        "sha": "c0324685",
         "source": "github"
       }
     },
@@ -574,6 +574,10 @@
     {
       "role": "assistant",
       "content": "/engineer\n\n`buildRecoveryPlanRequest` は、献立にない食タイプを申告すると、申告日より前の済んだ日にもソルバーが選んだ食事を1枠足します。この状態ではマージできません。\n\n## 欠陥: 済んだ日に、食べていない食事が入る\n\n3食の献立に「間食を食べた」と申告すると、`mealTypes` が4食に広がります(`src/db/app/planRequest.ts:119`)。申告日までの保存済みの枠は `fixed` に入りますが、広がった食タイプの枠は済んだ日に存在しないので、その日は空き枠として残ります(`src/db/app/planRequest.ts:88`)。エンジンは空き枠ごとに必ず1品を返すため(`src/solver/plan.ts:128`、`src/solver/plan.ts:353`)、申告日より前の日に、利用者が食べていない食事が入ります。\n\n影響は3つあります。済んだ日の栄養が変わる。持ち越し補正がその架空の食事を含むので、申告した分の帳尻が薄まる(`src/solver/plan.ts:130`)。`savePlan` が期間の枠をすべて書き直すので、その食事が履歴として残る(`src/db/app/plans.ts:92`)。\n\nPR 本文は代償を「解き直す日にも間食の枠が増える」と書いていますが、実際には済んだ日にも増えます。追加した間食のテストは申告日を期間の初日 `START` にしているので(`src/db/app/planRequest.test.ts:215`)、影響が出ない日を踏んでいます。\n\n直し方は、`mealTypes` を保存した献立の slots からだけ決めることです(Issue のスコープ1がそう書いています)。献立にない食タイプの申告は、既存の `PlanInputError`(`src/solver/plan.ts:226`)で落ちます。申告日を `START` より後にしたテストを足し、それより前の日が保存した献立と一致することを確かめてください。献立にない食タイプを申告できるようにする判断をするなら、済んだ日を閉じる手段(エンジン側の変更)が要ります。それはこの Issue の外なので、別に立ててください。\n\n<details><summary>根拠、および食タイプがずれる献立の扱い</summary>\n\n- 和集合を作っているのは `src/db/app/planRequest.ts:119`-`122` で、`slots` と `declarations` の両方から拾っています。`selections` は拾っていません。\n- 済んだ日に何を固定するかは `src/db/app/planRequest.ts:88`-`90`。保存済みの枠だけなので、その日にない食タイプは固定されません。\n- 空き枠の扱いは `src/solver/plan.ts:128`-`136`。空き枠があれば `solveDay` を呼び、`src/solver/plan.ts:353` の `slot {mealType}: equal 1` で食タイプごとに1品を強制し、`src/solver/plan.ts:394` が空き枠の数だけ返します。\n- 日ごとに食タイプが違う保存済み献立は、`planMeals` の出力がすべての日で同じ食タイプになるので、通常の経路では作れません。実際に起きる引き金は、この PR が足した「献立にない食タイプの申告」だけです。\n- `check_merge_readiness(30)` は ready で、ブロッカーはありません(`atomaton-check` は success)。止めているのはこのレビューの指摘だけです。\n\n</details>\n\n**確かめられなかったこと**\n\nこの run にはシェルがないので、typecheck / lint / test は実行していません。PR 本文の「60 passed」などはエンジニアの手元の実行で、この head で走ったチェックは `atomaton-check` だけです。`config.yaml` の typecheck / lint / test / recipes のジョブはこの head では発火していません。\n\n**次に何が起きるか**\n\nエンジニアが `carriedMealTypes` から申告の食タイプを外すか、広げる判断を明記したうえで済んだ日を閉じる設計を返します。返ってきたら再レビューします。",
+      "atoma_metadata": {
+        "agent": "reviewer",
+        "github_comment_id": 7457390427
+      },
       "provider_items": [
         {
           "content": [
@@ -588,9 +592,339 @@
           "type": "reasoning"
         }
       ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "user",
+      "content": "レビューの指摘は正しく、欠陥がありました。申告の食タイプまで `mealTypes` に足していたため、その食タイプの枠を持たない済んだ日が空き枠になり、エンジンが食べていない食事で埋めていました。食タイプを保存した献立だけから決めるように直し、PR #30 に2つ目のコミットを積みました。申告日より前の日が保存した献立と一致すること、献立にない食タイプの申告は `PlanInputError` で弾かれることをテストで固定しています。\n\n<details><summary>根拠(実測とコード)と、直した内容</summary>\n\n- 欠陥を実測しました。3食の献立に3日目の間食を申告し、修正前の入力(申告の食タイプも足した4食)を再現すると、`2026-01-05` に `apple-honey-snack`、`2026-01-06` に `kinako-toast-snack` が入り、済んだ日の kcal が 1558 → 1721 に増えました。確認用のテストはリポジトリに残さず削除しています。\n- 空き枠が必ず1品で埋まることはコードでも裏づけられます。`mealTypes` のうち固定のない食タイプが `freeTypes` になり(`src/solver/plan.ts:128`)、`slot {mealType}: equal 1` の制約で1品が選ばれます(`src/solver/plan.ts:352`)。\n- 修正後は `src/db/app/planRequest.ts:93` が `carriedMealTypes(plan.slots)` を呼び、ヘルパーは保存した slots の食タイプだけを返します(`src/db/app/planRequest.ts:119`)。申告の食タイプを足さない理由と、足したときに何が起きるかは同関数の直前に書きました。\n- テストは、3食の献立・申告日を3日目にして申告日より前の2日が保存した献立と一致することを確かめるもの(`src/db/app/planRequest.test.ts:184`)と、献立にない食タイプの申告が `PlanInputError` で弾かれるもの(`src/db/app/planRequest.test.ts:213`)です。選び直し枠の固定(`:230`)と、申告と選び直しが同じ枠で重なったときの優先(`:274`)は前のコミットのまま残しています。\n- 手元の検証は `npm run typecheck` exit 0、`npm run lint` exit 0、`npm test` が `Test Files 10 passed (10)` / `Tests 60 passed (60)` です(変更前は 56)。変更は `src/db/app/planRequest.ts` とそのテストの2ファイルだけです。\n\n</details>\n\n**確かめられなかったこと**\n\n- 新しい head で CI のチェックは走っていません(`get_check_runs` が `atomaton/issue-28` に対して空)。上の typecheck / lint / test はこの環境でのローカル実行だけで、CI の判定ではありません。\n- 選び直しの UI は後続 Issue です。`selections` が画面から渡る経路はまだありません。`savePlan` は選び直しを保存しないので、再計算を2回続けると、呼び出し側が渡し直さない限りその枠は解き直されます。状態をどこに持つかは決めていません。\n- 3食の献立では「間食を食べた」と申告できません(エラーになります)。申告の選択肢を献立の食タイプに絞るか、済んだ日を閉じるエンジン変更を別に立てるかは、レビューの指示どおりこの Issue の外として判断していません。\n\n**次に起きること**\n\nPR #30 は新しい head に修正が入った状態でオープンです。CI のチェックがこの head で発火していないため、再レビューを起動できません。`reviewer` に PR #30 の再レビューを渡してください。見るべき点は、申告日より前の日が保存した献立と一致するか、献立にない食タイプの申告を弾く判断が受け入れられるか、選び直し枠が申告日より後でも固定されるかの3つです。\n\n/atomaton\n\n\n---\n_Tokens: 1359414 total (1344009 prompt + 15405 completion, 1260775 of the prompt cached)_\n_run by [engineer](https://github.com/yuma-seno/konban/actions/runs/47649428521) · [metrics](https://github.com/yuma-seno/konban/blob/atomaton-data/metrics/report.md)_\n_Counted from the session: 1 refused or errored tool call._",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-06T12:30:50Z",
+        "event_type": "pr_comment",
+        "id": 7457427094,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "修正済みの head(`c032468`)で `atomaton-check` が success に着地しているので、再レビューを渡します。\n\n/reviewer\n\nPR #30 を再レビューしてください。前回の指摘(申告の食タイプまで `mealTypes` に足していたため、その食タイプの枠を持たない済んだ日が空き枠になり、食べていない食事で埋められていた)にエンジニアが対応し、新しい head `c032468` に2つ目のコミットが積まれています。見るべき点は前回の指示どおりです。\n\n1. `carriedMealTypes` が保存した slots だけから食タイプを拾い、申告の食タイプを足していないこと(`src/db/app/planRequest.ts:119`)\n2. 申告日より前の2日が保存した献立と一致すること、献立にない食タイプの申告が `PlanInputError` で弾かれることの2つの新テスト(`src/db/app/planRequest.test.ts:184`、`:213`)\n3. 前回コミットの選び直し枠の固定と、申告・選び直しの重複畳み込みが壊れていないこと(`:230`、`:274`)\n\nエンジニアの手元では typecheck / lint / test が exit 0、`Tests 60 passed (10)` です。この head の `atomaton-check` は success です。merge policy は既定に従ってください。\n\n<details><summary>根拠</summary>\n\n- PR #30 の head は `atomaton/issue-28` の `c032468568993d7e8a1e0e4a77c4ecd7c821e837`(`get_branch` で確認)で、この SHA に対する `get_check_runs` は `atomaton-check: completed / success` を返す。エンジニアの前回報告時は空だったため、チェックはこの head で発火済み。\n- エンジニアの修正報告:欠陥を修正前の入力で再現(済んだ日の kcal 1558 → 1721)したうえで、`carriedMealTypes(plan.slots)` に差し替え、`planRequest.ts` とそのテストの2ファイルだけの変更。typecheck / lint / test は手元実行で exit 0 / 60 passed。\n\n</details>\n\n\n---\n_Tokens: 174250 total (173156 prompt + 1094 completion, 118592 of the prompt cached)_\n_run by [atomaton](https://github.com/yuma-seno/konban/actions/runs/47649714732) · [metrics](https://github.com/yuma-seno/konban/blob/atomaton-data/metrics/report.md)_\n_Counted from the session: 1 refused or errored tool call._",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-06T12:32:20Z",
+        "event_type": "pr_comment",
+        "id": 7457447002,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "The people you may call in your closing message: @yuma-seno. @yuma-seno is the one this work belongs to.\n\nA closing message calls at most one thing: one agent, as a line holding nothing but `/name`; or one of those people, as a single `@login`; or nobody, and the machinery tells the person this work belongs to. A mention of one of them is a call — write one only when you are handing the work to them. Two calls, an agent and a person or two of either, are refused: the message is posted with its mentions left as text, nothing in it is started, and the machinery makes the call itself."
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-aab5ec53394fd196",
+          "type": "function",
+          "function": {
+            "name": "get_pr_diff",
+            "arguments": "{\"pull_number\": 30}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-8b784b0c4cd3758d",
+          "type": "function",
+          "function": {
+            "name": "get_branch",
+            "arguments": "{\"branch\": \"atomaton/issue-28\"}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-a885ef1d63a6663d",
+          "type": "function",
+          "function": {
+            "name": "get_check_runs",
+            "arguments": "{\"ref\": \"atomaton/issue-28\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "This is a second review round on PR #30. The head has a new commit. I need to fetch the new diff, verify the fix, check the tests, then decide merge or return.\n\nRound count: the thread above shows one round of my review (previous message in this conversation was my review report). So this is round 2.\n\nLet me get the fresh diff and check the current file state. The working directory may be checked out at the new head? The run is on the pull request; probably the worktree is at the PR head or the branch. Let me read the files directly (read reflects local checkout). But careful: local checkout may be stale relative to c032468. Use `get_pr_diff` to get the diff of the current head, and compare with local files.\n\nLet me call get_pr_diff(30) and get_branch('atomaton/issue-28'), and read planRequest.ts.\n\nAlso should check whether the checkout is at head. Let me first get the diff.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_494dcdfc-0fca-4467-8b0e-6558889e89f3",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"saved_to\":\"/tmp/atomaton-workspace/pr-diffs/yuma-seno-konban-pr-30.diff\",\"files_changed\":2,\"insertions\":203,\"deletions\":22,\"truncated\":false,\"dropped\":0}",
+      "tool_call_id": "chatcmpl-tool-aab5ec53394fd196"
+    },
+    {
+      "role": "tool",
+      "content": "{\"branch\":\"atomaton/issue-28\",\"exists\":true,\"sha\":\"c032468568993d7e8a1e0e4a77c4ecd7c821e837\",\"protected\":false}",
+      "tool_call_id": "chatcmpl-tool-8b784b0c4cd3758d"
+    },
+    {
+      "role": "tool",
+      "content": "[{\"name\":\"atomaton-check\",\"status\":\"completed\",\"conclusion\":\"success\",\"html_url\":\"https://github.com/yuma-seno/konban/runs/146082743769\"}]",
+      "tool_call_id": "chatcmpl-tool-a885ef1d63a6663d"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-b89621732f1d215a",
+          "type": "function",
+          "function": {
+            "name": "grep",
+            "arguments": "{\"pattern\": \"^diff --git|^@@\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "Now read the diff sections for planRequest.ts. Let me grep for diff headers and read the relevant portion.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_80e58ca9-10e9-4640-a091-3f12ae9c3361",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "No match for ^diff --git|^@@ under . (node_modules and .git skipped; pass exclude: [] to search everything).",
+      "tool_call_id": "chatcmpl-tool-b89621732f1d215a"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-a0884e7d31270813",
+          "type": "function",
+          "function": {
+            "name": "grep",
+            "arguments": "{\"pattern\": \"^diff --git|^@@\"}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-a9ce311b8445da0e",
+          "type": "function",
+          "function": {
+            "name": "read",
+            "arguments": "{\"path\": \"/tmp/atomaton-workspace/pr-diffs/yuma-seno-konban-pr-30.diff\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "The grep tool searched the working directory, not the file. Let me grep the actual diff path.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_1525abaa-5674-4386-abc0-e927ed7e4d4f",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "No match for ^diff --git|^@@ under . (node_modules and .git skipped; pass exclude: [] to search everything).",
+      "tool_call_id": "chatcmpl-tool-a0884e7d31270813"
+    },
+    {
+      "role": "tool",
+      "content": "/tmp/atomaton-workspace/pr-diffs/yuma-seno-konban-pr-30.diff lines 1-218 of 313\n\n1\tdiff --git a/src/db/app/planRequest.test.ts b/src/db/app/planRequest.test.ts\n2\tindex 07c6099..dd32869 100644\n3\t--- a/src/db/app/planRequest.test.ts\n4\t+++ b/src/db/app/planRequest.test.ts\n5\t@@ -1,9 +1,15 @@\n6\t import { describe, expect, it } from 'vitest';\n7\t \n8\t import { addDays } from '../../solver/model';\n9\t-import { planMeals } from '../../solver/plan';\n10\t+import { PlanInputError, planMeals } from '../../solver/plan';\n11\t import { loadRecipePool } from '../../solver/testing';\n12\t-import type { FixedExternalMeal, MealPlan, MealSlot } from '../../solver/types';\n13\t+import type {\n14\t+  FixedExternalMeal,\n15\t+  FixedRecipeMeal,\n16\t+  MealPlan,\n17\t+  MealSlot,\n18\t+  MealType,\n19\t+} from '../../solver/types';\n20\t import { openTestAppDb } from '../testing';\n21\t import { buildPlanRequest, buildRecoveryPlanRequest } from './planRequest';\n22\t import { loadPlan, savePlan, type StoredPlan } from './plans';\n23\t@@ -14,15 +20,26 @@ const RECIPES = loadRecipePool();\n24\t const START = '2026-01-05';\n25\t const DAYS = 7;\n26\t \n27\t+/** 間食なしの3食で組んだ献立。食数の引き継ぎを見るために使う。 */\n28\t+const THREE_MEALS: readonly MealType[] = ['breakfast', 'lunch', 'dinner'];\n29\t+\n30\t /** 想定利用者(ボディメイク層)の1日ぶんの目安。卵は避けたい食材として持たせる。 */\n31\t const TARGETS = { kcal: 1600, proteinG: 60, fatG: 50, carbsG: 230 };\n32\t \n33\t /** 保存済みのプロフィールから献立を組み、DB に往復させたところまでを用意する。 */\n34\t-async function savedPlan() {\n35\t+async function savedPlan(mealTypes?: readonly MealType[]) {\n36\t   const { db } = await openTestAppDb();\n37\t   const profileId = await saveProfile(db, { name: 'ゆうま', targets: TARGETS, avoidTags: ['卵'] });\n38\t   const profile = (await loadProfile(db, profileId))!;\n39\t-  const plan = planMeals(buildPlanRequest({ recipes: RECIPES, profile, startDate: START, days: DAYS }));\n40\t+  const plan = planMeals(\n41\t+    buildPlanRequest({\n42\t+      recipes: RECIPES,\n43\t+      profile,\n44\t+      startDate: START,\n45\t+      days: DAYS,\n46\t+      ...(mealTypes === undefined ? {} : { mealTypes }),\n47\t+    }),\n48\t+  );\n49\t   const planId = await savePlan(db, { profileId, plan });\n50\t   const stored = (await loadPlan(db, planId))!;\n51\t   return { db, profile, plan, stored };\n52\t@@ -31,6 +48,9 @@ async function savedPlan() {\n53\t const mealsOn = (plan: MealPlan, date: string): MealSlot[] =>\n54\t   plan.days.find((day) => day.date === date)!.meals;\n55\t \n56\t+const mealOn = (plan: MealPlan, date: string, mealType: MealType): MealSlot =>\n57\t+  mealsOn(plan, date).find((meal) => meal.mealType === mealType)!;\n58\t+\n59\t /** 固定かどうかは組み直しで変わる(済んだ食事は固定になる)ので、それ以外を比べる。 */\n60\t const withoutFixed = ({ fixed: _fixed, ...meal }: MealSlot) => meal;\n61\t \n62\t@@ -39,6 +59,14 @@ const meanKcal = (plan: MealPlan, from: number, to: number): number => {\n63\t   return days.reduce((sum, day) => sum + day.actual.kcal, 0) / days.length;\n64\t };\n65\t \n66\t+/** 1タップ申告。栄養は申告された実測値(外食1回ぶん)。 */\n67\t+const eaten = (date: string, mealType: MealType, label: string): FixedExternalMeal => ({\n68\t+  date,\n69\t+  mealType,\n70\t+  nutrition: { kcal: 900, proteinG: 30, fatG: 35, carbsG: 95 },\n71\t+  label,\n72\t+});\n73\t+\n74\t describe('buildPlanRequest', () => {\n75\t   it('保存したプロフィールの制約を反映した献立を組み、保存して読み出せる', async () => {\n76\t     const { plan, stored } = await savedPlan();\n77\t@@ -152,4 +180,120 @@ describe('buildRecoveryPlanRequest', () => {\n78\t       fixed: true,\n79\t     });\n80\t   });\n81\t+\n82\t+  it('4食未満で組んだ献立は、申告して組み直しても同じ食タイプで組む', async () => {\n83\t+    const { profile, plan, stored } = await savedPlan(THREE_MEALS);\n84\t+    const declaredOn = addDays(START, 2);\n85\t+\n86\t+    const recomputed = planMeals(\n87\t+      buildRecoveryPlanRequest({\n88\t+        recipes: RECIPES,\n89\t+        profile,\n90\t+        plan: stored,\n91\t+        declarations: [eaten(declaredOn, 'dinner', '外食(焼肉)')],\n92\t+      }),\n93\t+    );\n94\t+\n95\t+    // 申告のあとも3食のまま。解き直された日も食タイプは増えない。\n96\t+    for (const day of recomputed.days) {\n97\t+      expect(day.meals.map((meal) => meal.mealType)).toEqual(THREE_MEALS);\n98\t+    }\n99\t+    // 申告日より前は保存してある献立のまま。食べていない食事は足さない。\n100\t+    for (const date of [START, addDays(START, 1)]) {\n101\t+      expect(mealsOn(recomputed, date).map(withoutFixed)).toEqual(\n102\t+        mealsOn(plan, date).map(withoutFixed),\n103\t+      );\n104\t+    }\n105\t+    for (const meal of recomputed.days.slice(3).flatMap((day) => day.meals)) {\n106\t+      expect(meal.recipeId).not.toBeNull();\n107\t+      expect(meal.fixed).toBe(false);\n108\t+    }\n109\t+  });\n110\t+\n111\t+  it('献立にない食タイプの申告は、対象外として弾く', async () => {\n112\t+    const { profile, stored } = await savedPlan(THREE_MEALS);\n113\t+\n114\t+    // 食タイプは保存した献立からしか広げない。申告の食タイプまで足すと、間食の枠を\n115\t+    // 持たない済んだ日が空き枠になり、エンジンが食べていない間食で埋めてしまう。\n116\t+    expect(() =>\n117\t+      planMeals(\n118\t+        buildRecoveryPlanRequest({\n119\t+          recipes: RECIPES,\n120\t+          profile,\n121\t+          plan: stored,\n122\t+          declarations: [eaten(addDays(START, 2), 'snack', '間食(プロテイン)')],\n123\t+        }),\n124\t+      ),\n125\t+    ).toThrow(PlanInputError);\n126\t+  });\n127\t+\n128\t+  it('申告日より後に選び直した枠は、組み直しても選んだレシピのまま固定する', async () => {\n129\t+    const { profile, plan, stored } = await savedPlan();\n130\t+    const selectedOn = addDays(START, 4);\n131\t+    const before = mealOn(plan, selectedOn, 'dinner').recipeId;\n132\t+    // 卵を使わない別の夕食を選び直す。避けたいタグの警告を出さずに済む。\n133\t+    const picked = RECIPES.find(\n134\t+      (recipe) =>\n135\t+        recipe.mealType === 'dinner' && recipe.id !== before && !recipe.tags.includes('卵'),\n136\t+    )!;\n137\t+    const selection: FixedRecipeMeal = {\n138\t+      date: selectedOn,\n139\t+      mealType: 'dinner',\n140\t+      recipeId: picked.id,\n141\t+    };\n142\t+\n143\t+    const recomputed = planMeals(\n144\t+      buildRecoveryPlanRequest({\n145\t+        recipes: RECIPES,\n146\t+        profile,\n147\t+        plan: stored,\n148\t+        declarations: [eaten(START, 'dinner', '外食(焼肉)')],\n149\t+        selections: [selection],\n150\t+      }),\n151\t+    );\n152\t+\n153\t+    // 選んだ枠は申告日より後でも動かない。\n154\t+    expect(mealOn(recomputed, selectedOn, 'dinner')).toEqual({\n155\t+      date: selectedOn,\n156\t+      mealType: 'dinner',\n157\t+      recipeId: picked.id,\n158\t+      name: picked.name,\n159\t+      nutrition: {\n160\t+        kcal: picked.kcal,\n161\t+        proteinG: picked.proteinG,\n162\t+        fatG: picked.fatG,\n163\t+        carbsG: picked.carbsG,\n164\t+      },\n165\t+      fixed: true,\n166\t+    });\n167\t+    // 同じ日の他の枠は解き直される。\n168\t+    const others = mealsOn(recomputed, selectedOn).filter((meal) => meal.mealType !== 'dinner');\n169\t+    for (const meal of others) expect(meal.fixed).toBe(false);\n170\t+  });\n171\t+\n172\t+  it('同じ枠に申告と選び直しがあれば、実際に食べた申告を採る', async () => {\n173\t+    const { profile, plan, stored } = await savedPlan();\n174\t+    const date = addDays(START, 1);\n175\t+    const before = mealOn(plan, date, 'dinner').recipeId;\n176\t+    const picked = RECIPES.find(\n177\t+      (recipe) =>\n178\t+        recipe.mealType === 'dinner' && recipe.id !== before && !recipe.tags.includes('卵'),\n179\t+    )!;\n180\t+\n181\t+    const recomputed = planMeals(\n182\t+      buildRecoveryPlanRequest({\n183\t+        recipes: RECIPES,\n184\t+        profile,\n185\t+        plan: stored,\n186\t+        declarations: [eaten(date, 'dinner', '外食(焼肉)')],\n187\t+        selections: [{ date, mealType: 'dinner', recipeId: picked.id }],\n188\t+      }),\n189\t+    );\n190\t+\n191\t+    expect(mealOn(recomputed, date, 'dinner')).toMatchObject({\n192\t+      recipeId: null,\n193\t+      name: '外食(焼肉)',\n194\t+      fixed: true,\n195\t+    });\n196\t+  });\n197\t });\n198\tdiff --git a/src/db/app/planRequest.ts b/src/db/app/planRequest.ts\n199\tindex 4b18a96..0d3debf 100644\n200\t--- a/src/db/app/planRequest.ts\n201\t+++ b/src/db/app/planRequest.ts\n202\t@@ -5,12 +5,14 @@\n203\t  * (`toNutritionProfile`)と固定の組み立てを1か所に集めておくと、避けたいタグや\n204\t  * 調理時間の上限が抜けたまま生成されることがない。\n205\t  */\n206\t-import type {\n207\t-  EngineRecipe,\n208\t-  FixedExternalMeal,\n209\t-  FixedMeal,\n210\t-  MealType,\n211\t-  PlanRequest,\n212\t+import {\n213\t+  MEAL_TYPES,\n214\t+  type EngineRecipe,\n215\t+  type FixedExternalMeal,\n216\t+  type FixedMeal,\n217\t+  type FixedRecipeMeal,\n218\t+  type MealType,\n\n[95 more lines. Continue with read(path: \"/tmp/atomaton-workspace/pr-diffs/yuma-seno-konban-pr-30.diff:219\"), or add offset: 219 to this call.]",
+      "tool_call_id": "chatcmpl-tool-a9ce311b8445da0e"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-9ab893f399d348c7",
+          "type": "function",
+          "function": {
+            "name": "read",
+            "arguments": "{\"path\": \"/tmp/atomaton-workspace/pr-diffs/yuma-seno-konban-pr-30.diff:219-313\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "Interesting: the diff shown is against the base branch (atomaton/issue-1) and includes both commits squashed together. So the test file diff shows the *final* state including the fix (test named '献立にない食タイプの申告は、対象外として弾く' — matches fix, plus the elapsed-day check inside the 3-meal test at lines 99-104).\n\nLet me read the rest of the diff (planRequest.ts section) to confirm `carriedMealTypes(plan.slots)`.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_b84b6586-98bb-48a5-9c6f-63d203098cc1",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "/tmp/atomaton-workspace/pr-diffs/yuma-seno-konban-pr-30.diff lines 219-313 of 313\n\n219\t+  type PlanRequest,\n220\t } from '../../solver/types';\n221\t import type { StoredMealSlot, StoredPlan } from './plans';\n222\t import { toNutritionProfile, type StoredProfile } from './profiles';\n223\t@@ -46,6 +48,13 @@ export interface RecoveryPlanRequestInput {\n224\t   plan: StoredPlan;\n225\t   /** 利用者が1タップで申告した食事(「ラーメン食べた」「飲み会だった」)。 */\n226\t   declarations: readonly FixedExternalMeal[];\n227\t+  /**\n228\t+   * 利用者が選び直した枠と、選んだレシピ。申告日より後の枠もここに入れて渡す。\n229\t+   *\n230\t+   * 保存はしない(`app.db` のスキーマは選び直しを持たない)ので、呼び出し側が毎回\n231\t+   * 渡す。同じ枠に申告があれば、実際に食べた申告のほうを採る。\n232\t+   */\n233\t+  selections?: readonly FixedRecipeMeal[];\n234\t }\n235\t \n236\t /**\n237\t@@ -55,36 +64,64 @@ export interface RecoveryPlanRequestInput {\n238\t  * 日々の過不足をエンジンが翌日以降へ持ち越すため。期間を「明日から」に縮めると、\n239\t  * 今日までの帳尻が消えて、申告した分がどこにも効かなくなる。\n240\t  *\n241\t- * 固定するのは「最後に申告した日まで」の食事と、申告そのもの。そこまでは済んだ\n242\t- * こととして動かさず、その日より後の日を解き直す。申告が空なら何も固定せず、\n243\t- * 同じ期間を最初から組み直す。\n244\t+ * 固定するのは「最後に申告した日まで」の食事、申告そのもの、利用者が選び直した枠。\n245\t+ * そこまでは済んだこととして動かさず、その日より後の日を解き直す。申告が空なら\n246\t+ * 選び直した枠だけを固定して、同じ期間を最初から組み直す。\n247\t+ *\n248\t+ * 1日に組む食タイプは保存してある献立から引き継ぐ。渡さないとエンジンの既定(4食)に\n249\t+ * なり、3食で組んだ献立が申告のたびに4食へ増える。\n250\t  */\n251\t export function buildRecoveryPlanRequest(input: RecoveryPlanRequestInput): PlanRequest {\n252\t-  const { recipes, plan, declarations } = input;\n253\t+  const { recipes, plan, declarations, selections = [] } = input;\n254\t   const lastDeclaredDate = declarations.reduce(\n255\t     (latest, declaration) => (declaration.date > latest ? declaration.date : latest),\n256\t     '',\n257\t   );\n258\t-  const declared = new Set(declarations.map(slotKey));\n259\t   const knownRecipes = new Set(recipes.map((recipe) => recipe.id));\n260\t \n261\t-  const fixed: FixedMeal[] = [];\n262\t-  for (const slot of plan.slots) {\n263\t-    if (slot.date > lastDeclaredDate) continue;\n264\t-    // 同じ枠に申告があれば、そちらがその枠の食事になる。\n265\t-    if (!declared.has(slotKey(slot))) fixed.push(toFixedMeal(slot, knownRecipes));\n266\t-  }\n267\t-  fixed.push(...declarations);\n268\t+  // 同じ枠を2回固定するとエンジンは `PlanInputError` で落ちる。1枠に1つだけ残す。\n269\t+  // 実際に食べた申告 > 選び直し > 保存してある食事、の順で優先する。\n270\t+  const chosen = new Map<string, FixedMeal>();\n271\t+  for (const selection of selections) chosen.set(slotKey(selection), selection);\n272\t+  for (const declaration of declarations) chosen.set(slotKey(declaration), declaration);\n273\t+\n274\t+  const eaten = plan.slots\n275\t+    .filter((slot) => slot.date <= lastDeclaredDate && !chosen.has(slotKey(slot)))\n276\t+    .map((slot) => toFixedMeal(slot, knownRecipes));\n277\t+  const fixed: FixedMeal[] = [...eaten, ...chosen.values()];\n278\t+\n279\t+  const mealTypes = carriedMealTypes(plan.slots);\n280\t \n281\t   return {\n282\t     recipes,\n283\t     profile: toNutritionProfile(input.profile),\n284\t     startDate: plan.startDate,\n285\t     days: plan.days,\n286\t+    ...(mealTypes === undefined ? {} : { mealTypes }),\n287\t     fixed,\n288\t   };\n289\t }\n290\t \n291\t+/**\n292\t+ * 組み直しでも同じ食タイプで組むために、保存してある献立から食タイプを拾う。\n293\t+ *\n294\t+ * エンジンに渡せる `mealTypes` は期間共通の1本なので、日によって食タイプが違う献立は\n295\t+ * すべての日の和集合を採る。積集合にすると、ある日だけにある食タイプ——そこに載って\n296\t+ * いる済んだ食事——が対象外になり、`PlanInputError` で落ちる。\n297\t+ *\n298\t+ * 申告の食タイプは足さない。足すと、その食タイプを持たない済んだ日にも空き枠ができ、\n299\t+ * エンジンが食べていない食事でその枠を埋める(`planMeals` は空き枠に必ず1品を置く)。\n300\t+ * 済んだ日の栄養と持ち越し補正が変わり、保存し直せば履歴にも残る。献立にない食タイプの\n301\t+ * 申告は、エンジンが「この献立の対象外」として弾く。\n302\t+ *\n303\t+ * 献立に1枠もないときは、引き継ぐものが無いので既定(4食)に任せる。\n304\t+ */\n305\t+function carriedMealTypes(slots: readonly StoredMealSlot[]): MealType[] | undefined {\n306\t+  const carried = new Set(slots.map((slot) => slot.mealType));\n307\t+  if (carried.size === 0) return undefined;\n308\t+  return MEAL_TYPES.filter((mealType) => carried.has(mealType));\n309\t+}\n310\t+\n311\t function slotKey(slot: { date: string; mealType: MealType }): string {\n312\t   return `${slot.date}:${slot.mealType}`;\n313\t }",
+      "tool_call_id": "chatcmpl-tool-9ab893f399d348c7"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-a8fa69a7499069d0",
+          "type": "function",
+          "function": {
+            "name": "read",
+            "arguments": "{\"path\": \"src/db/app/planRequest.ts:85-130\"}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-b3b09f6f73cb42bb",
+          "type": "function",
+          "function": {
+            "name": "read",
+            "arguments": "{\"path\": \"src/db/app/planRequest.test.ts:180-240\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "The fix is in: `carriedMealTypes(plan.slots)` only. Test file: the 3-meal test now checks elapsed days match the stored plan (lines 99-104 of diff), and the snack declaration test expects PlanInputError.\n\nNow let me verify against the local checkout — is the worktree at the new head? Let me read src/db/app/planRequest.ts lines 85-130 and the test file lines 180-215 to confirm locally (probably the checkout reflects head).\n\nAlso I need to think about new issues introduced by the fix:\n\n1. With mealTypes from plan slots only, a declaration of a meal type not in the plan → `PlanInputError` from engine (`plan.ts:226`). Is that acceptable? The Issue's scope is silent; the previous review told the engineer to do this. Yes.\n\nBut: does `PlanInputError` message reach the user reasonably? The error is Japanese: `${meal.date} の ${meal.mealType} はこの献立の対象外です` — meal type in English. Minor.\n\n2. New potential defect: `fixed` now contains `chosen` (selections + declarations) which may include slots whose mealType isn't in mealTypes → throws. Same as before. Declarations of that kind now throw instead of silently widening — consistent with the engine's validation.\n\n3. Important: does the snack-declaration change break anything else? If a UI later declares a snack, it throws — documented in the PR body as out of scope.\n\n4. Now, a new thought: the elapsed-day check in the test — `for (const date of [START, addDays(START,1)])` compares `withoutFixed`. That covers the previously-found defect.\n\n5. Is there any remaining defect? Consider the mixed-day-type stored plan: union still means days lacking a type get filled. Since such a plan can't come from planMeals, unreachable. Still worth a paragraph? It's documented in the code comment. Fine.\n\n6. Consider `selections` whose mealType is not in the plan → throws PlanInputError. Acceptable (caller error).\n\n7. Now, another thing to double-check: the previous round's test file had a 4-test set; the fix replaced the snack-declaration-success test with a throws test, keeping 60 tests total? Wait: previous commit had tests: 3-meal, snack-success, selection-after, duplicate = 4 new tests (56→60). Now the snack test changed from success to throws — still 4 new tests → 60 total. Consistent with claim.\n\n8. Does the new fixed meal set still include declarations on days with plan slots? Yes.\n\n9. Check `carriedMealTypes` signature change: takes only slots. Fine.\n\n10. Check that `StoredMealSlot` import still used — yes in carriedMealTypes param type.\n\nNow, let me also verify that the worktree matches the head, so my reading is valid. Let me read local files at the relevant lines.\n\nAlso, since I merged nothing last time, and now the PR is at a new head with `atomaton-check` success and `check_merge_readiness` presumably ready — I should call check_merge_readiness after forming the verdict, then merge_pr.\n\nBut wait: round count. This is round 2 (my previous review + this). Less than 5, so proceed normally.\n\nOne more mandatory check: \"Anything removed\" — the fix removed the declarations term from carriedMealTypes (internal function, not exported). Not a public removal. Check if any other code depends... no.\n\nLet me verify locally: read planRequest.ts lines 85-130 and test 180-220.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_db3e7acb-0a73-4d0d-a21b-73884a5dfe61",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "src/db/app/planRequest.ts lines 85-130 of 147\n\n85\t  for (const selection of selections) chosen.set(slotKey(selection), selection);\n86\t  for (const declaration of declarations) chosen.set(slotKey(declaration), declaration);\n87\t\n88\t  const eaten = plan.slots\n89\t    .filter((slot) => slot.date <= lastDeclaredDate && !chosen.has(slotKey(slot)))\n90\t    .map((slot) => toFixedMeal(slot, knownRecipes));\n91\t  const fixed: FixedMeal[] = [...eaten, ...chosen.values()];\n92\t\n93\t  const mealTypes = carriedMealTypes(plan.slots);\n94\t\n95\t  return {\n96\t    recipes,\n97\t    profile: toNutritionProfile(input.profile),\n98\t    startDate: plan.startDate,\n99\t    days: plan.days,\n100\t    ...(mealTypes === undefined ? {} : { mealTypes }),\n101\t    fixed,\n102\t  };\n103\t}\n104\t\n105\t/**\n106\t * 組み直しでも同じ食タイプで組むために、保存してある献立から食タイプを拾う。\n107\t *\n108\t * エンジンに渡せる `mealTypes` は期間共通の1本なので、日によって食タイプが違う献立は\n109\t * すべての日の和集合を採る。積集合にすると、ある日だけにある食タイプ——そこに載って\n110\t * いる済んだ食事——が対象外になり、`PlanInputError` で落ちる。\n111\t *\n112\t * 申告の食タイプは足さない。足すと、その食タイプを持たない済んだ日にも空き枠ができ、\n113\t * エンジンが食べていない食事でその枠を埋める(`planMeals` は空き枠に必ず1品を置く)。\n114\t * 済んだ日の栄養と持ち越し補正が変わり、保存し直せば履歴にも残る。献立にない食タイプの\n115\t * 申告は、エンジンが「この献立の対象外」として弾く。\n116\t *\n117\t * 献立に1枠もないときは、引き継ぐものが無いので既定(4食)に任せる。\n118\t */\n119\tfunction carriedMealTypes(slots: readonly StoredMealSlot[]): MealType[] | undefined {\n120\t  const carried = new Set(slots.map((slot) => slot.mealType));\n121\t  if (carried.size === 0) return undefined;\n122\t  return MEAL_TYPES.filter((mealType) => carried.has(mealType));\n123\t}\n124\t\n125\tfunction slotKey(slot: { date: string; mealType: MealType }): string {\n126\t  return `${slot.date}:${slot.mealType}`;\n127\t}\n128\t\n129\t/**\n130\t * 保存してある1食を、再計算で動かさない食事にする。\n\n[17 more lines. Continue with read(path: \"src/db/app/planRequest.ts:131\"), or add offset: 131 to this call.]",
+      "tool_call_id": "chatcmpl-tool-a8fa69a7499069d0"
+    },
+    {
+      "role": "tool",
+      "content": "src/db/app/planRequest.test.ts lines 180-240 of 299\n\n180\t      fixed: true,\n181\t    });\n182\t  });\n183\t\n184\t  it('4食未満で組んだ献立は、申告して組み直しても同じ食タイプで組む', async () => {\n185\t    const { profile, plan, stored } = await savedPlan(THREE_MEALS);\n186\t    const declaredOn = addDays(START, 2);\n187\t\n188\t    const recomputed = planMeals(\n189\t      buildRecoveryPlanRequest({\n190\t        recipes: RECIPES,\n191\t        profile,\n192\t        plan: stored,\n193\t        declarations: [eaten(declaredOn, 'dinner', '外食(焼肉)')],\n194\t      }),\n195\t    );\n196\t\n197\t    // 申告のあとも3食のまま。解き直された日も食タイプは増えない。\n198\t    for (const day of recomputed.days) {\n199\t      expect(day.meals.map((meal) => meal.mealType)).toEqual(THREE_MEALS);\n200\t    }\n201\t    // 申告日より前は保存してある献立のまま。食べていない食事は足さない。\n202\t    for (const date of [START, addDays(START, 1)]) {\n203\t      expect(mealsOn(recomputed, date).map(withoutFixed)).toEqual(\n204\t        mealsOn(plan, date).map(withoutFixed),\n205\t      );\n206\t    }\n207\t    for (const meal of recomputed.days.slice(3).flatMap((day) => day.meals)) {\n208\t      expect(meal.recipeId).not.toBeNull();\n209\t      expect(meal.fixed).toBe(false);\n210\t    }\n211\t  });\n212\t\n213\t  it('献立にない食タイプの申告は、対象外として弾く', async () => {\n214\t    const { profile, stored } = await savedPlan(THREE_MEALS);\n215\t\n216\t    // 食タイプは保存した献立からしか広げない。申告の食タイプまで足すと、間食の枠を\n217\t    // 持たない済んだ日が空き枠になり、エンジンが食べていない間食で埋めてしまう。\n218\t    expect(() =>\n219\t      planMeals(\n220\t        buildRecoveryPlanRequest({\n221\t          recipes: RECIPES,\n222\t          profile,\n223\t          plan: stored,\n224\t          declarations: [eaten(addDays(START, 2), 'snack', '間食(プロテイン)')],\n225\t        }),\n226\t      ),\n227\t    ).toThrow(PlanInputError);\n228\t  });\n229\t\n230\t  it('申告日より後に選び直した枠は、組み直しても選んだレシピのまま固定する', async () => {\n231\t    const { profile, plan, stored } = await savedPlan();\n232\t    const selectedOn = addDays(START, 4);\n233\t    const before = mealOn(plan, selectedOn, 'dinner').recipeId;\n234\t    // 卵を使わない別の夕食を選び直す。避けたいタグの警告を出さずに済む。\n235\t    const picked = RECIPES.find(\n236\t      (recipe) =>\n237\t        recipe.mealType === 'dinner' && recipe.id !== before && !recipe.tags.includes('卵'),\n238\t    )!;\n239\t    const selection: FixedRecipeMeal = {\n240\t      date: selectedOn,\n\n[59 more lines. Continue with read(path: \"src/db/app/planRequest.test.ts:241\"), or add offset: 241 to this call.]",
+      "tool_call_id": "chatcmpl-tool-b3b09f6f73cb42bb"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-b8b6f45d4f847744",
+          "type": "function",
+          "function": {
+            "name": "check_merge_readiness",
+            "arguments": "{\"pull_number\": 30}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-a74a4446175cff40",
+          "type": "function",
+          "function": {
+            "name": "get_pr",
+            "arguments": "{\"pull_number\": 30}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "Local checkout matches the new head (147 lines vs 149 previously; test 299 lines). Good.\n\nNow, is the defect actually fixed for the elapsed-day case? With mealTypes = 3 (from stored slots), day 0/1 have all 3 slots fixed → no free types → no fabrication. Correct.\n\nNow let me look for any *new* issue introduced by the fix:\n\n(a) The elapsed-day comparison in the test uses `withoutFixed`, which compares date, mealType, recipeId, name, nutrition. Good — it would catch an added snack since arrays would differ in length.\n\n(b) Does the 3-meal test still ensure days after the declared date are recomputed with 3 meals? Yes.\n\n(c) Now that declaration meal types aren't added, does any *existing* test break? The snack test now expects throw. The other two (selection tests) use the default 4-meal plan with dinner declarations — fine.\n\n(d) Are there any remaining paths where `fixed` contains a meal type not in mealTypes → error? Yes: a declaration/selection of a type not in the plan. That's now intentional and tested for declarations.\n\n(e) Hmm — one more consideration: the *ordering* of `carriedMealTypes` no longer depends on declarations, so a plan with 0 slots: mealsTypes undefined → default 4; if a declaration exists for e.g. 'lunch' → fine.\n\n(f) \"献立に1枠もないとき\" — can a stored plan have 0 slots? savePlan requires days non-empty, but a plan whose days have no meals... not possible via planMeals. Fine.\n\nNow the acceptance criteria of Issue #28:\n- typecheck/lint/test pass — claimed; I can't measure (no shell). CI `atomaton-check` success on the head.\n- Tests for both features — present, and the elapsed-day invariant now covered.\n\nScope checks: `src/db/app/planRequest.ts` + test only. No UI, no schema. Good.\n\nMandatory checks triggered by this diff:\n- Removed named thing? Removed internal `declared` Set / old fixed-building; and removed the declaration->mealTypes term. Not exported; no external consumers. `carriedMealTypes` internal. Verified by grep earlier that `buildRecoveryPlanRequest` has no callers besides tests. Let me re-grep quickly to confirm nothing new appeared (unlikely).\n- Agent definitions / tools.servers: not changed.\n- Generated output: no.\n- Workflow: no.\n- Security-relevant: no. `selections` is caller input into the engine; no shell/query/template. No credential.\n\nOne more: is the `PlanInputError` thrown a *regression* in behavior for callers? The previous shipped state (before this PR) had no mealTypes at all, so a snack declaration on a 3-meal plan \"worked\" by rebuilding as 4 meals (the original bug). Now it throws. Since 3-meal plans only became possible recently (in the base branch), and there's no caller, fine.\n\nHmm, wait. Careful: before this PR, was there any 3-meal plan support in the recovery path? `buildPlanRequest` accepted mealTypes already (base commit). So a user could create a 3-meal plan, then declare a snack → before the PR it would rebuild as 4 meals (bug being fixed). Now it throws. Since there is no UI, no user impact. Acceptable; the PR body documents it and flags it for the UI Issue.\n\nNow: the previous review's correction asked exactly for this. Done. So no remaining blockers → check_merge_readiness → merge.\n\nBut before merging, let me consider whether I should verify the claim about the elapsed-day test being real (it is). And whether the \"typecheck/lint/test\" would pass — can't run. CI 'atomaton-check' success. Note: earlier I observed that the declared check jobs (typecheck/lint/test/recipes) didn't run; now again only atomaton-check. So the same gap. But per the Issue's own note, checks fire from the next PR. Not a blocker; report it.\n\nHmm, one more consideration: should I be concerned that `atomaton-check` isn't the required check and `required_checks: []`? check_merge_readiness will tell. Let me call it, then merge.\n\nActually, one more careful review thought on a *new* subtle issue: the test '献立にない食タイプの申告は、対象外として弾く' asserts `toThrow(PlanInputError)` — but where does it throw? `planMeals` → `indexFixed` at plan.ts:226, since mealTypes doesn't include snack. Good, that's the documented behavior. But hold on: does it throw for a *different* reason in some cases? E.g., `fixed` includes the declaration snack with `nutrition` — indexFixed checks date first, then mealType. Date is within period. So it throws at :226. But the test only asserts the error *class*, so it could pass for the wrong reason. Minor test robustness; not blocking.\n\nAnother subtle issue: now that declarations can be rejected, the caller has no way to know which declaration is invalid other than the error message. Fine.\n\nNow, is there anything about the *selection* path that changed? No.\n\nLet me also think: is there a remaining correctness issue where `mealTypes` comes from the stored plan but the stored plan's days might have *holes*? E.g., stored plan slots for a day missing a meal type because a previous save wrote a plan whose day had fewer meals? Impossible from planMeals.\n\nOK. Also consider: `plan.slots` mealTypes union — if a stored plan came from a version where `mealTypes` was 3, the union = 3. Good.\n\nOne more thing to check for the \"mandatory checks\": the diff changed `plan.ts`? No, only planRequest and its test.\n\nSo: verdict no blockers → merge.\n\nLet me call check_merge_readiness, then merge_pr in the same turn? The instructions say call check_merge_readiness before merge_pr, and \"Call check_merge_readiness once you have a verdict, not before.\" I have a verdict now. But if it reports blockers I must not merge. Since they're dependent, I should call readiness first, then merge in the next turn. That costs a turn but is correct. Actually can I call both in one turn? No — merge depends on readiness result. Do readiness first.\n\nHmm, actually earlier I called check_merge_readiness in the first round and got ready. The head has changed since. Call again.\n\nAlso, before that: is there a merge policy consideration? `merge.policy: auto`, governed_paths `.github/**` — this PR touches only src/, so not governed. But the stacked_merge note said policy isn't applied for a stacked merge anyway; merging into atomaton/issue-1 is a checkpoint. So merge_pr should succeed.\n\nLet me call check_merge_readiness.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_14938b36-f675-4712-826f-e182d348449e",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"number\":30,\"ready\":true,\"blockers\":[],\"stacked_merge\":true,\"stacked_merge_note\":\"this pull request delivers #28, whose parent is #1, and it merges into atomaton/issue-1 — the branch that parent owns. That makes this a checkpoint inside the tree, not the merge that delivers the work: `merge.policy`, `merge.governed_paths` and `merge.gates` describe the delivery merge and were not applied here. The pull request that carries atomaton/issue-1 to the base branch is judged on that aggregate instead.\",\"merge_state_status\":\"CLEAN\",\"required_checks\":[],\"checks\":[{\"name\":\"atomaton-check\",\"status\":\"completed\",\"conclusion\":\"success\"}],\"ci_dispatched\":false,\"validation_dispatched\":false,\"summary\":\"Ready to merge.\"}",
+      "tool_call_id": "chatcmpl-tool-b8b6f45d4f847744"
+    },
+    {
+      "role": "tool",
+      "content": "{\"baseRefName\":\"atomaton/issue-1\",\"createdAt\":\"2026-12-06T12:23:29Z\",\"headRefName\":\"atomaton/issue-28\",\"number\":30,\"state\":\"OPEN\",\"title\":\"リカバリー再計算の修正:食数の引き継ぎと選び直し枠の固定\",\"body\":\"/reviewer\\n\\nPart of #28\\n`src/db/app/planRequest.ts` の `buildRecoveryPlanRequest` を2点直しました。UI と `app.db` のスキーマには触れていません。\\n\\n**1. 食タイプ(食数)の引き継ぎ** — 保存した献立の1食ずつから食タイプを拾い、`mealTypes` としてエンジンに渡します。渡さないとエンジンは既定の4食で組む(`src/solver/plan.ts:90`)ので、3食で組んだ献立は申告のたびに4食へ増えていました。\\n\\n食タイプは**保存した献立からだけ**決めます。申告の食タイプは足しません。足すと、その食タイプの枠を持たない済んだ日が空き枠になり、エンジンは空き枠に必ず1品を置く(`src/solver/plan.ts:128`、`src/solver/plan.ts:352`)ので、利用者が食べていない食事がその日に入ります。済んだ日の栄養と持ち越し補正が変わり、`savePlan` が期間の枠を書き直すため履歴にも残ります。\\n\\nその結果、献立にない食タイプの申告はエンジンが `PlanInputError`(「この献立の対象外です」、`src/solver/plan.ts:226`)で弾きます。3食の献立で「間食を食べた」と申告できるようにするには、済んだ日を閉じる手段(エンジン側の変更)が要るので、この Issue の外です。\\n\\n日によって食タイプが違う献立は、期間共通の `mealTypes` に載せられる範囲として和集合を採ります。積集合にすると、ある日だけにある食タイプの済んだ食事が対象外になり同じ `PlanInputError` で落ちるためです。ただし `planMeals` の出力は全日同じ食タイプなので、通常の経路では作れません。\\n\\n**2. 選び直した枠の固定** — `RecoveryPlanRequestInput.selections`(任意、`FixedRecipeMeal[]`)を足し、`fixed` に含めます。申告日より後の枠も固定されます。選び直しは `app.db` に保存しない(スキーマ変更はこの Issue の対象外)ので、呼び出し側が毎回渡します。食タイプは献立の範囲内で、献立にない枠は申告と同じく対象外として弾かれます。\\n\\n同じ枠に申告と選び直しが重なったときは、実際に食べた申告を採ります。同じ枠を2回固定すると `planMeals` が `PlanInputError` で落ちる(`src/solver/plan.ts:231`)ため、1枠1つに畳んでから渡します。\\n\\n## 検証(手元で実行)\\n\\n- `npm run typecheck` → exit 0\\n- `npm run lint` → exit 0\\n- `npm test` → `Test Files 10 passed (10)` / `Tests 60 passed (60)`(変更前は 56。追加4件)\\n\\n修正の前後を実測しました。3食の献立に3日目の間食を申告したとき、修正前の入力(申告の食タイプも足した4食)では `2026-01-05` に `apple-honey-snack`、`2026-01-06` に `kinako-toast-snack` が入り、済んだ日の kcal が 1558 → 1721 に増えました。修正後は `mealTypes` が保存した献立の3食のままです(確認用の捨てのテストで測り、リポジトリには残していません)。\\n\\n追加したテスト(`src/db/app/planRequest.test.ts`、メモリ上の本物の SQLite):\\n\\n- 3食で組んだ献立に3日目の外食を申告すると、申告後も全7日が同じ3食タイプのままで、申告日より前の2日は保存した献立と一致し(食べていない食事を足さない)、解き直された日はレシピで埋まる\\n- 献立にない食タイプ(3食の献立への間食)を申告すると `PlanInputError` で弾かれる\\n- 申告日より後(5日目)の夕食を選び直すと、その枠は選んだレシピのまま `fixed` で残り、同じ日の他の枠は解き直される\\n- 同じ枠に申告と選び直しを両方渡すと、申告(外食)が採られて落ちない\\n\\n## 確認できていないこと\\n\\n- 選び直しの UI は後続 Issue です。この入口が画面から呼ばれる経路はまだありません。\\n- `savePlan` は選び直しを保存しないので、再計算を2回続けると、呼び出し側が `selections` を渡し直さない限りその枠は解き直されます。UI を作るときに、選び直しの状態をどこに持つかを決める必要があります。\\n- 3食の献立では「間食を食べた」と申告できません(エラーになる)。UI を作るときに、申告の選択肢を献立の食タイプに絞るか、済んだ日を閉じるエンジン変更を別に立てるかの判断が要ります。\\n\\n---\\n_Opened by [`engineer`](https://github.com/yuma-seno/konban/actions/runs/47648743551)_\\n\"}",
+      "tool_call_id": "chatcmpl-tool-a74a4446175cff40"
+    },
+    {
+      "role": "assistant",
+      "content": "前回の指摘は直っています。`mealTypes` は保存した献立の slots からだけ決まり(`src/db/app/planRequest.ts:93`、`:119`-`:122`)、申告日より前の日が保存した献立と一致すること(`src/db/app/planRequest.test.ts:202`-`:206`)、献立にない食タイプの申告が `PlanInputError` で弾かれること(`:213`-`:227`)をテストが固定しています。この内容でマージします。\n\n<details><summary>根拠</summary>\n\n- 直した箇所は `src/db/app/planRequest.ts:93`。`carriedMealTypes` に `plan.slots` だけを渡しています。ヘルパーも slots の食タイプだけを集めます(`:120`)。申告の食タイプを足さない理由と、足したときに済んだ日が埋まる仕組みは同関数の doc に残っています(`:112`-`:115`)。\n- 済んだ日が変わらないことは、3食の献立に3日目の外食を申告し、`START` と翌日の meals を保存した献立と比べるテストで見ています(`src/db/app/planRequest.test.ts:202`)。前回の欠陥はこの比較で落ちます。\n- 献立にない食タイプの扱いは、3食の献立への間食申告が `PlanInputError` になることを見ています(`:213`-`:227`)。エンジンの判定は `src/solver/plan.ts:226` です。\n- 前のコミットの選び直し枠の固定(`:230`)と、申告と選び直しが同じ枠で重なったときに申告を採る畳み込み(`:274`)は残っており、テストも変わっていません。\n- head は `c032468568993d7e8a1e0e4a77c4ecd7c821e837`(`get_branch`)。`get_check_runs` は `atomaton-check: completed / success`。`check_merge_readiness(30)` は `ready: true`、`blockers: []`、`merge_state_status: CLEAN`、`required_checks: []`。base は `atomaton/issue-1` で、このマージはツリー内のチェックポイントです。\n\n</details>\n\n**確かめられなかったこと**\n\nこの run にシェルがないので、typecheck / lint / test は実行していません。`config.yaml` の typecheck / lint / test / recipes のジョブはこの head でも発火しておらず、CI で緑なのは `atomaton-check` だけです。したがって `Tests 60 passed (60)` はエンジニアの手元の実行で、この run で測った値ではありません。\n\n**次に何が起きるか**\n\nPR #30 は `atomaton/issue-1` にマージされます。後続の UI Issue で、選び直しの状態をどこに持つか(`savePlan` は保存しない)、申告の選択肢を献立の食タイプに絞るかを決める必要があります。\n\n",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-a7d03b3c91d63b49",
+          "type": "function",
+          "function": {
+            "name": "merge_pr",
+            "arguments": "{}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "Ready, blockers empty, head check green, body updated (the engineer also rewrote the body — \"Part of #28\" duplicated earlier is now fixed; the mojibake seems gone too).\n\nNow merge. The report goes in the closing message together with `merge_pr`.\n\nWait — should I double-check that `merge_pr` is allowed for this stacked PR? readiness says ready. Merge.\n\nOne consideration: the run's node is the pull request #30 (this run is on the PR). merge_pr merges the PR this run is on. Good.\n\nBefore merging, let me be sure about one thing: the PR body states \"食タイプは**保存した献立からだけ**決めます\" and the code matches. And the test for elapsed days exists. And no new defects. Also check: did the fix leave any dangling reference to `declarations` in `carriedMealTypes` docs? Comment mentions \"申告の食タイプは足さない\" — consistent.\n\nOne small remaining doc inaccuracy: the function doc at line 67-69 says \"そこまでは済んだこととして動かさず\" — now that no unplanned meal types widen, and stored plans are uniform, the claim holds for all reachable cases. Good, no longer false.\n\nAnother small thing: the PR body claims `src/db/app/planRequest.test.ts` new test count 4 and 60 tests; consistent.\n\nNow the report. Since merge_pr ends the session, write the report in the same message as the call. Include:\n\n- Conclusion: the previously-found defect is fixed; the two behaviors the Issue asked for are covered by tests; merging.\n- How I know (fold): anchors — planRequest.ts:93, :119-122; test :184-211 (elapsed days), :213-228 (throw), :230, :274; check readiness; atomaton-check success on c032468.\n- What I could not establish: no shell → didn't run typecheck/lint/test; the declared check jobs (typecheck/lint/test/recipes in config.yaml:48-57) still didn't run on this head, so CI's green is `atomaton-check` only — the suite result is the engineer's local run. Also: the mixed day-type path and selections-persistence are untested by design, as the body says.\n- What happens next: merged into atomaton/issue-1 (checkpoint); #28's remaining work: the follow-up UI Issue must decide selection persistence and declaration options. Also #1's aggregate merge to base is a person's/aggregate decision per the stacked note.\n\nSince the merge call ends the run, the report must be in this message. Keep it concise and Japanese.\n\nCareful: no slash line and no @mention when merging? The rule: \"one agent, as a line holding nothing but /name ... or one person ... or nobody, and your report stands on its own.\" When I call merge_pr (a tool), the run ends with the tool. The message has a tool call, so it's not \"ending by calling nobody\" — I should not add a directive line or mention. Right: a merge is the outcome; no hand-off.\n\nHmm, but the machinery might interpret a message with a tool call as ending the run — the report is the message body. Fine.\n\nLet me write it.\n\nFormat:\n\n```\n前回の指摘（申告の食タイプまで `mealTypes` に足していたため、済んだ日に食べていない食事が入る）は直っています。食タイプは保存した献立の slots からだけ決まり、済んだ日が変わらないことと、献立にない食タイプの申告が `PlanInputError` で弾かれることをテストが固定しています。マージします。\n\n<details><summary>根拠</summary>\n- ...\n</details>\n\n**確かめられなかったこと**\n...\n\n**次に起きるか**\n...\n```\n\nWait, \"次に何が起きるか\" — merge happens in this call. Say: PR #30 merges into atomaton/issue-1 (checkpoint inside the tree, not the delivery merge); #28 closes when its head verifies; the follow-up UI Issue needs decisions on selections persistence etc.\n\nCareful claim: will merging #30 close #28? merge_pr \"may merge the PR, close its linked issue\". #28's end condition says the engineer closes it after verification. I should not assert.\n\nAlso: I should mention the unresolved questions I'm leaving for the follow-up (selections not persisted; declaration options) — one sentence.\n\nLet me be concise, using the four parts.\n\nEvidence anchors:\n- `src/db/app/planRequest.ts:93` calls `carriedMealTypes(plan.slots)`; `:119`-`:122` builds from slots only.\n- `src/db/app/planRequest.test.ts:202`-`:206` compares days before the declared day with the stored plan.\n- `:213`-`:227` expects `PlanInputError` for a snack on a 3-meal plan.\n- `:230` selection fixed after the declared date; `:274` declaration wins over selection.\n- head `c032468`, `atomaton-check` success; `check_merge_readiness(30)` → ready, `blockers: []`, `merge_state_status: CLEAN`, `required_checks: []`.\n\nGood. Write it.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_d2fbed00-d47c-4fc0-b82f-e5886c5f32f1",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"merged\":true,\"closed_issue\":null,\"parent_issue\":28,\"parent_outcome\":\"reinvoked\",\"reinvoked_agent\":\"engineer\",\"stacked_merge\":true,\"stacked_merge_note\":\"this pull request delivers #28, whose parent is #1, and it merges into atomaton/issue-1 — the branch that parent owns. That makes this a checkpoint inside the tree, not the merge that delivers the work: `merge.policy`, `merge.governed_paths` and `merge.gates` describe the delivery merge and were not applied here. The pull request that carries atomaton/issue-1 to the base branch is judged on that aggregate instead.\"}",
+      "tool_call_id": "chatcmpl-tool-a7d03b3c91d63b49"
+    },
+    {
+      "role": "assistant",
+      "content": "前回の指摘は直っています。`mealTypes` は保存した献立の slots からだけ決まり(`src/db/app/planRequest.ts:93`、`:119`-`:122`)、申告日より前の日が保存した献立と一致すること(`src/db/app/planRequest.test.ts:202`-`:206`)、献立にない食タイプの申告が `PlanInputError` で弾かれること(`:213`-`:227`)をテストが固定しています。PR #30 を `atomaton/issue-1` にマージしました。\n\n<details><summary>根拠</summary>\n\n- 直した箇所は `src/db/app/planRequest.ts:93`。`carriedMealTypes` に `plan.slots` だけを渡しています。ヘルパーも slots の食タイプだけを集めます(`:120`)。申告の食タイプを足さない理由と、足したときに済んだ日が埋まる仕組みは同関数の doc に残っています(`:112`-`:115`)。\n- 済んだ日が変わらないことは、3食の献立に3日目の外食を申告し、`START` と翌日の meals を保存した献立と比べるテストで見ています(`src/db/app/planRequest.test.ts:202`)。前回の欠陥はこの比較で落ちます。\n- 献立にない食タイプの扱いは、3食の献立への間食申告が `PlanInputError` になることを見ています(`:213`-`:227`)。エンジンの判定は `src/solver/plan.ts:226` です。\n- 前のコミットの選び直し枠の固定(`:230`)と、申告と選び直しが同じ枠で重なったときに申告を採る畳み込み(`:274`)は残っており、テストも変わっていません。\n- head は `c032468568993d7e8a1e0e4a77c4ecd7c821e837`(`get_branch`)。`get_check_runs` は `atomaton-check: completed / success`。`check_merge_readiness(30)` は `ready: true`、`blockers: []`、`merge_state_status: CLEAN`、`required_checks: []`。\n\n</details>\n\n**確かめられなかったこと**\n\nこの run にシェルがないので、typecheck / lint / test は実行していません。`config.yaml` の typecheck / lint / test / recipes のジョブはこの head でも発火しておらず、CI で緑なのは `atomaton-check` だけです。`Tests 60 passed (60)` はエンジニアの手元の実行で、この run で測った値ではありません。\n\n**次に何が起きるか**\n\nマージはツリー内のチェックポイントで、`atomaton/issue-1` から base への集約は別に判定されます。後続の UI Issue で、選び直しの状態をどこに持つか(`savePlan` は保存しない)、申告の選択肢を献立の食タイプに絞るかを決める必要があります。",
       "finish_reason": "stop",
       "atoma_metadata": {
-        "github_comment_id": 7457390427,
+        "github_comment_id": 7457471542,
         "agent": "reviewer"
       }
     }
@@ -598,11 +932,11 @@
   "metadata": {
     "github_context": {
       "agent": "reviewer",
-      "event_count": 3,
-      "snapshot_hash": "ac6624c7e528af3afdf23b48c560492fdc81538869ec62c9a2bd1aa093715f7c",
-      "version": 1,
+      "event_count": 5,
+      "session_number": "28",
+      "snapshot_hash": "b03c20c4add5d95abca8263514e9cb7c2fcb37552d9a406cca1ae48ddaf7ce17",
       "type": "issue",
-      "session_number": "28"
+      "version": 1
     }
   },
   "atoma_runs": [
@@ -630,6 +964,30 @@
         }
       },
       "started": "2026-12-06T12:25:32Z"
+    },
+    {
+      "compactions": 0,
+      "ended": "2026-12-06T12:34:11Z",
+      "ended_because": "completed",
+      "iterations": 8,
+      "loop_recoveries": 0,
+      "messages": 63,
+      "seconds": 47,
+      "server_calls": {
+        "files_readonly": {
+          "grep": 2,
+          "read": 4
+        },
+        "github": {
+          "check_merge_readiness": 1,
+          "get_branch": 1,
+          "get_check_runs": 1,
+          "get_pr": 1,
+          "get_pr_diff": 1,
+          "merge_pr": 1
+        }
+      },
+      "started": "2026-12-06T12:33:24Z"
     }
   ]
 }
