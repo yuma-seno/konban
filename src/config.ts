@@ -21,8 +21,8 @@ export const appConfig: AppConfig = {
 /**
  * 起動時の差分更新に使う `manifest.json` の URL。未設定なら null。
  *
- * 「呼ぶかどうか」の判断をここ 1 か所に置く。起動の配線(`_layout.tsx`)には条件を
- * 書かず、配信先が決まったら `appConfig` に URL を入れるだけで更新が始まる。
+ * 「呼ぶかどうか」の判断をここ 1 か所に置く。DB を開く側(`openDatabases()`)には
+ * 条件を書かず、配信先が決まったら `appConfig` に URL を入れるだけで更新が始まる。
  */
 export function recipesUpdateUrl(config: AppConfig): string | null {
   const url = config.recipesManifestUrl.trim();
