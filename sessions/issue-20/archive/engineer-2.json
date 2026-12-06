@@ -1,0 +1,32 @@
+{
+  "messages": [
+    {
+      "role": "user",
+      "content": "Issue #20: 日をまたぐ割り当ての見直し:38件プールで全乖離テストを通す\n**Labels:** atomaton/sub-issue, atomaton/launched\n**Sub-issue of:** #16\n\n**Sub-issue of #16**(丸めと持ち越し補正の修正)。#16 の丸め改善(`atomaton/issue-16` ブランチ・コミット `f911436`)は有効ですが、38 件プールで `npm test` が 1 件落ちたままです。残る乖離は丸めではなく、7 日窓の反復上限が献立を 7 日周期に固定することから来ます。この子は日をまたぐ割り当てを見直し、#16 の受け入れ基準をすべて通すことを狙います。\n\n## 背景(engineer の実測から)\n\n- `f911436` 適用後の乖離(38 件・30 日・目標 1600/60/50/230):kcal 平均 2.9%/最大 11.2%/期間 2.1%、タンパク質 5.9%/**28.0%**/2.5%、脂質 5.4%/14.2%/0.0%、炭水化物 7.4%/22.3%/**5.5%**。\n- 落ちるテスト:`src/solver/plan.test.ts` がタンパク質の日次最大 28.0%(`expected 0.28 ≤ 0.25`)で落ち、炭水化物の期間 5.5% も 5% を超えます。\n- `repeatCap` を無効化すると同じエンジンで全項目が余裕を持って通ります(kcal 1.5/5.0、タンパク質 0.7/2.3、脂質 3.9/5.8、炭水化物 2.3/11.8%、期間はいずれも 1.1% 以下)。つまりプール自体に良い解はあり、制約しているのは反復上限です。\n- 組み合わせ数は日ごと最大 3168 で、日次の整数最適は総当たりで取れています。丸めの取りこぼしはもうありません。\n- 持ち越し補正は `CARRY_CLAMP_RATIO` 0.1/0.2/0.3 × damp × 最終日 share の 24 通りを試しましたが、タンパク質最大 28.0%、炭水化物期間 5.5〜5.9% から変わりませんでした。\n\n## スコープ\n\n1. 日をまたぐ割り当ての作り直し。7 日窓の反復上限が作る周期性を保ったまま(反復上限の**値**は変えない)、日の間でレシピを分散させる仕組みを入れる\n2. 手がかり:直近の窓での使用回数 ÷ 上限を日次の目的に小さく足すと、タンパク質最大 12.2%、kcal 最大 9.8%、脂質最大 11.0% まで下がり、炭水化物の期間 6.0% だけが残りました。ここから炭水化物をさらに下げる方向を探す\n3. 実装方法の選定(重み付け、窓の設計、目的関数)は実装側で行う\n\n## スコープ外\n\n- 反復上限の値・モデルの許容値(model.ts の 10%/25%/5%)・レシピ YAML は一切変えない\n- 許容値を緩める必要が出たら実装せず、報告で上げる。それはプロダクト決定(profile の見直し)だから\n- テーマ・UI は無関係\n\n## 受け入れ基準(観測可能)\n\n- 38 件のレシピプール(`atomaton/issue-14` ブランチの状態)で `npm run db:validate`、`npm run typecheck`、`npm run lint`、`npm test` がすべて通る\n- レシピ YAML を変更しない\n- 反復上限・生成の既存の設計(モデルの許容値)を変えていないことを、変更範囲の説明で示す\n\n## 終了条件(いつ・誰が閉じるか)\n\nこの子の PR が親ブランチ(`atomaton/issue-16`)にマージされ、その head で上記コマンドがすべて通ることが確認されたとき。子が検証結果を根拠に閉じる。その後 #16 が自身の PR を `atomaton/issue-14` に向けて出す。\n\n## 制約\n\n- 作業のベースは `atomaton/issue-16`(`f911436` 済み)。マージ先も同じブランチ\n- テストが通らない場合、無理に許容値やテストを緩めず、実測値と試した代替案を添えて報告で返す\n\n<details>\n<summary>試して駄目だった代替案(同じ道を踏まないため)</summary>\n\n- 嗜好項(`REPEAT_DISCOURAGE` / `INGREDIENT_REUSE_BONUS`)を日次の目的にそのまま入れる:タンパク質最大 54.2%、期間 8.7% に悪化\n- 日次の目的を minimax(その日の最大相対乖離の最小化)にする:タンパク質最大 23.3% で通るが、脂質平均 10.6% と炭水化物期間 5.1% が残る\n- 炭水化物の重みを 0.4→0.8/1.5 に上げる:炭水化物期間は 5.3/4.7% になるが他の項目が大きく悪化\n- 持ち越し補正の比例配分:脂質最大 32.4% に悪化\n- 7 日ブロックの LP は過去に `cycled` で不可だった報告あり。踏み込むならこの経緯をまず確認すること\n\n</details>\n\n<details>\n<summary>測定スクリプトと実験メモの置き場所</summary>\n\n`/tmp/atomaton-workspace/issue-16-notes.md` に、修正内容、修正前後の表、試した 6 系統の実験と数値、測定スクリプト(`measure.test.ts`、`pool.test.ts`)があります。\n\n</details>",
+      "atoma_metadata": {
+        "source": "github",
+        "layer": "github-context",
+        "event_type": "issue_opened",
+        "id": "issue-20",
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-06T02:57:56Z"
+      }
+    },
+    {
+      "role": "user",
+      "content": "The people you may call in your closing message: @yuma-seno. @yuma-seno is the one this work belongs to.\n\nA closing message calls at most one thing: one agent, as a line holding nothing but `/name`; or one of those people, as a single `@login`; or nobody, and the machinery tells the person this work belongs to. A mention of one of them is a call — write one only when you are handing the work to them. Two calls, an agent and a person or two of either, are refused: the message is posted with its mentions left as text, nothing in it is started, and the machinery makes the call itself."
+    },
+    {
+      "role": "user",
+      "content": "This run was started by the `atomaton` agent, which is waiting on your result. When you finish, report back to it: end your response with a line holding nothing but `/atomaton`, followed by what you concluded and what it should do next. Do not end with a plain comment and no such line -- the agent that started you would never be told the work is done."
+    }
+  ],
+  "metadata": {
+    "github_context": {
+      "version": 1,
+      "snapshot_hash": "3ff4bc68607f4882ed6d730f6e93f4287253f35582ff5211222cfddbf30fb318",
+      "event_count": 1,
+      "agent": "engineer"
+    }
+  }
+}
