@@ -1,0 +1,20 @@
+# あんバタートーストにヨーグルト。炭水化物を主役にした朝食。
+id: anko-toast-breakfast
+name: あんバタートーストとヨーグルト
+mealType: breakfast
+prepMin: 8
+kcal: 351
+proteinG: 10.3
+fatG: 11.7
+carbsG: 51.2
+fiberG: 2.8
+saltG: 1.0
+tags: [和食, 乳]
+ingredients:
+  - {name: 食パン, g: 60}
+  - {name: こしあん, g: 40}
+  - {name: バター, g: 8}
+  - {name: 無糖ヨーグルト, g: 80}
+steps:
+  - 食パンをトーストしてバターをぬる。
+  - こしあんをのせ、無糖ヨーグルトを添える。
