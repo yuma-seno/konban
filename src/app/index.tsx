@@ -7,6 +7,10 @@
  *
  * 日次の乖離は淡い表現で示す。達成感が先の画面なので、警告色も「未達」の強調も
  * 置かない(親 Issue §3.2)。
+ *
+ * ここが画面群の入口でもある。買い物リスト(§3.4)とプロフィールの編集(§3.1)へは、
+ * この画面の上端の導線から入る。プロフィールは未保存なら `Redirect` で初期設定へ送るが、
+ * 保存済みだとその `Redirect` は走らないので、編集に戻る道はこの導線だけになる。
  */
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -38,10 +42,40 @@ export default function HomeScreen() {
 
   return (
     <Shell>
+      <NavLinks />
       {view.kind === 'loading' && <Notice text="献立を用意しています" busy />}
       {view.kind === 'failed' && <Notice text={view.message} />}
       {view.kind === 'ready' && <MonthOverview data={view.data} justSaved={justSaved} />}
     </Shell>
+  );
+}
+
+/**
+ * ほかの画面への入口。買い物リスト(§3.4)とプロフィールの編集(§3.1)。
+ *
+ * 画面内のヘッダーに置くのは、献立の読み込みが失敗しても行き止まりにしないため
+ * (献立を組めないときでも、目標を変えるためにプロフィールを開ける必要がある)。
+ */
+function NavLinks() {
+  return (
+    <View style={styles.navRow}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="買い物リストを開く"
+        onPress={() => router.push('/shopping')}
+        style={({ pressed }) => [styles.nav, pressed && styles.pressed]}
+      >
+        <Text style={styles.navText}>買い物リスト</Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="プロフィールを編集する"
+        onPress={() => router.push('/profile')}
+        style={({ pressed }) => [styles.nav, pressed && styles.pressed]}
+      >
+        <Text style={styles.navText}>プロフィール</Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -133,6 +167,26 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: spacing.lg,
+  },
+  navRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+  },
+  nav: {
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.full,
+    backgroundColor: colors.accentSoft,
+  },
+  navText: {
+    fontSize: typography.size.body,
+    lineHeight: typography.lineHeight.body,
+    color: colors.text,
+  },
+  pressed: {
+    opacity: 0.5,
   },
   title: {
     fontSize: typography.size.title,

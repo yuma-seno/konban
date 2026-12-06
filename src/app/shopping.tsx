@@ -1,15 +1,18 @@
 /**
  * 買い物リスト(親 Issue §3.4)。範囲を選び、範囲内の献立の食材を名前で合計して出す。
  *
- * 献立画面との行き来は献立画面の Issue が持つ。この画面はルート `/shopping` を開ければ
- * よく、`planId` を渡されたときはその献立を、渡されなければいちばん新しい献立を開く。
+ * 入るのは献立画面(`/`)の上端の導線から。深いリンクで直接開くこともありうるので、
+ * この画面の上端にも献立へ戻る道を置く(`headerShown: false` なので、画面の中に置く)。
+ * `planId` を渡されたときはその献立を、渡されなければいちばん新しい献立を開く。
  *
  * 範囲を動かすのは手元の計算(`range.ts`)だけで、DB を読み直すのは献立が変わったとき
  * だけ。日付を1日動かすたびにレシピDBを引き直さない。
  */
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { openDatabases } from '../db';
 import type { AppDatabase } from '../db/app/driver';
@@ -60,31 +63,45 @@ export default function ShoppingScreen() {
   }, [planId, attempt]);
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>買い物リスト</Text>
-      <Text style={styles.lead}>選んだ範囲の食材を、名前ごとにまとめます。</Text>
+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+      <StatusBar style="auto" />
+      <View style={styles.header}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="月間の献立に戻る"
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+          style={({ pressed }) => [styles.back, pressed && styles.pressed]}
+        >
+          <Text style={styles.backText}>‹ 献立</Text>
+        </Pressable>
+        <Text style={styles.title}>買い物リスト</Text>
+      </View>
 
-      <Text style={styles.sectionLabel}>範囲</Text>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => setRange(defaultRange(todayIso(new Date())))}
-        style={styles.preset}
-      >
-        <Text style={styles.presetText}>今日〜日曜</Text>
-      </Pressable>
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text style={styles.lead}>選んだ範囲の食材を、名前ごとにまとめます。</Text>
 
-      <RangeRow edge="from" range={range} onChange={setRange} />
-      <RangeRow edge="to" range={range} onChange={setRange} />
+        <Text style={styles.sectionLabel}>範囲</Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setRange(defaultRange(todayIso(new Date())))}
+          style={styles.preset}
+        >
+          <Text style={styles.presetText}>今日〜日曜</Text>
+        </Pressable>
 
-      <Body
-        load={load}
-        range={range}
-        onRetry={() => {
-          setLoad({ status: 'loading' });
-          setAttempt((count) => count + 1);
-        }}
-      />
-    </ScrollView>
+        <RangeRow edge="from" range={range} onChange={setRange} />
+        <RangeRow edge="to" range={range} onChange={setRange} />
+
+        <Body
+          load={load}
+          range={range}
+          onRetry={() => {
+            setLoad({ status: 'loading' });
+            setAttempt((count) => count + 1);
+          }}
+        />
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
@@ -243,14 +260,33 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+  },
+  back: {
+    paddingVertical: spacing.xs,
+    paddingRight: spacing.xs,
+  },
+  pressed: {
+    opacity: 0.5,
+  },
+  backText: {
+    fontSize: typography.size.body,
+    lineHeight: typography.lineHeight.body,
+    color: colors.textMuted,
+  },
   content: {
-    padding: spacing.lg,
+    paddingHorizontal: spacing.lg,
     paddingBottom: spacing.xxl,
     gap: spacing.md,
   },
   title: {
-    fontSize: typography.size.heading,
-    lineHeight: typography.lineHeight.heading,
+    fontSize: typography.size.title,
+    lineHeight: typography.lineHeight.title,
     fontWeight: typography.weight.semibold,
     color: colors.text,
   },
