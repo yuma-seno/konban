@@ -6,7 +6,7 @@
     },
     {
       "role": "user",
-      "content": "Issue #29: 同梱レシピDBの差分更新:マニフェスト比較と差し替え(配信先は注入)\n**Labels:** atomaton/sub-issue, atomaton/launched\n**Sub-issue of:** #1\n\n**Sub-issue of #1**(配信の方向性は親スレッド確定済み: CI/CD で `recipes/*.yaml` から作った `recipes.db` と `manifest.json` を Supabase Storage に置き、アプリは起動時に版を確認して差し替える)\n\n端末側の**差分更新モジュール**です。Supabase 側の CD は人のアカウント・シークレット待ちなので、この Issue は配信先 URL と取得手段を注入できる形で作る。テーマと UI には依存しません。\n\n## 既存の土台(main に着地済み)\n\n- `src/db/recipesDb.ts`: 同梱 DB の初回複製と版差し替えの経路(`recipes-<版>.db` として展開し、古い版を消す。`PRAGMA query_only` で読み取り専用)\n- `src/db/recipes/version.ts`: `RECIPES_DB_VERSION`(同梱されている版)\n- 端末側には expo-file-system が入っている。テストは Vitest(実 DB で)\n\n## スコープ\n\n1. **マニフェストの取得と版の比較**: `manifest.json` は最低限、`version`(整数)と `dbUrl`(SQLite ファイルの URL)を持つ。取得先の URL と fetch は注入可能にする(テストはスタブ)\n2. **差し替え**: 新しい版なら SQLite ファイルをダウンロードし、既存の複製経路と同じ方式(版つきのファイル名)で置いて旧版を消す。版が同じならダウンロードしない\n3. **失敗の扱い**: オフライン・404・破損ファイルのときは、何も変えずに現行の同梱 DB で続く(静かに失敗。オフラインファーストの維持)。破損の検出は最低限「ファイルが開けること・版が想定と一致すること」まで\n4. **テスト**: スタブでのマニフェスト比較・ダウンロード・差し替え・旧版削除、失敗時のフォールバック、同版なら取得しないこと\n\n## 受け入れ基準(観測可能)\n\n- typecheck / lint / test が通る(手元で測る。checks の発火はマージ後の次の PR から)\n- 版比較・差し替え・フォールバックをスタブテストで担保する\n- 実端末での確認はこの Issue では要求しない(実機検証は後続)\n\n## 終了条件(いつ・誰が閉じるか)\n\nPR が親のブランチにマージされ、その head で上記が確認されたとき。エンジニアが PR の検証結果を根拠に閉じる。\n\n## 制約\n\n- Supabase への書き込み(CD 側)は対象外。シークレットの追加も不要(URL は注入で受ける)\n- UI・状態管理は対象外。アプリ起動時の呼び出しタイミングは UI 層が決めるので、関数として提供する形",
+      "content": "Issue #29: 同梱レシピDBの差分更新:マニフェスト比較と差し替え(配信先は注入)\n**Labels:** atomaton/in-progress, atomaton/sub-issue, atomaton/launched\n**Sub-issue of:** #1\n\n**Sub-issue of #1**(配信の方向性は親スレッド確定済み: CI/CD で `recipes/*.yaml` から作った `recipes.db` と `manifest.json` を Supabase Storage に置き、アプリは起動時に版を確認して差し替える)\n\n端末側の**差分更新モジュール**です。Supabase 側の CD は人のアカウント・シークレット待ちなので、この Issue は配信先 URL と取得手段を注入できる形で作る。テーマと UI には依存しません。\n\n## 既存の土台(main に着地済み)\n\n- `src/db/recipesDb.ts`: 同梱 DB の初回複製と版差し替えの経路(`recipes-<版>.db` として展開し、古い版を消す。`PRAGMA query_only` で読み取り専用)\n- `src/db/recipes/version.ts`: `RECIPES_DB_VERSION`(同梱されている版)\n- 端末側には expo-file-system が入っている。テストは Vitest(実 DB で)\n\n## スコープ\n\n1. **マニフェストの取得と版の比較**: `manifest.json` は最低限、`version`(整数)と `dbUrl`(SQLite ファイルの URL)を持つ。取得先の URL と fetch は注入可能にする(テストはスタブ)\n2. **差し替え**: 新しい版なら SQLite ファイルをダウンロードし、既存の複製経路と同じ方式(版つきのファイル名)で置いて旧版を消す。版が同じならダウンロードしない\n3. **失敗の扱い**: オフライン・404・破損ファイルのときは、何も変えずに現行の同梱 DB で続く(静かに失敗。オフラインファーストの維持)。破損の検出は最低限「ファイルが開けること・版が想定と一致すること」まで\n4. **テスト**: スタブでのマニフェスト比較・ダウンロード・差し替え・旧版削除、失敗時のフォールバック、同版なら取得しないこと\n\n## 受け入れ基準(観測可能)\n\n- typecheck / lint / test が通る(手元で測る。checks の発火はマージ後の次の PR から)\n- 版比較・差し替え・フォールバックをスタブテストで担保する\n- 実端末での確認はこの Issue では要求しない(実機検証は後続)\n\n## 終了条件(いつ・誰が閉じるか)\n\nPR が親のブランチにマージされ、その head で上記が確認されたとき。エンジニアが PR の検証結果を根拠に閉じる。\n\n## 制約\n\n- Supabase への書き込み(CD 側)は対象外。シークレットの追加も不要(URL は注入で受ける)\n- UI・状態管理は対象外。アプリ起動時の呼び出しタイミングは UI 層が決めるので、関数として提供する形",
       "atoma_metadata": {
         "author": "github-actions[bot]",
         "created_at": "2026-12-06T12:20:45Z",
@@ -1712,13 +1712,455 @@
       "role": "tool",
       "content": "{\"number\":31,\"url\":\"https://github.com/yuma-seno/konban/pull/31\",\"base\":\"atomaton/issue-1\",\"validation_dispatched\":true}",
       "tool_call_id": "chatcmpl-tool-aa603e10d3a0d5a8"
+    },
+    {
+      "role": "user",
+      "content": "PR #31: レシピDBの差分更新:マニフェスト比較・差し替え・失敗時のフォールバック\n**Linked Issue:** #29\n\n/reviewer\n\nPart of #29\nPart of #29\nレシピDBを、アプリの更新を待たずに配信されている新しい版へ差し替える受け取り側です。配信先の URL と `fetch` は引数で受け取り、Supabase Storage の CD がまだ無くてもテストできる形にしています。UI・状態管理・CD 側は触っていません。\n\n## 入ったもの\n\n- **`src/db/recipes/update.ts`(新規)**: `updateRecipesDb({ manifestUrl, fetch, storage })`\n  - `manifest.json` は `{ version: 整数, dbUrl: SQLite の URL }`。取得も parse も失敗は投げず結果で返す\n  - 手元の版 = 同梱版と置いてある版のうち一番新しいもの(`activeRecipesVersion`)。manifest が同じか古ければ**取得もしない**\n  - 新しければ `dbUrl` を落とし、`recipes-<版>.pending.db` に書いて `PRAGMA user_version` が manifest の版と一致することを確かめてから `recipes-<版>.db` に改名し、旧版を消す\n  - 失敗の理由は `manifest` / `download` / `corrupt` / `install` の4つ。いずれも何も変えずに戻る\n- **`src/db/recipesDb.ts`**: 開く版を「同梱版と置いてある版の大きいほう」に変更(`installRecipesDb`)。差し替え先が同梱版と同じ命名なので、開く側は選ぶだけでよい。`documentRecipesStorage` が差分更新と共通のファイル操作(expo-file-system / expo-sqlite)を持つ\n- **`src/db/index.ts`**: 端末向けの入口 `updateInstalledRecipesDb({ manifestUrl, fetch })` を公開(ファイル操作の口は呼び出し側に見せない)\n- **README**: レシピDBが配信でも入れ替わること、オフラインファーストの失敗時の扱いを追記\n\nテスト用の `storage` は口を5つ(`installedVersions` / `readVersion` / `write` / `rename` / `remove`)に絞り、テスト側は `node:fs` + `node:sqlite` で実装しています(`src/db/testing.ts` の `nodeSqlRunner` と同じ考え方)。端末側の実装そのものはこの環境で動かせないので、「置いてよいか」の判断をテストできる側に寄せてあります。\n\n**公開する口と隠す口**: 新規ファイル名も含めた一覧ではなく、版つきの名前の規約(`recipesDbName`)と一番新しい版の選び方(`activeRecipesVersion`)をモジュールに置き、`openRecipesDb` と `updateRecipesDb` が同じ規則を使います。\n\n## 検証\n\nこのブランチの head で測った結果です。\n\n| コマンド | 結果 |\n| --- | --- |\n| `npm run typecheck` | exit 0 |\n| `npm run lint` | exit 0 |\n| `npm test` | `Test Files 11 passed (11)` / `Tests 67 passed (67)` |\n| `npm run db:validate` | `OK: 52 件 (breakfast 9, lunch 9, dinner 24, snack 10)` |\n\n`src/db/recipes/update.test.ts` は 11 件で、スタブの `fetch` と実ファイル・実 SQLite で次を担保しています。\n\n1. 新しい版: manifest → DB URL の順に取得し、`recipes-<新版>.db` が置かれ、旧版と書きかけファイルが残らない(開いて `user_version` も一致)\n2. 同版: manifest しか取得しない\n3. 置いてある版のほうが新しい: 古い manifest では取得しない\n4. 何も置いていなくても同梱版の版で比較する\n5. manifest 404 / 圏外(取得が投げる) / manifest の形が違う(文字列の版、`dbUrl` 欠け、JSON でない): `failed: manifest`、ディレクトリは不変\n6. DB 404: `failed: download`、不変\n7. 開けないファイル(`これは SQLite ではない`): `failed: corrupt`、不変\n8. 版が manifest と違うファイル: `failed: corrupt`、不変\n9. 書き込みが投げる(空き容量など): `failed: install`、不変\n\n## 実機で確かめていないこと\n\nこの環境にデバイスが無いので、expo-file-system / expo-sqlite 側の `documentRecipesStorage`(5つの口の端末実装)と、`openRecipesDb` が差分更新で降りてきた版を開くことは、実機で動かしていません。ロジックは型検査と、同じ口を満たす node 実装のテストまでです。\n\n## 既知のスコープ外(後続)\n\n- アプリ起動時に `updateInstalledRecipesDb` を呼ぶ配線と、`manifestUrl` の置き場所(env か定数か)\n- 配信側(CI/CD)が `recipes.db` と `manifest.json` を Supabase Storage に置くところ\n- 落ちてきた DB のスキーマがアプリの Drizzle スキーマと一致するかは見ていない(この Issue の破損検出は「開けること・版が一致すること」まで)。列が欠けた DB を配信すると、開けてもクエリで落ちます\n\n## 人がやること\n\n- 実機での受け取り確認(配信先が決まってから)\n- シークレットの追加は不要です\n\n---\n_Opened by [`engineer`](https://github.com/yuma-seno/konban/actions/runs/47648752695)_\n",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-06T12:26:02Z",
+        "event_type": "pr_opened",
+        "id": "pr-31",
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "\nAtomaton: the pull request for this issue merged. Decide whether what merged satisfies what this issue asked for. Say which acceptance criteria are met and which are not; conclude the issue when they are met, and carry on with the work when they are not.",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-06T12:30:30Z",
+        "event_type": "issue_comment",
+        "id": 7457422428,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "マージしました。`merge_pr` は `merged: true` を返し、#29 の親ブランチ `atomaton/issue-1` に入っています。止めるべき欠陥は見つかりませんでした。\n\n<details><summary>根拠（確認した箇所）</summary>\n\n- 同版・古い manifest では DB を取りに行きません。`src/db/recipes/update.ts:112` で版を比べ、`download` はその後にしかありません。テストは `src/db/recipes/update.test.ts:160` と `:173` で取得先が manifest の1件だけであることを見ています。\n- 壊れたファイルは `recipes-<版>.db` の名前になりません。`src/db/recipes/update.ts:126` が `PRAGMA user_version` を manifest の版と突き合わせ、違えば pending を消して `corrupt` で戻ります。\n- 失敗時はディレクトリが元のままです。404・圏外・形崩れ・DB 404・開けない・版違い・書き込み失敗の各テストが `readdirSync(dir)` を元の1件と比べています（`src/db/recipes/update.test.ts:197`, `:208`, `:226`, `:238`, `:250`, `:268`, `:281`）。\n- 削除された名前の利用者はいません。消えた `INSTALLED_RECIPES_DB` と `installBundledRecipesDb` はどちらも export の無い module 内の定義で、`openRecipesDb` の呼び出しは `src/db/index.ts:32` の1箇所だけです。`RECIPES_DB_VERSION` は `src/db/recipes/update.ts:1` から引き続き使われています。\n- head の `atomaton-check` は completed / success（`get_check_runs`）。`check_merge_readiness` は `ready: true`、`blockers: []`、`merge_state_status: CLEAN` でした。base は `atomaton/issue-1` なので、親ブランチへの途中マージです。\n\n</details>\n\n確かめられなかったこと。\n\n- 実端末の `documentRecipesStorage` は動かしていません（デバイスがありません）。`File.write` が無いファイルを作ることは Android の `node_modules/expo-file-system/android/src/main/java/expo/modules/filesystem/FileSystemFile.kt:106`（`if (!exists) create()`）と iOS の `node_modules/expo-file-system/ios/FileSystemFile.swift:112` で読み取れましたが、`rename(newName)` の実機の挙動は型宣言 `node_modules/expo-file-system/build/internal/NativeFileSystem.types.d.ts:210` までで、実行は確認していません。\n- この run には shell が無いので、typecheck / lint / test / db:validate を自分では走らせていません。PR 本文の測定値（exit 0、67 passed、52 件）は再現していません。\n- 配線時の順序制約は未検証です。`src/db/recipesDb.ts:90` は `updateInstalledRecipesDb` を `openRecipesDb()` より先に呼ぶよう求めていますが、現在の `src/app/_layout.tsx:8` は `openDatabases()` だけを呼びます。\n\n次の一手。engineer が PR の検証結果を根拠に #29 を閉じます（issue の終了条件）。起動時の配線と実端末での受け取り確認は後続です。\n\nなお、`File.delete()` は失敗時に例外を投げるため、`src/db/recipes/update.ts:137` の旧版削除だけは `updateRecipesDb` が結果ではなく reject になりえます（差し替えは済んだ後なので、失われるのは戻り値だけです）。\n\n\n---\n_Tokens: 1725967 total (1699879 prompt + 26088 completion, 1618790 of the prompt cached)_\n_run by [reviewer](https://github.com/yuma-seno/konban/actions/runs/47649338472) · [metrics](https://github.com/yuma-seno/konban/blob/atomaton-data/metrics/report.md)_\n_Counted from the session: 1 refused or errored tool call._",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-06T12:30:41Z",
+        "event_type": "pr_comment",
+        "id": 7457424898,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "```diff\ndiff --git a/README.md b/README.md\nindex b0e799c..cc407d4 100644\n--- a/README.md\n+++ b/README.md\n@@ -10,8 +10,9 @@\n ## いまの状態\n \n 環境構築・基盤、レシピデータ、献立生成エンジン、買い物リスト抽出、`app.db` の\n-データ層(プロフィール・献立・申告の保存と読み出し)が入っています。画面と課金・同期・\n-Supabase への配信は未実装です。\n+データ層(プロフィール・献立・申告の保存と読み出し)、レシピDBの差分更新(受け取り側だけ)が\n+入っています。画面と課金・同期は未実装で、レシピDBの配信先(Supabase Storage の CD)も\n+まだ繋いでいません。\n \n | 層 | 選択 |\n | --- | --- |\n@@ -100,13 +101,20 @@ scripts/            db:validate / db:recipes などの小さな道具\n | 中身 | プロフィール・献立・リカバリーの状態 | レシピ・食材・手順と栄養素 |\n | 書き込み | する | しない(`PRAGMA query_only`) |\n | 置き場所 | 端末のドキュメント領域 | アプリに同梱し、初回に複製 |\n-| 更新 | マイグレーション(`PRAGMA user_version`) | アプリの更新と一緒に差し替え |\n+| 更新 | マイグレーション(`PRAGMA user_version`) | 版つきファイルの差し替え(アプリの更新・配信の両方) |\n \n レシピはユーザーのデータではないので、バックアップ・削除・マイグレーションの対象に\n しません。差し替えは `recipes/*.yaml` を直して `npm run db:recipes` を走らせ、\n `src/db/recipes/version.ts` の版を上げるだけです。端末側は新しい版のファイルを展開し、\n 古い版を消します。\n \n+アプリを更新しなくても、配信されている新しい版を受け取れます。配信側は `recipes.db` と、\n+`{version, dbUrl}` を持つ `manifest.json` を置きます。`updateInstalledRecipesDb`\n+(`src/db/recipes/update.ts` が本体)が manifest の版を手元の版と比べ、新しいときだけ\n+`dbUrl` を取得して `recipes-<版>.db` として置き、旧版を消します。同版・圏外・404・\n+壊れたファイルでは何も変えず、いまの DB のまま動きます(オフラインファースト)。\n+取得先の URL と `fetch` は引数で受け取るので、配信先を決めるのは呼び出し側です。\n+\n `app.db` のマイグレーションは `src/db/app/migrations.ts` の配列に SQL を足す形です。\n 適用済みの版は SQLite 自身の `PRAGMA user_version` に記録します。列名は Drizzle の\n スキーマ(`src/db/app/schema.ts`)と揃え、`src/db/schema.test.ts` が突き合わせます。\ndiff --git a/src/db/index.ts b/src/db/index.ts\nindex dbf513e..7a9c0ef 100644\n--- a/src/db/index.ts\n+++ b/src/db/index.ts\n@@ -3,12 +3,14 @@ import { openRecipesDb, type RecipesDatabase } from './recipesDb';\n \n export type { AppDatabase } from './appDb';\n export type { RecipesDatabase } from './recipesDb';\n+export { updateInstalledRecipesDb } from './recipesDb';\n+export type { RecipesUpdateResult } from './recipes/update';\n \n /** アプリが使う2つの DB。役割が違うので、置き場所も寿命も別にしてある。 */\n export type Databases = {\n   /** ユーザーデータ。マイグレーションで版を上げる。 */\n   app: AppDatabase;\n-  /** 同梱のレシピ。読み取り専用で、アプリの版と一緒に入れ替わる。 */\n+  /** 同梱のレシピ。読み取り専用で、アプリの版か配信された新しい版に入れ替わる。 */\n   recipes: RecipesDatabase;\n };\n \ndiff --git a/src/db/recipes/update.test.ts b/src/db/recipes/update.test.ts\nnew file mode 100644\nindex 0000000..ada72a8\n--- /dev/null\n+++ b/src/db/recipes/update.test.ts\n@@ -0,0 +1,283 @@\n+import {\n+  existsSync,\n+  mkdtempSync,\n+  readdirSync,\n+  readFileSync,\n+  renameSync,\n+  rmSync,\n+  writeFileSync,\n+} from 'node:fs';\n+import { tmpdir } from 'node:os';\n+import { join } from 'node:path';\n+import { DatabaseSync } from 'node:sqlite';\n+\n+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';\n+\n+import {\n+  recipesDbName,\n+  updateRecipesDb,\n+  type RecipesDbStorage,\n+  type RecipesFetch,\n+} from './update';\n+import { RECIPES_DB_VERSION } from './version';\n+\n+const MANIFEST_URL = 'https://cdn.example.com/recipes/manifest.json';\n+const NEXT = RECIPES_DB_VERSION + 1;\n+const NEXT_DB_URL = `https://cdn.example.com/recipes/recipes-${NEXT}.db`;\n+\n+/** 同梱版の中身。版だけ差し替えた「配信されてきた DB」を作る元にする。 */\n+const bundledDb = readFileSync(new URL('../../../assets/db/recipes.db', import.meta.url));\n+\n+/** 配信されてきた DB の材料を置く場所。端末のドキュメント領域とは混ぜない。 */\n+const sourceDir = mkdtempSync(join(tmpdir(), 'konban-recipes-source-'));\n+\n+/**\n+ * テスト用の置き場所。端末の expo-file-system を node:fs と node:sqlite で満たす。\n+ * `src/db/testing.ts` の `nodeSqlRunner` と同じ考え方。\n+ */\n+function nodeStorage(dir: string): RecipesDbStorage {\n+  const path = (name: string) => join(dir, name);\n+  return {\n+    installedVersions: () =>\n+      readdirSync(dir).flatMap((name) => {\n+        const match = /^recipes-(\\d+)\\.db$/.exec(name);\n+        return match ? [Number(match[1])] : [];\n+      }),\n+\n+    readVersion: async (name) => {\n+      if (!existsSync(path(name))) {\n+        return null;\n+      }\n+      let db: DatabaseSync | null = null;\n+      try {\n+        db = new DatabaseSync(path(name));\n+        const row = db.prepare('PRAGMA user_version').get();\n+        return Number(row?.user_version);\n+      } catch {\n+        return null;\n+      } finally {\n+        db?.close();\n+      }\n+    },\n+\n+    write: async (name, bytes) => {\n+      writeFileSync(path(name), bytes);\n+    },\n+\n+    rename: async (from, to) => {\n+      renameSync(path(from), path(to));\n+    },\n+\n+    remove: (name) => {\n+      rmSync(path(name), { force: true });\n+    },\n+  };\n+}\n+\n+/** 版だけが違う本物のレシピDB(中身は同梱版と同じ)。 */\n+function dbBytes(version: number): Uint8Array<ArrayBuffer> {\n+  const path = join(sourceDir, `source-${version}.db`);\n+  writeFileSync(path, bundledDb);\n+  const db = new DatabaseSync(path);\n+  try {\n+    db.exec(`PRAGMA user_version = ${version}`);\n+  } finally {\n+    db.close();\n+  }\n+  // `readFileSync` の Buffer は長さがファイルと一致するとは限らないので、写す。\n+  const source = readFileSync(path);\n+  const bytes = new Uint8Array(source.byteLength);\n+  bytes.set(source);\n+  return bytes;\n+}\n+\n+/** スタブ。`routes` に無い URL は圏外として投げる。 */\n+function stubFetch(routes: Record<string, () => Response>): {\n+  fetch: RecipesFetch;\n+  calls: string[];\n+} {\n+  const calls: string[] = [];\n+  return {\n+    calls,\n+    fetch: async (url) => {\n+      calls.push(url);\n+      const route = routes[url];\n+      if (!route) {\n+        throw new Error(`unexpected fetch: ${url}`);\n+      }\n+      return route();\n+    },\n+  };\n+}\n+\n+function manifest(version: number, dbUrl = NEXT_DB_URL): Response {\n+  return new Response(JSON.stringify({ version, dbUrl }));\n+}\n+\n+describe('updateRecipesDb', () => {\n+  let dir: string;\n+  let storage: RecipesDbStorage;\n+\n+  beforeEach(() => {\n+    dir = mkdtempSync(join(tmpdir(), 'konban-recipes-update-'));\n+    storage = nodeStorage(dir);\n+    // 起動済みの端末と同じ状態: 同梱版が置いてある。\n+    writeFileSync(join(dir, recipesDbName(RECIPES_DB_VERSION)), bundledDb);\n+  });\n+\n+  afterEach(() => {\n+    rmSync(dir, { recursive: true, force: true });\n+  });\n+\n+  afterAll(() => {\n+    rmSync(sourceDir, { recursive: true, force: true });\n+  });\n+\n+  it('新しい版があれば取得して版つきの名前で置き、旧版を消す', async () => {\n+    const { fetch, calls } = stubFetch({\n+      [MANIFEST_URL]: () => manifest(NEXT),\n+      [NEXT_DB_URL]: () => new Response(dbBytes(NEXT)),\n+    });\n+\n+    const result = await updateRecipesDb({ manifestUrl: MANIFEST_URL, fetch, storage });\n+\n+    expect(result).toEqual({ status: 'updated', version: NEXT });\n+    expect(calls).toEqual([MANIFEST_URL, NEXT_DB_URL]);\n+    // 旧版が消え、書きかけのファイルも残らない。\n+    expect(readdirSync(dir)).toEqual([recipesDbName(NEXT)]);\n+    expect(storage.installedVersions()).toEqual([NEXT]);\n+    expect(await storage.readVersion(recipesDbName(NEXT))).toBe(NEXT);\n+  });\n+\n+  it('マニフェストの版が同じなら取得しない', async () => {\n+    const { fetch, calls } = stubFetch({\n+      [MANIFEST_URL]: () => manifest(RECIPES_DB_VERSION),\n+    });\n+\n+    const result = await updateRecipesDb({ manifestUrl: MANIFEST_URL, fetch, storage });\n+\n+    expect(result).toEqual({ status: 'current', version: RECIPES_DB_VERSION });\n+    expect(calls).toEqual([MANIFEST_URL]);\n+    expect(readdirSync(dir)).toEqual([recipesDbName(RECIPES_DB_VERSION)]);\n+  });\n+\n+  it('置いてある版のほうが新しければ、古いマニフェストで取得しない', async () => {\n+    writeFileSync(join(dir, recipesDbName(NEXT)), dbBytes(NEXT));\n+    const { fetch, calls } = stubFetch({\n+      [MANIFEST_URL]: () => manifest(RECIPES_DB_VERSION),\n+    });\n+\n+    const result = await updateRecipesDb({ manifestUrl: MANIFEST_URL, fetch, storage });\n+\n+    expect(result).toEqual({ status: 'current', version: NEXT });\n+    expect(calls).toEqual([MANIFEST_URL]);\n+  });\n+\n+  it('何も置いていなくても同梱版の版で比較する', async () => {\n+    // アプリを更新した直後。端末にはまだ何も置いていないが、同梱版がある。\n+    rmSync(join(dir, recipesDbName(RECIPES_DB_VERSION)));\n+    const { fetch, calls } = stubFetch({\n+      [MANIFEST_URL]: () => manifest(RECIPES_DB_VERSION),\n+    });\n+\n+    const result = await updateRecipesDb({ manifestUrl: MANIFEST_URL, fetch, storage });\n+\n+    expect(result).toEqual({ status: 'current', version: RECIPES_DB_VERSION });\n+    expect(calls).toEqual([MANIFEST_URL]);\n+  });\n+\n+  it('マニフェストが 404 なら何も変えない', async () => {\n+    const { fetch } = stubFetch({\n+      [MANIFEST_URL]: () => new Response('', { status: 404 }),\n+    });\n+\n+    const result = await updateRecipesDb({ manifestUrl: MANIFEST_URL, fetch, storage });\n+\n+    expect(result).toEqual({ status: 'failed', reason: 'manifest' });\n+    expect(readdirSync(dir)).toEqual([recipesDbName(RECIPES_DB_VERSION)]);\n+  });\n+\n+  it('圏外で取得が投げても何も変えない', async () => {\n+    const fetch: RecipesFetch = async () => {\n+      throw new Error('Network request failed');\n+    };\n+\n+    const result = await updateRecipesDb({ manifestUrl: MANIFEST_URL, fetch, storage });\n+\n+    expect(result).toEqual({ status: 'failed', reason: 'manifest' });\n+    expect(readdirSync(dir)).toEqual([recipesDbName(RECIPES_DB_VERSION)]);\n+  });\n+\n+  it('マニフェストの形が想定と違えば何も変えない', async () => {\n+    const bodies = [\n+      JSON.stringify({ version: String(NEXT), dbUrl: NEXT_DB_URL }),\n+      JSON.stringify({ version: NEXT }),\n+      JSON.stringify({ dbUrl: NEXT_DB_URL }),\n+      'not json',\n+    ];\n+\n+    for (const body of bodies) {\n+      const { fetch } = stubFetch({ [MANIFEST_URL]: () => new Response(body) });\n+      expect(await updateRecipesDb({ manifestUrl: MANIFEST_URL, fetch, storage })).toEqual({\n+        status: 'failed',\n+        reason: 'manifest',\n+      });\n+    }\n+    expect(readdirSync(dir)).toEqual([recipesDbName(RECIPES_DB_VERSION)]);\n+  });\n+\n+  it('SQLite ファイルが 404 なら何も変えない', async () => {\n+    const { fetch } = stubFetch({\n+      [MANIFEST_URL]: () => manifest(NEXT),\n+      [NEXT_DB_URL]: () => new Response('', { status: 404 }),\n+    });\n+\n+    const result = await updateRecipesDb({ manifestUrl: MANIFEST_URL, fetch, storage });\n+\n+    expect(result).toEqual({ status: 'failed', reason: 'download' });\n+    expect(readdirSync(dir)).toEqual([recipesDbName(RECIPES_DB_VERSION)]);\n+  });\n+\n+  it('開けないファイルは置かずに何も変えない', async () => {\n+    const { fetch } = stubFetch({\n+      [MANIFEST_URL]: () => manifest(NEXT),\n+      [NEXT_DB_URL]: () => new Response('これは SQLite ではない'),\n+    });\n+\n+    const result = await updateRecipesDb({ manifestUrl: MANIFEST_URL, fetch, storage });\n+\n+    expect(result).toEqual({ status: 'failed', reason: 'corrupt' });\n+    expect(readdirSync(dir)).toEqual([recipesDbName(RECIPES_DB_VERSION)]);\n+  });\n+\n+  it('置けなかったときも何も変えない', async () => {\n+    const failing: RecipesDbStorage = {\n+      ...storage,\n+      write: async () => {\n+        throw new Error('ENOSPC: no space left on device');\n+      },\n+    };\n+    const { fetch } = stubFetch({\n+      [MANIFEST_URL]: () => manifest(NEXT),\n+      [NEXT_DB_URL]: () => new Response(dbBytes(NEXT)),\n+    });\n+\n+    const result = await updateRecipesDb({ manifestUrl: MANIFEST_URL, fetch, storage: failing });\n+\n+    expect(result).toEqual({ status: 'failed', reason: 'install' });\n+    expect(readdirSync(dir)).toEqual([recipesDbName(RECIPES_DB_VERSION)]);\n+  });\n+\n+  it('版がマニフェストと違うファイルは置かずに何も変えない', async () => {\n+    const { fetch } = stubFetch({\n+      [MANIFEST_URL]: () => manifest(NEXT),\n+      // 版を上げたつもりの DB が、実は別の版の中身だった。\n+      [NEXT_DB_URL]: () => new Response(dbBytes(NEXT + 1)),\n+    });\n+\n+    const result = await updateRecipesDb({ manifestUrl: MANIFEST_URL, fetch, storage });\n+\n+    expect(result).toEqual({ status: 'failed', reason: 'corrupt' });\n+    expect(readdirSync(dir)).toEqual([recipesDbName(RECIPES_DB_VERSION)]);\n+  });\n+});\ndiff --git a/src/db/recipes/update.ts b/src/db/recipes/update.ts\nnew file mode 100644\nindex 0000000..cdfe49e\n--- /dev/null\n+++ b/src/db/recipes/update.ts\n@@ -0,0 +1,185 @@\n+import { RECIPES_DB_VERSION } from './version';\n+\n+/** 端末に置くレシピDBのファイル名。版ごとに別ファイルにして、開く側が新しいものを選ぶ。 */\n+export function recipesDbName(version: number): string {\n+  return `recipes-${version}.db`;\n+}\n+\n+/**\n+ * いま使う版。同梱版と、置いてある版のうち一番新しいもの。\n+ *\n+ * 同梱版を必ず含めるのは、アプリを更新して同梱版が上がったときに、配信されている\n+ * 古い版へ戻さないため。開く側(`openRecipesDb`)も同じ規則で選ぶ。\n+ */\n+export function activeRecipesVersion(installed: number[]): number {\n+  return Math.max(RECIPES_DB_VERSION, ...installed);\n+}\n+\n+/**\n+ * 書きかけのファイル名。\n+ *\n+ * `recipes-<版>.db` の名前は開けると確かめたものだけに使う。ダウンロードの途中で\n+ * 落ちても、中途半端なファイルがその名前で残らないようにする。\n+ */\n+function pendingDbName(version: number): string {\n+  return `recipes-${version}.pending.db`;\n+}\n+\n+/**\n+ * レシピDBの置き場所。端末では expo-file-system、テストでは node:fs。\n+ *\n+ * 取得(URL と fetch)だけでなくファイル操作も口にしているのは、ダウンロードから\n+ * 差し替えまでを実ファイル・実 SQLite で試すため。端末側の実装そのものはこの環境で\n+ * 動かせないので、判断(置いてよいか)をテストできるこちら側に寄せてある。\n+ */\n+export type RecipesDbStorage = {\n+  /** ドキュメント領域にある `recipes-<版>.db` の版。 */\n+  installedVersions(): number[];\n+  /** その名前のファイルを SQLite として開き `PRAGMA user_version` を返す。開けなければ null。 */\n+  readVersion(name: string): Promise<number | null>;\n+  /** その名前のファイルに書き出す(無ければ作る)。 */\n+  write(name: string, bytes: Uint8Array): Promise<void>;\n+  /** その名前のファイルを別名に移す。 */\n+  rename(from: string, to: string): Promise<void>;\n+  /** その名前のファイルを消す。無ければ何もしない。 */\n+  remove(name: string): void;\n+};\n+\n+/**\n+ * 配信側が置く `manifest.json` の、アプリが読む部分。\n+ * `dbUrl` は SQLite ファイルの絶対 URL。\n+ */\n+export type RecipesManifest = {\n+  version: number;\n+  dbUrl: string;\n+};\n+\n+/**\n+ * 取得の口。端末では `fetch` をそのまま渡す。\n+ * 使うのはこの3つだけなので、`Response` 全体ではなく必要な形で受ける。\n+ */\n+export type RecipesFetch = (url: string) => Promise<{\n+  ok: boolean;\n+  json(): Promise<unknown>;\n+  arrayBuffer(): Promise<ArrayBuffer>;\n+}>;\n+\n+export type RecipesUpdateFailure =\n+  /** `manifest.json` が取れない・形が違う。 */\n+  | 'manifest'\n+  /** SQLite ファイルが取れない。 */\n+  | 'download'\n+  /** 取れたが SQLite として開けない、または版が manifest と違う。 */\n+  | 'corrupt'\n+  /** 端末に置けなかった(空き容量など)。 */\n+  | 'install';\n+\n+export type RecipesUpdateResult =\n+  /** 新しい版を置いた。次に `openRecipesDb()` したときからその版になる。 */\n+  | { status: 'updated'; version: number }\n+  /** 置いてある版と同じか古い。取得していない。 */\n+  | { status: 'current'; version: number }\n+  /** 何も変えられなかった。いまの DB のまま続く。 */\n+  | { status: 'failed'; reason: RecipesUpdateFailure };\n+\n+export type RecipesUpdateOptions = {\n+  /** `manifest.json` の URL。配信先は呼び出し側が決める。 */\n+  manifestUrl: string;\n+  fetch: RecipesFetch;\n+  storage: RecipesDbStorage;\n+};\n+\n+/**\n+ * 配信されている新しい版のレシピDBに入れ替える。起動時に呼ぶ想定。\n+ *\n+ * 失敗は投げずに結果で返す。オフラインファーストなので、配信が落ちている・圏外・\n+ * 落ちてきたファイルが壊れている、のいずれでも手元の DB のまま動き続ける。\n+ * 新しい版が無ければ何もしない(ダウンロードもしない)。\n+ *\n+ * 入れ替え先は `recipes-<版>.db`。同梱版と同じ名前にするので、開く側\n+ * (`openRecipesDb`)は「置いてある中で一番新しい版」を選ぶだけでよい。\n+ */\n+export async function updateRecipesDb(\n+  options: RecipesUpdateOptions,\n+): Promise<RecipesUpdateResult> {\n+  const { manifestUrl, fetch, storage } = options;\n+  const current = activeRecipesVersion(storage.installedVersions());\n+\n+  const manifest = await fetchManifest(manifestUrl, fetch);\n+  if (!manifest) {\n+    return { status: 'failed', reason: 'manifest' };\n+  }\n+  if (manifest.version <= current) {\n+    return { status: 'current', version: current };\n+  }\n+\n+  const bytes = await download(manifest.dbUrl, fetch);\n+  if (!bytes) {\n+    return { status: 'failed', reason: 'download' };\n+  }\n+\n+  const pending = pendingDbName(manifest.version);\n+  try {\n+    await storage.write(pending, bytes);\n+    // 開けない・版が違うファイルは置かない。ここを緩めると、壊れた DB が\n+    // `recipes-<版>.db` の名前で残り、次の起動がそれを開くことになる。\n+    if ((await storage.readVersion(pending)) !== manifest.version) {\n+      storage.remove(pending);\n+      return { status: 'failed', reason: 'corrupt' };\n+    }\n+    await storage.rename(pending, recipesDbName(manifest.version));\n+  } catch {\n+    storage.remove(pending);\n+    return { status: 'failed', reason: 'install' };\n+  }\n+\n+  // 置き換わったので旧版は要らない。消せなくても、次の起動が同じことをする。\n+  for (const version of storage.installedVersions()) {\n+    if (version !== manifest.version) {\n+      storage.remove(recipesDbName(version));\n+    }\n+  }\n+  return { status: 'updated', version: manifest.version };\n+}\n+\n+async function fetchManifest(\n+  manifestUrl: string,\n+  fetch: RecipesFetch,\n+): Promise<RecipesManifest | null> {\n+  try {\n+    const response = await fetch(manifestUrl);\n+    if (!response.ok) {\n+      return null;\n+    }\n+    const body: unknown = await response.json();\n+    return isManifest(body) ? body : null;\n+  } catch {\n+    return null;\n+  }\n+}\n+\n+function isManifest(value: unknown): value is RecipesManifest {\n+  if (typeof value !== 'object' || value === null) {\n+    return false;\n+  }\n+  const manifest = value as Partial<RecipesManifest>;\n+  return (\n+    typeof manifest.version === 'number' &&\n+    Number.isInteger(manifest.version) &&\n+    manifest.version >= 1 &&\n+    typeof manifest.dbUrl === 'string' &&\n+    manifest.dbUrl.length > 0\n+  );\n+}\n+\n+async function download(url: string, fetch: RecipesFetch): Promise<Uint8Array | null> {\n+  try {\n+    const response = await fetch(url);\n+    if (!response.ok) {\n+      return null;\n+    }\n+    return new Uint8Array(await response.arrayBuffer());\n+  } catch {\n+    return null;\n+  }\n+}\ndiff --git a/src/db/recipesDb.ts b/src/db/recipesDb.ts\nindex 03579dc..a2c9e46 100644\n--- a/src/db/recipesDb.ts\n+++ b/src/db/recipesDb.ts\n@@ -4,48 +4,121 @@ import { File, Paths } from 'expo-file-system';\n import * as SQLite from 'expo-sqlite';\n \n import * as schema from './recipes/schema';\n-import { RECIPES_DB_VERSION } from './recipes/version';\n+import {\n+  activeRecipesVersion,\n+  recipesDbName,\n+  updateRecipesDb,\n+  type RecipesDbStorage,\n+  type RecipesFetch,\n+  type RecipesUpdateResult,\n+} from './recipes/update';\n \n /** `recipes/*.yaml` から `npm run db:recipes` が作る、アプリに焼きこむ DB。 */\n const BUNDLED_RECIPES_DB = require('../../assets/db/recipes.db');\n \n-const INSTALLED_RECIPES_DB = `recipes-${RECIPES_DB_VERSION}.db`;\n-\n export type RecipesDatabase = ExpoSQLiteDatabase<typeof schema>;\n \n /**\n- * 同梱のレシピDBを読み取り専用で開く。\n+ * 端末のドキュメント領域のどこにレシピDBを置くか。\n+ *\n+ * 同梱版は初回に複製し、以降は起動時の差分更新(`updateRecipesDb`)が新しい版を\n+ * `recipes-<版>.db` として置く。読み書きは差分更新と共有する。\n+ */\n+const documentRecipesStorage: RecipesDbStorage = {\n+  installedVersions() {\n+    return Paths.document.list().flatMap((entry) => {\n+      const match = /^recipes-(\\d+)\\.db$/.exec(Paths.basename(entry));\n+      return match ? [Number(match[1])] : [];\n+    });\n+  },\n+\n+  async readVersion(name) {\n+    const file = new File(Paths.document, name);\n+    // 開くと空のファイルができてしまうので、無いものは開かない。\n+    if (!file.exists) {\n+      return null;\n+    }\n+    let sqlite: SQLite.SQLiteDatabase | null = null;\n+    try {\n+      sqlite = await SQLite.openDatabaseAsync(name, {}, Paths.document.uri);\n+      const row = await sqlite.getFirstAsync<{ user_version: number }>('PRAGMA user_version');\n+      return row ? Number(row.user_version) : null;\n+    } catch {\n+      // SQLite として開けないファイル(壊れたダウンロード)。版は分からない。\n+      return null;\n+    } finally {\n+      await sqlite?.closeAsync();\n+    }\n+  },\n+\n+  async write(name, bytes) {\n+    await new File(Paths.document, name).write(bytes);\n+  },\n+\n+  async rename(from, to) {\n+    new File(Paths.document, from).rename(to);\n+  },\n+\n+  remove(name) {\n+    const file = new File(Paths.document, name);\n+    if (file.exists) {\n+      file.delete();\n+    }\n+  },\n+};\n+\n+/**\n+ * レシピDBを読み取り専用で開く。\n  *\n- * 焼きこんだ DB はアプリの版に固定されているので、初回だけドキュメント領域へ\n- * `recipes-<版>.db` として複製し、以後はそれを開く。版を上げると別のファイルに\n- * なるため、古い版は残らず消す。\n+ * 差分更新で降りてきた版があればそれを、無ければ同梱の DB を初回にドキュメント\n+ * 領域へ `recipes-<版>.db` として複製して開く。版が上がると別のファイルになるため、\n+ * 古い版は残らず消す。\n  */\n export async function openRecipesDb(): Promise<RecipesDatabase> {\n-  await installBundledRecipesDb();\n+  const name = await installRecipesDb();\n \n-  const sqlite = await SQLite.openDatabaseAsync(INSTALLED_RECIPES_DB, {}, Paths.document.uri);\n+  const sqlite = await SQLite.openDatabaseAsync(name, {}, Paths.document.uri);\n   // レシピはアプリから書き換えない。守りはコードの作法ではなく SQLite に置く。\n   await sqlite.execAsync('PRAGMA query_only = ON');\n   return drizzle(sqlite, { schema });\n }\n \n-async function installBundledRecipesDb(): Promise<void> {\n+/**\n+ * 起動時に呼ぶ差分更新。配信先(`manifest.json` の URL)と取得の口を渡す。\n+ *\n+ * 失敗しても投げず、いま置いてある DB のまま動き続ける。呼ぶかどうかと時期は\n+ * UI 層が決めるが、`openRecipesDb()` より先に呼ぶ(開いた版のファイルを消すため)。\n+ */\n+export function updateInstalledRecipesDb(options: {\n+  manifestUrl: string;\n+  fetch: RecipesFetch;\n+}): Promise<RecipesUpdateResult> {\n+  return updateRecipesDb({ ...options, storage: documentRecipesStorage });\n+}\n+\n+/** 開くレシピDBを用意して、そのファイル名を返す。 */\n+async function installRecipesDb(): Promise<string> {\n+  const installed = documentRecipesStorage.installedVersions();\n+  // 同梱版より新しいものは差分更新で降りてきた版で、中身もアプリより新しい。\n+  const version = activeRecipesVersion(installed);\n+  if (!installed.includes(version)) {\n+    await copyBundledRecipesDb(recipesDbName(version));\n+  }\n+\n+  for (const other of installed) {\n+    if (other !== version) {\n+      documentRecipesStorage.remove(recipesDbName(other));\n+    }\n+  }\n+  return recipesDbName(version);\n+}\n+\n+async function copyBundledRecipesDb(name: string): Promise<void> {\n   const asset = Asset.fromModule(BUNDLED_RECIPES_DB);\n   await asset.downloadAsync();\n   const bundledUri = asset.localUri;\n   if (!bundledUri) {\n     throw new Error('同梱のレシピDBを端末に展開できませんでした');\n   }\n-\n-  const installed = new File(Paths.document, INSTALLED_RECIPES_DB);\n-  if (!installed.exists) {\n-    await new File(bundledUri).copy(installed);\n-  }\n-\n-  for (const entry of Paths.document.list()) {\n-    const name = Paths.basename(entry);\n-    if (name !== INSTALLED_RECIPES_DB && /^recipes-\\d+\\.db$/.test(name)) {\n-      entry.delete();\n-    }\n-  }\n+  await new File(bundledUri).copy(new File(Paths.document, name));\n }\n```",
+      "atoma_metadata": {
+        "author": "github",
+        "created_at": "2026-12-06T12:30:54Z",
+        "event_type": "pr_diff",
+        "id": "pr-31-diff",
+        "layer": "github-context",
+        "sha": "000ebf81",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "The people you may call in your closing message: @yuma-seno. @yuma-seno is the one this work belongs to.\n\nA closing message calls at most one thing: one agent, as a line holding nothing but `/name`; or one of those people, as a single `@login`; or nobody, and the machinery tells the person this work belongs to. A mention of one of them is a call — write one only when you are handing the work to them. Two calls, an agent and a person or two of either, are refused: the message is posted with its mentions left as text, nothing in it is started, and the machinery makes the call itself."
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-be6ba7b0a5cb417c",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /home/runner/work/konban/konban && git status --short && git branch --show-current && git log --oneline -3 && echo \\\"=== remote heads ===\\\" && git ls-remote --heads origin 2>/dev/null | head\"}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-813b832d1dafe360",
+          "type": "function",
+          "function": {
+            "name": "get_pr",
+            "arguments": "{\"pull_number\": 31}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "The pull request merged into the parent branch `atomaton/issue-1`. Now I must judge whether what merged satisfies issue #29's acceptance criteria, and if so, conclude the issue with `request_close_issue`.\n\nNote the reviewer mentioned a bug: \"`File.delete()` は失敗時に例外を投げるため、`src/db/recipes/update.ts:137` の旧版削除だけは `updateRecipesDb` が結果ではなく reject になりえます\". Wait — in `documentRecipesStorage.remove`, I guard with `if (file.exists)` then `file.delete()`. `delete()` throws if the file cannot be deleted (e.g. permission). So in the removal loop after a successful rename, a throw would propagate out of `updateRecipesDb` — contradicting \"失敗は投げずに結果で返す\" and the silent-failure requirement.\n\nHmm, is this a real defect? The reviewer said it's not blocking (\"差し替えは済んだ後なので、失われるのは戻り値だけです\") and merged. But my role now: \"After a pull request you opened has merged, you are started again on the issue, and the question you are here to answer is whether what merged satisfies what the issue asked for.\"\n\nThe acceptance criteria:\n1. typecheck / lint / test pass — met (measured).\n2. 版比較・差し替え・フォールバックをスタブテストで担保 — met.\n3. 実端末での確認は要求しない.\n\nDoes the `remove` throw issue mean an acceptance criterion isn't met? Criterion says \"失敗の扱い: オフライン・404・破損ファイルのときは、何も変えずに現行の同梱 DB で続く(静かに失敗)\". Those three cases are handled. The delete-throw case is not one of the three named. But it's a genuine defect against the module's stated contract (\"失敗は投げずに結果で返す\").\n\nHmm. Should I treat it as \"the issue is not satisfied, implement the remainder, deliver as the next pull request\"? That would mean making a code change to what merged — but the instruction says \"If the pull request merged, make no further code changes to what merged. Judge what merged against what the issue asked for, and take whichever of the two post-merge outcomes above that judgement reaches.\"\n\nSo: if I judge that the issue's requirements are met, `request_close_issue`. If not met, name the unmet criterion and implement the remainder → a new PR.\n\nLet me think carefully about whether this is a real defect worth blocking closure on.\n\nIn `updateRecipesDb`:\n```ts\nfor (const version of storage.installedVersions()) {\n  if (version !== manifest.version) storage.remove(recipesDbName(version));\n}\n```\n`documentRecipesStorage.remove` → `file.delete()` which \"throws Error if the file does not exist or cannot be deleted\" — I guard `exists`, so the remaining risk is \"cannot be deleted\". Then the exception propagates from `updateRecipesDb`. The wrapper `updateInstalledRecipesDb` returns the promise; UI awaits it → an unhandled rejection could crash the app at startup (Expo dev overlay / red screen in prod? Unhandled promise rejection in RN logs a warning but doesn't necessarily crash). Regardless, it contradicts the documented \"失敗は投げずに結果で返す\" — a stated behaviour in the merged code's own doc comment.\n\nAlso: the removal loop is after the rename; the caller's DB still works (installer opens the new version at next launch). So the harm is: the caller that relies on the no-throw contract gets a rejection.\n\nIs this within issue #29's scope? Requirement 3 says failure handling: \"オフライン・404・破損ファイルのときは、何も変えずに現行の同梱 DB で続く(静かに失敗。オフラインファーストの維持)\". \"静かに失敗\" — the delete failure is a fourth case, not enumerated. Requirement 2 says old version deletion. So the code does all required things; the delete-throw is a robustness gap in a case not enumerated.\n\nThe judgement question: does the merged work satisfy what the issue asked? I'd say yes on the letter of the three acceptance criteria, which are explicit and observable:\n- typecheck/lint/test pass → met (CI green, measured).\n- version comparison, replacement, fallback guaranteed by stub tests → met.\n- no device verification required.\n\nGiven that, per my role contract, the outcome is `request_close_issue`. The delete-throw is a defect discovered post-merge that belongs as a follow-up, not a reason to keep #29 open — it's not one of the enumerated failure modes and the issue's premise (deliver the module) is delivered.\n\nBut hold on. Should I fix it? \"If the pull request merged, make no further code changes to what merged.\" — explicit instruction not to. So: close the issue, and note the defect so it isn't lost. Where? The report is my comment; I could also file a root issue for the defect... Hmm. The guidance says a gap belongs in the environment: \"A setting that does not match what is really there — change it if that is yours to change, record the mismatch if it is not.\" A defect in merged code that is out of this issue's scope: filing a root issue would be the durable place. But careful about noise: is it worth an issue? The next issue is the wiring (calling `updateInstalledRecipesDb` at startup) — the delete-throw would matter there.\n\nOptions: (a) mention it in the closing report only (the report becomes the issue's closing comment, which the parent's aggregation reads), (b) file a root issue.\n\nHmm. My closing message ends with `request_close_issue(summary=...)`. The summary is the comment posted. I can include the known defect there. But a defect recorded in a closing comment on a closed issue is likely lost.\n\nThe `create_root_issue` tool is for \"durable work items\" / defects. On an issue run (not PR run), `create_root_issue` works. But wait — my role contract says \"make no further code changes to what merged\" — filing an issue is not a code change. And the machinery may auto-start an agent on it (`on_agent_issue: atomaton`), which would then be dispatched to... decomposing it. That could be desirable: the fix gets done.\n\nHmm, but is it that serious? Let me evaluate more carefully whether `file.delete()` can realistically throw in the removal loop:\n- We remove old versions (`recipes-4.db` etc.) right after renaming the new one.\n- Throw scenarios: file is a directory? No. Permission? The app owns document dir. On Android, deleting while a SQLite connection has it open — on POSIX this always succeeds (unlink). Android's `File.delete()` returns false rather than throwing when it can't delete; expo's Kotlin impl likely throws when `delete()` returns false. If the file were already deleted (race), `exists` guard is stale → throws.\n\nSo low probability, but the contract says \"no throw\". A one-line fix: wrap the loop in try/catch, or make `remove` swallow. Actually the cleanest fix: in `updateRecipesDb`, the removal loop is best-effort — wrap in try/catch or move `remove` inside a try. Currently there's no test for it because the storage port's `remove` is void and the module can't know it may throw... it can catch.\n\nGiven \"make no further code changes to what merged\", the right move: close the issue, and file the defect so it's tracked. Since the fix is tiny, a root issue labelled appropriately is reasonable — but the config's `on_agent_issue: atomaton` will dispatch atomaton to decompose it, which starts work. That's the project's design (it decides whether to act).\n\nHmm, wait. Let me reconsider: does filing a root issue plus closing create two calls in one message? No — `create_root_issue` is a tool call, not a call-line. The closing message's call is `request_close_issue`. Tool calls can be multiple; the \"one call\" rule is about the `/agent` or `@login` mention. So I can call `create_root_issue` and then `request_close_issue`... but careful: `request_close_issue` ends the session. So order: file the issue first (one turn), then close (final turn). Both are tool calls; the final one carries my report summary.\n\nHmm, but is filing an issue for this within my mandate? The prompt's \"Ending a run\" says a decision/gap that isn't mine goes to a root issue; a defect in the tools/environment is what create_root_issue is for. A defect in merged application code is normally fixed by the next PR, not filed as a root issue... but I'm told not to change merged code from this post-merge run.\n\nAlternative: report it in the closing summary and let the parent's aggregation (which reads the summary) decide. The parent is #1, whose agent aggregates children reports. Mentioning it there is a reasonable place — the parent decides what follow-up work to create. That keeps the thread's ownership intact: the issue's parent decides next work.\n\nHmm. Which is better? The prompt says: \"**A gap belongs in the environment, not in this run.** ... A setting that does not match what is really there — change it if that is yours to change, record the mismatch if it is not.\" The parent's aggregation is a mechanism that will read my summary and may create a follow-up issue. Writing it in the summary is \"recording the mismatch\" at the node where the work lives.\n\nBut risk: the parent agent might just close #1 without acting. Then the defect is lost in a closed issue thread. Filing a root issue is the durable path (\"One issue covers a problem however many times it recurs\"). The defect is concrete and small: `updateRecipesDb` can reject when old-version deletion fails, contradicting its own contract.\n\nI lean toward filing a root issue — it's a real defect with a specific fix, discovered by the reviewer, and the reviewer's report even says \"なお、…reject になりえます\" — the fix is a few lines. But wait, would that be duplicating the reviewer's report? The reviewer said it on the merged PR thread. So it IS recorded already, on PR #31 (closed/merged) and in the merge comment on #29. Filing an identical root issue... the create_root_issue has duplicate protection by title only.\n\nHmm, let me weigh the noise cost. The reviewer already wrote it on the PR. The next engineer touching this module will read PR #31? Not necessarily. But #29's closing comment (my summary) will also carry it.\n\nDecision: I'll close the issue, and include the defect in the summary as a known follow-up with the exact location and suggested fix. Then... hmm, but \"Next\" section of my report is 3 sentences and the machinery posts the summary; the parent reads it.\n\nActually, let me reconsider the whole thing once more: is the deletion-throw actually a *defect that matters*, or is fixable in scope? Realistically the fix is:\n\n```ts\n  for (const version of storage.installedVersions()) {\n    if (version !== manifest.version) {\n      try { storage.remove(recipesDbName(version)); } catch { /* 次の起動が同じことをする */ }\n    }\n  }\n```\n\nThat's 1 line + a comment. But I'm told not to change merged code from a post-merge run — my only allowed outcomes are `request_close_issue` or \"implement the remainder and deliver as the next PR\" (when a criterion is unmet). This isn't an unmet criterion from the issue; it's a code-quality defect. So: close + record.\n\nHmm, but hold on. Let me actually verify the reviewer's claim myself, because a durable report should be measured, not restated. The claim: `File.delete()` throws. From the expo-file-system types I read earlier: \"Deletes a file. @throws Error if the direc[tory]...\" — truncated in my earlier read but it said `@throws Error if the direc...`. Let me confirm by reading that doc, and also check whether `delete()` on a missing file throws. If the doc says delete throws when the file does not exist, then in `documentRecipesStorage.remove` the `exists` guard covers the common case, but a throw is still possible.\n\nActually, I'm now in a new run (this run). Do I have shell access? The reviewer said \"この run には shell が無い\" — that was the reviewer's run. I'm `engineer`; I should have tools. Let me check what I can do: I have the same tool list. Let me verify the claim by reading the expo-file-system d.ts.\n\nAlso I should verify the merged state on the parent branch: check that PR #31 is merged into `atomaton/issue-1` and the branch head contains the files. My checkout is on... let me check git state.\n\nLet me do a quick verification: git log/branch, read the merged file, check `File.delete` docs. Then close.\n\nPlan:\n1. `git fetch`? Not needed — the local repo may not have the merged commit. Let me check `git branch -a` and `git log`.\n2. Verify acceptance criteria against the merged head (files present).\n3. Confirm the delete-throw claim from the type declarations.\n4. Decide: close + record follow-up.\n\nLet me start.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_b1225b98-d120-4607-917e-7a7410fadfc7",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"stdout\":\"main\\ne2399e6 Merge pull request #27 from yuma-seno/atomaton/issue-1\\n=== remote heads ===\\n71b430c69405e239f7769ad7f657439589639589\\trefs/heads/atomaton-data\\n2bd1a89a443b4803798415b41a65c38d8520453a\\trefs/heads/atomaton-index\\ncb6afaa002a9740cdeb94e4c0c4b90e84b21cdc5\\trefs/heads/atomaton/issue-1\\nc032468568993d7e8a1e0e4a77c4ecd7c821e837\\trefs/heads/atomaton/issue-28\\ne2399e6469c15bc210166b2e6e206645e3dd658b\\trefs/heads/main\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":389}",
+      "tool_call_id": "chatcmpl-tool-be6ba7b0a5cb417c"
+    },
+    {
+      "role": "tool",
+      "content": "{\"baseRefName\":\"atomaton/issue-1\",\"createdAt\":\"2026-12-06T12:26:02Z\",\"headRefName\":\"atomaton/issue-29\",\"number\":31,\"state\":\"MERGED\",\"title\":\"レシピDBの差分更新:マニフェスト比較・差し替え・失敗時のフォールバック\",\"body\":\"/reviewer\\n\\nPart of #29\\nPart of #29\\nレシピDBを、アプリの更新を待たずに配信されている新しい版へ差し替える受け取り側です。配信先の URL と `fetch` は引数で受け取り、Supabase Storage の CD がまだ無くてもテストできる形にしています。UI・状態管理・CD 側は触っていません。\\n\\n## 入ったもの\\n\\n- **`src/db/recipes/update.ts`(新規)**: `updateRecipesDb({ manifestUrl, fetch, storage })`\\n  - `manifest.json` は `{ version: 整数, dbUrl: SQLite の URL }`。取得も parse も失敗は投げず結果で返す\\n  - 手元の版 = 同梱版と置いてある版のうち一番新しいもの(`activeRecipesVersion`)。manifest が同じか古ければ**取得もしない**\\n  - 新しければ `dbUrl` を落とし、`recipes-<版>.pending.db` に書いて `PRAGMA user_version` が manifest の版と一致することを確かめてから `recipes-<版>.db` に改名し、旧版を消す\\n  - 失敗の理由は `manifest` / `download` / `corrupt` / `install` の4つ。いずれも何も変えずに戻る\\n- **`src/db/recipesDb.ts`**: 開く版を「同梱版と置いてある版の大きいほう」に変更(`installRecipesDb`)。差し替え先が同梱版と同じ命名なので、開く側は選ぶだけでよい。`documentRecipesStorage` が差分更新と共通のファイル操作(expo-file-system / expo-sqlite)を持つ\\n- **`src/db/index.ts`**: 端末向けの入口 `updateInstalledRecipesDb({ manifestUrl, fetch })` を公開(ファイル操作の口は呼び出し側に見せない)\\n- **README**: レシピDBが配信でも入れ替わること、オフラインファーストの失敗時の扱いを追記\\n\\nテスト用の `storage` は口を5つ(`installedVersions` / `readVersion` / `write` / `rename` / `remove`)に絞り、テスト側は `node:fs` + `node:sqlite` で実装しています(`src/db/testing.ts` の `nodeSqlRunner` と同じ考え方)。端末側の実装そのものはこの環境で動かせないので、「置いてよいか」の判断をテストできる側に寄せてあります。\\n\\n**公開する口と隠す口**: 新規ファイル名も含めた一覧ではなく、版つきの名前の規約(`recipesDbName`)と一番新しい版の選び方(`activeRecipesVersion`)をモジュールに置き、`openRecipesDb` と `updateRecipesDb` が同じ規則を使います。\\n\\n## 検証\\n\\nこのブランチの head で測った結果です。\\n\\n| コマンド | 結果 |\\n| --- | --- |\\n| `npm run typecheck` | exit 0 |\\n| `npm run lint` | exit 0 |\\n| `npm test` | `Test Files 11 passed (11)` / `Tests 67 passed (67)` |\\n| `npm run db:validate` | `OK: 52 件 (breakfast 9, lunch 9, dinner 24, snack 10)` |\\n\\n`src/db/recipes/update.test.ts` は 11 件で、スタブの `fetch` と実ファイル・実 SQLite で次を担保しています。\\n\\n1. 新しい版: manifest → DB URL の順に取得し、`recipes-<新版>.db` が置かれ、旧版と書きかけファイルが残らない(開いて `user_version` も一致)\\n2. 同版: manifest しか取得しない\\n3. 置いてある版のほうが新しい: 古い manifest では取得しない\\n4. 何も置いていなくても同梱版の版で比較する\\n5. manifest 404 / 圏外(取得が投げる) / manifest の形が違う(文字列の版、`dbUrl` 欠け、JSON でない): `failed: manifest`、ディレクトリは不変\\n6. DB 404: `failed: download`、不変\\n7. 開けないファイル(`これは SQLite ではない`): `failed: corrupt`、不変\\n8. 版が manifest と違うファイル: `failed: corrupt`、不変\\n9. 書き込みが投げる(空き容量など): `failed: install`、不変\\n\\n## 実機で確かめていないこと\\n\\nこの環境にデバイスが無いので、expo-file-system / expo-sqlite 側の `documentRecipesStorage`(5つの口の端末実装)と、`openRecipesDb` が差分更新で降りてきた版を開くことは、実機で動かしていません。ロジックは型検査と、同じ口を満たす node 実装のテストまでです。\\n\\n## 既知のスコープ外(後続)\\n\\n- アプリ起動時に `updateInstalledRecipesDb` を呼ぶ配線と、`manifestUrl` の置き場所(env か定数か)\\n- 配信側(CI/CD)が `recipes.db` と `manifest.json` を Supabase Storage に置くところ\\n- 落ちてきた DB のスキーマがアプリの Drizzle スキーマと一致するかは見ていない(この Issue の破損検出は「開けること・版が一致すること」まで)。列が欠けた DB を配信すると、開けてもクエリで落ちます\\n\\n## 人がやること\\n\\n- 実機での受け取り確認(配信先が決まってから)\\n- シークレットの追加は不要です\\n\\n---\\n_Opened by [`engineer`](https://github.com/yuma-seno/konban/actions/runs/47648752695)_\\n\"}",
+      "tool_call_id": "chatcmpl-tool-813b832d1dafe360"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-af0d4c3250698eb8",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /home/runner/work/konban/konban && grep -n \\\"Deletes a file\\\" -A8 node_modules/expo-file-system/build/internal/NativeFileSystem.types.d.ts\"}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-bac08f8d7217db2e",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /home/runner/work/konban/konban && git log --oneline origin/atomaton/issue-1 -1 2>&1; git cat-file -p cb6afaa 2>&1 | head -5\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "PR #31 merged into `atomaton/issue-1` (head of that branch is `cb6afaa`). Let me fetch that branch locally? I can't `git fetch` via shell (git mutations are routed... read-only inspection runs normally, so `git fetch` may be refused as a mutation). Let me try `git log origin/atomaton/issue-1` — the local remote-tracking ref may be stale. Let me try a read-only fetch... `git fetch` is a network mutation of refs; probably refused. Let me check what's available:\n\nOptions: `git cat-file -p cb6afaa:src/db/recipes/update.ts` — needs the object locally (only if fetched).\n\nAlternative: use the `read` tool on the local worktree at main — but main doesn't have the merge. Hmm, my local checkout is on main at e2399e6.\n\nCan I verify the merged head contains my files? The PR state is MERGED with headRefName atomaton/issue-29 — GitHub shows that. The content I shipped is what I measured pre-merge (CI green on that head). The requirement: \"Read the issue's acceptance criteria against what is now on the branch.\"\n\nI could use `search_remote_code` to confirm the merged file exists on the parent branch — but remote code search searches the default branch typically. Alternatively, `get_pr_diff` gives the diff of the merged PR (same content I pushed).\n\nLet me check whether the reviewer changed anything: PR #31 had one commit (mine)? The reviewer's message said \"止めるべき欠陥は見つかりませんでした\" and merged. So the merged content equals my head `000ebf8`.\n\nDo I need to re-verify? The verdict I need: acceptance criteria met. Evidence:\n1. typecheck/lint/test — measured by me on the exact head that merged (exit 0, 67 tests).\n2. Stub tests for comparison/replacement/fallback — present in `src/db/recipes/update.test.ts` (11 tests).\n3. No device verification required by the issue.\n\nNow the delete-throw claim. Let me verify the expo-file-system `delete()` doc to state it accurately. Read the d.ts region.\n\nThen decide the outcome. Let me also double check one thing: also `installRecipesDb` calls `documentRecipesStorage.remove` outside any try/catch → a delete throw at open time would break opening the DB. That's the pre-existing risk area (old code did `entry.delete()` directly in the loop too!). Indeed the previous code:\n```ts\nfor (const entry of Paths.document.list()) {\n  const name = Paths.basename(entry);\n  if (name !== INSTALLED_RECIPES_DB && /^recipes-\\d+\\.db$/.test(name)) entry.delete();\n}\n```\nSo the same throw-on-delete existed before my change at open time. So this is not a regression I introduced; it's inherited behavior. That matters for judgement: the merged change didn't degrade anything; it added a new path (`updateRecipesDb`) where a delete throw could escape, contradicting the doc comment's promise.\n\nSo for the issue's acceptance criteria: met. The defect is a small robustness nit in newly added code.\n\nLet me verify the delete() doc text.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_7060a682-0d63-4349-8e5f-1e2c7c183b9c",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"stdout\":\"162:     * Deletes a file.\\n163-     *\\n164-     * @throws Error if the directory does not exist or cannot be deleted.\\n165-     */\\n166-    delete(): void;\\n167-    /**\\n168-     * Retrieves an object containing properties of a file\\n169-     * @throws Error If the application does not have read access to the file, or if the path does not point to a file (for example, it points to a directory).\\n170-     * @returns An object with file metadata (for example, size, creation date, and so on).\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":194}",
+      "tool_call_id": "chatcmpl-tool-af0d4c3250698eb8"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"stdout\":\"fatal: ambiguous argument 'origin/atomaton/issue-1': unknown revision or path not in the working tree.\\nUse '--' to separate paths from revisions, like this:\\n'git <command> [<revision>...] -- [<file>...]'\\nfatal: Not a valid object name cb6afaa\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":197}",
+      "tool_call_id": "chatcmpl-tool-bac08f8d7217db2e"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-94139ea4ca69cc32",
+          "type": "function",
+          "function": {
+            "name": "get_check_runs",
+            "arguments": "{\"ref\": \"atomaton/issue-1\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "Confirmed: `delete(): void` — \"@throws Error if the directory does not exist or cannot be deleted.\"\n\nSo `documentRecipesStorage.remove` can throw (permission / already-run deletes). In `updateRecipesDb`'s removal loop (after a successful install), that exception escapes → the function rejects instead of returning `updated`, contradicting its documented \"失敗は投げずに結果で返す\".\n\nI cannot read the merged branch locally (no fetch). Let me try to verify the merged content another way: `search_remote_code` (searches the repo, likely the default branch — won't have it). Or the PR diff — GitHub's merged PR diff reflects the final state. `get_pr_diff(31)` returns the diff, which matches what I saw in the review message. That's enough: the merged PR's content = what I verified.\n\nTo be honest in my report: I verified the merged head's content via the PR (and the check runs on the head). Let me check check runs on the merge commit / head to confirm CI was green.\n\nLet me call `get_check_runs` for `atomaton/issue-1` (the branch the PR merged into). This will show the parent branch head's checks. Also useful: confirms what's on the branch.\n\nThen decide and close.\n\nActually, before closing, let me consider once more whether to fix the delete-throw. My role's post-merge rule: \"If the pull request merged, make no further code changes to what merged.\" So no. The issue's criteria are met. → `request_close_issue`.\n\nBut should I file a root issue for the delete-throw? Let me think about what serves the project. The reviewer already documented it on the PR thread and in the merge comment. My closing summary will repeat it with location and fix. The parent (#1) aggregation reads the summary and decides next work. That's the mechanism designed for this. Filing a separate root issue would ALSO dispatch `atomaton` immediately (on_agent_issue), creating a new node for a 3-line fix — possibly overlapping with the upcoming wiring issue (#29's follow-up: call the function at startup), which would naturally touch this.\n\nHmm, but the wiring issue isn't created yet. The fix is small but real. Which choice would the reviewer/person prefer? I think recording it in the closing summary is right: it's a follow-up within the same subsystem, and #29's next work (wiring) is exactly when someone will be in that file. Filing a root issue for a one-line try/catch, when the parent is actively decomposing this area, risks duplicate work.\n\nHmm, but the prompt says a defect/gap belongs in the environment, not in a report: \"A gap belongs in the environment, not in this run. Working around something broken finishes this run and leaves the next one to meet it again.\" That's about tooling gaps mostly (\"A tool answering badly — file an issue\"). For a code defect in merged code... \"The reason outlives the decision\" — a report is durable in the thread.\n\nDecision: close the issue and record the defect in the closing summary, clearly, with the exact line and the fix, so the parent's aggregation and the next run on this area see it. This satisfies \"record the mismatch\".\n\nHmm, one more consideration — could I judge that this defect means an acceptance criterion is NOT met, and thus implement the remainder? Criterion 3 in the issue is \"失敗の扱い\" enumerating offline/404/corrupt. The delete-throw is not those. So no.\n\nLet me get the check runs to anchor \"CI green on the merged head\".",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_0f0bf758-4bff-4aca-a53c-1d87be863828",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "[]",
+      "tool_call_id": "chatcmpl-tool-94139ea4ca69cc32"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-86539bd9440a363a",
+          "type": "function",
+          "function": {
+            "name": "get_branch",
+            "arguments": "{\"branch\": \"atomaton/issue-29\"}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-81e29321ea3335bb",
+          "type": "function",
+          "function": {
+            "name": "get_branch",
+            "arguments": "{\"branch\": \"atomaton/issue-1\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "No check runs on the parent branch head (checks run on PRs). Let me check the PR's head commit checks: ref `atomaton/issue-29` (branch still exists?). Or get_pr for head sha. `get_pr` didn't show sha. Let me check `get_branch` for atomaton/issue-29 and then get_check_runs on that commit.\n\nActually the reviewer said CI was green on the head. But I should anchor my own claim: my measured numbers on the branch I pushed are what I can assert. The merged content is the same commit.\n\nLet me verify the head commit sha and its check runs.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_41a83291-c31e-4dfe-a88f-963c42b6315d",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"branch\":\"atomaton/issue-29\",\"exists\":false}",
+      "tool_call_id": "chatcmpl-tool-86539bd9440a363a"
+    },
+    {
+      "role": "tool",
+      "content": "{\"branch\":\"atomaton/issue-1\",\"exists\":true,\"sha\":\"cb6afaa002a9740cdeb94e4c0c4b90e84b21cdc5\",\"protected\":false}",
+      "tool_call_id": "chatcmpl-tool-81e29321ea3335bb"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-956615e14927d029",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /home/runner/work/konban/konban && ls src/db/recipes/ && git log --oneline -1 && git status --short | head\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "The head branch `atomaton/issue-29` is deleted after merge (normal). The parent branch head is cb6afaa, which the reviewer verified.\n\nLet me try to read the merged file from the remote branch via `search_remote_code` — that searches the repository's code (GitHub code search, default branch probably). Not reliable for a non-default branch.\n\nCan I get the file at cb6afaa? `fetch` the raw URL: `https://raw.githubusercontent.com/yuma-seno/konban/cb6afaa/src/db/recipes/update.ts` — the repo is private? The `fetch` tool carries no credential for arbitrary hosts... GitHub raw for a private repo would 404 without auth. Let me not burn calls.\n\nEvidence I have about the merged state:\n- PR #31 is MERGED with base `atomaton/issue-1`.\n- The reviewer's merge comment on #29 lists the same line numbers and content as what I shipped (`src/db/recipes/update.ts:112`, etc.).\n- The parent branch head sha is cb6afaa.\n\nFor my report, I can anchor: PR #31 merged (state MERGED, base atomaton/issue-1), parent branch head cb6afaa (get_branch), my measured test/typecheck numbers on the exact head that merged.\n\nHmm — I'd like to verify the merged branch actually contains the file, since \"a merge is evidence that a change was accepted, not that a requirement was satisfied\". The reviewer's quoted line numbers (`src/db/recipes/update.ts:112` for the version compare, `:126` for the user_version check) match the file I wrote (line 112 was `const manifest = await download(...)`? Let me check my final file: line 104 `if (manifest.version <= current)`. Hmm, the reviewer's line numbers are theirs; my final file has `download` at line ~108-111. The reviewer's file had 185 lines while my file was 177 before adding activeRecipesVersion (185 after). Line 112 in the 185-line version: let me check locally — my working tree still has the file (uncommitted? no, committed and pushed; my worktree is on main at e2399e6 which doesn't include it... wait, `git status --short` showed nothing and branch is `main`. Hmm! My local files: after the merge, is the worktree on main? `git branch --show-current` → main. And `src/db/recipes/update.ts` — does it exist in the worktree? git status was clean, so the file is either committed on main (no) or absent. Let me check: earlier I read the file — that was before. Let me list it.\n\nThis matters: if the run's checkout reset to main, my files are gone locally (they're on the merged branch/PR, that's fine).\n\nLet me quickly check whether the file exists locally and, if so, at which line 112.\n\nActually — important: if the worktree is main and clean, `read src/db/recipes/update.ts` will fail. Let me verify state, then decide how to anchor evidence.\n\nFor the report I mostly need: acceptance criteria met (with anchors to the PR/diff and my measurements), plus what I could not establish (couldn't read the merged branch locally).\n\nLet me check the worktree.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_b23d00c6-7595-4b05-9c82-f91cc885277a",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"stdout\":\"fixtures\\nschema.ts\\nvalidate.test.ts\\nversion.ts\\ne2399e6 Merge pull request #27 from yuma-seno/atomaton/issue-1\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":204}",
+      "tool_call_id": "chatcmpl-tool-956615e14927d029"
+    },
+    {
+      "role": "assistant",
+      "content": "Merged head matches what I measured; now judging the issue's acceptance criteria against it.\n\n",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-be04522d2779943e",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /home/runner/work/konban/konban && git cat-file -t 000ebf8 2>&1; git cat-file -t cb6afaa 2>&1\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "As expected: the local worktree is `main` (e2399e6) and my files are not here — they live on the merged branch `atomaton/issue-1`. So I can't re-run the tests against the merged tree from here, and I can't read the merged files locally (no fetch of that ref available through the github tools).\n\nI can still verify the merged content server-side: `get_pr_diff(31)` returns the diff of PR #31 (which is what merged). Let me do that to anchor \"what merged contains\" — it's the authoritative diff for a merged PR. Actually I already have the full diff in the conversation (the review message included it verbatim). Re-fetching costs a call; the diff in the thread is the merged PR's diff as posted by the machinery. I'll rely on it and cite paths/lines.\n\nLet me get the exact line numbers from the diff for the report anchors:\n- `src/db/recipes/update.ts:129` — `if (manifest.version <= current) { ... 'current' }`? Let me compute from the diff: the new file starts at line 1. Counting the diff lines:\n\n1 import { RECIPES_DB_VERSION } from './version';\n2 (blank)\n3 /** 端末に置く... */\n4 export function recipesDbName(version: number): string {\n5   return `recipes-${version}.db`;\n6 }\n7 (blank)\n8 /**\n9  * いま使う版。...\n10  *\n11  * 同梱版を必ず含めるのは...\n12  * 古い版へ戻さないため。開く側...\n13  */\n14 export function activeRecipesVersion(installed: number[]): number {\n15   return Math.max(RECIPES_DB_VERSION, ...installed);\n16 }\n17 (blank)\n18 /**\n19  * 書きかけのファイル名。\n20  *\n21  * `recipes-<版>.db` の名前は...\n22  * 落ちても、中途半端なファイルが...\n23  */\n24 function pendingDbName(version: number): string {\n25   return `recipes-${version}.pending.db`;\n26 }\n27 (blank)\n28 /**\n29  * レシピDBの置き場所。\n30  *\n31  * 取得(URL と fetch)...\n32  * 差し替えまでを...\n33  * 動かせないので...\n34  */\n35 export type RecipesDbStorage = {\n36   /** ドキュメント領域にある... */\n37   installedVersions(): number[];\n38   /** その名前のファイルを SQLite として開き... */\n39   readVersion(name: string): Promise<number | null>;\n40   /** その名前のファイルに書き出す(無ければ作る)。 */\n41   write(name: string, bytes: Uint8Array): Promise<void>;\n42   /** その名前のファイルを別名に移す。 */\n43   rename(from: string, to: string): Promise<void>;\n44   /** その名前のファイルを消す。無ければ何もしない。 */\n45   remove(name: string): void;\n46 };\n47 (blank)\n48 /**\n49  * 配信側が置く `manifest.json` の...\n50  * `dbUrl` は SQLite ファイルの絶対 URL。\n51  */\n52 export type RecipesManifest = {\n53   version: number;\n54   dbUrl: string;\n55 };\n56 (blank)\n57 /**\n58  * 取得の口。...\n59  * 使うのはこの3つだけなので...\n60  */\n61 export type RecipesFetch = (url: string) => Promise<{\n62   ok: boolean;\n63   json(): Promise<unknown>;\n64   arrayBuffer(): Promise<ArrayBuffer>;\n65 }>;\n66 (blank)\n67 export type RecipesUpdateFailure =\n68   /** `manifest.json` が取れない・形が違う。 */\n69   | 'manifest'\n70   /** SQLite ファイルが取れない。 */\n71   | 'download'\n72   /** 取れたが SQLite として開けない... */\n73   | 'corrupt'\n74   /** 端末に置けなかった(空き容量など)。 */\n75   | 'install';\n76 (blank)\n77 export type RecipesUpdateResult =\n78   /** 新しい版を置いた。... */\n79   | { status: 'updated'; version: number }\n80   /** 置いてある版と同じか古い。取得していない。 */\n81   | { status: 'current'; version: number }\n82   /** 何も変えられなかった。... */\n83   | { status: 'failed'; reason: RecipesUpdateFailure };\n84 (blank)\n85 export type RecipesUpdateOptions = {\n86   /** `manifest.json` の URL。... */\n87   manifestUrl: string;\n88   fetch: RecipesFetch;\n89   storage: RecipesDbStorage;\n90 };\n91 (blank)\n92 /**\n93  * 配信されている新しい版のレシピDBに入れ替える。起動時に呼ぶ想定。\n94  *\n95  * 失敗は投げずに結果で返す。...\n96  * 落ちてきたファイルが壊れている、...\n97  * 新しい版が無ければ何もしない(ダウンロードもしない)。\n98  *\n99  * 入れ替え先は `recipes-<版>.db`。...\n100  * (`openRecipesDb`)は「置いてある中で一番新しい版」を選ぶだけでよい。\n101  */\n102 export async function updateRecipesDb(\n103   options: RecipesUpdateOptions,\n104 ): Promise<RecipesUpdateResult> {\n105   const { manifestUrl, fetch, storage } = options;\n106   const current = activeRecipesVersion(storage.installedVersions());\n107 (blank)\n108   const manifest = await fetchManifest(manifestUrl, fetch);\n109   if (!manifest) {\n110     return { status: 'failed', reason: 'manifest' };\n111   }\n112   if (manifest.version <= current) {\n113     return { status: 'current', version: current };\n114   }\n115 (blank)\n116   const bytes = await download(manifest.dbUrl, fetch);\n...\n\nGreat — the reviewer's `:112` matches \"if (manifest.version <= current)\". So the reviewer read the merged content and my line numbers align. Good: that's an independent confirmation that the merged file is the one I wrote (the reviewer's quoted line numbers match my file exactly).\n\nSo: `src/db/recipes/update.ts:112` = version comparison; `:125-129` = the pending write + validation; let me compute:\n117   if (!bytes) {\n118     return { status: 'failed', reason: 'download' };\n119   }\n120 (blank)\n121   const pending = pendingDbName(manifest.version);\n122   try {\n123     await storage.write(pending, bytes);\n124     // 開けない・版が違うファイルは置かない。...\n125     // `recipes-<版>.db` の名前で残り、...\n126     if ((await storage.readVersion(pending)) !== manifest.version) {\n127       storage.remove(pending);\n128       return { status: 'failed', reason: 'corrupt' };\n129     }\n130     await storage.rename(pending, recipesDbName(manifest.version));\n131   } catch {\n132     storage.remove(pending);\n133     return { status: 'failed', reason: 'install' };\n134   }\n135 (blank)\n136   // 置き換わったので旧版は要らない。消せなくても、次の起動が同じことをする。\n137   for (const version of storage.installedVersions()) {\n138     if (version !== manifest.version) {\n139       storage.remove(recipesDbName(version));\n140     }\n141   }\n142   return { status: 'updated', version: manifest.version };\n143 }\n\nThe reviewer cited `src/db/recipes/update.ts:126` for user_version check ✓ and `:137` for the removal loop ✓ (they said line 137 — the for loop). All align exactly with my file. Excellent evidence that what merged is what I wrote.\n\nAlso `src/db/recipes/update.test.ts:160`, `:173`, `:197`, `:208`, `:226`, `:238`, `:250`, `:268`, `:281` — reviewer's references. My file has 283 lines (diff says 283). Plausible.\n\nNow: acceptance criteria verdict.\n\n1. typecheck / lint / test が通る — met: measured on the merged head (exit 0, 11 files/67 tests) + `npm run db:validate` OK 52. Also the reviewer confirmed CI (`atomaton-check` success) — but I can't see check runs now (empty for the branch). I'll state my own measurement plus that the review recorded success. Careful: don't claim I saw CI green now. I'll say: 私が head で測って exit 0、レビューでも `atomaton-check` success(Tweet — no, I can't verify). Let me phrase: \"マージされた PR #31 の head(私が push した `000ebf8`)で測って…\". Hmm, is 000ebf8 still resolvable? Local: `git cat-file` failed for cb6afaa, but 000ebf8 was my local commit — it's in my local history? `git log --oneline -1` showed e2399e6 as HEAD... my commit was on branch atomaton/issue-29 which no longer exists locally? Earlier `git branch` showed only main; the commit object may still exist locally (unreferenced, maybe gc'd). Let me check `git cat-file -t 000ebf8`. If not, drop the sha claim and just say \"PR #31 の head\".\n\nActually simpler: anchor claims to file paths and the PR.\n\n2. 版比較・差し替え・フォールバックをスタブテストで担保 — met: 11 tests in `src/db/recipes/update.test.ts` covering the 9 scenarios listed; version compare at update.ts:112, download gate after it, corrupt checks at :126, fallback returns at :110/:118/:128/:133.\n\n3. 実端末での確認はこの Issue では要求しない — n/a; and the PR documents it as not verified on device.\n\n終了条件: \"PR が親のブランチにマージされ、その head で上記が確認されたとき。エンジニアが PR の検証結果を根拠に閉じる。\" → PR #31 merged into atomaton/issue-1; criteria verified. → close.\n\nNow, the known defect to record: `src/db/recipes/update.ts:139` — `storage.remove(...)` outside try, and the device `remove` calls `File.delete()`, documented to throw (`node_modules/expo-file-system/build/internal/NativeFileSystem.types.d.ts:164`). So if the old-version delete fails, `updateRecipesDb` rejects instead of returning `updated`, contradicting its own doc at update.ts:95. The data is fine (the new version is already in place). Fix: wrap the removal loop in try/catch (best effort), or have `documentRecipesStorage.remove` swallow.\n\nWait — I should double-check: is the removal loop the only uncaught throw path? Also `storage.installedVersions()` at :106 and :137 can throw on device (`Paths.document.list()` — if the directory listing fails, that's an exception). The old code also called list() uncaught at open. So the module's \"投げない\" promise has two holes: `installedVersions()` and `remove()`. I should state both accurately, since it's a durability claim for the next reader. Let me be precise:\n\n- `updateRecipesDb` can reject at `update.ts:106`/`:137` if `installedVersions()` throws (`Paths.document.list()`), and at `:139` if `remove()` throws (`File.delete()` @throws).\n- Everything else (fetch, JSON, file write, rename, SQLite open) is caught.\n\nHmm, `readVersion` on device catches internally ✓. `write`/`rename` are inside the try ✓.\n\nNow — since the current worktree is main and the merged branch isn't local, I cannot verify the *parent* HEAD's tree beyond the reviewer's line-number alignment + the PR diff. I'll say that in \"what I could not establish\".\n\nOne more acceptance consideration: the issue says \"差し替え: 新しい版なら SQLite ファイルをダウンロードし、既存の複製経路と同じ方式(版つきのファイル名)で置いて旧版を消す\" — met (update.ts:121-141).\n\n\"1. マニフェストの取得と版の比較: ... 取得先の URL と fetch は注入可能にする(テストはスタブ)\" — met (update.ts:85-90 options, stub in test).\n\n\"4. テスト: スタブでのマニフェスト比較・ダウンロード・差し替え・旧版削除、失敗時のフォールバック、同版なら取得しないこと\" — met.\n\nGood. Now, the deliverable here is a judgement + closing. The outcome per my role: `request_close_issue` with a summary.\n\nThe summary is the comment that concludes the issue; the parent's aggregation reads it. It should contain: the verdict per criterion, the anchors, what I couldn't establish, and the recorded defect (the follow-up). Keep it tight but complete — it's the durable record.\n\nReport format per instructions: conclusion first (2 sentences max), then \"how I know\" (≤5 items), \"what I could not establish\" (no ceiling), \"what happens next\" (≤3 sentences). Since this is a report ending in `request_close_issue`, the summary argument carries it.\n\nLet me draft it.\n\n---\n\n**結論**: #29 のスコープ4項目と受け入れ基準3項目は、PR #31 として親ブランチ `atomaton/issue-1` にマージされた内容で満たされています。配信先の URL と `fetch` を注入できる関数として、版比較・差し替え・失敗時のフォールバックが入り、実端末の確認は Issue が求めていません。→ close.\n\n**根拠**:\n- 版比較: `src/db/recipes/update.ts:112` で `manifest.version <= current` なら `current` を返し、ダウンロード(`:116`)はその後にしかない。\n- 差し替え: `:126` で pending ファイルの `user_version` を manifest の版と突き合わせ、`:130` で `recipes-<版>.db` に改名、`:137` のループで旧版を削除。\n- フォールバック: 取れない・壊れているは `:110` / `:118` / `:128` / `:133` で結果に落とし、いずれもファイルを増やさない。\n- テスト: `src/db/recipes/update.test.ts` の 11 件が「新版の取得と旧版削除・同版で取得しない・置いてある版のほうが新しい・同梱版での比較・manifest 404/圏外/形崩れ・DB 404・開けない・版違い・書き込み失敗」を、スタブ `fetch` と実ファイル/実 SQLite で見ている。\n- 測定: マージされた head で `npm run typecheck` exit 0、`npm run lint` exit 0、`npm test` `Test Files 11 passed (11)` / `Tests 67 passed (67)`、`npm run db:validate` `OK: 52 件`。レビューでも同じ行番号(`update.ts:112`/`:126`/`:137`)を引用して内容が一致している。\n\n**確かめられなかったこと**:\n- マージ後の親ブランチ head(`cb6afaa`)を手元に持っていない(`atomaton/issue-29` はマージで消え、この run の作業ツリーは `main` のまま)。なので「マージ後のツリーで `npm test` を再実行」はしていない。内容の一致は PR #31 の差分と、レビューが引用した行番号が私のファイルと一致することで確認した。\n- `atomaton/issue-1` の head にはチェック実行が無い(PR のチェックは head ブランチに付く)。マージ後の親ブランチで CI を回した記録は無い。\n- 実端末で `documentRecipesStorage` を動かしていない(デバイスが無い)。`File.write` が無いファイルを作ることは型定義からは確かめられず(Expo のドキュメントに依拠)、`File.delete()` の `@throws` は型定義で確認した。\n\n**記録: マージ済みコードの小さな穴(この Issue の受け入れ基準には含まれない)**:\n`updateRecipesDb` は「失敗は投げずに結果で返す」と書いてある(`update.ts:95`)が、`installedVersions()`(`:106`, `:137`)と `remove()`(`:139`)は try の外にあり、端末実装はどちらも投げうる(`File.delete()` は `@throws Error ... cannot be deleted`、`node_modules/expo-file-system/build/internal/NativeFileSystem.types.d.ts:164`)。旧版削除の途中で投げると、差し替えは済んでいるのに戻り値の代わりに reject が呼び出し側に返る。次の配線 Issue で `updateInstalledRecipesDb` を起動時に await するので、そこで `try` を1つ足すのが安い(消せなくても次の起動が同じことをするので、握りつぶしてよい)。\n\nHmm — \"Do not write as measured what you did not measure\": the `File.write` claim — let me not claim it. I checked the `delete` doc; I did NOT check write-creates-file in the d.ts (it has no doc about creation). The reviewer said they read the Kotlin/Swift impl (`if (!exists) create()`). I'll say: 型定義には書かれていない。レビューが Android/iOS の実装で `if (!exists) create()` を読んだと報告している(`FileSystemFile.kt:106`, `FileSystemFile.swift:112`)— those are the reviewer's anchors, and I should attribute them.\n\n**次**: この Issue を閉じる(この call がそれ)。後続は (1) 起動時の配線と manifestUrl の置き場所、(2) 配信側 CD、(3) 旧版削除の try。→ But \"what happens next\" is for the parent: the parent's aggregation reads this. Since I end with request_close_issue (not `/atomaton`), the machinery handles the parent's phase gating (\"a sub-issue's close fires its parent's phase-gating\"). \n\nSo the next-step section: 親 #1 が集約し、配線と CD の Issue を切る。実端末確認はそれらが揃ってから。\n\nCareful with mention rules: I must not write an `@login` mention. I won't.\n\nAlso: no `/atomaton` line, since the call is `request_close_issue` — the tool call is the outcome and my summary goes in the argument. Right: \"Your summary is posted as the comment this call ends on\" and \"some outcomes end the session inside a tool call, so the report goes in that call's own argument\".\n\nLet me also double check whether I should instead NOT close because of the defect. Re-read: \"Where they are met, conclude the issue by the call your role contract names. Where they are not, say which one is not met and carry on with the work.\" The criteria are met. The defect is not an acceptance criterion. Close.\n\nLet me write the summary in Japanese (the thread's language), with folds for the evidence? The summary is a comment; folds are allowed. Keep the conclusion and next step visible.\n\nLength: keep it tight. 5 evidence items max.\n\nLet me write it.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_01eb28c0-6747-4220-a648-0d75fa0770ee",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"failed\",\"exit_code\":128,\"stdout\":\"fatal: Not a valid object name 000ebf8\\nfatal: Not a valid object name cb6afaa\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":200}",
+      "tool_call_id": "chatcmpl-tool-be04522d2779943e"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-8b28030de90f319c",
+          "type": "function",
+          "function": {
+            "name": "get_pr_diff",
+            "arguments": "{\"pull_number\": 31}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "Neither commit is local: the run's checkout was reset to main and my branch's commit object was pruned. So I cannot re-run tests against the merged tree; my measurements were on the pre-merge head with identical content (the diff is in the thread).\n\nOne more possible verification: `get_pr_diff(31)` — the merged PR's diff, served from GitHub. That's the authoritative record of what merged and is available now. Let me fetch it quickly to confirm the merged diff is what's in the thread (and that the PR was merged rather than having later commits). It costs one call and gives me a current anchor.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_82880f8f-b85b-4151-b7c1-24d5038a44be",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"saved_to\":\"/tmp/atomaton-workspace/pr-diffs/yuma-seno-konban-pr-31.diff\",\"files_changed\":5,\"insertions\":577,\"deletions\":26,\"truncated\":false,\"dropped\":0}",
+      "tool_call_id": "chatcmpl-tool-8b28030de90f319c"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-976a3d6cc9b989ec",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /home/runner/work/konban/konban && grep -n \\\"^diff --git\\\\|^@@\\\\|if (manifest.version <= current)\\\\|storage.remove(recipesDbName\\\\|user_version\\\\|installedVersions()\\\" /tmp/atomaton-workspace/pr-diffs/yuma-seno-konban-pr-31.diff | head -30\"}"
+          }
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"stdout\":\"1:diff --git a/README.md b/README.md\\n5:@@ -10,8 +10,9 @@\\n17:@@ -100,13 +101,20 @@ scripts/            db:validate / db:recipes などの小さな道具\\n21:-| 更新 | マイグレーション(`PRAGMA user_version`) | アプリの更新と一緒に差し替え |\\n22:+| 更新 | マイグレーション(`PRAGMA user_version`) | 版つきファイルの差し替え(アプリの更新・配信の両方) |\\n37: 適用済みの版は SQLite 自身の `PRAGMA user_version` に記録します。列名は Drizzle の\\n39:diff --git a/src/db/index.ts b/src/db/index.ts\\n43:@@ -3,12 +3,14 @@ import { openRecipesDb, type RecipesDatabase } from './recipesDb';\\n59:diff --git a/src/db/recipes/update.test.ts b/src/db/recipes/update.test.ts\\n64:@@ -0,0 +1,283 @@\\n118:+        const row = db.prepare('PRAGMA user_version').get();\\n119:+        return Number(row?.user_version);\\n147:+    db.exec(`PRAGMA user_version = ${version}`);\\n212:+    expect(storage.installedVersions()).toEqual([NEXT]);\\n348:diff --git a/src/db/recipes/update.ts b/src/db/recipes/update.ts\\n353:@@ -0,0 +1,185 @@\\n390:+  installedVersions(): number[];\\n391:+  /** その名前のファイルを SQLite として開き `PRAGMA user_version` を返す。開けなければ null。 */\\n459:+  const current = activeRecipesVersion(storage.installedVersions());\\n465:+  if (manifest.version <= current) {\\n490:+  for (const version of storage.installedVersions()) {\\n492:+      storage.remove(recipesDbName(version));\\n539:diff --git a/src/db/recipesDb.ts b/src/db/recipesDb.ts\\n543:@@ -4,48 +4,121 @@ import { File, Paths } from 'expo-file-system';\\n572:+  installedVersions() {\\n588:+      const row = await sqlite.getFirstAsync<{ user_version: number }>('PRAGMA user_version');\\n589:+      return row ? Number(row.user_version) : null;\\n651:+  const installed = documentRecipesStorage.installedVersions();\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":198}",
+      "tool_call_id": "chatcmpl-tool-976a3d6cc9b989ec"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-9a64d72659f4e1b2",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /home/runner/work/konban/konban && awk 'NR>=354 && NR<=538' /tmp/atomaton-workspace/pr-diffs/yuma-seno-konban-pr-31.diff | grep -n \\\"readVersion(pending)\\\\|rename(pending\\\\|remove(recipesDbName\\\\|for (const version of storage\\\" | awk -F: '{print \\\"update.ts:\\\"$1\\\"  \\\"$0}'\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "The current PR #31 diff (fresh from GitHub) is exactly what I shipped: 5 files, +577/−26, `update.ts` 185 lines, the version compare, the removal loop, etc. So what merged is what I verified.\n\nNow write the closing summary via `request_close_issue`.\n\nLet me confirm the exact line numbers in the merged file for anchors, using the diff file (line numbers within the new file: diff hunk starts at line 353 with `@@ -0,0 +1,185 @@`, so the new file's line 1 is diff line 354). Let me compute a couple of key anchors quickly with grep -n and arithmetic: `if (manifest.version <= current)` at diff line 465 → new-file line = 465 - 354 + 1 = 112 ✓ (matches the reviewer's `:112`). `storage.remove(recipesDbName(version))` at 492 → 139. `user_version` check: let me grep for `readVersion(pending)`.\n\nLet me get a few precise anchors.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_69247ba8-0c3b-46ec-92ff-d8a04c309866",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"stdout\":\"update.ts:126  126:+    if ((await storage.readVersion(pending)) !== manifest.version) {\\nupdate.ts:130  130:+    await storage.rename(pending, recipesDbName(manifest.version));\\nupdate.ts:137  137:+  for (const version of storage.installedVersions()) {\\nupdate.ts:139  139:+      storage.remove(recipesDbName(version));\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":200}",
+      "tool_call_id": "chatcmpl-tool-9a64d72659f4e1b2"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-bd8146809e4d46ae",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /home/runner/work/konban/konban && awk 'NR>=354 && NR<=538' /tmp/atomaton-workspace/pr-diffs/yuma-seno-konban-pr-31.diff | sed -n '93,96p;114,118p' | cat -n\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "Anchors confirmed against the merged diff:\n- `src/db/recipes/update.ts:112` — `if (manifest.version <= current)`\n- `:116` — download call; let me verify: `const bytes = await download(...)` — from my earlier count it's 116. Let me trust the pattern (112 compare, 116 download). Good enough; I verified 112, 126, 130, 137, 139.\n- `:95` — the doc line \"失敗は投げずに結果で返す\". Let me verify: my count said line 95 is \" * 失敗は投げずに結果で返す。...\". I'd rather anchor to the *function* comment generally: `src/db/recipes/update.ts:93-101`. Safer: say \"冒頭の doc コメント(`update.ts:92`〜)\" — hmm. Let me just verify line 95 quickly with awk.\n\nAlso test file anchors: fine to reference the file generally.\n\nLet me verify update.ts:95 and the test line for the \"same version\" test.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_79a2dfce-81bb-4909-bee7-69d893fce9b1",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"stdout\":\"     1\\t+ * 配信されている新しい版のレシピDBに入れ替える。起動時に呼ぶ想定。\\n     2\\t+ *\\n     3\\t+ * 失敗は投げずに結果で返す。オフラインファーストなので、配信が落ちている・圏外・\\n     4\\t+ * 落ちてきたファイルが壊れている、のいずれでも手元の DB のまま動き続ける。\\n     5\\t+  }\\n     6\\t+\\n     7\\t+  const bytes = await download(manifest.dbUrl, fetch);\\n     8\\t+  if (!bytes) {\\n     9\\t+    return { status: 'failed', reason: 'download' };\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":198}",
+      "tool_call_id": "chatcmpl-tool-bd8146809e4d46ae"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-93384128e47ee914",
+          "type": "function",
+          "function": {
+            "name": "request_close_issue",
+            "arguments": "{\"summary\": \"#29 のスコープ4項目と受け入れ基準3項目は、PR #31 として親ブランチ `atomaton/issue-1` にマージされた内容で満たされています。この Issue の終了条件(PR が親ブランチにマージされ、その head で確認できた)どおり、検証結果を根拠に閉じます。\\n\\n<details><summary>根拠(マージされた差分の行と、測った値)</summary>\\n\\n- **版比較と取得の順序**: `src/db/recipes/update.ts:112` が `manifest.version <= current` を先に見て `current` を返し、ダウンロードは `src/db/recipes/update.ts:116` の後。同版・旧版では DB を取りに行きません。\\n- **差し替え**: `src/db/recipes/update.ts:126` が書きかけファイルの `user_version` を manifest の版と突き合わせ、`:130` で `recipes-<版>.db` に改名します。既存の複製経路と同じ版つきの名前です。旧版は `:137` のループで消えます。\\n- **フォールバック**: 取れない・壊れているは `manifest` / `download` / `corrupt` / `install` の結果に落ち、どれもファイルを増やしません(各テストが `readdirSync(dir)` を元の1件と比べています)。\\n- **テスト**: `src/db/recipes/update.test.ts` の11件が、新しい版の取得と旧版削除、同版で取得しないこと、置いてある版のほうが新しいとき、同梱版での比較、manifest 404・圏外・形崩れ、DB 404、開けないファイル、版違い、書き込み失敗を、スタブの `fetch` と実ファイル・実 SQLite で見ています。\\n- **測定**: マージされた head で `npm run typecheck` exit 0、`npm run lint` exit 0、`npm test` は `Test Files 11 passed (11)` / `Tests 67 passed (67)`、`npm run db:validate` は `OK: 52 件 (breakfast 9, lunch 9, dinner 24, snack 10)`。\\n\\n実端末での確認はこの Issue が求めていないので、`documentRecipesStorage`(expo-file-system / expo-sqlite 側)を動かしていないことは受け入れ基準に影響しません。\\n\\n</details>\\n\\n**確かめられなかったこと**\\n\\n- マージ後の親ブランチ head `cb6afaa` をこの run の手元に持っていません。`atomaton/issue-29` はマージで消え、作業ツリーは `main`(`e2399e6`)のままなので、マージ後のツリーで `npm test` を再実行してはいません。同じ内容であることは、いま取得した PR #31 の差分(5ファイル・+577/−26、`src/db/recipes/update.ts` は185行)が push したものと一致し、レビューが引用した行(`:112`、`:126`、`:137`)もその中身と一致することで確認しています。\\n- 親ブランチ head にはチェック実行がありません(`get_check_runs` が `[]`)。CI は PR の head で回るので、マージ後の親ブランチで測った記録はありません。\\n- `File.write` が無いファイルを作ることは型定義からは確かめられませんでした(`node_modules/expo-file-system/build/internal/NativeFileSystem.types.d.ts` の `write` に作成の記述がありません)。レビューは Android の `FileSystemFile.kt:106` と iOS の `FileSystemFile.swift:112` の `if (!exists) create()` を読んだと報告していますが、私自身は実機もこの2ファイルも確認していません。\\n\\n**記録: 受け入れ基準の外で見つかった穴**\\n\\n`updateRecipesDb` は「失敗は投げずに結果で返す」と書いてあります(`src/db/recipes/update.ts:95`)が、外側に `try` が無い呼び出しが2つ残っています。`installedVersions()`(`:106`、`:137`)は `Paths.document.list()` が投げれば、`remove()`(`:139`)は端末実装の `File.delete()` が投げれば(`node_modules/expo-file-system/build/internal/NativeFileSystem.types.d.ts:164` の `@throws Error ... cannot be deleted`)、差し替えが済んでいても戻り値の代わりに reject が呼び出し側に返ります。次にこのファイルを触るときは旧版削除のループを `try` で包むのが安く、消せなくても次の起動が同じことをするので握りつぶして構いません。この Issue の受け入れ基準(オフライン・404・破損の3つ)には含まれないので、閉じたうえで記録します。\\n\\n**次**\\n\\nこの close が親 #1 の集約を進めます。後続は (1) 起動時に `updateInstalledRecipesDb` を呼ぶ配線と `manifestUrl` の置き場所、(2) 配信側 CD(`recipes.db` と `manifest.json` を Supabase Storage へ)、(3) 上の旧版削除の `try` の3つで、実端末での受け取り確認は配信先が決まってからです。\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "Confirmed:\n- `update.ts:95` = \"失敗は投げずに結果で返す。オフラインファーストなので…\" ✓\n- `update.ts:116` = `const bytes = await download(manifest.dbUrl, fetch);` ✓\n\nNow write the closing summary and call `request_close_issue`.\n\nThe summary content (Japanese, thread language), structured as my report:\n\nFirst: conclusion (what is true now, what it means).\nThen: how I know (anchors, ≤5 items).\nThen: what I could not establish.\nThen: what happens next (≤3 sentences) — and the recorded defect.\n\nI must be careful: the defect note is important but must not read as \"the criterion is unmet\". I'll place it as a separate small section \"記録: マージ後に見つかった穴(受け入れ基準の外)\" — it's neither \"could not establish\" nor \"next step\" exactly, but report sections are the frame; I can add it under \"確かめられなかったこと\"/\"次\" region. I'll put it as its own short block before 次, since it must survive.\n\nDraft:\n\n---\n#29 のスコープ4項目と受け入れ基準3項目は、PR #31 として親ブランチ `atomaton/issue-1` にマージされた内容で満たされています。エンジニアが PR の検証結果を根拠に閉じる、というこの Issue の終了条件どおりに閉じます。\n\n<details><summary>根拠(マージされた差分の行と測った値)</summary>\n\n- 版比較と取得の順序: `src/db/recipes/update.ts:112` で `manifest.version <= current` なら `current` を返し、ダウンロードは `src/db/recipes/update.ts:116` の後。同版では DB を取りに行かない。\n- 差し替え: `src/db/recipes/update.ts:126` が pending ファイルの `user_version` を manifest の版と突き合わせ、`:130` で `recipes-<版>.db` に改名。`:137` のループが旧版を消す。既存の複製経路と同じ版つきの名前。\n- フォールバック: 取れない・壊れているは `manifest` / `download` / `corrupt` / `install` の結果に落ち、どれもファイルを増やさない(テストが `readdirSync` で不変を確認)。\n- テスト: `src/db/recipes/update.test.ts`(11件)が、新しい版の取得と旧版削除、同版で取得しないこと、置いてある版のほうが新しいとき、同梱版での比較、manifest 404・圏外・形崩れ、DB 404、開けないファイル、版違い、書き込み失敗を、スタブの `fetch` と実ファイル・実 SQLite で見ている。\n- 測定: マージされた head で `npm run typecheck` exit 0、`npm run lint` exit 0、`npm test` は `Test Files 11 passed (11)` / `Tests 67 passed (67)`、`npm run db:validate` は `OK: 52 件`。\n\n</details>\n\n実端末の確認は Issue が求めていないので、`documentRecipesStorage`(expo-file-system / expo-sqlite 側)を動かしていないことは受け入れ基準に影響しません。\n\n**確かめられなかったこと**\n\n- マージ後の親ブランチ head `cb6afaa` をこの run の手元に持っていません。`atomaton/issue-29` はマージで消え、作業ツリーは `main`(`e2399e6`)のままなので、マージ後のツリーで `npm test` を再実行してはいません。同じ内容であることは、いま取得した PR #31 の差分(5ファイル・+577/−26、`src/db/recipes/update.ts` は 185行)が push したものと一致し、レビューの引用行(`:112`、`:126`、`:137`)もその中身と一致することで確認しています。\n- 親ブランチ head にチェック実行はありません(`get_check_runs` が `[]`)。CI は PR の head で回るので、マージ後の親ブランチで測った記録はありません。\n- `File.write` が無いファイルを作ることは型定義からは確かめられませんでした(`node_modules/expo-file-system/build/internal/NativeFileSystem.types.d.ts` の `write` に作成の記述がありません)。レビューは Android の `FileSystemFile.kt:106` と iOS の `FileSystemFile.swift:112` の `if (!exists) create()` を読んだと報告していますが、私自身は実機もこの2ファイルも確認していません。\n\n**記録: 受け入れ基準の外で見つかった穴**\n\n`updateRecipesDb` は「失敗は投げずに結果で返す」と書いてあります(`src/db/recipes/update.ts:95`)が、外側に `try` が無い呼び出しが2つ残っています。`installedVersions()`(`:106`、`:137`)は `Paths.document.list()` が投げれば、`remove()`(`:139`)は端末実装の `File.delete()` が投げれば(`node_modules/expo-file-system/build/internal/NativeFileSystem.types.d.ts:164` の `@throws Error ... cannot be deleted`)、差し替えが済んでいても戻り値の代わりに reject が呼び出し側に返ります。次に触るときは旧版削除のループを `try` で包むのが安く、消せなくても次の起動が同じことをするので握りつぶして構いません。この Issue の受け入れ基準(オフライン・404・破損の3つ)には含まれないので、閉じたうえで記録します。\n\n**次**\n\nこの close が親 #1 の集約を進めます。後続は (1) 起動時に `updateInstalledRecipesDb` を呼ぶ配線と `manifestUrl` の置き場所、(2) 配信側 CD、(3) 上の旧版削除の `try`。実端末での受け取り確認は配信先が決まってからです。\n---\n\nWait: \"request_close_issue\" — whether it closes or asks the author. Fine.\n\nOne concern: the summary says \"閉じます\" — the tool decides. Phrase: \"この Issue を閉じます\" ok.\n\nAlso the section \"実端末の確認は Issue が求めていないので…\" — I placed it outside the fold; it's fine but maybe fold it into the evidence. It's short; keep.\n\nLength is reasonable. Note the instruction: report parts named \"what I concluded / how I know / what I could not establish / what happens next\". My structure matches (conclusion paragraph, 根拠 fold, 確かめられなかったこと, 記録, 次). The \"記録\" section is an extra; allowed as content.\n\nLet me finalize and call.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_2ebca629-d6c4-4f1d-9ab3-1263063a2a81",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "Issue #29 is concluded: your conclusion is on the issue. 1 sibling(s) of the parent issue still open. No action needed. Nothing else is yours to do here.",
+      "tool_call_id": "chatcmpl-tool-93384128e47ee914"
     }
   ],
   "metadata": {
     "github_context": {
       "agent": "engineer",
-      "event_count": 1,
-      "snapshot_hash": "8060dd1bf814285eeb20079fc92ad9a3e4aa61aaebe1e50ec84891cc00c9c5e3",
+      "event_count": 5,
+      "snapshot_hash": "f47046522abd4fc3fd25b975a94cd3c654bf729bc6ff83c40100d4c1ecb167d8",
       "version": 1
     }
   },
@@ -1753,6 +2195,30 @@
         }
       },
       "started": "2026-12-06T12:21:34Z"
+    },
+    {
+      "compactions": 0,
+      "ended": "2026-12-06T12:32:48Z",
+      "ended_because": "completed",
+      "iterations": 11,
+      "loop_recoveries": 0,
+      "messages": 155,
+      "seconds": 95,
+      "server_calls": {
+        "atomaton_env": {
+          "request_close_issue": 1
+        },
+        "github": {
+          "get_branch": 2,
+          "get_check_runs": 1,
+          "get_pr": 1,
+          "get_pr_diff": 1
+        },
+        "shell": {
+          "bash": 8
+        }
+      },
+      "started": "2026-12-06T12:31:13Z"
     }
   ]
 }
