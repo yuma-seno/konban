@@ -1,0 +1,615 @@
+diff --git a/src/app/shopping.tsx b/src/app/shopping.tsx
+new file mode 100644
+index 0000000..9f3b347
+--- /dev/null
++++ b/src/app/shopping.tsx
+@@ -0,0 +1,348 @@
++/**
++ * 買い物リスト(親 Issue §3.4)。範囲を選び、範囲内の献立の食材を名前で合計して出す。
++ *
++ * 献立画面との行き来は献立画面の Issue が持つ。この画面はルート `/shopping` を開ければ
++ * よく、`planId` を渡されたときはその献立を、渡されなければいちばん新しい献立を開く。
++ *
++ * 範囲を動かすのは手元の計算(`range.ts`)だけで、DB を読み直すのは献立が変わったとき
++ * だけ。日付を1日動かすたびにレシピDBを引き直さない。
++ */
++import { useLocalSearchParams } from 'expo-router';
++import { useEffect, useState, type ReactNode } from 'react';
++import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
++
++import { openDatabases } from '../db';
++import type { AppDatabase } from '../db/app/driver';
++import { listPlans, loadPlan, type PlanSummary, type StoredPlan } from '../db/app/plans';
++import { listProfiles } from '../db/app/profiles';
++import { loadEngineRecipes } from '../db/recipes/load';
++import type { ShoppingListItem, ShoppingMeal, ShoppingRange } from '../shopping/list';
++import { defaultRange, shiftRange, todayIso, weekdayOf, type RangeEdge } from '../shopping/range';
++import { shoppingView } from '../shopping/view';
++import type { EngineRecipe } from '../solver/types';
++import { colors, radius, spacing, typography } from '../theme';
++
++const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'] as const;
++
++/** 画面が読む献立とレシピ。範囲を動かすたびに読み直さないよう、まとめて1回だけ読む。 */
++type ShoppingSource = {
++  meals: ShoppingMeal[];
++  recipes: EngineRecipe[];
++};
++
++/** 画面の読み込みの途中経過。 */
++type Load =
++  | { status: 'loading' }
++  | { status: 'ready'; source: ShoppingSource }
++  | { status: 'failed' };
++
++export default function ShoppingScreen() {
++  const planId = parsePlanId(useLocalSearchParams().planId);
++
++  const [range, setRange] = useState<ShoppingRange>(() => defaultRange(todayIso(new Date())));
++  const [load, setLoad] = useState<Load>({ status: 'loading' });
++  const [attempt, setAttempt] = useState(0);
++
++  useEffect(() => {
++    let active = true;
++    readSource(planId).then(
++      (next) => {
++        if (active) setLoad({ status: 'ready', source: next });
++      },
++      (error: unknown) => {
++        console.error('買い物リストを読めませんでした', error);
++        if (active) setLoad({ status: 'failed' });
++      },
++    );
++    return () => {
++      active = false;
++    };
++  }, [planId, attempt]);
++
++  return (
++    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
++      <Text style={styles.title}>買い物リスト</Text>
++      <Text style={styles.lead}>選んだ範囲の食材を、名前ごとにまとめます。</Text>
++
++      <Text style={styles.sectionLabel}>範囲</Text>
++      <Pressable
++        accessibilityRole="button"
++        onPress={() => setRange(defaultRange(todayIso(new Date())))}
++        style={styles.preset}
++      >
++        <Text style={styles.presetText}>今日〜日曜</Text>
++      </Pressable>
++
++      <RangeRow edge="from" range={range} onChange={setRange} />
++      <RangeRow edge="to" range={range} onChange={setRange} />
++
++      <Body
++        load={load}
++        range={range}
++        onRetry={() => {
++          setLoad({ status: 'loading' });
++          setAttempt((count) => count + 1);
++        }}
++      />
++    </ScrollView>
++  );
++}
++
++/**
++ * 出せるものがあるかで描き分ける。
++ *
++ * 一覧は範囲から毎回その場で作る。範囲を動かすたびに必要な計算で、レシピDBを引き直す
++ * わけではないため、覚えておく必要がない。
++ */
++function Body({ load, range, onRetry }: { load: Load; range: ShoppingRange; onRetry: () => void }) {
++  if (load.status === 'failed') {
++    return (
++      <Note title="買い物リストを読み込めませんでした。" detail="少し時間をおいて、もう一度お試しください。">
++        <Pressable accessibilityRole="button" onPress={onRetry} style={styles.preset}>
++          <Text style={styles.presetText}>読み直す</Text>
++        </Pressable>
++      </Note>
++    );
++  }
++  if (load.status === 'loading') {
++    return <Text style={styles.sectionLabel}>読み込んでいます…</Text>;
++  }
++
++  const view = shoppingView({ ...load.source, range });
++  if (view.kind === 'items') {
++    return <Items items={view.items} />;
++  }
++  if (view.kind === 'empty') {
++    return (
++      <Note
++        title="この範囲の献立はまだありません。"
++        detail="献立が入ると、この範囲の食材がここにまとまります。"
++      />
++    );
++  }
++  return (
++    <Note
++      title="献立のレシピが、いまのレシピデータに見つかりませんでした。"
++      detail="この範囲の献立を作り直すと、買い物リストも作り直せます。"
++    />
++  );
++}
++
++function Items({ items }: { items: ShoppingListItem[] }) {
++  return (
++    <View style={styles.list}>
++      <Text style={styles.count}>{items.length}品</Text>
++      {items.map((item) => (
++        <View key={item.name} style={styles.item}>
++          <Text style={styles.itemName}>{item.name}</Text>
++          <Text style={styles.itemGram}>{item.g}g</Text>
++        </View>
++      ))}
++    </View>
++  );
++}
++
++/** 淡く案内するための枠。叱らないので、色は強調の淡い版だけを使う。 */
++function Note({
++  title,
++  detail,
++  children,
++}: {
++  title: string;
++  detail: string;
++  children?: ReactNode;
++}) {
++  return (
++    <View style={styles.note}>
++      <Text style={styles.noteTitle}>{title}</Text>
++      <Text style={styles.noteDetail}>{detail}</Text>
++      {children}
++    </View>
++  );
++}
++
++/** 範囲の片端。開始日・終了日を1日ずつ動かす。 */
++function RangeRow({
++  edge,
++  range,
++  onChange,
++}: {
++  edge: RangeEdge;
++  range: ShoppingRange;
++  onChange: (range: ShoppingRange) => void;
++}) {
++  const label = edge === 'from' ? '開始' : '終了';
++  const date = edge === 'from' ? range.from : range.to;
++  return (
++    <View style={styles.rangeRow}>
++      <Text style={styles.rangeLabel}>{label}</Text>
++      <Pressable
++        accessibilityRole="button"
++        accessibilityLabel={`${label}を1日前に`}
++        onPress={() => onChange(shiftRange(range, edge, -1))}
++        style={styles.step}
++      >
++        <Text style={styles.stepText}>‹</Text>
++      </Pressable>
++      <Text style={styles.rangeDate}>{formatDay(date)}</Text>
++      <Pressable
++        accessibilityRole="button"
++        accessibilityLabel={`${label}を1日後に`}
++        onPress={() => onChange(shiftRange(range, edge, 1))}
++        style={styles.step}
++      >
++        <Text style={styles.stepText}>›</Text>
++      </Pressable>
++    </View>
++  );
++}
++
++/** `YYYY-MM-DD` を「1月5日(月)」にする。 */
++function formatDay(date: string): string {
++  const month = Number(date.slice(5, 7));
++  const day = Number(date.slice(8, 10));
++  return `${month}月${day}日(${WEEKDAYS[weekdayOf(date)]})`;
++}
++
++/**
++ * 画面が読む献立とレシピ。
++ *
++ * 献立は、`planId` があればそれを、無ければいちばん新しい期間のものを開く。プロフィール
++ * は家族ぶん複数ありうるので、どのプロフィールの献立でも開始日がいちばん新しいものを選ぶ。
++ */
++async function readSource(planId: number | null): Promise<ShoppingSource> {
++  const { app, recipes } = await openDatabases();
++  const plan = planId === null ? await loadLatestPlan(app) : await loadPlan(app, planId);
++  return {
++    // `loadPlan` は日付順・食タイプ順に返す。集計が見るのは date と recipeId だけ。
++    meals: plan?.slots ?? [],
++    recipes: await loadEngineRecipes(recipes),
++  };
++}
++
++async function loadLatestPlan(db: AppDatabase): Promise<StoredPlan | null> {
++  const plans = (
++    await Promise.all((await listProfiles(db)).map((profile) => listPlans(db, profile.id)))
++  ).flat();
++  const latest = plans.reduce<PlanSummary | null>(
++    (best, plan) => (best === null || plan.startDate > best.startDate ? plan : best),
++    null,
++  );
++  return latest === null ? null : loadPlan(db, latest.id);
++}
++
++/** ルートの `planId`。数にならない値は「指定なし」として扱う。 */
++function parsePlanId(value: string | string[] | undefined): number | null {
++  const raw = Array.isArray(value) ? value[0] : value;
++  const id = Number(raw);
++  return Number.isInteger(id) && id > 0 ? id : null;
++}
++
++const styles = StyleSheet.create({
++  screen: {
++    flex: 1,
++    backgroundColor: colors.background,
++  },
++  content: {
++    padding: spacing.lg,
++    paddingBottom: spacing.xxl,
++    gap: spacing.md,
++  },
++  title: {
++    fontSize: typography.size.heading,
++    lineHeight: typography.lineHeight.heading,
++    fontWeight: typography.weight.semibold,
++    color: colors.text,
++  },
++  lead: {
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.textMuted,
++  },
++  sectionLabel: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  preset: {
++    alignSelf: 'flex-start',
++    paddingVertical: spacing.xs,
++    paddingHorizontal: spacing.md,
++    borderRadius: radius.full,
++    backgroundColor: colors.accentSoft,
++  },
++  presetText: {
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.text,
++  },
++  rangeRow: {
++    flexDirection: 'row',
++    alignItems: 'center',
++    gap: spacing.sm,
++  },
++  rangeLabel: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  rangeDate: {
++    flex: 1,
++    textAlign: 'center',
++    fontSize: typography.size.subtitle,
++    lineHeight: typography.lineHeight.subtitle,
++    color: colors.text,
++  },
++  step: {
++    paddingVertical: spacing.xs,
++    paddingHorizontal: spacing.sm,
++  },
++  stepText: {
++    fontSize: typography.size.title,
++    lineHeight: typography.lineHeight.title,
++    color: colors.accent,
++  },
++  list: {
++    gap: spacing.sm,
++  },
++  count: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  item: {
++    flexDirection: 'row',
++    alignItems: 'baseline',
++    justifyContent: 'space-between',
++    paddingVertical: spacing.sm,
++    paddingHorizontal: spacing.md,
++    borderRadius: radius.md,
++    backgroundColor: colors.surface,
++  },
++  itemName: {
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.text,
++  },
++  itemGram: {
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.textMuted,
++  },
++  note: {
++    gap: spacing.xs,
++    padding: spacing.lg,
++    borderRadius: radius.md,
++    backgroundColor: colors.accentSoft,
++  },
++  noteTitle: {
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.text,
++  },
++  noteDetail: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++});
+diff --git a/src/shopping/range.test.ts b/src/shopping/range.test.ts
+new file mode 100644
+index 0000000..23e4b52
+--- /dev/null
++++ b/src/shopping/range.test.ts
+@@ -0,0 +1,85 @@
++import { describe, expect, it } from 'vitest';
++
++import { defaultRange, endOfWeek, shiftRange, todayIso, weekdayOf } from './range';
++
++describe('todayIso', () => {
++  it('端末のローカル時刻の年月日を返す(UTC へ寄せない)', () => {
++    // 同じ日なら、朝でも夜でも同じ日付。日付が変わるのは現地の 0 時。
++    expect(todayIso(new Date(2026, 0, 5, 3, 0))).toBe('2026-01-05');
++    expect(todayIso(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05');
++  });
++
++  it('月日は2桁にそろえる', () => {
++    expect(todayIso(new Date(2026, 0, 9, 12, 0))).toBe('2026-01-09');
++    expect(todayIso(new Date(2026, 11, 31, 12, 0))).toBe('2026-12-31');
++  });
++});
++
++describe('defaultRange', () => {
++  it('今日から、その週の日曜まで', () => {
++    // 2026-01-05 は月曜、その週の日曜は 2026-01-11。
++    expect(weekdayOf('2026-01-05')).toBe(1);
++    expect(defaultRange('2026-01-05')).toEqual({ from: '2026-01-05', to: '2026-01-11' });
++  });
++
++  it('週の途中でも、終わりは同じ日曜', () => {
++    for (const date of ['2026-01-05', '2026-01-07', '2026-01-10']) {
++      expect(endOfWeek(date)).toBe('2026-01-11');
++    }
++  });
++
++  it('今日が日曜なら、範囲はその日だけ', () => {
++    expect(weekdayOf('2026-01-11')).toBe(0);
++    expect(defaultRange('2026-01-11')).toEqual({ from: '2026-01-11', to: '2026-01-11' });
++  });
++
++  it('土曜の範囲は翌日の日曜まで', () => {
++    expect(defaultRange('2026-01-10')).toEqual({ from: '2026-01-10', to: '2026-01-11' });
++  });
++
++  it('月をまたぐ週も日曜で終わる', () => {
++    // 2026-01-28 は水曜、その週の日曜は 2026-02-01。
++    expect(defaultRange('2026-01-28')).toEqual({ from: '2026-01-28', to: '2026-02-01' });
++  });
++
++  it('うるう年をまたいでも日付として進む', () => {
++    // 2028-02-28 は月曜、その週の日曜は 2028-03-05(2028 はうるう年)。
++    expect(weekdayOf('2028-02-28')).toBe(1);
++    expect(defaultRange('2028-02-28')).toEqual({ from: '2028-02-28', to: '2028-03-05' });
++  });
++});
++
++describe('shiftRange', () => {
++  const week = { from: '2026-01-05', to: '2026-01-11' };
++
++  it('開始日を動かしても、終了日は動かない', () => {
++    expect(shiftRange(week, 'from', 1)).toEqual({ from: '2026-01-06', to: '2026-01-11' });
++    expect(shiftRange(week, 'from', -1)).toEqual({ from: '2026-01-04', to: '2026-01-11' });
++  });
++
++  it('終了日を動かしても、開始日は動かない', () => {
++    expect(shiftRange(week, 'to', 1)).toEqual({ from: '2026-01-05', to: '2026-01-12' });
++    expect(shiftRange(week, 'to', -1)).toEqual({ from: '2026-01-05', to: '2026-01-10' });
++  });
++
++  it('開始日が終了日を越えたら、終了日も連れて行く', () => {
++    expect(shiftRange({ from: '2026-01-05', to: '2026-01-06' }, 'from', 3)).toEqual({
++      from: '2026-01-08',
++      to: '2026-01-08',
++    });
++  });
++
++  it('終了日が開始日を越えたら、開始日も連れて行く', () => {
++    expect(shiftRange({ from: '2026-01-05', to: '2026-01-06' }, 'to', -3)).toEqual({
++      from: '2026-01-03',
++      to: '2026-01-03',
++    });
++  });
++
++  it('月をまたいでも日付として動く', () => {
++    expect(shiftRange({ from: '2026-01-31', to: '2026-02-01' }, 'to', 1)).toEqual({
++      from: '2026-01-31',
++      to: '2026-02-02',
++    });
++  });
++});
+diff --git a/src/shopping/range.ts b/src/shopping/range.ts
+new file mode 100644
+index 0000000..b23a290
+--- /dev/null
++++ b/src/shopping/range.ts
+@@ -0,0 +1,49 @@
++/**
++ * 買い物リストの範囲選択(親 Issue §3.4)。
++ *
++ * 日付は `YYYY-MM-DD` の文字列で持つ(`buildShoppingList` と同じ表記)。範囲は両端を
++ * 含む。端末のローカル時刻で「今日」を決め、日付の足し算は UTC で行う(`addDays` と
++ * 同じ扱い)。固定幅の文字列なので、日付の前後は文字列の比較で足りる。
++ */
++import { addDays } from '../solver/model';
++import type { ShoppingRange } from './list';
++
++/** ローカル時刻の「今日」を `YYYY-MM-DD` にする。 */
++export function todayIso(now: Date): string {
++  const month = `${now.getMonth() + 1}`.padStart(2, '0');
++  const day = `${now.getDate()}`.padStart(2, '0');
++  return `${now.getFullYear()}-${month}-${day}`;
++}
++
++/** 日曜を 0 とした曜日。 */
++export function weekdayOf(date: string): number {
++  return new Date(`${date}T00:00:00Z`).getUTCDay();
++}
++
++/** その日を含む週の日曜。その日が日曜ならその日。 */
++export function endOfWeek(date: string): string {
++  return addDays(date, (7 - weekdayOf(date)) % 7);
++}
++
++/** 既定の範囲。今日から、その週の日曜まで。 */
++export function defaultRange(today: string): ShoppingRange {
++  return { from: today, to: endOfWeek(today) };
++}
++
++export type RangeEdge = 'from' | 'to';
++
++/**
++ * 範囲の片端を日数ぶん動かす。
++ *
++ * 開始日を終了日より後ろへ動かしたときは終了日も連れて行き、終了日を開始日より前へ
++ * 動かしたときは開始日も連れて行く(1日だけの範囲になる)。端で止める作りにすると、
++ * 動かせない理由が画面から読めないまま操作が効かなくなる。
++ */
++export function shiftRange(range: ShoppingRange, edge: RangeEdge, days: number): ShoppingRange {
++  if (edge === 'from') {
++    const from = addDays(range.from, days);
++    return { from, to: from > range.to ? from : range.to };
++  }
++  const to = addDays(range.to, days);
++  return { from: to < range.from ? to : range.from, to };
++}
+diff --git a/src/shopping/view.test.ts b/src/shopping/view.test.ts
+new file mode 100644
+index 0000000..82fb6f0
+--- /dev/null
++++ b/src/shopping/view.test.ts
+@@ -0,0 +1,66 @@
++import { describe, expect, it } from 'vitest';
++
++import type { EngineRecipe } from '../solver/types';
++import { shoppingView } from './view';
++
++/** 集計の性質だけを見るためのレシピ。栄養とタグは集計に関係しない。 */
++const RECIPE: EngineRecipe = {
++  id: 'stew',
++  name: 'シチュー',
++  mealType: 'dinner',
++  kcal: 600,
++  proteinG: 25,
++  fatG: 20,
++  carbsG: 70,
++  prepMin: 20,
++  tags: [],
++  ingredients: [
++    { name: '玉ねぎ', g: 100 },
++    { name: 'にんじん', g: 50 },
++  ],
++};
++
++const RANGE = { from: '2026-01-05', to: '2026-01-11' };
++
++describe('shoppingView', () => {
++  it('範囲内の食事があれば、合計した一覧を返す', () => {
++    const view = shoppingView({
++      meals: [
++        { date: '2026-01-05', recipeId: 'stew' },
++        { date: '2026-01-06', recipeId: 'stew' },
++      ],
++      range: RANGE,
++      recipes: [RECIPE],
++    });
++
++    expect(view).toEqual({
++      kind: 'items',
++      items: [
++        { name: '玉ねぎ', g: 200 },
++        { name: 'にんじん', g: 100 },
++      ],
++    });
++  });
++
++  it('範囲内に食事が無ければ空(献立がまだ無いときも同じ)', () => {
++    expect(shoppingView({ meals: [], range: RANGE, recipes: [RECIPE] })).toEqual({ kind: 'empty' });
++    // 範囲の外の食事だけがあるときも、この範囲には何も無い。
++    expect(
++      shoppingView({
++        meals: [{ date: '2026-02-01', recipeId: 'stew' }],
++        range: RANGE,
++        recipes: [RECIPE],
++      }),
++    ).toEqual({ kind: 'empty' });
++  });
++
++  it('献立のレシピがレシピデータに無ければ mismatch(落とさず案内する)', () => {
++    expect(
++      shoppingView({
++        meals: [{ date: '2026-01-05', recipeId: 'no-such-recipe' }],
++        range: RANGE,
++        recipes: [RECIPE],
++      }),
++    ).toEqual({ kind: 'mismatch' });
++  });
++});
+diff --git a/src/shopping/view.ts b/src/shopping/view.ts
+new file mode 100644
+index 0000000..8546e0e
+--- /dev/null
++++ b/src/shopping/view.ts
+@@ -0,0 +1,36 @@
++/**
++ * 買い物リスト画面に何を出すかの決定(親 Issue §3.4)。
++ *
++ * 一覧そのものは `buildShoppingList` が作る。ここが決めるのは「出せないとき」の
++ * 扱いだけで、画面はこの3つのどれかを描く。
++ *
++ * - 範囲内に食事が無い(献立がまだ無い・範囲の外にある) → 空の案内。
++ * - 献立のレシピがレシピデータに無い(`ShoppingInputError`) → 空と同じ淡い案内。
++ *   買い忘れとして黙って落とすより、作り直せることを伝えるほうがよい。
++ */
++import {
++  ShoppingInputError,
++  buildShoppingList,
++  type ShoppingListItem,
++  type ShoppingListRequest,
++} from './list';
++
++export type ShoppingView =
++  /** 買うものがあった。 */
++  | { kind: 'items'; items: ShoppingListItem[] }
++  /** 範囲内に食事が無い。 */
++  | { kind: 'empty' }
++  /** 献立とレシピデータが食い違っていて集計できない。 */
++  | { kind: 'mismatch' };
++
++export function shoppingView(request: ShoppingListRequest): ShoppingView {
++  try {
++    const items = buildShoppingList(request);
++    return items.length === 0 ? { kind: 'empty' } : { kind: 'items', items };
++  } catch (error) {
++    // 画面が作る範囲は常に `YYYY-MM-DD` なので、日付の形式で落ちることはない。
++    // ここに来るのは「献立のレシピがレシピデータに無い」場合だけ。
++    if (error instanceof ShoppingInputError) return { kind: 'mismatch' };
++    throw error;
++  }
++}
+
