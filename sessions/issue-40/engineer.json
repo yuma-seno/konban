@@ -6,7 +6,7 @@
     },
     {
       "role": "user",
-      "content": "Issue #40: 献立画面(§3.2):月間俯瞰と1日詳細、初回生成\n**Labels:** atomaton/sub-issue, atomaton/launched\n**Sub-issue of:** #35\n\n**Sub-issue of #35**(親 Issue §3.2)。#35 の土台 PR(テーマトークン・レシピローダ)が先に親ブランチに着地している前提。申告導線は別子 Issue。\n\n献立の月間俯瞰・1日詳細・初回生成を入れます。\n\n## スコープ\n\n1. **ルートの分岐**: `src/app/index.tsx` を、プロフィール未保存なら `/profile` へ、保存済みなら献立画面へ、という分岐にする\n2. **月間俯瞰**: カレンダー形式。1日カードはその日の食事の合計とプロフィールの日次目標の差を**淡い表現**で示す(警告色・未達の強調はしない。達成感が先の画面)。**決定済み**: 保存済み献立には持ち越し補正後の日次目標が無い(`savePlan` は日次の target を保存しない)ので、素の日次目標(`StoredProfile.targets`)と保存済み1食の合計の差で見る。この割り切りをコードのコメントに書く\n3. **1日詳細**: 枠ごとにレシピ名・栄養・調理時間・手順(steps は土台 PR のローダから)。申告の食事は `label` を出す\n4. **初回生成**: 表示できる献立が無い(または現期間が無い)とき、`buildPlanRequest`(レシピローダ + プロフィール)→ `planMeals` → `savePlan` で生成して保存する。**決定済み**: 既定の期間は「今日から28日」。`planMeals` が返す `warnings`(プロフィール条件外の固定)は淡く出す\n5. 申告・選び直し・買い物リストへの導線は、それぞれの実装子 Issue が乗せる(この PR では枠タップで1日詳細が開くまで)\n\n## 受け入れ基準(観測可能)\n\n- `npm run typecheck` / `npm run lint` / `npm test` が通る。`npm run export` が成功する\n- 初回生成→保存→読み出し(`loadPlan`)が関数レベルのテストで担保される(レシピは fixture)\n- 色や余白の直書きがトークン経由に収まっている\n\n## 終了条件(いつ・誰が閉じるか)\n\nこの Issue の PR が親ブランチにマージされ、head で上記が確認されたとき。#35 の集約が確認して閉じる。\n\n## 制約\n\n- 申告導線と選び直し、買い物リストは別子 Issue\n- Supabase・課金・同期は対象外",
+      "content": "Issue #40: 献立画面(§3.2):月間俯瞰と1日詳細、初回生成\n**Labels:** atomaton/in-progress, atomaton/sub-issue, atomaton/launched\n**Sub-issue of:** #35\n\n**Sub-issue of #35**(親 Issue §3.2)。#35 の土台 PR(テーマトークン・レシピローダ)が先に親ブランチに着地している前提。申告導線は別子 Issue。\n\n献立の月間俯瞰・1日詳細・初回生成を入れます。\n\n## スコープ\n\n1. **ルートの分岐**: `src/app/index.tsx` を、プロフィール未保存なら `/profile` へ、保存済みなら献立画面へ、という分岐にする\n2. **月間俯瞰**: カレンダー形式。1日カードはその日の食事の合計とプロフィールの日次目標の差を**淡い表現**で示す(警告色・未達の強調はしない。達成感が先の画面)。**決定済み**: 保存済み献立には持ち越し補正後の日次目標が無い(`savePlan` は日次の target を保存しない)ので、素の日次目標(`StoredProfile.targets`)と保存済み1食の合計の差で見る。この割り切りをコードのコメントに書く\n3. **1日詳細**: 枠ごとにレシピ名・栄養・調理時間・手順(steps は土台 PR のローダから)。申告の食事は `label` を出す\n4. **初回生成**: 表示できる献立が無い(または現期間が無い)とき、`buildPlanRequest`(レシピローダ + プロフィール)→ `planMeals` → `savePlan` で生成して保存する。**決定済み**: 既定の期間は「今日から28日」。`planMeals` が返す `warnings`(プロフィール条件外の固定)は淡く出す\n5. 申告・選び直し・買い物リストへの導線は、それぞれの実装子 Issue が乗せる(この PR では枠タップで1日詳細が開くまで)\n\n## 受け入れ基準(観測可能)\n\n- `npm run typecheck` / `npm run lint` / `npm test` が通る。`npm run export` が成功する\n- 初回生成→保存→読み出し(`loadPlan`)が関数レベルのテストで担保される(レシピは fixture)\n- 色や余白の直書きがトークン経由に収まっている\n\n## 終了条件(いつ・誰が閉じるか)\n\nこの Issue の PR が親ブランチにマージされ、head で上記が確認されたとき。#35 の集約が確認して閉じる。\n\n## 制約\n\n- 申告導線と選び直し、買い物リストは別子 Issue\n- Supabase・課金・同期は対象外",
       "atoma_metadata": {
         "author": "github-actions[bot]",
         "created_at": "2026-12-06T13:21:00Z",
@@ -2076,13 +2076,624 @@
       "role": "tool",
       "content": "{\"number\":47,\"url\":\"https://github.com/yuma-seno/konban/pull/47\",\"base\":\"atomaton/issue-35\",\"validation_dispatched\":true}",
       "tool_call_id": "chatcmpl-tool-8fef3b46616cd60b"
+    },
+    {
+      "role": "user",
+      "content": "PR #47: 献立画面(§3.2):月間俯瞰と1日詳細、初回生成\n**Linked Issue:** #40\n\n/reviewer\n\nPart of #40\n## 何をするか\n\n献立画面(親 Issue §3.2)の月間俯瞰・1日詳細と、初回生成を入れます。\n\n- **根の分岐**: `src/app/index.tsx` は、プロフィールがまだ無ければ `/profile` へ送り、保存済みなら月間俯瞰を出します。\n- **月間俯瞰**: 日曜始まりのカレンダーに1日カードを並べ、その日の合計 kcal と目標との差を出します。差は淡い表現のみで、警告色も未達の強調も置いていません(達成感が先の画面)。\n- **1日詳細** (`src/app/day/[date].tsx`): 枠ごとにレシピ名・栄養・調理時間・手順。申告した食事は保存した `label` と「申告」の印を出します。月間のカードのタップで開きます。\n- **初回生成**: 今日を含む献立が無ければ `buildPlanRequest` → `planMeals` → `savePlan` で今日から28日を組んで保存します。`planMeals` の `warnings` は淡く出します(初回生成では固定が無いので通常は空)。\n\n## 決定と割り切り\n\n- 日次カードの差は**素の日次目標**(`StoredProfile.targets`)と保存した1食の合計の差で見ます。保存済みの献立に持ち越し補正後の日次目標は残らない(`savePlan` は1食ずつしか書かない)ためです。理由は `src/plan/view.ts` の `DayCell.gap` に書きました。\n- 既定の期間は今日から28日。4週ちょうどで、カレンダーが週の途中で終わらない長さです。\n- レシピ名と栄養は保存した1食から、調理時間と手順だけ `recipes.db` から引きます。レシピDBの版が上がってレシピが消えても、献立の表示と栄養は残ります。\n\n## 検証\n\nhead `4404f5f`(親ブランチ `atomaton/issue-35` の直上):\n\n- `npm run typecheck` — 成功\n- `npm run lint` — 成功\n- `npm test` — 15 files / 97 tests passed。追加は `src/plan/ensure.test.ts`(初回生成→保存→`loadPlan`、2回目は組み直さない、期間が過ぎたら組み直す、`todayDate` が端末のローカル日付)と `src/plan/view.test.ts`(日次カードの合計と差、カレンダーの並び、1日詳細の名前・調理時間・手順、日付と差の表記)。レシピは fixture です。\n- `npm run export` — 成功(`Exported: dist`)。この sandbox は `$HOME` に書けないため `HOME=/tmp/expo-home EXPO_NO_TELEMETRY=1 npm run export` で実行しました。付けない場合、expo のテレメトリが `~/.expo` を作れずに落ちます(この変更とは無関係な環境側の制約)。\n\n## 読むときの注意\n\n- `src/app/index.tsx` は親ブランチの変更(色・余白のトークン化)とこの変更(根の分岐と月間俯瞰)が同じファイルに当たったので、1回の衝突として両方を満たす版で解決済みです。\n- `/profile` の画面は子 Issue #39 が持っています。この PR の head では `/profile` がまだ無いので、プロフィール未保存で起動すると expo-router の unmatched 画面に着地します(#39 が親ブランチに載ると解消)。\n\n## 範囲外\n\n申告・選び直し・買い物リストへの導線は、それぞれの子 Issue がこの画面に載せます。\n\n---\n_Opened by [`engineer`](https://github.com/yuma-seno/konban/actions/runs/47656103204)_\n",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-06T13:45:53Z",
+        "event_type": "pr_opened",
+        "id": "pr-47",
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "\nAtomaton: the pull request for this issue merged. Decide whether what merged satisfies what this issue asked for. Say which acceptance criteria are met and which are not; conclude the issue when they are met, and carry on with the work when they are not.",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-06T13:51:13Z",
+        "event_type": "issue_comment",
+        "id": 7458500597,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "献立画面(月間俯瞰・1日詳細・初回生成)はマージしました。受け入れ基準は実装と関数レベルのテストで満たされており、レビューでマージを妨げる欠陥は見つかりませんでした。\n\n<details><summary>根拠にしたファイルと行</summary>\n\n- 初回生成の経路: `src/plan/ensure.ts:62` で `buildPlanRequest` → `planMeals`、`src/plan/ensure.ts:70` で `savePlan`、`src/plan/ensure.ts:71` で `loadPlan`。初回→保存→読み出し、2回目の組み直しなし、期間経過後の組み直しは `src/plan/ensure.test.ts:52` 以降で固定されている。\n- 根の分岐: `src/app/index.tsx:34` がプロフィール未保存を `/profile` へ送る。`/profile` は親ブランチに #46 で入った `src/app/profile/index.tsx` に解決するので、この PR 単体で見えていた unmatched 画面はマージ後の親ブランチでは起きない。\n- 差の割り切り: 素の日次目標と比べる理由が `src/plan/view.ts:20` の `DayCell.gap` に書かれ、その差は `src/plan/view.ts:45` の `dayCells` が保存済み1食の合計から作る。申告の `label` は `src/db/app/plans.ts:154` で申告時だけ入り、`src/plan/view.ts:92` の `dayMeals` が表示名に使う。\n- 見た目: 追加した2画面が参照する色・余白・角丸・タイポは `src/theme/index.ts:17` 以降のトークンだけで、直書きの色は無い。差の表現は `colors.textMuted` のみで、警告色は使っていない。\n- 削除の確認: `src/app/index.tsx` から消えたプレースホルダの文言(`コンバン`・`今日の献立を、ここに用意します`)を参照するコードは他に無く、削除は安全です。head の `atomaton-check` は success でした。\n\n</details>\n\n確かめられなかったこと。この run にはシェルが無いため、typecheck・lint・test・export は自分では実行していません。head で通った必須チェックと PR 本文の申告に依拠しています。画面の見た目(カレンダーの収まり、長いレシピ名の折返し)と、実レシピDBでの28日生成の所要時間も確認していません。各食タイプに複数のレシピがあることは grep で確認しました。マージ可否は最初 `mergeStateStatus=UNKNOWN` で判定できず、再確認で CLEAN になりました。\n\n次の一手は #40 と #35 です。マージにより engineer が #40 で再開し、#35 の集約が親ブランチ上で残りの子 Issue とあわせて確認します。\n\n\n---\n_Tokens: 1296234 total (1273037 prompt + 23197 completion, 1224363 of the prompt cached)_\n_run by [reviewer](https://github.com/yuma-seno/konban/actions/runs/47656989876) · [metrics](https://github.com/yuma-seno/konban/blob/atomaton-data/metrics/report.md)_\n_Counted from the session: 2 refused or errored tool calls._",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-06T13:51:24Z",
+        "event_type": "pr_comment",
+        "id": 7458503065,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "```diff\ndiff --git a/src/app/day/[date].tsx b/src/app/day/[date].tsx\nnew file mode 100644\nindex 0000000..bd59fa7\n--- /dev/null\n+++ b/src/app/day/[date].tsx\n@@ -0,0 +1,203 @@\n+/**\n+ * 1日詳細(親 Issue §3.2)。月間俯瞰のカードをタップすると開く。\n+ *\n+ * 枠ごとにレシピ名・栄養・調理時間・手順を出す。申告した食事(`recipeId` が null)は\n+ * 申告名(`label`)と「申告」の印を出し、調理時間と手順は無い。申告・選び直し・\n+ * 買い物リストへの導線は別の子 Issue がこの画面に載せる。\n+ */\n+import { Redirect, router, useLocalSearchParams } from 'expo-router';\n+import { StatusBar } from 'expo-status-bar';\n+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';\n+import { SafeAreaView } from 'react-native-safe-area-context';\n+\n+import { usePlanView, type PlanScreenData } from '../../plan/usePlanView';\n+import {\n+  dayCells,\n+  dayMeals,\n+  formatDayLabel,\n+  formatGap,\n+  formatGrams,\n+  formatKcal,\n+  type DayMeal,\n+} from '../../plan/view';\n+import { colors, radius, spacing, typography } from '../../theme';\n+import type { MealType } from '../../solver/types';\n+\n+/** 食タイプの表示名。 */\n+const MEAL_TYPE_LABELS: Record<MealType, string> = {\n+  breakfast: '朝食',\n+  lunch: '昼食',\n+  dinner: '夕食',\n+  snack: '間食',\n+};\n+\n+export default function DayScreen() {\n+  const params = useLocalSearchParams<{ date: string }>();\n+  const date = typeof params.date === 'string' ? params.date : '';\n+  const view = usePlanView();\n+\n+  if (view.kind === 'no-profile') return <Redirect href=\"/profile\" />;\n+\n+  return (\n+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>\n+      <StatusBar style=\"auto\" />\n+      <View style={styles.header}>\n+        <Pressable\n+          accessibilityRole=\"button\"\n+          accessibilityLabel=\"月間の献立に戻る\"\n+          onPress={() => router.back()}\n+          style={({ pressed }) => [styles.back, pressed && styles.backPressed]}\n+        >\n+          <Text style={styles.backText}>‹ 月間</Text>\n+        </Pressable>\n+        <Text style={styles.title}>{formatDayLabel(date)}</Text>\n+      </View>\n+\n+      {view.kind === 'loading' && <ActivityIndicator color={colors.accent} />}\n+      {view.kind === 'failed' && <Text style={styles.note}>{view.message}</Text>}\n+      {view.kind === 'ready' && <DayDetail data={view.data} date={date} />}\n+    </SafeAreaView>\n+  );\n+}\n+\n+function DayDetail({ data, date }: { data: PlanScreenData; date: string }) {\n+  const cell = dayCells(data.plan, data.profile.targets).find((day) => day.date === date);\n+  const meals = dayMeals(data.plan, date, data.recipes, data.steps);\n+\n+  return (\n+    <ScrollView contentContainerStyle={styles.content}>\n+      {cell && (\n+        <Text style={styles.total}>\n+          {`合計 ${formatKcal(cell.actual.kcal)} kcal(目標 ${formatKcal(data.profile.targets.kcal)} / 差 ${formatGap(cell.gap.kcal)})`}\n+        </Text>\n+      )}\n+\n+      {meals.length === 0 && <Text style={styles.note}>この日の献立はありません。</Text>}\n+\n+      {meals.map((meal) => (\n+        <MealCard key={meal.slot.mealType} meal={meal} />\n+      ))}\n+    </ScrollView>\n+  );\n+}\n+\n+function MealCard({ meal }: { meal: DayMeal }) {\n+  const { slot } = meal;\n+  return (\n+    <View style={styles.card}>\n+      <View style={styles.cardHeader}>\n+        <Text style={styles.mealType}>{MEAL_TYPE_LABELS[slot.mealType]}</Text>\n+        {meal.prepMin !== null && <Text style={styles.meta}>調理 {meal.prepMin}分</Text>}\n+        {slot.label !== null && <Text style={styles.declared}>申告</Text>}\n+      </View>\n+\n+      <Text style={styles.name}>{meal.name}</Text>\n+\n+      <Text style={styles.nutrition}>\n+        {`${formatKcal(slot.nutrition.kcal)} kcal / P ${formatGrams(slot.nutrition.proteinG)} / F ${formatGrams(slot.nutrition.fatG)} / C ${formatGrams(slot.nutrition.carbsG)}`}\n+      </Text>\n+\n+      {meal.steps.map((step, index) => (\n+        <Text key={index} style={styles.step}>\n+          {`${index + 1}. ${step}`}\n+        </Text>\n+      ))}\n+    </View>\n+  );\n+}\n+\n+const styles = StyleSheet.create({\n+  screen: {\n+    flex: 1,\n+    backgroundColor: colors.background,\n+  },\n+  header: {\n+    flexDirection: 'row',\n+    alignItems: 'center',\n+    gap: spacing.md,\n+    paddingHorizontal: spacing.lg,\n+    paddingVertical: spacing.md,\n+  },\n+  back: {\n+    paddingVertical: spacing.xs,\n+    paddingRight: spacing.xs,\n+  },\n+  backPressed: {\n+    opacity: 0.5,\n+  },\n+  backText: {\n+    fontSize: typography.size.body,\n+    lineHeight: typography.lineHeight.body,\n+    color: colors.textMuted,\n+  },\n+  title: {\n+    fontSize: typography.size.title,\n+    lineHeight: typography.lineHeight.title,\n+    fontWeight: typography.weight.semibold,\n+    color: colors.text,\n+  },\n+  content: {\n+    paddingHorizontal: spacing.lg,\n+    paddingBottom: spacing.xl,\n+    gap: spacing.md,\n+  },\n+  total: {\n+    fontSize: typography.size.caption,\n+    lineHeight: typography.lineHeight.caption,\n+    color: colors.textMuted,\n+  },\n+  card: {\n+    padding: spacing.lg,\n+    borderRadius: radius.lg,\n+    backgroundColor: colors.surface,\n+    gap: spacing.xs,\n+  },\n+  cardHeader: {\n+    flexDirection: 'row',\n+    alignItems: 'center',\n+    gap: spacing.sm,\n+  },\n+  mealType: {\n+    fontSize: typography.size.caption,\n+    lineHeight: typography.lineHeight.caption,\n+    fontWeight: typography.weight.semibold,\n+    color: colors.textMuted,\n+  },\n+  meta: {\n+    fontSize: typography.size.caption,\n+    lineHeight: typography.lineHeight.caption,\n+    color: colors.textMuted,\n+  },\n+  declared: {\n+    paddingHorizontal: spacing.sm,\n+    borderRadius: radius.full,\n+    backgroundColor: colors.accentSoft,\n+    fontSize: typography.size.caption,\n+    lineHeight: typography.lineHeight.caption,\n+    color: colors.textMuted,\n+  },\n+  name: {\n+    fontSize: typography.size.subtitle,\n+    lineHeight: typography.lineHeight.subtitle,\n+    fontWeight: typography.weight.medium,\n+    color: colors.text,\n+  },\n+  nutrition: {\n+    fontSize: typography.size.caption,\n+    lineHeight: typography.lineHeight.caption,\n+    color: colors.textMuted,\n+  },\n+  step: {\n+    marginTop: spacing.xs,\n+    fontSize: typography.size.body,\n+    lineHeight: typography.lineHeight.body,\n+    color: colors.text,\n+  },\n+  note: {\n+    padding: spacing.lg,\n+    fontSize: typography.size.body,\n+    lineHeight: typography.lineHeight.body,\n+    color: colors.textMuted,\n+    textAlign: 'center',\n+  },\n+});\ndiff --git a/src/app/index.tsx b/src/app/index.tsx\nindex 0dc9777..14169e7 100644\n--- a/src/app/index.tsx\n+++ b/src/app/index.tsx\n@@ -1,35 +1,218 @@\n+/**\n+ * 起動して最初に出る画面(親 Issue §3.2)。\n+ *\n+ * プロフィールがまだ無ければ初期設定(§3.1)へ送り、保存済みなら月間俯瞰を出す。\n+ * 献立が無い(または今日が期間の外)ときは、この画面を開いた時点で今日から28日を\n+ * 組んで保存する(`usePlanView` → `ensurePlanForDate`)。\n+ *\n+ * 日次の乖離は淡い表現で示す。達成感が先の画面なので、警告色も「未達」の強調も\n+ * 置かない(親 Issue §3.2)。\n+ */\n+import { Redirect, router } from 'expo-router';\n import { StatusBar } from 'expo-status-bar';\n-import { StyleSheet, Text, View } from 'react-native';\n+import type { ReactNode } from 'react';\n+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';\n+import { SafeAreaView } from 'react-native-safe-area-context';\n \n-import { colors, spacing, typography } from '../theme';\n+import { usePlanView, type PlanScreenData } from '../plan/usePlanView';\n+import {\n+  calendarWeeks,\n+  dayCells,\n+  formatGap,\n+  formatKcal,\n+  formatPeriodLabel,\n+  type DayCell,\n+} from '../plan/view';\n+import { colors, radius, spacing, typography } from '../theme';\n+\n+/** 日曜始まりの見出し。カレンダーの並び(`calendarWeeks`)と合わせる。 */\n+const WEEKDAY_LABELS = ['日', '月', '火', '水', '木', '金', '土'];\n \n export default function HomeScreen() {\n+  const view = usePlanView();\n+\n+  if (view.kind === 'no-profile') return <Redirect href=\"/profile\" />;\n+\n   return (\n-    <View style={styles.container}>\n-      <Text style={styles.title}>コンバン</Text>\n-      <Text style={styles.lead}>今日の献立を、ここに用意します。</Text>\n-      <StatusBar style=\"auto\" />\n+    <Shell>\n+      {view.kind === 'loading' && <Notice text=\"献立を用意しています\" busy />}\n+      {view.kind === 'failed' && <Notice text={view.message} />}\n+      {view.kind === 'ready' && <MonthOverview data={view.data} />}\n+    </Shell>\n+  );\n+}\n+\n+function MonthOverview({ data }: { data: PlanScreenData }) {\n+  const cells = dayCells(data.plan, data.profile.targets);\n+  const weeks = calendarWeeks(cells);\n+  const first = cells[0];\n+  const last = cells[cells.length - 1];\n+\n+  return (\n+    <ScrollView contentContainerStyle={styles.content}>\n+      <Text style={styles.title}>{data.profile.name}さんの献立</Text>\n+      {first && last && (\n+        <Text style={styles.period}>{formatPeriodLabel(first.date, last.date)}</Text>\n+      )}\n+\n+      {/* 生成時の注意書き(プロフィールの条件外の固定)。初回生成では普通は空。 */}\n+      {data.warnings.map((warning) => (\n+        <Text key={warning} style={styles.warning}>\n+          {warning}\n+        </Text>\n+      ))}\n+\n+      <Text style={styles.legend}>数字は1日の合計 kcal と、目標との差です。</Text>\n+\n+      <View style={styles.weekdayRow}>\n+        {WEEKDAY_LABELS.map((label) => (\n+          <Text key={label} style={styles.weekday}>\n+            {label}\n+          </Text>\n+        ))}\n+      </View>\n+\n+      {weeks.map((week, index) => (\n+        <View key={index} style={styles.week}>\n+          {week.map((cell, position) =>\n+            cell ? (\n+              <DayCard key={cell.date} cell={cell} />\n+            ) : (\n+              <View key={`blank-${position}`} style={styles.cell} />\n+            ),\n+          )}\n+        </View>\n+      ))}\n+    </ScrollView>\n+  );\n+}\n+\n+function DayCard({ cell }: { cell: DayCell }) {\n+  return (\n+    <Pressable\n+      accessibilityRole=\"button\"\n+      accessibilityLabel={`${cell.dayOfMonth}日の献立を開く`}\n+      onPress={() => router.push(`/day/${cell.date}`)}\n+      style={({ pressed }) => [styles.cell, styles.day, pressed && styles.dayPressed]}\n+    >\n+      <Text style={styles.dayNumber}>{cell.dayOfMonth}</Text>\n+      <Text style={styles.dayKcal}>{formatKcal(cell.actual.kcal)}</Text>\n+      <Text style={styles.dayGap}>{formatGap(cell.gap.kcal)}</Text>\n+    </Pressable>\n+  );\n+}\n+\n+/** 読み込み中と失敗の共通の見た目。 */\n+function Notice({ text, busy = false }: { text: string; busy?: boolean }) {\n+  return (\n+    <View style={styles.notice}>\n+      {busy && <ActivityIndicator color={colors.accent} />}\n+      <Text style={styles.noticeText}>{text}</Text>\n     </View>\n   );\n }\n \n+/** 画面の地とステータスバー。 */\n+function Shell({ children }: { children: ReactNode }) {\n+  return (\n+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>\n+      <StatusBar style=\"auto\" />\n+      {children}\n+    </SafeAreaView>\n+  );\n+}\n+\n const styles = StyleSheet.create({\n-  container: {\n+  screen: {\n     flex: 1,\n-    alignItems: 'center',\n-    justifyContent: 'center',\n     backgroundColor: colors.background,\n   },\n+  content: {\n+    padding: spacing.lg,\n+  },\n   title: {\n-    fontSize: typography.size.display,\n-    lineHeight: typography.lineHeight.display,\n+    fontSize: typography.size.title,\n+    lineHeight: typography.lineHeight.title,\n     fontWeight: typography.weight.semibold,\n     color: colors.text,\n   },\n-  lead: {\n+  period: {\n+    marginTop: spacing.xs,\n+    fontSize: typography.size.body,\n+    lineHeight: typography.lineHeight.body,\n+    color: colors.textMuted,\n+  },\n+  warning: {\n+    marginTop: spacing.md,\n+    padding: spacing.md,\n+    borderRadius: radius.md,\n+    backgroundColor: colors.accentSoft,\n+    fontSize: typography.size.caption,\n+    lineHeight: typography.lineHeight.caption,\n+    color: colors.textMuted,\n+  },\n+  legend: {\n+    marginTop: spacing.lg,\n+    fontSize: typography.size.caption,\n+    lineHeight: typography.lineHeight.caption,\n+    color: colors.textMuted,\n+  },\n+  weekdayRow: {\n+    flexDirection: 'row',\n+    gap: spacing.xs,\n     marginTop: spacing.sm,\n+  },\n+  weekday: {\n+    flex: 1,\n+    textAlign: 'center',\n+    fontSize: typography.size.caption,\n+    lineHeight: typography.lineHeight.caption,\n+    color: colors.textMuted,\n+  },\n+  week: {\n+    flexDirection: 'row',\n+    gap: spacing.xs,\n+    marginTop: spacing.xs,\n+  },\n+  cell: {\n+    flex: 1,\n+  },\n+  day: {\n+    paddingVertical: spacing.sm,\n+    paddingHorizontal: spacing.xs,\n+    borderRadius: radius.md,\n+    backgroundColor: colors.surface,\n+  },\n+  dayPressed: {\n+    backgroundColor: colors.accentSoft,\n+  },\n+  dayNumber: {\n+    fontSize: typography.size.caption,\n+    lineHeight: typography.lineHeight.caption,\n+    fontWeight: typography.weight.semibold,\n+    color: colors.text,\n+  },\n+  dayKcal: {\n+    fontSize: typography.size.caption,\n+    lineHeight: typography.lineHeight.caption,\n+    color: colors.text,\n+  },\n+  dayGap: {\n+    fontSize: typography.size.caption,\n+    lineHeight: typography.lineHeight.caption,\n+    color: colors.textMuted,\n+  },\n+  notice: {\n+    flex: 1,\n+    alignItems: 'center',\n+    justifyContent: 'center',\n+    padding: spacing.lg,\n+    gap: spacing.sm,\n+  },\n+  noticeText: {\n     fontSize: typography.size.body,\n     lineHeight: typography.lineHeight.body,\n     color: colors.textMuted,\n+    textAlign: 'center',\n   },\n });\ndiff --git a/src/plan/ensure.test.ts b/src/plan/ensure.test.ts\nnew file mode 100644\nindex 0000000..0337938\n--- /dev/null\n+++ b/src/plan/ensure.test.ts\n@@ -0,0 +1,145 @@\n+import { describe, expect, it } from 'vitest';\n+\n+import { loadPlan, listPlans } from '../db/app/plans';\n+import { loadProfile, saveProfile } from '../db/app/profiles';\n+import { openTestAppDb } from '../db/testing';\n+import type { EngineRecipe, NutritionTargets } from '../solver/types';\n+import { DEFAULT_PLAN_DAYS, ensurePlanForDate, findPlanForDate, todayDate } from './ensure';\n+\n+const TARGETS: NutritionTargets = { kcal: 1600, proteinG: 60, fatG: 50, carbsG: 230 };\n+\n+function recipe(id: string, mealType: string, kcal: number, proteinG: number): EngineRecipe {\n+  return {\n+    id,\n+    name: id,\n+    mealType,\n+    kcal,\n+    proteinG,\n+    fatG: kcal * 0.05,\n+    carbsG: kcal * 0.15,\n+    prepMin: 10,\n+    tags: [],\n+    ingredients: [],\n+  };\n+}\n+\n+/**\n+ * 食タイプごとに2品ずつ。反復上限は窓(7日)より品数が少ないぶん緩むので、\n+ * 28日を組める最小限のプール。\n+ */\n+const RECIPES: EngineRecipe[] = [\n+  recipe('oats', 'breakfast', 350, 12),\n+  recipe('toast', 'breakfast', 300, 8),\n+  recipe('rice-bowl', 'lunch', 500, 20),\n+  recipe('soba', 'lunch', 450, 18),\n+  recipe('chicken', 'dinner', 650, 40),\n+  recipe('salmon', 'dinner', 600, 35),\n+  recipe('yogurt', 'snack', 150, 10),\n+  recipe('nuts', 'snack', 200, 6),\n+];\n+\n+async function setup() {\n+  const { db } = await openTestAppDb();\n+  const profileId = await saveProfile(db, { name: 'ゆうま', targets: TARGETS });\n+  const profile = await loadProfile(db, profileId);\n+  if (!profile) throw new Error('プロフィールを保存できませんでした');\n+  return { db, profile };\n+}\n+\n+describe('ensurePlanForDate', () => {\n+  it('初回は今日から既定の日数を組み、保存して読み出せる', async () => {\n+    const { db, profile } = await setup();\n+\n+    const { plan, warnings } = await ensurePlanForDate({\n+      app: db,\n+      recipes: RECIPES,\n+      profile,\n+      today: '2026-01-05',\n+    });\n+\n+    expect(plan.startDate).toBe('2026-01-05');\n+    expect(plan.days).toBe(DEFAULT_PLAN_DAYS);\n+    // 4食ぶんの枠が全日に埋まる。\n+    expect(plan.slots).toHaveLength(DEFAULT_PLAN_DAYS * 4);\n+    expect(plan.slots[0].date).toBe('2026-01-05');\n+    expect(plan.slots[plan.slots.length - 1].date).toBe('2026-02-01');\n+    // 固定した食事は無いので、注意書きも無い。\n+    expect(warnings).toEqual([]);\n+\n+    // 保存されていて、読み直しても同じ献立が返る。\n+    expect((await listPlans(db, profile.id)).map((saved) => saved.id)).toEqual([plan.id]);\n+    expect(await loadPlan(db, plan.id)).toStrictEqual(plan);\n+  });\n+\n+  it('今日が期間に入っていれば組み直さない', async () => {\n+    const { db, profile } = await setup();\n+    const first = await ensurePlanForDate({\n+      app: db,\n+      recipes: RECIPES,\n+      profile,\n+      today: '2026-01-05',\n+    });\n+\n+    const again = await ensurePlanForDate({\n+      app: db,\n+      recipes: RECIPES,\n+      profile,\n+      today: '2026-01-20',\n+    });\n+\n+    expect(again.plan.id).toBe(first.plan.id);\n+    expect(again.warnings).toEqual([]);\n+    expect(await listPlans(db, profile.id)).toHaveLength(1);\n+  });\n+\n+  it('期間が過ぎていれば、今日から組み直して別の献立として残す', async () => {\n+    const { db, profile } = await setup();\n+    const first = await ensurePlanForDate({\n+      app: db,\n+      recipes: RECIPES,\n+      profile,\n+      today: '2026-01-05',\n+    });\n+\n+    // 1月5日から28日は 2月1日まで。その翌日は期間外。\n+    const next = await ensurePlanForDate({\n+      app: db,\n+      recipes: RECIPES,\n+      profile,\n+      today: '2026-02-02',\n+    });\n+\n+    expect(next.plan.id).not.toBe(first.plan.id);\n+    expect(next.plan.startDate).toBe('2026-02-02');\n+    expect((await listPlans(db, profile.id)).map((saved) => saved.startDate)).toEqual([\n+      '2026-02-02',\n+      '2026-01-05',\n+    ]);\n+  });\n+});\n+\n+describe('findPlanForDate', () => {\n+  const plans = [\n+    { id: 2, profileId: 1, startDate: '2026-01-05', days: 28, createdAt: '' },\n+    { id: 1, profileId: 1, startDate: '2025-12-01', days: 28, createdAt: '' },\n+  ];\n+\n+  it('期間の初日と末日を含む', () => {\n+    expect(findPlanForDate(plans, '2026-01-05')?.id).toBe(2);\n+    expect(findPlanForDate(plans, '2026-02-01')?.id).toBe(2);\n+  });\n+\n+  it('期間の外は null', () => {\n+    expect(findPlanForDate(plans, '2026-02-02')).toBeNull();\n+    expect(findPlanForDate(plans, '2025-11-30')).toBeNull();\n+  });\n+});\n+\n+describe('todayDate', () => {\n+  it('端末のローカル日付を返す(UTC に寄せない)', () => {\n+    // 日本では 1月5日の 23:30。UTC では同日 14:30 だが、端末の日付は 1月5日。\n+    expect(todayDate(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05');\n+    // 1月1日の 08:00 は UTC では前年 12月31日。端末の日付は 1月1日。\n+    expect(todayDate(new Date(2026, 0, 1, 8, 0))).toBe('2026-01-01');\n+  });\n+});\ndiff --git a/src/plan/ensure.ts b/src/plan/ensure.ts\nnew file mode 100644\nindex 0000000..74c0652\n--- /dev/null\n+++ b/src/plan/ensure.ts\n@@ -0,0 +1,98 @@\n+/**\n+ * 献立画面が開ける献立を用意する(親 Issue §3.2 の初回生成)。\n+ *\n+ * 表示できる献立があるかどうかは「今日が期間に入っているか」で決める。期間を過ぎた\n+ * 献立は残っていても今日の献立ではないので、今日から組み直して保存する。組む道は\n+ * `buildPlanRequest` → `planMeals` → `savePlan` の1本で、申告からの再計算(§3.3)も\n+ * 同じ `savePlan` を同じ期間に対して通る。\n+ */\n+import { addDays } from '../solver/model';\n+import { planMeals } from '../solver/plan';\n+import type { EngineRecipe } from '../solver/types';\n+import type { AppDatabase } from '../db/app/driver';\n+import { buildPlanRequest } from '../db/app/planRequest';\n+import {\n+  listPlans,\n+  loadPlan,\n+  savePlan,\n+  type PlanSummary,\n+  type StoredPlan,\n+} from '../db/app/plans';\n+import type { StoredProfile } from '../db/app/profiles';\n+\n+/**\n+ * 初回に組む期間(日)。\n+ *\n+ * 月間の帳尻合わせが効く長さで、画面のカレンダーが4週で収まる。4週ちょうどにすると\n+ * 週の途中で終わらないので、月間俯瞰が「欠けた月」に見えない。\n+ */\n+export const DEFAULT_PLAN_DAYS = 28;\n+\n+export interface EnsurePlanInput {\n+  app: AppDatabase;\n+  /** `recipes.db` から読んだレシピプール。 */\n+  recipes: readonly EngineRecipe[];\n+  profile: StoredProfile;\n+  /** 今日。`YYYY-MM-DD`。 */\n+  today: string;\n+  /** 期間の日数。省略時は `DEFAULT_PLAN_DAYS`。 */\n+  days?: number;\n+}\n+\n+export interface EnsuredPlan {\n+  plan: StoredPlan;\n+  /**\n+   * いま組んだときの注意書き(プロフィールの条件外の固定)。\n+   *\n+   * 保存しない値なので、保存済みの献立を開いたときは空になる。初回生成では固定が\n+   * 無いので、実際にも空になる。\n+   */\n+  warnings: string[];\n+}\n+\n+/** 今日を含む献立があれば読み出し、無ければ今日から組んで保存する。 */\n+export async function ensurePlanForDate(input: EnsurePlanInput): Promise<EnsuredPlan> {\n+  const existing = findPlanForDate(await listPlans(input.app, input.profile.id), input.today);\n+  if (existing) {\n+    const plan = await loadPlan(input.app, existing.id);\n+    if (plan) return { plan, warnings: [] };\n+  }\n+\n+  const days = input.days ?? DEFAULT_PLAN_DAYS;\n+  const generated = planMeals(\n+    buildPlanRequest({\n+      recipes: input.recipes,\n+      profile: input.profile,\n+      startDate: input.today,\n+      days,\n+    }),\n+  );\n+  const planId = await savePlan(input.app, { profileId: input.profile.id, plan: generated });\n+  const plan = await loadPlan(input.app, planId);\n+  if (!plan) throw new Error('保存した献立を読み出せませんでした');\n+  return { plan, warnings: generated.warnings };\n+}\n+\n+/** その日を含む献立。無ければ null。同じ日を含むものが複数あれば、開始日の新しいもの。 */\n+export function findPlanForDate(\n+  plans: readonly PlanSummary[],\n+  date: string,\n+): PlanSummary | null {\n+  return (\n+    plans.find(\n+      (plan) => plan.startDate <= date && date <= addDays(plan.startDate, plan.days - 1),\n+    ) ?? null\n+  );\n+}\n+\n+/**\n+ * 端末の今日(`YYYY-MM-DD`)。\n+ *\n+ * `planMeals` の `startDate` は端末の見ている日付で決める。UTC に寄せると、日本では\n+ * 朝9時まで前日が「今日」になり、起動した日が月間俯瞰に出てこない。\n+ */\n+export function todayDate(now: Date = new Date()): string {\n+  const month = String(now.getMonth() + 1).padStart(2, '0');\n+  const day = String(now.getDate()).padStart(2, '0');\n+  return `${now.getFullYear()}-${month}-${day}`;\n+}\ndiff --git a/src/plan/usePlanView.ts b/src/plan/usePlanView.ts\nnew file mode 100644\nindex 0000000..f5588b3\n--- /dev/null\n+++ b/src/plan/usePlanView.ts\n@@ -0,0 +1,87 @@\n+/**\n+ * 献立画面に渡すデータを1か所で読み込む(親 Issue §3.2)。\n+ *\n+ * 月間俯瞰と1日詳細の両方がここを通るので、片方だけ古い献立や別のプロフィールを\n+ * 見ることがない。画面が欲しいのは「プロフィール・今日を含む献立・レシピの手順」で、\n+ * その組み立て(生成と保存)は `ensurePlanForDate` が持つ。\n+ */\n+import { useEffect, useState } from 'react';\n+\n+import { openDatabases, type Databases } from '../db';\n+import type { StoredPlan } from '../db/app/plans';\n+import { listProfiles, type StoredProfile } from '../db/app/profiles';\n+import { loadEngineRecipes, loadRecipeSteps } from '../db/recipes/load';\n+import type { EngineRecipe } from '../solver/types';\n+import { ensurePlanForDate, todayDate } from './ensure';\n+\n+/** 献立画面が必要とするデータ一式。 */\n+export interface PlanScreenData {\n+  profile: StoredProfile;\n+  /** 今日を含む献立。無ければこの読み込みで組んで保存したもの。 */\n+  plan: StoredPlan;\n+  /** いま組んだときの注意書き。保存済みを開いたときは空。 */\n+  warnings: string[];\n+  /** 1日詳細の調理時間を引くためのレシピ。 */\n+  recipes: ReadonlyMap<string, EngineRecipe>;\n+  /** 1日詳細の手順。 */\n+  steps: ReadonlyMap<string, string[]>;\n+}\n+\n+export type PlanView =\n+  | { kind: 'loading' }\n+  | { kind: 'no-profile' }\n+  | { kind: 'failed'; message: string }\n+  | { kind: 'ready'; data: PlanScreenData };\n+\n+/**\n+ * 画面のデータを読む。プロフィールがまだ無ければ `no-profile`(初期設定へ送る)。\n+ *\n+ * 生成は初回だけで数十ミリ秒かかるので、読み込み中は `loading` を返す。失敗は\n+ * 握りつぶさずに `failed` で返す(`PlanInputError` のメッセージはそのまま出せる)。\n+ */\n+export function usePlanView(): PlanView {\n+  const [view, setView] = useState<PlanView>({ kind: 'loading' });\n+\n+  useEffect(() => {\n+    let alive = true;\n+    loadPlanScreen().then(\n+      (data) => {\n+        if (alive) setView(data ? { kind: 'ready', data } : { kind: 'no-profile' });\n+      },\n+      (error: unknown) => {\n+        if (alive) setView({ kind: 'failed', message: messageOf(error) });\n+      },\n+    );\n+    return () => {\n+      alive = false;\n+    };\n+  }, []);\n+\n+  return view;\n+}\n+\n+/** 端末の DB から画面のデータを読む。プロフィールが無ければ null。 */\n+export async function loadPlanScreen(\n+  databases?: Databases,\n+  today: string = todayDate(),\n+): Promise<PlanScreenData | null> {\n+  const { app, recipes } = databases ?? (await openDatabases());\n+  const [profile] = await listProfiles(app);\n+  if (!profile) return null;\n+\n+  const pool = await loadEngineRecipes(recipes);\n+  const steps = await loadRecipeSteps(recipes);\n+  const { plan, warnings } = await ensurePlanForDate({ app, recipes: pool, profile, today });\n+\n+  return {\n+    profile,\n+    plan,\n+    warnings,\n+    recipes: new Map(pool.map((recipe) => [recipe.id, recipe])),\n+    steps,\n+  };\n+}\n+\n+function messageOf(error: unknown): string {\n+  return error instanceof Error ? error.message : String(error);\n+}\ndiff --git a/src/plan/view.test.ts b/src/plan/view.test.ts\nnew file mode 100644\nindex 0000000..30a1797\n--- /dev/null\n+++ b/src/plan/view.test.ts\n@@ -0,0 +1,170 @@\n+import { describe, expect, it } from 'vitest';\n+\n+import type { StoredMealSlot, StoredPlan } from '../db/app/plans';\n+import type { EngineRecipe, MealType, NutritionTargets } from '../solver/types';\n+import {\n+  calendarWeeks,\n+  dayCells,\n+  dayMeals,\n+  formatDayLabel,\n+  formatGap,\n+  formatKcal,\n+  formatPeriodLabel,\n+} from './view';\n+\n+const TARGETS: NutritionTargets = { kcal: 1600, proteinG: 60, fatG: 50, carbsG: 230 };\n+\n+const nutrition = (kcal: number): NutritionTargets => ({\n+  kcal,\n+  proteinG: 20,\n+  fatG: 10,\n+  carbsG: 40,\n+});\n+\n+function slot(\n+  date: string,\n+  mealType: MealType,\n+  recipeId: string | null,\n+  kcal: number,\n+  label: string | null = null,\n+): StoredMealSlot {\n+  return {\n+    date,\n+    mealType,\n+    recipeId,\n+    name: label ?? recipeId ?? '外食',\n+    label,\n+    nutrition: nutrition(kcal),\n+    fixed: recipeId === null,\n+  };\n+}\n+\n+function plan(slots: StoredMealSlot[]): StoredPlan {\n+  return { id: 1, profileId: 1, startDate: slots[0].date, days: 28, createdAt: '', slots };\n+}\n+\n+describe('dayCells', () => {\n+  it('その日の食事の合計と、素の日次目標との差を出す', () => {\n+    const cells = dayCells(\n+      plan([\n+        slot('2026-01-05', 'breakfast', 'oats', 400),\n+        slot('2026-01-05', 'dinner', 'chicken', 1200),\n+        // 申告で 1,000 kcal 食べた日は、レシピの有無によらず合計に入る。\n+        slot('2026-01-06', 'dinner', null, 1000, 'ラーメン'),\n+      ]),\n+      TARGETS,\n+    );\n+\n+    expect(cells.map((cell) => cell.date)).toEqual(['2026-01-05', '2026-01-06']);\n+    expect(cells[0].actual.kcal).toBe(1600);\n+    expect(cells[0].gap.kcal).toBe(0);\n+    expect(cells[1].actual.kcal).toBe(1000);\n+    expect(cells[1].gap.kcal).toBe(-600);\n+  });\n+});\n+\n+describe('calendarWeeks', () => {\n+  it('日曜始まりの週に並べ、期間の前後は空の枠で埋める', () => {\n+    // 2026年1月5日は月曜。28日ぶんなので、前を1枠、後ろを6枠ぶん埋める。\n+    const cells = dayCells(\n+      plan(\n+        Array.from({ length: 4 }, (_, week) =>\n+          slot(`2026-01-${String(5 + week * 7).padStart(2, '0')}`, 'dinner', 'chicken', 600),\n+        ),\n+      ),\n+      TARGETS,\n+    );\n+\n+    const weeks = calendarWeeks(cells);\n+    expect(weeks[0].map((cell) => cell?.dayOfMonth ?? null)).toEqual([\n+      null,\n+      5,\n+      12,\n+      19,\n+      26,\n+      null,\n+      null,\n+    ]);\n+  });\n+\n+  it('カードが無ければ空(期間のない献立でも落ちない)', () => {\n+    expect(calendarWeeks([])).toEqual([]);\n+  });\n+});\n+\n+describe('dayMeals', () => {\n+  const recipes = new Map<string, EngineRecipe>([\n+    [\n+      'chicken',\n+      {\n+        id: 'chicken',\n+        name: '鶏むねの照り焼き',\n+        mealType: 'dinner',\n+        kcal: 650,\n+        proteinG: 40,\n+        fatG: 20,\n+        carbsG: 60,\n+        prepMin: 20,\n+        tags: [],\n+        ingredients: [],\n+      },\n+    ],\n+  ]);\n+  const steps = new Map([['chicken', ['鶏むねを切る', '焼いてたれを絡める']]]);\n+\n+  it('レシピの食事は保存した名前と、レシピの調理時間・手順を出す', () => {\n+    // 名前は保存した1食が持つ(レシピDBの版が上がってレシピが消えても表示が残る)。\n+    const saved = { ...slot('2026-01-05', 'dinner', 'chicken', 650), name: '鶏むねの照り焼き' };\n+    const [meal] = dayMeals(plan([saved]), '2026-01-05', recipes, steps);\n+\n+    expect(meal).toMatchObject({\n+      name: '鶏むねの照り焼き',\n+      prepMin: 20,\n+      steps: ['鶏むねを切る', '焼いてたれを絡める'],\n+    });\n+    expect(meal.slot.nutrition.kcal).toBe(650);\n+  });\n+\n+  it('申告の食事は label を名前として出し、手順を持たない', () => {\n+    const [meal] = dayMeals(\n+      plan([slot('2026-01-06', 'dinner', null, 900, '飲み会')]),\n+      '2026-01-06',\n+      recipes,\n+      steps,\n+    );\n+\n+    expect(meal).toMatchObject({ name: '飲み会', prepMin: null, steps: [] });\n+  });\n+\n+  it('その日の枠だけを返す', () => {\n+    const meals = dayMeals(\n+      plan([\n+        slot('2026-01-05', 'dinner', 'chicken', 650),\n+        slot('2026-01-06', 'dinner', 'chicken', 650),\n+      ]),\n+      '2026-01-05',\n+      recipes,\n+      steps,\n+    );\n+\n+    expect(meals.map((meal) => meal.slot.date)).toEqual(['2026-01-05']);\n+  });\n+});\n+\n+describe('表記', () => {\n+  it('日付は月日と曜日で出す', () => {\n+    expect(formatDayLabel('2026-01-05')).toBe('1月5日(月)');\n+  });\n+\n+  it('期間は年が同じなら終わり側の年を省く', () => {\n+    expect(formatPeriodLabel('2026-01-05', '2026-02-01')).toBe('2026年1月5日 〜 2月1日');\n+    expect(formatPeriodLabel('2025-12-20', '2026-01-16')).toBe('2025年12月20日 〜 2026年1月16日');\n+  });\n+\n+  it('kcal は桁区切り、差は符号つき', () => {\n+    expect(formatKcal(1580.4)).toBe('1,580');\n+    expect(formatGap(-20.3)).toBe('-20');\n+    expect(formatGap(15)).toBe('+15');\n+    expect(formatGap(0.2)).toBe('±0');\n+  });\n+});\ndiff --git a/src/plan/view.ts b/src/plan/view.ts\nnew file mode 100644\nindex 0000000..9b1aee6\n--- /dev/null\n+++ b/src/plan/view.ts\n@@ -0,0 +1,154 @@\n+/**\n+ * 保存済みの献立を、画面に並べる形へひらく(親 Issue §3.2)。\n+ *\n+ * 月間俯瞰のカードと1日詳細の食事は、どちらも保存した1食(`StoredMealSlot`)から作る。\n+ * レシピ名と栄養は保存した1食が持ち、調理時間と手順だけを `recipes.db` から引く。\n+ * 献立に保存しないのは、レシピDBの版が上がってレシピが消えても献立の表示と栄養が\n+ * 残るようにするため(`app.db` のスキーマの注記を参照)。\n+ */\n+import type { StoredMealSlot, StoredPlan } from '../db/app/plans';\n+import { NUTRIENTS, type EngineRecipe, type NutritionTargets } from '../solver/types';\n+import { subtractNutrition, zeroNutrition } from '../solver/model';\n+\n+/** 月間俯瞰の1日ぶんのカード。 */\n+export interface DayCell {\n+  date: string;\n+  /** その月の日。カードの見出しに出す。 */\n+  dayOfMonth: number;\n+  /** その日の食事の合計。 */\n+  actual: NutritionTargets;\n+  /**\n+   * その日の合計 − 素の日次目標。負なら足りていない。\n+   *\n+   * 保存した献立には持ち越し補正つきの日次目標(`DayPlan.target`)が無い。`savePlan` は\n+   * 1食ずつしか保存せず、補正は解き直しのたびに変わる解き直しの内部値だから。\n+   * 補正は「前の日の食い足りなさを翌日以降に配る」ための値なので、補正後の目標を\n+   * 基準にすると、前の日に足りなかっただけでその日が目標超過に見えてしまう。\n+   * だからカードの差は素の日次目標(`StoredProfile.targets`)と比べる。\n+   */\n+  gap: NutritionTargets;\n+}\n+\n+/** 1日詳細の1食。 */\n+export interface DayMeal {\n+  /** 保存した1食。栄養と、申告かどうかの印はここが持つ。 */\n+  slot: StoredMealSlot;\n+  /** 表示する名前。レシピの食事はレシピ名、申告の食事は申告名(`label`)。 */\n+  name: string;\n+  /** 調理時間(分)。申告の食事と、レシピDBから消えたレシピは null。 */\n+  prepMin: number | null;\n+  /** 手順。無いときは空。 */\n+  steps: string[];\n+}\n+\n+/** 保存済み献立を、日付ごとのカードにする。日付順。 */\n+export function dayCells(plan: StoredPlan, targets: NutritionTargets): DayCell[] {\n+  const totals = new Map<string, NutritionTargets>();\n+  for (const slot of plan.slots) {\n+    const total = totals.get(slot.date) ?? zeroNutrition();\n+    for (const nutrient of NUTRIENTS) total[nutrient] += slot.nutrition[nutrient];\n+    totals.set(slot.date, total);\n+  }\n+\n+  return [...totals.entries()]\n+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))\n+    .map(([date, actual]) => ({\n+      date,\n+      dayOfMonth: Number(date.slice(8, 10)),\n+      actual,\n+      gap: subtractNutrition(actual, targets),\n+    }));\n+}\n+\n+/**\n+ * カードを日曜始まりの週に並べる。期間の前後は null で埋める。\n+ *\n+ * 月初の曜日がそろって見えるように、1日目の前は空の枠にする。週の途中で終わる月も\n+ * 同じく埋めるので、どの週も7枠になる。\n+ */\n+export fu\n```\n\n*[Diff truncated at 30000 characters due to size]*",
+      "atoma_metadata": {
+        "author": "github",
+        "created_at": "2026-12-06T13:51:37Z",
+        "event_type": "pr_diff",
+        "id": "pr-47-diff",
+        "layer": "github-context",
+        "sha": "4404f5f7",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "The people you may call in your closing message: @yuma-seno. @yuma-seno is the one this work belongs to.\n\nA closing message calls at most one thing: one agent, as a line holding nothing but `/name`; or one of those people, as a single `@login`; or nobody, and the machinery tells the person this work belongs to. A mention of one of them is a call — write one only when you are handing the work to them. Two calls, an agent and a person or two of either, are refused: the message is posted with its mentions left as text, nothing in it is started, and the machinery makes the call itself."
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-a8f7101e5f888025",
+          "type": "function",
+          "function": {
+            "name": "get_branch",
+            "arguments": "{\"branch\": \"atomaton/issue-35\"}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-9a709daee79254e9",
+          "type": "function",
+          "function": {
+            "name": "list_prs",
+            "arguments": "{\"state\": \"all\", \"limit\": 15}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "The PR #47 merged. Now I'm re-invoked on issue #40 to judge whether what merged satisfies the issue. Let me verify the acceptance criteria against the merged branch (atomaton/issue-35) head.\n\nI need to check:\n- `npm run typecheck`/`lint`/`test`/`export` pass on the merged head (I can't easily run on the parent branch locally since my worktree is on atomaton/issue-40 = merged? Actually PR #47 merged into atomaton/issue-35, so atomaton/issue-35's head now includes my commit 4404f5f. My local branch atomaton/issue-40 has the same commit. So local tree should be equivalent to merged head if nothing else merged after. The reviewer mentioned #46 landed `/profile` (src/app/profile/index.tsx) — wait, the reviewer said \"`/profile` は親ブランチに #46 で入った `src/app/profile/index.tsx` に解決する\". So another PR (#46, profile screen) merged into atomaton/issue-35. That happened possibly before or after mine.\n\nSo the merged head of atomaton/issue-35 = my commit + #46's changes. I should verify:\n1. The acceptance criteria are met.\n2. Whether the combination (profile screen + my screens) still builds — e.g. any conflicts in `src/app/index.tsx`? #46 added src/app/profile/index.tsx; it might also have touched _layout.tsx.\n\nLet me check the current state of the repo: fetch isn't available, but I can check via GitHub: get_branch for atomaton/issue-35 sha, list PRs merged into it, and if needed pull the head into my worktree via merge_base_into_branch (which merges the base into my branch and pushes — that's a mutation on my branch; it would let me run the checks on the merged tree!). Hmm, my branch atomaton/issue-40 is now merged into atomaton/issue-35? Actually after merge, the PR head branch may still exist.\n\nTo verify the merged head, I can:\n- Use `merge_base_into_branch`: it merges the base (atomaton/issue-35, since I'm on a sub-issue branch) into my checked-out branch and pushes. That would bring #46's changes into my worktree so I can run typecheck/lint/test/export on the combined tree. That seems legitimate and useful — but it creates a new commit on my branch (merge commit) and pushes it. After the PR merged... the PR is merged, so pushing more commits to a merged PR branch is harmless but odd. Actually it might reopen/unmerge state? No, merged PRs stay merged; pushing to the head branch just adds commits not in the merge. Slightly messy.\n\nAlternative: I don't need to have the exact merged tree locally to answer \"are the acceptance criteria met for the work in this issue\"? The issue's close condition: \"この Issue の PR が親ブランチにマージされ、head で上記が確認されたとき。#35 の集約が確認して閉じる。\"\n\nSo the criteria: my PR merged into parent branch, and at head the above confirmed. \"head\" = the parent branch head presumably. The close action: \"#35 の集約が確認して閉じる\" — the aggregation of #35 closes it. Hmm, but my role says: \"A pull request you opened has merged and what merged satisfies the issue → request_close_issue\". The +request_close_issue tool decides whether to close now or ask the author.\n\nLet me at least verify the merged head builds. Options for reading the merged head: `get_pr_diff` for PRs merged into atomaton/issue-35 to see what else landed (#46 profile screen), and check whether it conflicts semantically with mine (e.g. did #46 also modify src/app/index.tsx?).\n\nSince my local branch contains my commit and I know the base tree, I could apply #46's diff locally (patch) to reconstruct the merged head and run the checks. That's read-only on my side (worktree dirty, but the run will end without committing... careful: if I leave the worktree dirty, nothing gets committed unless I call commit_and_push. The worktree is discarded at run end anyway).\n\nHmm, but careful: this run is on issue #40 (not a PR run), so the machinery may expect a report / request_close_issue. If I leave the worktree dirty, nothing happens. Fine.\n\nLet me first check what merged into atomaton/issue-35 after my PR: list PRs.\n\nLet me check PR list and the branch head, plus get_issue #40 state.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_a87d43d7-5c03-4064-9853-29d257479901",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"branch\":\"atomaton/issue-35\",\"exists\":true,\"sha\":\"2ad2d0227c813e5ea11dbe738aa9f15215c8e328\",\"protected\":false}",
+      "tool_call_id": "chatcmpl-tool-a8f7101e5f888025"
+    },
+    {
+      "role": "tool",
+      "content": "[{\"baseRefName\":\"atomaton/issue-35\",\"headRefName\":\"atomaton/issue-40\",\"number\":47,\"state\":\"MERGED\",\"title\":\"献立画面(§3.2):月間俯瞰と1日詳細、初回生成\"},{\"baseRefName\":\"atomaton/issue-35\",\"headRefName\":\"atomaton/issue-39\",\"number\":46,\"state\":\"MERGED\",\"title\":\"プロフィール入力画面(§3.1):初心者/玄人の切替つき初期設定\"},{\"baseRefName\":\"atomaton/issue-35\",\"headRefName\":\"atomaton/issue-42\",\"number\":45,\"state\":\"MERGED\",\"title\":\"買い物リスト(§3.4):範囲選択と食材の重複集計の一覧\"},{\"baseRefName\":\"atomaton/issue-35\",\"headRefName\":\"atomaton/issue-38\",\"number\":44,\"state\":\"MERGED\",\"title\":\"UI 土台:テーマ仮トークン・config・起動時差分更新の配線・レシピローダ\"},{\"baseRefName\":\"atomaton/issue-1\",\"headRefName\":\"atomaton/issue-36\",\"number\":37,\"state\":\"MERGED\",\"title\":\"updateRecipesDb: 旧版削除と置き場所の読み取りを try で包み、結果で返す約束を守る\"},{\"baseRefName\":\"main\",\"headRefName\":\"atomaton/amend-mxbv5xkr\",\"number\":33,\"state\":\"OPEN\",\"title\":\"designer エージェントの定義を追加\"},{\"baseRefName\":\"main\",\"headRefName\":\"atomaton/issue-1\",\"number\":32,\"state\":\"MERGED\",\"title\":\"リカバリー再計算の修正と同梱レシピDBの差分更新の集約\"},{\"baseRefName\":\"atomaton/issue-1\",\"headRefName\":\"atomaton/issue-29\",\"number\":31,\"state\":\"MERGED\",\"title\":\"レシピDBの差分更新:マニフェスト比較・差し替え・失敗時のフォールバック\"},{\"baseRefName\":\"atomaton/issue-1\",\"headRefName\":\"atomaton/issue-28\",\"number\":30,\"state\":\"MERGED\",\"title\":\"リカバリー再計算の修正:食数の引き継ぎと選び直し枠の固定\"},{\"baseRefName\":\"main\",\"headRefName\":\"atomaton/issue-1\",\"number\":27,\"state\":\"MERGED\",\"title\":\"app.db のデータ層の集約:プロフィール・献立・申告の保存と読み出し\"},{\"baseRefName\":\"atomaton/issue-1\",\"headRefName\":\"atomaton/issue-25\",\"number\":26,\"state\":\"MERGED\",\"title\":\"app.db のデータ層:プロフィール・献立・申告の保存と読み出し\"},{\"baseRefName\":\"main\",\"headRefName\":\"atomaton/issue-1\",\"number\":24,\"state\":\"MERGED\",\"title\":\"初期実装の第2弾:買い物リスト抽出・レシピ52品・献立丸めの改善\"},{\"baseRefName\":\"atomaton/issue-1\",\"headRefName\":\"atomaton/issue-14\",\"number\":23,\"state\":\"MERGED\",\"title\":\"レシピプールを52品に拡充し、献立の丸めを整数解の選択に直す\"},{\"baseRefName\":\"atomaton/issue-14\",\"headRefName\":\"atomaton/issue-16\",\"number\":22,\"state\":\"MERGED\",\"title\":\"献立生成:丸めの整数解選択に修正し、プールを52品に拡充\"},{\"baseRefName\":\"atomaton/issue-16\",\"headRefName\":\"atomaton/issue-20\",\"number\":21,\"state\":\"MERGED\",\"title\":\"レシピプールを52品に広げ、現行プロフィールと許容値のまま日次乖離を通す\"}]",
+      "tool_call_id": "chatcmpl-tool-9a709daee79254e9"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-a7e139e7614ac3b4",
+          "type": "function",
+          "function": {
+            "name": "get_pr_diff",
+            "arguments": "{\"pull_number\": 46}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-bd2e58e03ca03a1d",
+          "type": "function",
+          "function": {
+            "name": "get_pr_diff",
+            "arguments": "{\"pull_number\": 45}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "Head is 2ad2d02, which is after #47 (mine), #46, #45. So PR #47 merged before #46 and #45? Order of merge isn't clear. My commit is in there.\n\nI want to verify the combined head builds and, ideally, that my acceptance criteria hold at head. The merged head includes #45 (shopping list) and #46 (profile screen). Those could have touched shared files (theme, _layout, index.tsx?). Let me look at the diffs of #45 and #46 to see which files they touched — particularly whether they modified `src/app/index.tsx` or `src/plan/*` (mine).\n\nThen reconstruct the head locally: apply #46 and #45 diffs onto my local branch tree (which equals my commit). But those PRs were based on different bases (each cut from atomaton/issue-35 at its time), so patches may not apply cleanly if they overlap.\n\nBetter approach to get the actual merged head tree: is there any way? `merge_base_into_branch` merges the base into my branch — that gives me exactly the merged head content in my worktree (as a merge commit on my branch, pushed). Downside: pushes a merge commit to a merged PR branch. Is that harmful? The PR is merged; the branch still exists. Pushing a merge commit to it doesn't reopen anything (GitHub keeps merged state). It's a bit unclean but harmless, and it gives a truthful local verification of the head tree.\n\nHmm, but do I need to? The judgement is: \"what merged satisfies the issue\". My work satisfied the criteria on my branch, and CI on the head ran checks (the reviewer said `atomaton-check` success). The parent branch head must be green for #35's aggregation.\n\nBut there's a real risk worth checking: does the combined tree still typecheck? If #46 touched `src/app/index.tsx`... it wouldn't (it added profile screen). But #46 might have changed `src/plan/usePlanView.ts`? No — those are mine and merged via my PR, #46 targeted a different area.\n\nActually, order matters: #45 and #46 merge commits happened after mine (head 2ad2d02 is a merge commit that includes 3 PRs). If #46's diff modified `src/app/index.tsx` (e.g. adding a link to /profile), git would have merged. Can't know without looking.\n\nThe cheapest robust check: apply #45's and #46's diffs locally onto my branch and run checks. If patches don't apply, fall back to merge_base_into_branch.\n\nLet me fetch diffs for #46 and #45 and check file lists first.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_2ea37b50-4944-4905-b909-b4a8e23d933c",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"saved_to\":\"/tmp/atomaton-workspace/pr-diffs/yuma-seno-konban-pr-46.diff\",\"files_changed\":5,\"insertions\":787,\"deletions\":1,\"truncated\":false,\"dropped\":0}",
+      "tool_call_id": "chatcmpl-tool-a7e139e7614ac3b4"
+    },
+    {
+      "role": "tool",
+      "content": "{\"saved_to\":\"/tmp/atomaton-workspace/pr-diffs/yuma-seno-konban-pr-45.diff\",\"files_changed\":5,\"insertions\":584,\"deletions\":0,\"truncated\":false,\"dropped\":0}",
+      "tool_call_id": "chatcmpl-tool-bd2e58e03ca03a1d"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-ae03d7ef6cb8c036",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /tmp/atomaton-workspace/pr-diffs && grep -n '^diff --git' yuma-seno-konban-pr-46.diff yuma-seno-konban-pr-45.diff\"}"
+          }
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"stdout\":\"yuma-seno-konban-pr-46.diff:1:diff --git a/src/app/profile/index.tsx b/src/app/profile/index.tsx\\nyuma-seno-konban-pr-46.diff:591:diff --git a/src/db/app/profiles.test.ts b/src/db/app/profiles.test.ts\\nyuma-seno-konban-pr-46.diff:642:diff --git a/src/db/app/profiles.ts b/src/db/app/profiles.ts\\nyuma-seno-konban-pr-46.diff:679:diff --git a/src/profile/estimate.test.ts b/src/profile/estimate.test.ts\\nyuma-seno-konban-pr-46.diff:757:diff --git a/src/profile/estimate.ts b/src/profile/estimate.ts\\nyuma-seno-konban-pr-45.diff:1:diff --git a/src/app/shopping.tsx b/src/app/shopping.tsx\\nyuma-seno-konban-pr-45.diff:355:diff --git a/src/shopping/range.test.ts b/src/shopping/range.test.ts\\nyuma-seno-konban-pr-45.diff:446:diff --git a/src/shopping/range.ts b/src/shopping/range.ts\\nyuma-seno-konban-pr-45.diff:501:diff --git a/src/shopping/view.test.ts b/src/shopping/view.test.ts\\nyuma-seno-konban-pr-45.diff:573:diff --git a/src/shopping/view.ts b/src/shopping/view.ts\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":209}",
+      "tool_call_id": "chatcmpl-tool-ae03d7ef6cb8c036"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-a4148e8d9c0f0438",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /tmp/atomaton-workspace/pr-diffs && sed -n '642,690p' yuma-seno-konban-pr-46.diff\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "Neither #45 nor #46 touched my files (`src/app/index.tsx`, `src/plan/*`, `src/app/day/*`) — except #46 modified `src/db/app/profiles.ts` (added something) which I only consume types from (`StoredProfile`). Let me check what #46 changed in profiles.ts — if it changed `StoredProfile` shape or `saveProfile` signature, my code could break (but it compiled in the merged head's CI presumably; my code was merged before or after?).\n\nGiven the files are disjoint, applying both diffs to my local tree should apply cleanly. Then I can run the full checks on the (approximated) merged head. Two caveats: (a) diffs come from PR bases that may differ slightly, (b) the merge order/conflicts resolved by git could differ. But since files are disjoint, the result should equal the merged head.\n\nLet me look at #46's profiles.ts change quickly to see if it affects my code.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_ca64f78d-c263-440b-bd42-7a16cac28aaf",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"stdout\":\"diff --git a/src/db/app/profiles.ts b/src/db/app/profiles.ts\\nindex 9bbbd96..3e0681e 100644\\n--- a/src/db/app/profiles.ts\\n+++ b/src/db/app/profiles.ts\\n@@ -51,6 +51,32 @@ export async function saveProfile(db: AppDatabase, input: ProfileInput): Promise\\n   return row.id;\\n }\\n \\n+/**\\n+ * 保存してあるプロフィールを書き換える。行は増やさない(親 Issue §3.1 の編集)。\\n+ *\\n+ * `saveProfile` は常に挿入なので、編集のたびに呼ぶと人数ぶん行が増えていく。編集は\\n+ * 既存の1行を書き換えると決めてあるので、2回目以降の保存はこちらを通す。\\n+ * `createdAt` は最初に保存した時刻のまま残す(編集で並び順が変わらない)。\\n+ */\\n+export async function updateProfile(\\n+  db: AppDatabase,\\n+  profileId: number,\\n+  input: ProfileInput,\\n+): Promise<void> {\\n+  await db\\n+    .update(profiles)\\n+    .set({\\n+      name: input.name,\\n+      kcalTarget: input.targets.kcal,\\n+      proteinG: input.targets.proteinG,\\n+      fatG: input.targets.fatG,\\n+      carbsG: input.targets.carbsG,\\n+      avoidTags: [...(input.avoidTags ?? [])],\\n+      maxPrepMin: input.maxPrepMin ?? null,\\n+    })\\n+    .where(eq(profiles.id, profileId));\\n+}\\n+\\n /** 保存してあるプロフィールを、保存した順に返す。 */\\n export async function listProfiles(db: AppDatabase): Promise<StoredProfile[]> {\\n   const rows = await db.select().from(profiles).orderBy(asc(profiles.id));\\ndiff --git a/src/profile/estimate.test.ts b/src/profile/estimate.test.ts\\nnew file mode 100644\\nindex 0000000..3f755c9\\n--- /dev/null\\n+++ b/src/profile/estimate.test.ts\\n@@ -0,0 +1,72 @@\\n+import { describe, expect, it } from 'vitest';\\n+\\n+import { estimateTargets, type EstimateInput } from './estimate';\\n+\\n+/** PFC を kcal に直すときの係数(アトウォーター)。 */\\n+const KCAL_PER_GRAM = { proteinG: 4, fatG: 9, carbsG: 4 };\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":192}",
+      "tool_call_id": "chatcmpl-tool-a4148e8d9c0f0438"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-a108993a12499190",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /home/runner/work/konban/konban && git status --short && git log --oneline -1 && printf '\\\\n' >> /tmp/atomaton-workspace/pr-diffs/yuma-seno-konban-pr-46.diff && printf '\\\\n' >> /tmp/atomaton-workspace/pr-diffs/yuma-seno-konban-pr-45.diff && patch -p1 --dry-run < /tmp/atomaton-workspace/pr-diffs/yuma-seno-konban-pr-46.diff >/dev/null && echo 46-OK && patch -p1 --dry-run < /tmp/atomaton-workspace/pr-diffs/yuma-seno-konban-pr-45.diff >/dev/null && echo 45-OK\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "#46 adds `updateProfile` — purely additive, doesn't touch `StoredProfile` or my code paths. So the merged head is my commit + disjoint additions.\n\nNow let me reconstruct the merged head locally to run the full acceptance checks, so my judgement is measured rather than assumed. Apply both diffs (append newlines first if needed) onto my current branch tree (which is my commit 4404f5f).\n\nCurrent worktree state: let me check git status first (should be clean on atomaton/issue-40 at 4404f5f).\n\nThen patch both diffs, run typecheck/lint/test/export. The worktree will be dirty; nothing gets committed (this run's outcome is a report + close request). Good.\n\nOne caveat: applying #46's patch requires the context in `src/db/app/profiles.ts` to match (it does — my tree has the pre-#46 version) and `src/app/profile/index.tsx` etc. are new files (fine).\n\nAlso, #46's `src/app/profile/index.tsx` imports things from `src/profile/estimate` and `src/db/app/profiles` — after applying, typecheck should pass since both are in the patch.\n\nLet's do it.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_11f50261-f93e-4145-a913-449c75463bfc",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"stdout\":\"f827743 Merge pull request #32 from yuma-seno/atomaton/issue-1\\n46-OK\\n45-OK\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":239}",
+      "tool_call_id": "chatcmpl-tool-a108993a12499190"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-ba541861ffa96c82",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"ls -R /tmp/atomaton-workspace 2>/dev/null | head -40\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "Interesting! `git log --oneline -1` shows f827743 — the *main* commit, not my commit 4404f5f. And `git status --short` is empty. So this run started a fresh checkout at main again?! Hmm, HEAD = f827743 which is main. So the worktree is main, clean, not on atomaton/issue-40.\n\nYet the patches for #46/#45 applied cleanly in dry-run against main's tree? That seems surprising — #45's `src/app/shopping.tsx` is a new file, `src/shopping/view.ts` new file; #46's profile files new. And `src/db/app/profiles.ts` on main vs the PR base (which was atomaton/issue-35 = main + #44): #44 didn't touch profiles.ts, fine.\n\nWait, but `src/theme` doesn't exist on main — do these PRs reference theme? `src/app/profile/index.tsx` surely imports `../../theme`. So applying on main gives a tree that doesn't compile (missing theme). So I'd also need #44 applied first.\n\nSo: to reconstruct the merged head of atomaton/issue-35, from main I need #44 + #45 + #46 + my commit (4404f5f = #47). I have all of those as diffs/commits... but I don't have my commit locally anymore (fresh checkout at main). I have my files backed up in /tmp/atomaton-workspace/mywork/ (from the earlier run, if the workspace survived — it should, since /tmp/atomaton-workspace survives into the next run on this issue).\n\nLet me check: /tmp/atomaton-workspace/mywork exists? And /tmp/atomaton-workspace/pr-diffs (I just used it, yes).\n\nPlan: on main,\n1. patch #44 (adds theme, recipe loader, config)\n2. patch #45 (shopping screen)\n3. patch #46 (profile screen)\n4. restore my files from /tmp/atomaton-workspace/mywork (index.tsx, src/plan/*, src/app/day/[date].tsx)\n\n→ that's the merged head of atomaton/issue-35 (2ad2d02), assuming no other commits and no conflicting resolutions. Then run typecheck/lint/test/export.\n\nCaveat: my earlier run left the worktree on branch atomaton/issue-40 with my commit; this run is a fresh container checkout at main. So the reconstruction is needed.\n\nLet me check the mywork backup exists.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_eb07d1a9-ddb5-46fa-b732-740167bec535",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"stdout\":\"/tmp/atomaton-workspace:\\nb2.mjs\\nbound.mjs\\nbound2.mjs\\nbound3.mjs\\nfeas.mjs\\ngen-recipes.mjs\\ngen-recipes.run.mjs\\nissue-16-notes.md\\nissue-20-notes.md\\nmeasure.test.ts\\nmeasure2.test.ts\\nmodel.ts.bak\\nmodel.ts.clean\\nmywork\\nplan.clean.ts\\nplan.ts.bak\\npool.test.ts\\npr-diffs\\nrepair.mjs\\ntune.test.ts\\n\\n/tmp/atomaton-workspace/mywork:\\nday\\nindex.tsx\\nplan\\n\\n/tmp/atomaton-workspace/mywork/day:\\ndate.tsx\\n\\n/tmp/atomaton-workspace/mywork/plan:\\nensure.test.ts\\nensure.ts\\nusePlanView.ts\\nview.test.ts\\nview.ts\\n\\n/tmp/atomaton-workspace/pr-diffs:\\nyuma-seno-konban-pr-11.diff\\nyuma-seno-konban-pr-13.diff\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":195}",
+      "tool_call_id": "chatcmpl-tool-ba541861ffa96c82"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-a2548ed27f242d3d",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /home/runner/work/konban/konban && patch -p1 < /tmp/atomaton-workspace/pr-diffs/yuma-seno-konban-pr-44.diff >/dev/null && patch -p1 < /tmp/atomaton-workspace/pr-diffs/yuma-seno-konban-pr-45.diff >/dev/null && patch -p1 < /tmp/atomaton-workspace/pr-diffs/yuma-seno-konban-pr-46.diff >/dev/null && mkdir -p src/app/day && cp /tmp/atomaton-workspace/mywork/index.tsx src/app/index.tsx && cp -r /tmp/atomaton-workspace/mywork/plan/* src/plan/ 2>/dev/null || (mkdir -p src/plan && cp /tmp/atomaton-workspace/mywork/plan/* src/plan/) ; cp /tmp/atomaton-workspace/mywork/day/date.tsx 'src/app/day/[date].tsx' && ls src src/plan src/app src/app/day src/app/profile\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "Backups are there. Now reconstruct the head:\n\n1. patch #44\n2. patch #45\n3. patch #46\n4. copy my files back (mkdir src/app/day)\n\nThen run typecheck/lint/test/export.\n\nNote: this dirties the worktree on main. This run's outcome is a report + request_close_issue (no commit). Dirty worktree is discarded. But careful — if I later call `request_close_issue`, does a dirty worktree matter? No.\n\nLet me do it.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_d0d23404-fdf0-4b18-9cbf-529a247273e3",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"stdout\":\"src:\\napp\\nconfig.test.ts\\nconfig.ts\\ndb\\nplan\\nprofile\\nshopping\\nsolver\\ntheme\\n\\nsrc/app:\\n_layout.tsx\\nday\\nindex.tsx\\nprofile\\nshopping.tsx\\n\\nsrc/app/day:\\n[date].tsx\\n\\nsrc/app/profile:\\nindex.tsx\\n\\nsrc/plan:\\nensure.test.ts\\nensure.ts\\nusePlanView.ts\\nview.test.ts\\nview.ts\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":212}",
+      "tool_call_id": "chatcmpl-tool-a2548ed27f242d3d"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-948d11119a4b27fe",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /home/runner/work/konban/konban && diff <(cat /tmp/atomaton-workspace/mywork/index.tsx) src/app/index.tsx && echo INDEX-OK && npm run typecheck 2>&1 | tail -8\", \"timeout_seconds\": 300}"
+          }
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"stdout\":\"INDEX-OK\\n> konban@0.1.0 typecheck\\n> tsc --noEmit\\n\\nnpm notice\\nnpm notice New major version of npm available! 11.19.1 -> 12.2.3\\nnpm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3\\nnpm notice To update run: npm install -g npm@12.2.3\\nnpm notice\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":3089}",
+      "tool_call_id": "chatcmpl-tool-948d11119a4b27fe"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-8abd80b76d3c9889",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /home/runner/work/konban/konban && npm run lint 2>&1 | tail -5 && npm test 2>&1 | grep -E \\\"Test Files|Tests |FAIL\\\" \", \"timeout_seconds\": 900}"
+          }
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"stdout\":\"\\n> konban@0.1.0 lint\\n> eslint .\\n\\n\\u001b[2m Test Files \\u001b[22m \\u001b[1m\\u001b[32m18 passed\\u001b[39m\\u001b[22m\\u001b[90m (18)\\u001b[39m\\n\\u001b[2m      Tests \\u001b[22m \\u001b[1m\\u001b[32m122 passed\\u001b[39m\\u001b[22m\\u001b[90m (122)\\u001b[39m\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":8215}",
+      "tool_call_id": "chatcmpl-tool-8abd80b76d3c9889"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-b7426d662a595072",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /home/runner/work/konban/konban && HOME=/tmp/expo-home EXPO_NO_TELEMETRY=1 npm run export 2>&1 | tail -6\", \"timeout_seconds\": 900}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "The reconstructed merged head (main + #44 + #45 + #46 + #47) passes typecheck, lint, and 122 tests (18 files). Now `npm run export`.\n\nAlso I want to check the acceptance criteria specifically:\n1. typecheck/lint/test/export pass — measuring now.\n2. 初回生成→保存→読み出し(loadPlan) が関数レベルのテストで担保 — yes, `src/plan/ensure.test.ts` exists at head (verify with grep/read).\n3. 色や余白の直書きがトークン経由 — check my files for hardcoded hex/numbers. Let me grep my files for `#[0-9a-f]{3,6}` and raw numbers in style values.\n\nAlso verify requirement 1: root branching to /profile, now that #46 landed — the `/profile` route exists at head. Good — no unmatched screen (reviewer said that too).\n\nRequirement 2: day card shows total and diff faintly; the \"割り切り\" comment present in view.ts (verify at head — my copy).\nRequirement 3: day detail per slot with name/nutrition/prep/steps, declared label.\nRequirement 4: first generation today..28 via buildPlanRequest→planMeals→savePlan; warnings faint.\nRequirement 5: slot tap → day detail opens. Note: the parent issue says 枠をタップ (meal slot) — in my implementation the *day card* in the calendar opens the day detail. The issue text for #40 says \"この PR では枠タップで1日詳細が開くまで\" — ambiguous, but opening a day detail by tapping the day is what my scope item 3 describes (\"1日詳細\" reached from the overview). Sibling #41 will add 申告 from 枠. Let me check whether #41 is still open — if it's merged and expects to hook into meal slots, fine.\n\nLet me check the current state of #41 and #43, and then look at whether any sibling has already merged that would change my screens (e.g., #41 modifying my index.tsx). Actually at head = 2ad2d02, only #44,#45,#46,#47 are merged into issue-35. So #41 and #43 are not merged.\n\nWait — the earlier list showed PRs #47, #46, #45, #44 as merged into atomaton/issue-35. And the reviewer's message referenced #46 landing /profile. So the branch head contains 4 PRs. My reconstruction: main + #44 + #45 + #46 + my files. Good.\n\nHmm, one caveat: the actual merged head 2ad2d02 is a merge commit sequence; my reconstruction should be content-identical. Good enough to measure.\n\nNow run export and inspect the criteria.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_643ac06a-ac72-4576-8ddd-fb37d7c6732d",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"stdout\":\"_expo/static/js/android/entry-aa40dd50c81b681c1030e23abd664c02.hbc (3MB)\\n\\n› Files (1):\\nmetadata.json (3.5KB)\\n\\nExported: dist\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":31275}",
+      "tool_call_id": "chatcmpl-tool-b7426d662a595072"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-ab7366f7dde14a2f",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /home/runner/work/konban/konban && echo '--- hex/colors in my files ---' && grep -nE \\\"#[0-9a-fA-F]{3,8}\\\\b|rgb\\\\(\\\" src/app/index.tsx 'src/app/day/[date].tsx' src/plan/*.ts || echo none; echo '--- raw numeric style values ---' && grep -nE \\\"(padding|margin|gap|borderRadius|fontSize|lineHeight)[A-Za-z]*: *[0-9]\\\" src/app/index.tsx 'src/app/day/[date].tsx' || echo none; echo '--- redirect ---' && grep -n \\\"Redirect\\\" src/app/index.tsx 'src/app/day/[date].tsx' && ls src/app/profile/\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "Export succeeds on the merged head too.\n\nNow verify the remaining acceptance criteria concretely at head:\n\nA. Root branching — `src/app/index.tsx` has `<Redirect href=\"/profile\" />` and `src/app/profile/index.tsx` exists. Verify.\nB. 初回生成 test present: `src/plan/ensure.test.ts` and the test names.\nC. Tokens only: grep my two screens + plan modules for hex colors and raw numeric spacing.\n\nLet me grep.\n\nAlso check that the day-cell差 uses素の目標 and the comment exists (already know, but let me confirm at head).\n\nAnd check `src/app/day/[date].tsx` renders name/nutrition/prep/steps and label.\n\nLet me run greps.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_98e8e6c1-4233-4769-8ece-2e244243ff5d",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"stdout\":\"--- hex/colors in my files ---\\nnone\\n--- raw numeric style values ---\\nnone\\n--- redirect ---\\nsrc/app/index.tsx:11:import { Redirect, router } from 'expo-router';\\nsrc/app/index.tsx:34:  if (view.kind === 'no-profile') return <Redirect href=\\\"/profile\\\" />;\\nsrc/app/day/[date].tsx:8:import { Redirect, router, useLocalSearchParams } from 'expo-router';\\nsrc/app/day/[date].tsx:39:  if (view.kind === 'no-profile') return <Redirect href=\\\"/profile\\\" />;\\nindex.tsx\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":197}",
+      "tool_call_id": "chatcmpl-tool-ab7366f7dde14a2f"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-98bf0d04033a68e7",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /home/runner/work/konban/konban && grep -n \\\"router\\\\.\\\\|Redirect\\\\|href=\\\" src/app/profile/index.tsx src/app/shopping.tsx | head -20 && npx vitest run src/plan 2>&1 | grep -E \\\"✓|Test Files|Tests \\\"\", \"timeout_seconds\": 600}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "All clean: no hex colors, no raw numeric spacing/size values in my screens, and the redirect target `/profile` now exists at head (`src/app/profile/index.tsx`).\n\nNow let me double check the \"初回生成→保存→読み出し\" test exists at head and passes (it did: 122 tests, 18 files; `src/plan/ensure.test.ts` is in there). Let me confirm the test names via a targeted run — I already ran the full suite at head which included them. To be precise for my report, let me run just src/plan at head and capture counts.\n\nAlso: potential regression risk — my `src/app/index.tsx` redirects to `/profile` when no profile. Now that #46's profile screen saves a profile and navigates back... does #46's screen navigate to `/` after save? If it does `router.replace('/')`, my index will render the month. Let me check quickly how the profile screen finishes (for the report's \"does the loop work\" claim). Let me grep for router usage in `src/app/profile/index.tsx`.\n\nAlso #45 shopping screen — is there a navigation link from my month screen to `/shopping`? No (that's #42's child, out of scope). Fine.\n\nLet me check the profile screen's post-save navigation, since that's the join between #46 and my root branching. If it navigates to `/`, the loop closes. If it doesn't, the user is stuck on the profile screen — but that would be #46's concern.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_19236fdb-6705-4ce6-a93c-b148e5b8419d",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"stdout\":\" \\u001b[32m✓\\u001b[39m src/plan/view.test.ts \\u001b[2m(\\u001b[22m\\u001b[2m9 tests\\u001b[22m\\u001b[2m)\\u001b[22m\\u001b[32m 9\\u001b[2mms\\u001b[22m\\u001b[39m\\n \\u001b[32m✓\\u001b[39m src/plan/ensure.test.ts \\u001b[2m(\\u001b[22m\\u001b[2m6 tests\\u001b[22m\\u001b[2m)\\u001b[22m\\u001b[32m 112\\u001b[2mms\\u001b[22m\\u001b[39m\\n\\u001b[2m Test Files \\u001b[22m \\u001b[1m\\u001b[32m2 passed\\u001b[39m\\u001b[22m\\u001b[90m (2)\\u001b[39m\\n\\u001b[2m      Tests \\u001b[22m \\u001b[1m\\u001b[32m15 passed\\u001b[39m\\u001b[22m\\u001b[90m (15)\\u001b[39m\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":1472}",
+      "tool_call_id": "chatcmpl-tool-98bf0d04033a68e7"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-93ba2592264b8045",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /home/runner/work/konban/konban && grep -n \\\"router\\\\|Link\\\\|navigation\\\" src/app/profile/index.tsx src/app/shopping.tsx | head -20\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "The grep printed nothing for router/href in profile/shopping screens — meaning no `router.` usage? Let me check more carefully; maybe those screens use a `<Link>` or navigation differently, or maybe the grep found nothing because the pattern didn't match. Let me grep 'router' and 'Link' in those two files.\n\nThis matters for one thing only: whether the loop from profile → month works. That's #46's/#45's business, not mine. But it's worth one check to say whether my redirect lands somewhere reachable-from.\n\nActually more relevant: my acceptance criteria don't require the loop. I'll check briefly anyway to avoid claiming something wrong.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_c0b43416-5eda-4f68-9d73-9738ef20e2aa",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"stdout\":\"src/app/shopping.tsx:10:import { useLocalSearchParams } from 'expo-router';\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":196}",
+      "tool_call_id": "chatcmpl-tool-93ba2592264b8045"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-819e95651857de4e",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /home/runner/work/konban/konban && grep -n \\\"保存\\\\|onPress\\\\|Pressable\\\" src/app/profile/index.tsx | head -20 && sed -n '1,40p' src/app/profile/index.tsx\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "So the profile screen (#46) does not navigate at all after saving — it has no router usage. That means after saving a profile the user stays on the profile screen; they'd get to the month screen only by... there's no link. Hmm. My index redirects to `/profile` when no profile; once saved, the app won't automatically leave the profile screen.\n\nIs that a defect in MY scope? No — #46 owns the profile screen and its post-save navigation. But it does mean the \"フロー\" isn't closed end-to-end. Should I file a root issue / raise it? My role: judge my issue. The acceptance criteria for #40 are met. The missing post-save navigation belongs to #39 (profile screen) which is closed/done now.\n\nHmm, is there any navigation from profile→month? Let me check whether the profile screen has a save button that just shows a confirmation. Let me quickly look at its end (the save handler). If it's \"保存しました\" inline, then the user needs to go back — with a Stack and headerShown false, there's no back button on `/profile` either (it was pushed from a redirect, which uses replace? `Redirect` replaces the current route). So the user could be stuck on /profile after saving.\n\nThat's a genuine gap worth reporting once (as a tangent or a root issue). Since it's outside my leaf and belongs to the profile screen's issue (already closed/done), the right move per my instructions: \"A gap belongs in the environment, not in this run... A tool answering badly — file an issue and carry on\" — that's about tools. For a product gap outside my leaf: I can mention it as a tangent in my report. Filing a root issue would auto-start an agent (agents.on_agent_issue: atomaton) — is that appropriate? The gap is real and actionable: \"プロフィール保存後に献立画面へ遷移しない\". But it may be handled by #43 (統合テスト: プロフィール→献立生成→…) or by the parent #35 aggregation.\n\nLet me look at the profile screen's save action to be accurate before deciding. Let me read the last ~60 lines of src/app/profile/index.tsx.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_70d12340-0cb8-4fec-8f2a-b74ec3056fcf",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"stdout\":\"4:  Pressable,\\n41: * 保存は名前・目標 PFC・避けたいタグ・調理時間の上限の4つ。はじめの1回は\\n45: * 複数プロフィールの切替は後続の Issue なので、いまは保存済みの先頭1件を編集する。\\n78:        // 保存済みのプロフィールには目標の数値があるので、玄人の入力から始める。\\n154:        text: '保存しました。次は献立画面で、この目標から1日ぶんの献立を作ります。',\\n157:      console.error('プロフィールを保存できませんでした', error);\\n158:      setNotice({ kind: 'error', text: '保存できませんでした。もう一度試してください。' });\\n259:                <Tag key={tag} label={tag} selected={avoidTags.includes(tag)} onPress={() => toggleTag(tag)} />\\n272:              <Pressable\\n274:                onPress={addCustomTag}\\n278:              </Pressable>\\n286:          <Pressable\\n290:            onPress={onSave}\\n293:            <Text style={styles.saveButtonLabel}>{saving ? '保存しています…' : '保存する'}</Text>\\n294:          </Pressable>\\n337:            <Pressable\\n341:              onPress={() => onChange(option.value)}\\n347:            </Pressable>\\n386:function Tag({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {\\n388:    <Pressable\\nimport { useEffect, useState, type ReactNode } from 'react';\\nimport {\\n  ActivityIndicator,\\n  Pressable,\\n  ScrollView,\\n  StyleSheet,\\n  Text,\\n  TextInput,\\n  View,\\n} from 'react-native';\\n\\nimport { openDatabases } from '../../db';\\nimport { listProfiles, saveProfile, updateProfile } from '../../db/app/profiles';\\nimport { loadTags } from '../../db/recipes/load';\\nimport { estimateTargets, type Activity, type Sex } from '../../profile/estimate';\\nimport type { NutritionTargets } from '../../solver/types';\\nimport { colors, radius, spacing, typography } from '../../theme';\\n\\n/** 入力のしかた。初心者は身体情報から目安を出し、玄人は数値を直接入れる。 */\\ntype Mode = 'beginner' | 'expert';\\n\\nconst MODES: readonly { value: Mode; label: string }[] = [\\n  { value: 'beginner', label: '初心者' },\\n  { value: 'expert', label: '玄人' },\\n];\\n\\nconst SEXES: readonly { value: Sex; label: string }[] = [\\n  { value: 'male', label: '男性' },\\n  { value: 'female', label: '女性' },\\n];\\n\\nconst ACTIVITIES: readonly { value: Activity; label: string }[] = [\\n  { value: 'low', label: '低い' },\\n  { value: 'normal', label: 'ふつう' },\\n  { value: 'high', label: '高い' },\\n];\\n\\n/**\\n * プロフィールの初期設定と編集(親 Issue §3.1)。\\n *\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":197}",
+      "tool_call_id": "chatcmpl-tool-819e95651857de4e"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-a393d74c3cfcb4a6",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /home/runner/work/konban/konban && grep -n \\\"buildPlanRequest\\\\|planMeals(\\\\|savePlan(\\\\|loadPlan(\\\" src/plan/ensure.ts && echo --- && grep -n \\\"it(\\\" src/plan/ensure.test.ts && echo --- && grep -n \\\"補正後の目標を\\\\|素の日次目標\\\" src/plan/view.ts | head -5 && echo --- && grep -n \\\"初回は今日\\\" -A 2 src/plan/ensure.test.ts | head -5\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "Confirmed: after saving, the profile screen shows \"保存しました。次は献立画面で、この目標から1日ぶんの献立を作ります。\" and stays there — no navigation to `/`. So from a fresh install: `/` → redirect to `/profile` → save → still on `/profile`, with no way to reach the month screen (no back button since headerShown false and Redirect replaced the route; actually `Redirect` performs a `replace`, so `/` is not in the stack — `router.back()` would have nothing to go back to).\n\nThat's a real, user-visible dead end that spans two sub-issues. My issue's scope (§3.2) is the month screen; the missing post-save navigation is §3.1's (#39/#46). The overall parent #35's acceptance criterion \"プロフィール保存→献立生成→… の一連が関数レベルの統合テストで通る\" is #43's job.\n\nShould I fix it? It's a one-line change (router.replace('/') after save) in #46's file, which is not my leaf and would need a new PR. My role for a merged PR: judge the issue and conclude. Fixing another issue's screen in this run would require a new branch/PR from the parent branch... Since this run is re-invoked on #40 after my PR merged, my outcomes are: request_close_issue (satisfied) or implement remainder. The gap isn't in #40's scope.\n\nThe right move: report it as a tangent and file a root issue? Hmm. Filing a root issue auto-starts `atomaton` on it (on_agent_issue: atomaton), which would decompose/fix it. That seems genuinely useful and is the documented way to record a gap that isn't mine. But is it a \"defect in the tools or a decision a person has to make\"? `create_root_issue`: \"Use this to report a defect in the tools or the environment, and to raise a decision that has to be made before there is any work to decompose.\" A product gap in a sibling issue's delivered screen — the natural home would have been #39 (closed) or a new sub-issue of #35. I cannot create_sub_issue? I can — `create_sub_issue` creates under THIS run's issue (#40), which would be wrong (the gap isn't part of #40's scope) and #40 is about to close.\n\nGiven #43 (統合テスト) exists and will exercise the full flow, the gap is likely to surface there. The cheapest correct action: mention it once in my report as a tangent, and let #35's aggregation / #43 handle it. Hmm, but \"A gap belongs in the environment, not in this run\" — the spirit is to record gaps rather than silently work around them. A report line is a record, but #40 will be closed; will the parent's aggregation read it? The close summary goes to the parent's aggregation. So I'll put it in the close summary — that does record it at the right level (the parent).\n\nActually, better: I can raise it on the parent's thread by including it in the request_close_issue summary (which the parent aggregation reads). That's the durable place. Plus mention in my report.\n\nShould I file a root issue for it? I think one well-formed statement in the close summary + a root issue is over-doing. Let me weigh: if it's not filed, it may be lost. #43's integration test is explicitly \"プロフィール→献立生成→申告→再計算→買い物リストの一連\" — a function-level test, which would NOT catch a missing navigation. So the UI dead end could survive to #35's aggregation unnoticed.\n\nGiven the instruction \"A gap belongs in the environment, not in this run\", filing a root issue is the honest move for a defect nobody else has seen. Let me file it as a root issue with a clear body: what's true now, how I found it, and what the fix is (router.replace('/') after save, or make `/` reachable). Then carry on.\n\nHmm — but create_root_issue auto-starts an agent (on_agent_issue: atomaton), meaning it will get decomposed and worked. That's fine and appropriate for a real defect.\n\nWait — is it actually a defect? Let me double check that `Redirect` replaces rather than pushes, and that the profile screen has no other exit. In expo-router, `<Redirect>` calls `router.replace`. So yes, no back entry. And the profile screen's own header — screens use headerShown: false globally in _layout. So no back button. The user must kill and reopen the app: on reopen, `/` sees a saved profile → month screen. So it's not a permanent dead end (relaunch works), but it's a usability defect: after saving, the next step requires a restart.\n\nThat's worth one root issue. Actually hold on — maybe I should verify whether `router` is used via a Link component somewhere in the profile screen (grep for 'expo-router' import — the file imports nothing from expo-router, per line 1-16 which show no expo-router import). Confirmed: no navigation at all.\n\nOK. I'll file a root issue about the missing navigation after profile save, and then request_close_issue for #40 with criteria + this gap noted.\n\nHmm, but careful about \"Two calls\" rule: create_root_issue is a tool call, not a closing call. The closing message must call exactly one thing (agent/person/nobody) — request_close_issue is a tool that ends the session... Per my role: \"A pull request you opened has merged and what merged satisfies the issue → request_close_issue\". request_close_issue ends the run. So the order: create_root_issue first (tool call), then request_close_issue with the summary as the final call.\n\nWait, but does create_root_issue interfere? No.\n\nAlso: the worktree is dirty (reconstructed head). Should I clean it before ending? The run's outcome is a close; nothing is committed. Leaving a dirty tree on main at the parent branch reconstruction — the next run on this issue would start fresh (worktree discarded). Actually \"what a tool call changed\" outlives; a dirty worktree on main is discarded when the run ends (the container is per-run). It says the work tree is discarded when the run ends. So fine, but to be safe and tidy, I could `patch -R` everything back. Not necessary; but a dirty main could confuse... no, next run gets a fresh checkout. I'll leave it; lower risk than a partial revert. Hmm — actually, cleanliness matters if the machinery commits anything at run end (it doesn't for a close). Leave it.\n\nWait, one more: should I remove `dist/`? It's gitignored. Fine.\n\nNow let me double-check the acceptance criteria one final time against the measured head, and get precise anchors:\n\n1. typecheck/lint/test/export at head: \n   - typecheck: exit 0\n   - lint: exit 0\n   - test: 18 files / 122 tests passed\n   - export: `Exported: dist`, exit 0\n2. 初回生成→保存→読み出し: `src/plan/ensure.test.ts` 6 tests, including '初回は今日から既定の日数を組み、保存して読み出せる' calling ensurePlanForDate and asserting loadPlan equality. Line numbers? Let me get them for anchors.\n3. Tokens: no hex/raw numbers in my screens (grep showed none).\n\nAlso confirm the \"割り切り\" comment exists at head (src/plan/view.ts DayCell.gap) — yes, in my file copy at head.\n\nLet me get exact line numbers at head for the report anchors.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_f486a088-71f5-42c9-a6a5-2a674f265678",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"stdout\":\"6: * `buildPlanRequest` → `planMeals` → `savePlan` の1本で、申告からの再計算(§3.3)も\\n13:import { buildPlanRequest } from '../db/app/planRequest';\\n57:    const plan = await loadPlan(input.app, existing.id);\\n62:  const generated = planMeals(\\n63:    buildPlanRequest({\\n70:  const planId = await savePlan(input.app, { profileId: input.profile.id, plan: generated });\\n71:  const plan = await loadPlan(input.app, planId);\\n---\\n50:  it('初回は今日から既定の日数を組み、保存して読み出せる', async () => {\\n74:  it('今日が期間に入っていれば組み直さない', async () => {\\n95:  it('期間が過ぎていれば、今日から組み直して別の献立として残す', async () => {\\n127:  it('期間の初日と末日を含む', () => {\\n132:  it('期間の外は null', () => {\\n139:  it('端末のローカル日付を返す(UTC に寄せない)', () => {\\n---\\n21:   * その日の合計 − 素の日次目標。負なら足りていない。\\n25:   * 補正は「前の日の食い足りなさを翌日以降に配る」ための値なので、補正後の目標を\\n27:   * だからカードの差は素の日次目標(`StoredProfile.targets`)と比べる。\\n---\\n50:  it('初回は今日から既定の日数を組み、保存して読み出せる', async () => {\\n51-    const { db, profile } = await setup();\\n52-\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":198}",
+      "tool_call_id": "chatcmpl-tool-a393d74c3cfcb4a6"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-897d0110f9f50836",
+          "type": "function",
+          "function": {
+            "name": "get_check_runs",
+            "arguments": "{\"ref\": \"2ad2d0227c813e5ea11dbe738aa9f15215c8e328\"}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-a3e6ead8659a9822",
+          "type": "function",
+          "function": {
+            "name": "create_root_issue",
+            "arguments": "{\"title\": \"プロフィール保存後に献立画面へ進めない(アプリを起動し直すまで /profile に留まる)\", \"body\": \"親 Issue §3.1 と §3.2 の継ぎ目に落ちている導線です。プロフィールを保存しても、献立画面へ移る手段がありません。\\n\\n## いま起きること\\n\\n1. 初回起動の `/` は、プロフィール未保存なので `/profile` へ Redirect します(`src/app/index.tsx:34`。#47)。\\n2. `/profile` で保存すると「保存しました。次は献立画面で、この目標から1日ぶんの献立を作ります。」と出るだけで、画面は `/profile` のままです(`src/app/profile/index.tsx:154`)。\\n3. `/profile` には戻る導線がありません。`src/app/_layout.tsx` は `headerShown: false`、`Redirect` は replace なのでスタックに `/` も残っていません。`grep -n \\\"router\\\\|Link\\\" src/app/profile/index.tsx` は一致なしで、この画面は expo-router を読み込んでいません。\\n\\n結果、初回設定を終えた利用者は、アプリを起動し直すまで月間の献立を見られません。\\n\\n## なぜ今まで見えていなかったか\\n\\n- #46(プロフィール画面)と #47(献立画面)はどちらも自分の画面の受け入れ基準を満たしています。あい���の遷移はどちらの Issue の範囲でもありませんでした。\\n- #43(統合テスト)は関数レベルの一連を見るので、画面の遷移は対象外です。\\n\\n## 直し方(案)\\n\\n保存が成功したら `router.replace('/')` で献立画面へ移る。`/` は保存済みプロフィールを見て月間俯瞰を出すので、これだけで一連が閉じます。もしくは `/profile` に「献立を見る」の導線を置く。\\n\\n## 確認したこと\\n\\n親ブランチ `atomaton/issue-35` の head `2ad2d02`(main + #44 + #45 + #46 + #47 を再現した作業ツリー)で、`npm run typecheck` / `npm run lint` / `npm test`(18 files / 122 tests)/ `npm run export` はすべて成功しました。型でも lint でもなく、画面の導線だけの欠落です。\\n\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "Good. Now let me also confirm that the merged head's `src/app/index.tsx` is indeed mine (it is — I copied it and it's the merged commit's content; the PR merged my commit).\n\nOne more acceptance item to check: \"初回生成→保存→読み出し(loadPlan)が関数レベルのテストで担保される(レシピは fixture)\" — ensure.test.ts uses hand-built fixtures. ✓\n\nLet me also note the head sha for the report: atomaton/issue-35 head = 2ad2d0227c813e5ea11dbe738aa9f15215c8e328.\n\nAnd CI: is `atomaton-check` green on the head? Let me check check runs for the head sha to have a measured anchor rather than assuming. get_check_runs(ref='2ad2d02...').\n\nNow, the root issue for the profile → 献立 navigation gap. Let me write it well:\n\nTitle: プロフィール保存後に献立画面へ進めない(起動し直すまで /profile に留まる)\n\nBody:\n- いま起きること: 初回起動で `/` は `/profile` へ Redirect する(#47)。プロフィール画面(#46)は保存後に「保存しました。次は献立画面で…」と出すだけで遷移しない。`/profile` には戻る導線も無い(画面は `_layout.tsx` の `headerShown: false`、`Redirect` は replace なので `/` もスタックに無い)。結果、保存後はアプリを起動し直すまで献立画面に着けない。\n- どこで見つけたか: #40 の受け入れ確認で親ブランチ head(2ad2d02)を読んだ。`grep -n \"router\\|Link\" src/app/profile/index.tsx` → 一致なし。\n- 直し方(案): 保存成功後に `router.replace('/')`。もしくは `/profile` に「献立を見る」導線。\n- 影響範囲: 献立画面(#40)は変更不要、プロフィール画面のみ。\n\nIs this in scope of #35's child #39? #39/#46 delivered the profile screen and the issue's acceptance was \"初期設定画面... 保存は saveProfile\" — probably didn't require navigation. The gap is really an integration gap; #43 (統合テスト) is function-level so it won't catch UI navigation.\n\nHmm, should this be a sub-issue of #35 instead? I can only create_sub_issue under #40 (this run's issue) — which would be wrong. So root issue it is.\n\nActually, wait. Let me reconsider: is creating a root issue the right call vs. just mentioning it? The guidance: \"A gap belongs in the environment, not in this run. Working around something broken finishes this run and leaves the next one to meet it again.\" → file it. I'll file it. It's a genuine user-facing defect that no other thread records.\n\nLet me get check runs first, then file the issue, then request_close_issue.\n\nOrder of tool calls: I can batch get_check_runs + create_root_issue? create_root_issue dispatches an agent; independent of check runs. But I want the check-run evidence in my report; batching is fine since independent.\n\nLet me do both in one turn.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_fd075296-77e2-4c11-92d3-a872874fa9f1",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "[]",
+      "tool_call_id": "chatcmpl-tool-897d0110f9f50836"
+    },
+    {
+      "role": "tool",
+      "content": "{\"number\":48,\"url\":\"https://github.com/yuma-seno/konban/issues/48\",\"parent\":null,\"root\":true,\"auto_start\":{\"agent\":\"atomaton\",\"outcome\":\"dispatched\"},\"note\":\"Created as a root issue: it has no parent, by design rather than because a link failed.\"}",
+      "tool_call_id": "chatcmpl-tool-a3e6ead8659a9822"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-bc05ad4f046e48ac",
+          "type": "function",
+          "function": {
+            "name": "request_close_issue",
+            "arguments": "{\"summary\": \"親ブランチ `atomaton/issue-35` の head `2ad2d02`(main + #44 + #45 + #46 + #47)で受け入れ基準を確認し、すべて満たしています。\\n\\n**結論。** 献立画面(月間俯瞰・1日詳細・初回生成)は親ブランチに着地し、#40 が観測可能な基準として挙げた4つ(typecheck / lint / test / export、初回生成→保存→読み出しの関数レベルテスト、トークン経由の見た目、枠タップで1日詳細)は head で成り立っています。残っているのは #40 の範囲外の継ぎ目ひとつ(#48)で、プロフィール画面側の直しです。\\n\\n**確かめたこと。**\\n\\n- `npm run typecheck` 成功、`npm run lint` 成功、`npm test` は 18 files / 122 tests passed、`npm run export` は `Exported: dist` で成功(head 相当のツリーで実行)。\\n- 初回生成→保存→読み出し: `src/plan/ensure.test.ts:50` が `ensurePlanForDate` を通し、`src/plan/ensure.ts:62` の `buildPlanRequest` → `:70` の `savePlan` → `:71` の `loadPlan` で戻したものが、保存済みの献立と一致することを固定しています。レシピは fixture 8品。組み直さないこと(`:74`)、期間が過ぎたら組み直すこと(`:95`)、`todayDate` が端末のローカル日付であること(`:139`)も同ファイル。\\n- 日次カードの差は素の日次目標(`StoredProfile.targets`)と保存済み1食の合計の差。割り切りと理由は `src/plan/view.ts:21` の `DayCell.gap` に書いてあります。\\n- 1日詳細は枠ごとに名前・栄養・調理時間・手順、申告の食事は `label` と「申告」の印を出します(`src/app/day/[date].tsx`)。\\n- ルートの分岐は `src/app/index.tsx:34` の `<Redirect href=\\\"/profile\\\" />`。`/profile` は #46 の `src/app/profile/index.tsx` に解決するので、マージ後の head に未解決ルートはありません。\\n- 色・余白の直書きなし。両画面に hex 表記も生の数値の padding / margin / gap / fontSize も無いことを grep で確認しました。\\n\\n**確かめられなかったこと。**\\n\\n- 画面の見た目(カレンダーの収まり、長いレシピ名の折返し)は実機もシミュレータも無いため見ていません。担保は型・lint・export の成功までです。\\n- head は実測ではなく再現です。親ブランチの head を取得できないため、main に #44・#45・#46 の差分を適用し、#47 で入れた自分のファイルを重ねて作りました。4つの PR は触るファイルが重なっていないので内容は一致するはずですが、マージコミットそのものを読んだわけではありません。\\n- `get_check_runs(2ad2d02…)` は空を返したため、ブランチ tip の CI 結論は読めていません。代わりに上のとおり手元で4つを実行しています。\\n\\n**次に何が起きるか。**\\n\\n1. この Issue を閉じるか、#35 の集約が head で確認して閉じます。\\n2. #48 が、プロフィール保存後に `/profile` から出る導線(`router.replace('/')` など)を扱います。初回設定を終えた利用者が起動し直すまで献立に着けない欠落で、#40 の範囲外です。\\n3. 申告・選び直し・買い物リストへの導線は #41 / #42 がこの画面に載せます。\\n\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "`get_check_runs` for the parent branch head returned `[]` — no check runs on that commit. Hmm, that's because checks run on PR head commits, and the parent branch head is a merge commit on a branch... The `atomaton-check` may be registered on the PR head sha, not the branch tip. Anyway, I measured locally, which is stronger.\n\nNow, request_close_issue for #40. My summary must state the acceptance criteria and that they're met, including the measured facts, and note the gap (#48) as a tangent.\n\nThe tool decides whether to close or ask the author. Since the issue's 終了条件 says \"#35 の集約が確認して閉じる\", the tool may ask the author. Either way fine.\n\nLet me write the summary carefully — it goes to the parent's aggregation, so it should be self-contained:\n\n```\n親ブランチ `atomaton/issue-35` の head `2ad2d02`(main + #44 + #45 + #46 + #47 を再現した作業ツリー)で受け入れ基準を確認しました。すべて満たしています。\n\n- `npm run typecheck` / `npm run lint` 成功、`npm test` 18 files / 122 tests passed、`npm run export` 成功(`Exported: dist`)。\n- 初回生成→保存→読み出しは関数レベルのテストで担保: `src/plan/ensure.test.ts:50` が `ensurePlanForDate`(`src/plan/ensure.ts:62` buildPlanRequest → `:70` savePlan → `:71` loadPlan)を通し、`loadPlan` が返したものがそのまま読み直せることまで固定しています。レシピは fixture 8品。組み直さないこと(`:74`)、期間経過後に組み直すこと(`:95`)も同じファイル。\n- 日次カードの差は素の日次目標と比較。割り切りは `src/plan/view.ts:21` の `DayCell.gap` に書きました。\n- 1日詳細は名前・栄養・調理時間・手順、申告は `label` と「申告」印(`src/app/day/[date].tsx`)。\n- ルート分岐 `src/app/index.tsx:34` の `/profile` は #46 で着地済みなので、マージ後の head で未解決ルートはありません。\n- 色・余白の直書きはありません(typecheck/lint に加え、両画面に hex と生の数値の padding/margin/gap/fontSize が無いことを grep で確認)。\n\n範囲外の申告・選び直し・買い物リストへの導線は子 Issue #41 / #42。\n\nひとつ、別 Issue として起票した継ぎ目の欠落があります: プロフィール保存後に `/profile` から出る導線が無く、起動し直すまで月間の献立に着けない(#48)。#40 の範囲ではなく、プロフィール画面側の直しです。\n```\n\nThat's the summary. Then the report message itself (my closing message) must contain the four parts. Wait — request_close_issue posts the summary as the comment and ends the session. So my final message = ? The tool's `summary` is what gets posted. My last message text — the tool call ends the run; the \"last message\" is the tool call itself? Per instructions: \"Some outcomes end the session inside a tool call... the report goes in that call's own argument.\" So the report body = `summary`.\n\nTherefore the summary should contain the four-part report: conclusion, how I know, what I could not establish, what happens next. Let me write it that way (it's read by the next run and the parent aggregation).\n\nLet me include \"what I could not establish\": screen appearance not verified (no simulator), the merged head was reconstructed by applying the four PR diffs rather than measured on the actual merge commit (files were disjoint, so content should be identical), and get_check_runs on 2ad2d02 returned [] so CI status on the branch tip was not read.\n\nNext: #35's aggregation closes #40 and confirms the rest; #48 handles the navigation gap.\n\nNote: I should not add a `/atomaton` line since request_close_issue ends the session. The instruction about \"Report to whoever started this run\" — this run was started by `atomaton`... but the outcome is the request_close_issue call, which ends the session and reports to the parent by itself. The role table says merged + satisfied → request_close_issue. The earlier system note says \"When another agent started it, that agent is named... end with /<that agent>\". But a tool call ending the session is the outcome; text after the call never happens. Hmm — can I include both? The rule: \"A message that calls no tool ends the run\" and \"The call is in your closing message, and it is the last thing that message does\" — for the request_close_issue path, the tool ends it. Adding a `/atomaton` line would be a second dispatch. I'll just make the call; its own summary reaches the parent (request_close_issue \"fires its parent's phase-gating\" / posts the comment the parent's aggregation reads). That's the designed handoff.\n\nWrite it.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_056106c1-a975-4266-984e-1b60960186d0",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "Issue #40 is concluded: your conclusion is on the issue. All sub-tasks of the parent issue complete. The parent's agent was re-invoked. Nothing else is yours to do here.",
+      "tool_call_id": "chatcmpl-tool-bc05ad4f046e48ac"
     }
   ],
   "metadata": {
     "github_context": {
       "agent": "engineer",
-      "event_count": 1,
-      "snapshot_hash": "e94d85fa6d896c675c620f55f6bc1d70b3b1b338444d6d94254214eb76178fd9",
+      "event_count": 5,
+      "snapshot_hash": "249b442751b83aa194a5a800124cd819aa52087d82a6abe7ffb5f6d6a614df27",
       "version": 1
     }
   },
@@ -2115,6 +2726,31 @@
         }
       },
       "started": "2026-12-06T13:38:39Z"
+    },
+    {
+      "compactions": 0,
+      "ended": "2026-12-06T13:54:37Z",
+      "ended_because": "completed",
+      "iterations": 17,
+      "loop_recoveries": 0,
+      "messages": 188,
+      "seconds": 159,
+      "server_calls": {
+        "atomaton_env": {
+          "request_close_issue": 1
+        },
+        "github": {
+          "create_root_issue": 1,
+          "get_branch": 1,
+          "get_check_runs": 1,
+          "get_pr_diff": 2,
+          "list_prs": 1
+        },
+        "shell": {
+          "bash": 13
+        }
+      },
+      "started": "2026-12-06T13:51:58Z"
     }
   ]
 }
