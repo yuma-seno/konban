@@ -1,0 +1,24 @@
+# 目玉焼きとチーズのトースト+サラダ。朝食のパン型。
+id: egg-toast-plate
+name: 目玉焼きトーストプレート
+mealType: breakfast
+prepMin: 10
+kcal: 391
+proteinG: 22.2
+fatG: 19.7
+carbsG: 31.2
+fiberG: 3.6
+saltG: 1.8
+tags: [卵, 乳, 洋食]
+ingredients:
+  - {name: 食パン, g: 60}
+  - {name: 卵, g: 100}
+  - {name: スライスチーズ, g: 18}
+  - {name: レタス, g: 30}
+  - {name: トマト, g: 50}
+  - {name: サラダ油, g: 3}
+  - {name: 塩こしょう, g: 0.5}
+steps:
+  - 食パンは半分に切り、こんがり焼いてスライスチーズをのせる。
+  - フライパンにサラダ油を熱し、卵を割り入れて目玉焼きを作る。
+  - トーストに目玉焼きをのせ、塩こしょうをふる。レタスとトマトを添える。

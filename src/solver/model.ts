@@ -27,7 +27,7 @@
  * 買い物の重なりより多様性を重くした(REPEAT_DISCOURAGE > INGREDIENT_REUSE_BONUS が
  * 1食材あたりで釣り合う)。理由は2つ:
  *
- * 1. いまのプールは夕食17品のうち大半が和食の定食で、白米・味噌・しょうゆが既に重なる。
+ * 1. 当初のプールは夕食17品のうち大半が和食の定食で、白米・味噌・しょうゆが既に重なる。
  *    重なりをさらに重くすると、選ばれる夕食が数品に収束する。買い物リストは短くなるが
  *    毎日同じ定食になり、飽きによる離脱(親 Issue §1.1 が最も避けるもの)を招く。
  * 2. 食材ロスは買い物リストの集計(§3.4)が主に担う。献立側では「同じ食材が週に何度も
@@ -70,8 +70,8 @@ export const REPEAT_WINDOW_DAYS = 7;
 /**
  * 窓の中で同じレシピを使ってよい回数。
  *
- * `ceil(window / poolSize)`。プールが窓より大きければ 1(7日に1回まで)、プールが
- * 1品しかない食タイプ(いまの朝食・昼食・間食)は 7 になり、実質的に制限しない。
+ * `ceil(window / poolSize)`。プールが窓より大きければ 1(7日に1回まで)、窓より
+ * 小さい食タイプは上限が緩み、窓と同じ品数なら実質的に制限しない。
  * 選択肢がないのに制限すると解けなくなるため、品数から自動で決める。
  */
 export function repeatCap(poolSize: number, window: number = REPEAT_WINDOW_DAYS): number {
@@ -137,8 +137,6 @@ export function subtractNutrition(a: NutritionTargets, b: NutritionTargets): Nut
     carbsG: a.carbsG - b.carbsG,
   };
 }
-
-/** 目標に対する重み付き相対乖離。LP のスラックと同じ尺度。 */
 
 /**
  * その日の目標に持ち越し補正を入れる。

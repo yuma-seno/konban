@@ -1,0 +1,18 @@
+# 腹持ちのよい野菜の間食。
+id: grilled-corn-snack
+name: 焼きとうもろこし
+mealType: snack
+prepMin: 12
+kcal: 149
+proteinG: 5.8
+fatG: 2.6
+carbsG: 25.7
+fiberG: 3.5
+saltG: 0.7
+tags: [和食, 間食]
+ingredients:
+  - {name: とうもろこし, g: 150}
+  - {name: しょうゆ, g: 5}
+steps:
+  - とうもろこしは皮をむいてオーブントースターで焼く。
+  - しょうゆをかけて仕上げる。

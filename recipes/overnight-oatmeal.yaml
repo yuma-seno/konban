@@ -1,0 +1,21 @@
+# オートミールを牛乳・ヨーグルトでふやかし、バナナとはちみつをのせる。仕込みは前夜。
+id: overnight-oatmeal
+name: オーバーナイトオーツ
+mealType: breakfast
+prepMin: 5
+kcal: 405
+proteinG: 15.2
+fatG: 10.7
+carbsG: 62.0
+fiberG: 7.5
+saltG: 0.3
+tags: [乳, 洋食]
+ingredients:
+  - {name: オートミール, g: 40}
+  - {name: 牛乳, g: 150}
+  - {name: 無糖ヨーグルト, g: 50}
+  - {name: バナナ, g: 80}
+  - {name: はちみつ, g: 8}
+steps:
+  - 容器にオートミール・牛乳・無糖ヨーグルトを入れて混ぜ、冷蔵庫で一晩おく。
+  - バナナは輪切りにしてのせ、はちみつをかける。

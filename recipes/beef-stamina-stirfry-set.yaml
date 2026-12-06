@@ -1,0 +1,26 @@
+# 牛肉とピーマンの甘辛炒め+白米。夕食の定食型。
+id: beef-stamina-stirfry-set
+name: 牛肉とピーマンのスタミナ炒め定食
+mealType: dinner
+prepMin: 15
+kcal: 557
+proteinG: 22.8
+fatG: 19.3
+carbsG: 72.9
+fiberG: 4.2
+saltG: 2.6
+tags: [牛肉, 和食, 定食]
+ingredients:
+  - {name: 牛こま切れ肉, g: 100}
+  - {name: ピーマン, g: 60}
+  - {name: 玉ねぎ, g: 60}
+  - {name: しょうゆ, g: 10}
+  - {name: 砂糖, g: 5}
+  - {name: みりん, g: 5}
+  - {name: サラダ油, g: 5}
+  - {name: 白米, g: 150}
+steps:
+  - ピーマンは細切り、玉ねぎは薄切りにする。
+  - フライパンにサラダ油を熱して牛こま切れ肉を炒め、ピーマンと玉ねぎを加える。
+  - しょうゆ・砂糖・みりんを合わせて回し入れ、汁気がなくなるまで炒める。
+  - 白米とともに盛る。

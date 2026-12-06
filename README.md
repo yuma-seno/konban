@@ -85,6 +85,7 @@ src/db/             DB への接続
   app.db            ... ユーザーデータ。src/db/app/ にスキーマとマイグレーション
   recipes.db        ... 同梱のレシピ。読み取り専用
 src/solver/         LP ソルバーのテスト
+src/shopping/       買い物リスト抽出(日付範囲の献立を食材名で重複集計)
 recipes/            レシピDBの正(YAML。1ファイル1レシピ)
 assets/db/          recipes.sql と recipes.db(どちらも生成物)
 scripts/            db:validate / db:recipes などの小さな道具

@@ -1,0 +1,26 @@
+# 豚こまとにら・もやしの炒めもの。夕食の中華。
+id: pork-chive-stirfry
+name: 豚肉とにらの炒めもの
+mealType: dinner
+prepMin: 15
+kcal: 470
+proteinG: 20.1
+fatG: 18.7
+carbsG: 55.3
+fiberG: 4.0
+saltG: 2.2
+tags: [豚肉, 中華]
+ingredients:
+  - {name: 豚こま切れ肉, g: 100}
+  - {name: にら, g: 80}
+  - {name: もやし, g: 100}
+  - {name: ごま油, g: 8}
+  - {name: しょうゆ, g: 8}
+  - {name: 酒, g: 5}
+  - {name: 白米, g: 130}
+  - {name: 塩こしょう, g: 0.5}
+steps:
+  - にらは4cm長さに切る。
+  - フライパンにごま油を熱して豚こま切れ肉を炒め、酒をふる。
+  - もやしとにらを加えて強火で炒め、しょうゆと塩こしょうで味を調える。
+  - 白米を添えて盛る。

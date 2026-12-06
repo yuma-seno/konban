@@ -1,0 +1,22 @@
+# 休日の朝食に。甘いものが食べたい朝に向く。
+id: pancake-breakfast
+name: ホットケーキ
+mealType: breakfast
+prepMin: 15
+kcal: 359
+proteinG: 9.6
+fatG: 10.9
+carbsG: 55.7
+fiberG: 0.9
+saltG: 1.0
+tags: [洋食, 卵, 乳]
+ingredients:
+  - {name: ホットケーキミックス, g: 60}
+  - {name: 牛乳, g: 50}
+  - {name: 卵, g: 25}
+  - {name: はちみつ, g: 10}
+  - {name: バター, g: 5}
+steps:
+  - ホットケーキミックスに牛乳と卵を加えて混ぜる。
+  - フライパンにバターを溶かして両面を焼く。
+  - はちみつをかける。

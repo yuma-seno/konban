@@ -1,0 +1,25 @@
+# 合挽肉のキーマカレー。昼食のカレー型。
+id: keema-curry
+name: キーマカレー
+mealType: lunch
+prepMin: 20
+kcal: 590
+proteinG: 18.4
+fatG: 27.8
+carbsG: 66.6
+fiberG: 5.0
+saltG: 3.0
+tags: [牛肉, 豚肉, カレー]
+ingredients:
+  - {name: 牛豚合挽肉, g: 80}
+  - {name: 玉ねぎ, g: 60}
+  - {name: トマト, g: 50}
+  - {name: カレールー, g: 20}
+  - {name: 白米, g: 130}
+  - {name: サラダ油, g: 3}
+  - {name: にんにく(チューブ), g: 2}
+steps:
+  - 玉ねぎはみじん切り、トマトは1cm角に切る。
+  - フライパンにサラダ油とにんにくを熱し、牛豚合挽肉を炒める。
+  - 玉ねぎとトマトを加えて煮て、水100mlとカレールーを溶かし入れる。
+  - 白米にかけて盛る。

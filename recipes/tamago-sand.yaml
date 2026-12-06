@@ -1,0 +1,21 @@
+# たまごサンド。朝食のパン型。作り置きの具をはさむだけ。
+id: tamago-sand
+name: たまごサンド
+mealType: breakfast
+prepMin: 10
+kcal: 364
+proteinG: 17.8
+fatG: 19.6
+carbsG: 29.2
+fiberG: 2.2
+saltG: 1.4
+tags: [卵, 洋食]
+ingredients:
+  - {name: 食パン, g: 60}
+  - {name: 卵, g: 100}
+  - {name: マヨネーズ, g: 10}
+  - {name: レタス, g: 20}
+  - {name: 塩こしょう, g: 0.3}
+steps:
+  - 卵は固ゆでにして殻をむき、粗くつぶしてマヨネーズと塩こしょうで和える。
+  - 食パンにレタスと卵をはさみ、半分に切る。

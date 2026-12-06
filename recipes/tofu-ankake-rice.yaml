@@ -1,0 +1,27 @@
+# 豆腐と野菜のあんをごはんにかける晩ごはん。
+id: tofu-ankake-rice
+name: 豆腐と野菜のあんかけごはん
+mealType: dinner
+prepMin: 20
+kcal: 463
+proteinG: 13.7
+fatG: 10.7
+carbsG: 78.1
+fiberG: 6.1
+saltG: 1.5
+tags: [和食, 豆腐, 丼]
+ingredients:
+  - {name: 白米, g: 180}
+  - {name: 木綿豆腐, g: 100}
+  - {name: 白菜, g: 60}
+  - {name: しめじ, g: 30}
+  - {name: にんじん, g: 20}
+  - {name: 片栗粉, g: 5}
+  - {name: しょうゆ, g: 10}
+  - {name: みりん, g: 5}
+  - {name: ごま油, g: 5}
+steps:
+  - 白米は炊いておく(分量は炊きあがり)。
+  - フライパンにごま油を熱し、豆腐と野菜を炒める。
+  - しょうゆとみりんを加え、水溶き片栗粉でとろみをつける。
+  - ごはんにかける。
