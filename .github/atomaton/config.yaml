@@ -231,7 +231,36 @@ tools:
   # listed in .github/atomaton/README.md and in docs/tools/reference.md; it is not here
   # because deleting one breaks a run, and an agent only starts the servers its own
   # `mcp_servers` names.
-  servers: {}
+  servers:
+    # `render`: an SVG in, the PNG back inline, so a designer judges the mark it
+    # drew instead of handing over something nobody looked at. The server is this
+    # project's own -- `.github/atomaton/tools/svg-render.ts` -- and `designer.md`
+    # names it, so the two are edited together: a name here that no longer resolves,
+    # or a name there whose entry is gone, stops the run before a single tool starts.
+    svg_render:
+      description: "Paints an SVG to a PNG at the given width and returns the picture inline."
+      unprefixed: true
+      command: bun
+      args:
+        - run
+        - "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton/tools/svg-render.ts"
+      env: {}
+      hooks: {}
+
+  # What a server this project added imports or runs, installed beside the machinery
+  # in the runner's temp directory before the agent starts -- `npm` for a name that
+  # has to be on PATH, `bun` for a library a server imports, `pip` for Python. The
+  # shipped servers' own packages are in `atomaton-runtime/tools/packages.json`, and
+  # are not repeated here.
+  #
+  # `@resvg/resvg-js` paints the PNG. `@expo-google-fonts/noto-sans-jp` is what makes
+  # Japanese text render at all: the runner's system fonts carry no CJK, so `<text>`
+  # came out as tofu. Measured at 55MB together, and none of it lands in the
+  # repository.
+  packages:
+    bun:
+      - "@resvg/resvg-js"
+      - "@expo-google-fonts/noto-sans-jp"
 
   # Your own hooks, run after Atomaton's on every call to every server.
   # Added to what Atomaton watches, never replacing it.
