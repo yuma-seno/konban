@@ -406,7 +406,7 @@ const styles = StyleSheet.create({
   total: {
     fontSize: typography.size.caption,
     lineHeight: typography.lineHeight.caption,
-    color: colors.textMuted,
+    color: colors.number,
   },
   notice: {
     gap: spacing.xs,
