@@ -79,8 +79,8 @@ const RENDER_TOOL = {
       out: {
         type: "string",
         description:
-          "Writes the PNG here too and returns the path -- which is what `attach_file` " +
-          "uploads. Must be under /tmp.",
+          "Writes the PNG here too and returns the path -- deliver it with " +
+          "`publish_draft`, whose `path` accepts it. Must be under /tmp.",
       },
     },
     required: ["svg", "width"],
