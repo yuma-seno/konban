@@ -213,10 +213,10 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     padding: spacing.md,
     borderRadius: radius.md,
-    backgroundColor: colors.accentSoft,
+    backgroundColor: colors.noticeSoft,
     fontSize: typography.size.caption,
     lineHeight: typography.lineHeight.caption,
-    color: colors.textMuted,
+    color: colors.notice,
   },
   legend: {
     marginTop: spacing.lg,
@@ -262,7 +262,7 @@ const styles = StyleSheet.create({
   dayKcal: {
     fontSize: typography.size.caption,
     lineHeight: typography.lineHeight.caption,
-    color: colors.text,
+    color: colors.number,
   },
   dayGap: {
     fontSize: typography.size.caption,
