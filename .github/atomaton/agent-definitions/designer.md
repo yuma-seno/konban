@@ -98,8 +98,9 @@ asked is decoration, whoever drew it.
    that paints an SVG at a given pixel width and returns the picture inline — use
    it at the size the deliverable must survive: 24 or 48 for an app icon, 512 to
    judge the detail. `render` takes the SVG source itself, and its `out` writes the
-   PNG under `/tmp`, which is the file `attach_file` uploads later. A criticism you
-   cannot point at is a criticism you invented. Reject a candidate for a reason:
+   PNG under `/tmp`, which you deliver with `publish_draft` — the `path` of a file
+   it is given accepts an absolute `/tmp` path. A criticism you cannot point at is
+   a criticism you invented. Reject a candidate for a reason:
    "the bowl reads as a hat at app-icon size" is a reason. Where no renderer is
    declared, the look is somebody else's: say in the report that the sizes were not
    looked at, and hand the SVG over at the sizes it was drawn for.
