@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 926 300" width="926" height="300"><rect width="926" height="300" fill="#10141c"/><text x="30" y="34" font-family="Liberation Sans, sans-serif" font-size="13" font-weight="700" fill="#e9eef7">v2  72%</text>
+
+  <g transform="translate(30 56)">
+    <clipPath id="ov2180"><rect width="180" height="180" rx="40.32"/></clipPath>
+    <g clip-path="url(#ov2180)"><g transform="scale(1.8750)"><rect width="96" height="96" fill="#2e6b5c"/>
+  <g transform="translate(-3.55 -4.76) scale(1.0780)">
+    <path d="M 48.77 17.05 A 14 14 0 1 0 63.5 34.72 A 11.5 11.5 0 1 1 48.77 17.05 Z" fill="#e2b271"/><path d="M 18 52 H 78 C 78 68 66 80 58 81 H 38 C 30 80 18 68 18 52 Z" fill="#f3f1e9"/>
+  </g></g></g>
+  </g>
+
+  <g transform="translate(236 56)">
+    <clipPath id="ov296"><rect width="96" height="96" rx="21.50"/></clipPath>
+    <g clip-path="url(#ov296)"><g transform="scale(1.0000)"><rect width="96" height="96" fill="#2e6b5c"/>
+  <g transform="translate(-3.55 -4.76) scale(1.0780)">
+    <path d="M 48.77 17.05 A 14 14 0 1 0 63.5 34.72 A 11.5 11.5 0 1 1 48.77 17.05 Z" fill="#e2b271"/><path d="M 18 52 H 78 C 78 68 66 80 58 81 H 38 C 30 80 18 68 18 52 Z" fill="#f3f1e9"/>
+  </g></g></g>
+  </g>
+
+  <g transform="translate(358 56)">
+    <clipPath id="ov260"><rect width="60" height="60" rx="13.44"/></clipPath>
+    <g clip-path="url(#ov260)"><g transform="scale(0.6250)"><rect width="96" height="96" fill="#2e6b5c"/>
+  <g transform="translate(-3.55 -4.76) scale(1.0780)">
+    <path d="M 48.77 17.05 A 14 14 0 1 0 63.5 34.72 A 11.5 11.5 0 1 1 48.77 17.05 Z" fill="#e2b271"/><path d="M 18 52 H 78 C 78 68 66 80 58 81 H 38 C 30 80 18 68 18 52 Z" fill="#f3f1e9"/>
+  </g></g></g>
+  </g>
+<text x="30" y="258" font-family="Liberation Sans, sans-serif" font-size="11" fill="#8b93a1">180 / 96 / 60 px</text>
+<text x="478" y="34" font-family="Liberation Sans, sans-serif" font-size="13" font-weight="700" fill="#e9eef7">v5  72% + up 1.6</text>
+
+  <g transform="translate(478 56)">
+    <clipPath id="ov5180"><rect width="180" height="180" rx="40.32"/></clipPath>
+    <g clip-path="url(#ov5180)"><g transform="scale(1.8750)"><rect width="96" height="96" fill="#2e6b5c"/>
+  <g transform="translate(-3.55 -6.36) scale(1.0780)">
+    <path d="M 48.77 17.05 A 14 14 0 1 0 63.5 34.72 A 11.5 11.5 0 1 1 48.77 17.05 Z" fill="#e2b271"/><path d="M 18 52 H 78 C 78 68 66 80 58 81 H 38 C 30 80 18 68 18 52 Z" fill="#f3f1e9"/>
+  </g></g></g>
+  </g>
+
+  <g transform="translate(684 56)">
+    <clipPath id="ov596"><rect width="96" height="96" rx="21.50"/></clipPath>
+    <g clip-path="url(#ov596)"><g transform="scale(1.0000)"><rect width="96" height="96" fill="#2e6b5c"/>
+  <g transform="translate(-3.55 -6.36) scale(1.0780)">
+    <path d="M 48.77 17.05 A 14 14 0 1 0 63.5 34.72 A 11.5 11.5 0 1 1 48.77 17.05 Z" fill="#e2b271"/><path d="M 18 52 H 78 C 78 68 66 80 58 81 H 38 C 30 80 18 68 18 52 Z" fill="#f3f1e9"/>
+  </g></g></g>
+  </g>
+
+  <g transform="translate(806 56)">
+    <clipPath id="ov560"><rect width="60" height="60" rx="13.44"/></clipPath>
+    <g clip-path="url(#ov560)"><g transform="scale(0.6250)"><rect width="96" height="96" fill="#2e6b5c"/>
+  <g transform="translate(-3.55 -6.36) scale(1.0780)">
+    <path d="M 48.77 17.05 A 14 14 0 1 0 63.5 34.72 A 11.5 11.5 0 1 1 48.77 17.05 Z" fill="#e2b271"/><path d="M 18 52 H 78 C 78 68 66 80 58 81 H 38 C 30 80 18 68 18 52 Z" fill="#f3f1e9"/>
+  </g></g></g>
+  </g>
+<text x="478" y="258" font-family="Liberation Sans, sans-serif" font-size="11" fill="#8b93a1">180 / 96 / 60 px</text></svg>
