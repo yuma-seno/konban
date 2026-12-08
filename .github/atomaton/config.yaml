@@ -79,7 +79,16 @@ checks:
 deploy:
   # Ships when a change lands on a branch. `branches` is how you say which; leave it
   # out and it means the default branch.
-  on_merge: []
+  #
+  # レシピ配信の CD。main への push ごとに呼ばれるが、`recipes/` が変わったときだけ
+  # 何かする(絞り込みは scripts/recipes-cd.sh。deploy に変更パスでの絞り込みは無い)。
+  # 配信先(src/config.ts の recipesManifestUrl)が決まるまでは、スクリプトが notice を
+  # 出して飛ばす。シークレットが入るまでは upload で失敗する(黙って配信しないより、
+  # 配信できていないことを出す)。
+  on_merge:
+    - name: recipes
+      secrets: [CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID]
+      commands: ["bash scripts/recipes-cd.sh"]
   # on_merge:
   #   - name: staging
   #     branches: [develop]
@@ -101,7 +110,14 @@ deploy:
 
   # Never ships by itself. Run one of these by name from the Actions tab, or with
   # `gh workflow run atomaton-deploy.yml -f target=rollback`.
-  on_demand: []
+  #
+  # 実アップロードを人が確かめるための入口。`recipes/` の変更も版の比較も見ずに、
+  # いまの main の版をそのまま上げ直す(何度流しても同じものが出る)。
+  #   gh workflow run atomaton-deploy.yml -f target=recipes-republish
+  on_demand:
+    - name: recipes-republish
+      secrets: [CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID]
+      commands: ["bash scripts/recipes-cd.sh --republish"]
   # on_demand:
   #   - name: rollback
   #     commands: ["./rollback.sh"]

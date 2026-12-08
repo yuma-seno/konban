@@ -39,3 +39,6 @@ yarn-error.*
 # generated: the bundled recipes database is built from recipes/*.yaml
 assets/db/recipes.sql
 assets/db/*.db
+
+# generated: the release bundle the recipes CD builds (config.yaml deploy.on_merge)
+/build/
