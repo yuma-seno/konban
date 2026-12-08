@@ -1,4 +1,0 @@
-Error: Failed to read credentials file: "/home/runner/work/_temp/atomaton-credentials/credentials.json"
-
-Caused by:
-    Permission denied (os error 13)
