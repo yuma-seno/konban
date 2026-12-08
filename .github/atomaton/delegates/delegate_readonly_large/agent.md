@@ -10,13 +10,8 @@ description: The same reading as `delegate_readonly`, on a model with no per-req
 # context the tier measures. A caller refused here should narrow the task rather
 # than reach for this one — this one pays full price for every token of the same
 # reading.
-# OrcaRouter's Responses route for paid models returned `upstream_unavailable` on every
-# attempt on 2026-12-06 (issue #65) while this account's chat-completions route kept
-# serving requests. The paid delegates run on it, on the model the `atomaton` agent
-# itself runs on. `z-ai/glm-5.3-flash` is served on `/v1/chat/completions` only;
-# calling `orcarouter-responses` for it is a 404 — see `agent-definitions/atomaton.md`.
-provider: orcarouter
-model: z-ai/glm-5.3-flash
+provider: orcarouter-responses
+model: deepseek/deepseek-v4.1-flash
 # The same context budget the main agents declare (atoma#12): a large read is the
 # one that grows past a small window, so this sub-run compacts in place rather
 # than dying on the provider's 400.
