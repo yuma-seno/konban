@@ -1,25 +1,25 @@
 #!/bin/bash
-# Supabase Management API 自動化の実証スクリプト(トークンがあれば実行できる形)
-# 使い方: SUPABASE_ACCESS_TOKEN=sbp_... ./verify.sh
+# Cloudflare R2 自動化の実証スクリプト(トークンがあれば実行できる形)
+# 使い方: bash verify.sh with CLOUDFLARE_ACCOUNT_ID / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY
 set -euo pipefail
-API=https://api.supabase.com
-H="Authorization: Bearer ${SUPABASE_ACCESS_TOKEN:?SUPABASE_ACCESS_TOKEN を設定}"
+: "${CLOUDFLARE_ACCOUNT_ID:?CLOUDFLARE_ACCOUNT_ID を設定}"
+: "${R2_ACCESS_KEY_ID:?R2_ACCESS_KEY_ID を設定}"
+: "${R2_SECRET_ACCESS_KEY:?R2_SECRET_ACCESS_KEY を設定}"
 
-echo "== 1. organization の一覧(GET /v1/organizations)"
-curl -sS "$API/v1/organizations" -H "$H"
+BUCKET=konban-recipes
+ENDPOINT="https://$CLOUDFLARE_ACCOUNT_ID.r2.cloudflarestorage.com"
 
-echo; echo "== 2. プロジェクト作成(POST /v1/projects)"
-read -rp "organization_slug: " ORG
-read -rp "db_pass: " DBPASS
-curl -sS -X POST "$API/v1/projects" -H "$H" -H 'Content-Type: application/json' \
-  -d "{\"name\":\"konban\",\"organization_slug\":\"$ORG\",\"region\":\"ap-northeast-1\",\"db_pass\":\"$DBPASS\"}"
+echo "== 1. バケット作成は wrangler(CLOUDFLARE_API_TOKEN で認証)"
+echo "   npx wrangler r2 bucket create $BUCKET"
 
-echo; echo "== 3. プロジェクト一覧(GET /v1/projects) — ref と status を確認"
-curl -sS "$API/v1/projects" -H "$H"
+echo "== 2. r2.dev 公開の有効化"
+echo "   npx wrangler r2 bucket dev-url enable $BUCKET --force"
 
-echo; echo "== 4. API キーの取得(GET /v1/projects/:ref/api-keys?reveal=true)"
-read -rp "project ref: " REF
-curl -sS "$API/v1/projects/$REF/api-keys?reveal=true" -H "$H"
-
-echo; echo "== 5. Storage バケット一覧(GET /v1/projects/:ref/storage/buckets)"
-curl -sS "$API/v1/projects/$REF/storage/buckets" -H "$H"
+echo "== 3. アップロード(S3 互換 API)の動作確認"
+if command -v aws >/dev/null 2>&1; then
+  aws --endpoint-url "$ENDPOINT" s3 ls "s3://$BUCKET/" --region auto \
+    --aws-access-key-id "$R2_ACCESS_KEY_ID" \
+    --aws-secret-access-key "$R2_SECRET_ACCESS_KEY"
+else
+  echo "aws cli が無いためスキップ(実環境では S3 SDK を使う)"
+fi
