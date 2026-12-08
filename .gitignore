@@ -39,3 +39,9 @@ yarn-error.*
 # generated: the bundled recipes database is built from recipes/*.yaml
 assets/db/recipes.sql
 assets/db/*.db
+
+# terraform: プロバイダの実体と状態ファイルはリポジトリに置かない。
+# .terraform.lock.hcl はプロバイダの版を固定するのでコミットする。
+.terraform/
+*.tfstate
+*.tfstate.*
