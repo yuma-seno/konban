@@ -4,6 +4,7 @@
     "slug": "konban",
     "version": "0.1.0",
     "scheme": "konban",
+    "icon": "./assets/icon.png",
     "orientation": "portrait",
     "platforms": ["ios", "android"],
     "userInterfaceStyle": "light",
