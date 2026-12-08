@@ -11,8 +11,8 @@
 
 環境構築・基盤、レシピデータ、献立生成エンジン、買い物リスト抽出、`app.db` の
 データ層(プロフィール・献立・申告の保存と読み出し)、レシピDBの差分更新(受け取り側だけ)が
-入っています。画面と課金・同期は未実装で、レシピDBの配信先(Supabase Storage の CD)も
-まだ繋いでいません。
+入っています。画面と課金・同期は未実装で、レシピDBの配信先(Cloudflare R2 の CD)も
+まだ繋がっていません。
 
 | 層 | 選択 |
 | --- | --- |
@@ -21,7 +21,7 @@
 | ローカルDB | expo-sqlite + Drizzle ORM |
 | LPソルバー | YALPS |
 | レシピデータ | `recipes/*.yaml`(正)→ `npm run db:recipes` で同梱DBを生成 |
-| 状態管理 / 課金 / 同期 | Zustand / RevenueCat / Supabase(いずれも未導入) |
+| 状態管理 / 課金 / 同期 | Zustand / RevenueCat / Cloudflare R2(いずれも未導入) |
 
 ## 開発の始め方
 
