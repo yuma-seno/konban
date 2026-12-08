@@ -5,6 +5,8 @@
 // 実アップロードの代わりに配信物の形(ファイルの存在・manifest のキー・dbUrl)を
 // ここまでで確かめられる。
 //
+// 終了コード: 0 成功、1 失敗、2(`manifest-url` だけ)配信先が未設定。
+//
 // 版の正は src/db/recipes/version.ts。ただ「いま配るものの版」は生成された db の
 // `PRAGMA user_version` を見る。両者が一致することは src/db/schema.test.ts が見張って
 // いるので、ここでは「実際に配るファイル」の側を見て、版を埋め損ねた db を上げない。
@@ -22,9 +24,14 @@ const DEFAULT_BUCKET = 'konban-recipes';
 const DEFAULT_ENDPOINT = 'https://api.cloudflare.com';
 const DEFAULT_OUT = 'build/recipes-release';
 
-function fail(message) {
+// 終了コード。`manifest-url` は「配信先が未設定」と「設定はあるが壊れている」を
+// 分けて返す。呼び出し側(scripts/recipes-cd.sh)は前者だけ飛ばし、後者で落ちる。
+const EXIT_FAILED = 1;
+const EXIT_UNCONFIGURED = 2;
+
+function fail(message, code = EXIT_FAILED) {
   console.error(message);
-  process.exit(1);
+  process.exit(code);
 }
 
 /** 生成されたレシピDBの版。無ければ「先に生成しろ」と言って落ちる。 */
@@ -289,11 +296,14 @@ switch (options.command) {
     checkVersion({ previousVersionFile: options['previous-version-file'] });
     break;
   case 'manifest-url': {
-    // 配信先が未設定なら 1 で終わる。呼び出し側(scripts/recipes-cd.sh)はそれを見て
-    // 配信を飛ばし、手順書の最後の手順を促す。
+    // 空(未設定)は 2、それ以外の「読めない・形が違う」は 1。混ぜると、設定を間違えた
+    // まま deploy が緑で何も配らない状態になる。
     const manifestUrl = readManifestUrl(options.config ?? configPath);
     if (manifestUrl === '') {
-      fail(`${options.config ?? configPath} の recipesManifestUrl が空です(配信先が未設定)`);
+      fail(
+        `${options.config ?? configPath} の recipesManifestUrl が空です(配信先が未設定)`,
+        EXIT_UNCONFIGURED,
+      );
     }
     baseUrlFromManifest(manifestUrl);
     console.log(manifestUrl);

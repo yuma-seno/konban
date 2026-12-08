@@ -151,17 +151,25 @@ describe('recipes-release manifest-url', () => {
     expect(result.stdout.trim()).toBe(MANIFEST_URL);
   });
 
-  it('公開 URL が入るまでは 1 で終わる(配信を飛ばす合図)', async () => {
+  it('公開 URL が入るまでは 2(未設定)で終わる', async () => {
     const result = await run(['manifest-url', '--config', configFile('')]);
 
-    expect(result.status).toBe(1);
+    expect(result.status).toBe(2);
     expect(result.stderr).toContain('recipesManifestUrl');
   });
 
-  it('いまのリポジトリは配信先が未設定', async () => {
-    const result = await run(['manifest-url']);
+  it('設定はあるが壊れていれば、未設定と区別して 1 で終わる', async () => {
+    const wrongFile = await run(['manifest-url', '--config', configFile('https://pub-example.r2.dev/other.json')]);
+    expect(wrongFile.status).toBe(1);
+    expect(wrongFile.stderr).toContain('manifest.json');
 
-    expect(result.status).toBe(1);
+    const notHttps = await run(['manifest-url', '--config', configFile('http://pub-example.r2.dev/manifest.json')]);
+    expect(notHttps.status).toBe(1);
+    expect(notHttps.stderr).toContain('https');
+
+    const noLiteral = await run(['manifest-url', '--config', versionFile(version)]);
+    expect(noLiteral.status).toBe(1);
+    expect(noLiteral.stderr).toContain('recipesManifestUrl');
   });
 });
 
@@ -358,6 +366,14 @@ describe('recipes-cd.sh', () => {
 
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain('配信先が未設定');
+  });
+
+  it('配信先の設定が壊れていたら、飛ばさずに失敗する', async () => {
+    // 未設定(2)ではなく 1 なので、notice で飛ばさずジョブを落とす。
+    const result = await runCd('https://pub-example.r2.dev/wrong.json', 'recipes/carbonara.yaml', version - 1);
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).not.toContain('配信先が未設定');
   });
 
   it('--republish は変更も版の比較も見ずに、いまの版を上げ直そうとする', async () => {
