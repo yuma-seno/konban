@@ -73,6 +73,10 @@ checks:
 # How a merged change ships. One list per event that ships it, or name
 # `your_workflow` instead. Both is a configuration error.
 #
+# 依頼側の注意: .github/workflows/** はエージェントの資格情報では書けない(push が
+# GitHub に拒否される)。ワークフローに相当する変更は、先にこの deploy や上の
+# checks で表現できるかを確かめ、表現できないものだけ人に渡すこと。
+#
 # Every entry is a name, the commands that ship it, and — like a check — its own
 # runner and its own secrets. They run one at a time, in declared order, and the
 # first failure stops the rest.
