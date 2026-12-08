@@ -1,0 +1,2173 @@
+[Skip to content](#_top) [Cloudflare API](/api/)
+
+ [Start here](https://developers.cloudflare.com/fundamentals/get-started/)
+
+ [API Reference](/api)
+
+---
+
+# R2
+
+#### R2Buckets
+
+##### [List Buckets](/api/resources/r2/subresources/buckets/methods/list)
+
+GET/accounts/{account_id}/r2/buckets
+
+##### [Get Bucket](/api/resources/r2/subresources/buckets/methods/get)
+
+GET/accounts/{account_id}/r2/buckets/{bucket_name}
+
+##### [Create Bucket](/api/resources/r2/subresources/buckets/methods/create)
+
+POST/accounts/{account_id}/r2/buckets
+
+##### [Patch Bucket](/api/resources/r2/subresources/buckets/methods/edit)
+
+PATCH/accounts/{account_id}/r2/buckets/{bucket_name}
+
+##### [Delete Bucket](/api/resources/r2/subresources/buckets/methods/delete)
+
+DELETE/accounts/{account_id}/r2/buckets/{bucket_name}
+
+##### ModelsExpand Collapse
+
+Bucket object { creation_date, jurisdiction, location, 2 more }
+
+A single R2 bucket.
+
+creation_date: optional string
+
+Creation timestamp.
+
+jurisdiction: optional "default" or "eu" or "us" or 2 more
+
+Jurisdiction where objects in this bucket are guaranteed to be stored.
+
+One of the following:
+
+"default"
+
+"eu"
+
+"us"
+
+"fedramp"
+
+"fedramp-high"
+
+location: optional "apac" or "eeur" or "enam" or 3 more
+
+Location of the bucket.
+
+One of the following:
+
+"apac"
+
+"eeur"
+
+"enam"
+
+"weur"
+
+"wnam"
+
+"oc"
+
+name: optional string
+
+Name of the bucket.
+
+maxLength64
+
+minLength3
+
+storage_class: optional "Standard" or "InfrequentAccess"
+
+Storage class for newly uploaded objects, unless specified otherwise.
+
+One of the following:
+
+"Standard"
+
+"InfrequentAccess"
+
+BucketListResponse object { buckets }
+
+buckets: array of [Bucket](/api/resources/r2#(resource)%20r2.buckets%20%3E%20(model)%20bucket%20%3E%20(schema)) { creation_date, jurisdiction, location, 2 more }
+
+creation_date: optional string
+
+Creation timestamp.
+
+jurisdiction: optional "default" or "eu" or "us" or 2 more
+
+Jurisdiction where objects in this bucket are guaranteed to be stored.
+
+One of the following:
+
+"default"
+
+"eu"
+
+"us"
+
+"fedramp"
+
+"fedramp-high"
+
+location: optional "apac" or "eeur" or "enam" or 3 more
+
+Location of the bucket.
+
+One of the following:
+
+"apac"
+
+"eeur"
+
+"enam"
+
+"weur"
+
+"wnam"
+
+"oc"
+
+name: optional string
+
+Name of the bucket.
+
+maxLength64
+
+minLength3
+
+storage_class: optional "Standard" or "InfrequentAccess"
+
+Storage class for newly uploaded objects, unless specified otherwise.
+
+One of the following:
+
+"Standard"
+
+"InfrequentAccess"
+
+BucketDeleteResponse = unknown
+
+#### R2BucketsLifecycle
+
+##### [Get Object Lifecycle Rules](/api/resources/r2/subresources/buckets/subresources/lifecycle/methods/get)
+
+GET/accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle
+
+##### [Set Object Lifecycle Rules](/api/resources/r2/subresources/buckets/subresources/lifecycle/methods/update)
+
+PUT/accounts/{account_id}/r2/buckets/{bucket_name}/lifecycle
+
+##### ModelsExpand Collapse
+
+LifecycleGetResponse object { rules }
+
+rules: optional array of object { id, conditions, enabled, 3 more }
+
+id: string
+
+Unique identifier for this rule.
+
+conditions: object { prefix }
+
+Conditions that apply to all transitions of this rule.
+
+prefix: string
+
+Transitions will only apply to objects/uploads in the bucket that start with the given prefix, an empty prefix can be provided to scope rule to all objects/uploads.
+
+enabled: boolean
+
+Whether or not this rule is in effect.
+
+abortMultipartUploadsTransition: optional object { condition }
+
+Transition to abort ongoing multipart uploads.
+
+condition: optional object { maxAge, type }
+
+Condition for lifecycle transitions to apply after an object reaches an age in seconds.
+
+maxAge: number
+
+type: "Age"
+
+deleteObjectsTransition: optional object { condition }
+
+Transition to delete objects.
+
+condition: optional object { maxAge, type } or object { date, type }
+
+Condition for lifecycle transitions to apply after an object reaches an age in seconds.
+
+One of the following:
+
+R2LifecycleAgeCondition object { maxAge, type }
+
+Condition for lifecycle transitions to apply after an object reaches an age in seconds.
+
+maxAge: number
+
+type: "Age"
+
+R2LifecycleDateCondition object { date, type }
+
+Condition for lifecycle transitions to apply on a specific date.
+
+date: string
+
+formatdate-time
+
+type: "Date"
+
+storageClassTransitions: optional array of object { condition, storageClass }
+
+Transitions to change the storage class of objects.
+
+condition: object { maxAge, type } or object { date, type }
+
+Condition for lifecycle transitions to apply after an object reaches an age in seconds.
+
+One of the following:
+
+R2LifecycleAgeCondition object { maxAge, type }
+
+Condition for lifecycle transitions to apply after an object reaches an age in seconds.
+
+maxAge: number
+
+type: "Age"
+
+R2LifecycleDateCondition object { date, type }
+
+Condition for lifecycle transitions to apply on a specific date.
+
+date: string
+
+formatdate-time
+
+type: "Date"
+
+storageClass: "InfrequentAccess"
+
+LifecycleUpdateResponse = unknown
+
+#### R2BucketsCORS
+
+##### [Get Bucket CORS Policy](/api/resources/r2/subresources/buckets/subresources/cors/methods/get)
+
+GET/accounts/{account_id}/r2/buckets/{bucket_name}/cors
+
+##### [Set Bucket CORS Policy](/api/resources/r2/subresources/buckets/subresources/cors/methods/update)
+
+PUT/accounts/{account_id}/r2/buckets/{bucket_name}/cors
+
+##### [Delete Bucket CORS Policy](/api/resources/r2/subresources/buckets/subresources/cors/methods/delete)
+
+DELETE/accounts/{account_id}/r2/buckets/{bucket_name}/cors
+
+##### ModelsExpand Collapse
+
+CORSGetResponse object { rules }
+
+rules: optional array of object { allowed, id, exposeHeaders, maxAgeSeconds }
+
+allowed: object { methods, origins, headers }
+
+Object specifying allowed origins, methods and headers for this CORS rule.
+
+methods: array of "GET" or "PUT" or "POST" or 2 more
+
+Specifies the value for the Access-Control-Allow-Methods header R2 sets when requesting objects in a bucket from a browser.
+
+One of the following:
+
+"GET"
+
+"PUT"
+
+"POST"
+
+"DELETE"
+
+"HEAD"
+
+origins: array of string
+
+Specifies the value for the Access-Control-Allow-Origin header R2 sets when requesting objects in a bucket from a browser.
+
+headers: optional array of string
+
+Specifies the value for the Access-Control-Allow-Headers header R2 sets when requesting objects in this bucket from a browser. Cross-origin requests that include custom headers (e.g. x-user-id) should specify these headers as AllowedHeaders.
+
+id: optional string
+
+Identifier for this rule.
+
+exposeHeaders: optional array of string
+
+Specifies the headers that can be exposed back, and accessed by, the JavaScript making the cross-origin request. If you need to access headers beyond the safelisted response headers, such as Content-Encoding or cf-cache-status, you must specify it here.
+
+maxAgeSeconds: optional number
+
+Specifies the amount of time (in seconds) browsers are allowed to cache CORS preflight responses. Browsers may limit this to 2 hours or less, even if the maximum value (86400) is specified.
+
+CORSUpdateResponse = unknown
+
+CORSDeleteResponse = unknown
+
+#### R2BucketsDomains
+
+#### R2BucketsDomainsCustom
+
+##### [List Custom Domains of Bucket](/api/resources/r2/subresources/buckets/subresources/domains/subresources/custom/methods/list)
+
+GET/accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom
+
+##### [Get Custom Domain Settings](/api/resources/r2/subresources/buckets/subresources/domains/subresources/custom/methods/get)
+
+GET/accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}
+
+##### [Attach Custom Domain To Bucket](/api/resources/r2/subresources/buckets/subresources/domains/subresources/custom/methods/create)
+
+POST/accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom
+
+##### [Configure Custom Domain Settings](/api/resources/r2/subresources/buckets/subresources/domains/subresources/custom/methods/update)
+
+PUT/accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}
+
+##### [Remove Custom Domain From Bucket](/api/resources/r2/subresources/buckets/subresources/domains/subresources/custom/methods/delete)
+
+DELETE/accounts/{account_id}/r2/buckets/{bucket_name}/domains/custom/{domain}
+
+##### [List Custom Domains of Bucket (Deprecated)](/api/resources/r2/subresources/buckets/subresources/domains/subresources/custom/methods/list_legacy)
+
+Deprecated
+
+GET/accounts/{account_id}/r2/buckets/{bucket_name}/custom_domains
+
+##### [Attach Custom Domain To Bucket (Deprecated)](/api/resources/r2/subresources/buckets/subresources/domains/subresources/custom/methods/create_legacy)
+
+Deprecated
+
+POST/accounts/{account_id}/r2/buckets/{bucket_name}/custom_domains
+
+##### [Remove Custom Domain From Bucket (Deprecated)](/api/resources/r2/subresources/buckets/subresources/domains/subresources/custom/methods/delete_legacy)
+
+Deprecated
+
+DELETE/accounts/{account_id}/r2/buckets/{bucket_name}/custom_domains/{domain}
+
+##### ModelsExpand Collapse
+
+CustomListResponse object { domains }
+
+domains: array of object { domain, enabled, status, 4 more }
+
+domain: string
+
+Domain name of the custom domain to be added.
+
+enabled: boolean
+
+Whether this bucket is publicly accessible at the specified custom domain.
+
+status: object { ownership, ssl }
+
+ownership: "pending" or "active" or "deactivated" or 3 more
+
+Ownership status of the domain.
+
+One of the following:
+
+"pending"
+
+"active"
+
+"deactivated"
+
+"blocked"
+
+"error"
+
+"unknown"
+
+ssl: "initializing" or "pending" or "active" or 3 more
+
+SSL certificate status.
+
+One of the following:
+
+"initializing"
+
+"pending"
+
+"active"
+
+"deactivated"
+
+"error"
+
+"unknown"
+
+ciphers: optional array of string
+
+An allowlist of ciphers for TLS termination. These ciphers must be in the BoringSSL format.
+
+minTLS: optional "1.0" or "1.1" or "1.2" or "1.3"
+
+Minimum TLS Version the custom domain will accept for incoming connections. If not set, defaults to 1.0.
+
+One of the following:
+
+"1.0"
+
+"1.1"
+
+"1.2"
+
+"1.3"
+
+zoneId: optional string
+
+Zone ID of the custom domain resides in.
+
+zoneName: optional string
+
+Zone that the custom domain resides in.
+
+CustomGetResponse object { domain, enabled, status, 4 more }
+
+domain: string
+
+Domain name of the custom domain to be added.
+
+enabled: boolean
+
+Whether this bucket is publicly accessible at the specified custom domain.
+
+status: object { ownership, ssl }
+
+ownership: "pending" or "active" or "deactivated" or 3 more
+
+Ownership status of the domain.
+
+One of the following:
+
+"pending"
+
+"active"
+
+"deactivated"
+
+"blocked"
+
+"error"
+
+"unknown"
+
+ssl: "initializing" or "pending" or "active" or 3 more
+
+SSL certificate status.
+
+One of the following:
+
+"initializing"
+
+"pending"
+
+"active"
+
+"deactivated"
+
+"error"
+
+"unknown"
+
+ciphers: optional array of string
+
+An allowlist of ciphers for TLS termination. These ciphers must be in the BoringSSL format.
+
+minTLS: optional "1.0" or "1.1" or "1.2" or "1.3"
+
+Minimum TLS Version the custom domain will accept for incoming connections. If not set, defaults to 1.0.
+
+One of the following:
+
+"1.0"
+
+"1.1"
+
+"1.2"
+
+"1.3"
+
+zoneId: optional string
+
+Zone ID of the custom domain resides in.
+
+zoneName: optional string
+
+Zone that the custom domain resides in.
+
+CustomCreateResponse object { domain, enabled, zoneId, 2 more }
+
+domain: string
+
+Domain name of the affected custom domain.
+
+enabled: boolean
+
+Whether this bucket is publicly accessible at the specified custom domain.
+
+zoneId: string
+
+Zone ID of the custom domain.
+
+ciphers: optional array of string
+
+An allowlist of ciphers for TLS termination. These ciphers must be in the BoringSSL format.
+
+minTLS: optional "1.0" or "1.1" or "1.2" or "1.3"
+
+Minimum TLS Version the custom domain will accept for incoming connections. If not set, defaults to 1.0.
+
+One of the following:
+
+"1.0"
+
+"1.1"
+
+"1.2"
+
+"1.3"
+
+CustomUpdateResponse object { domain, ciphers, enabled, minTLS }
+
+domain: string
+
+Domain name of the affected custom domain.
+
+ciphers: optional array of string
+
+An allowlist of ciphers for TLS termination. These ciphers must be in the BoringSSL format.
+
+enabled: optional boolean
+
+Whether this bucket is publicly accessible at the specified custom domain.
+
+minTLS: optional "1.0" or "1.1" or "1.2" or "1.3"
+
+Minimum TLS Version the custom domain will accept for incoming connections. If not set, defaults to 1.0.
+
+One of the following:
+
+"1.0"
+
+"1.1"
+
+"1.2"
+
+"1.3"
+
+CustomDeleteResponse object { domain }
+
+domain: string
+
+Name of the removed custom domain.
+
+CustomListLegacyResponse object { domains }
+
+domains: array of object { domain, status, ciphers, 3 more }
+
+domain: string
+
+Domain name of the custom domain.
+
+status: object { ownership, ssl }
+
+ownership: "pending" or "active" or "deactivated" or 3 more
+
+Ownership status of the domain.
+
+One of the following:
+
+"pending"
+
+"active"
+
+"deactivated"
+
+"blocked"
+
+"error"
+
+"unknown"
+
+ssl: "initializing" or "pending" or "active" or 3 more
+
+SSL certificate status.
+
+One of the following:
+
+"initializing"
+
+"pending"
+
+"active"
+
+"deactivated"
+
+"error"
+
+"unknown"
+
+ciphers: optional array of string
+
+An allowlist of ciphers for TLS termination. These ciphers must be in the BoringSSL format.
+
+minTLS: optional "1.0" or "1.1" or "1.2" or "1.3"
+
+Minimum TLS Version the custom domain will accept for incoming connections. If not set, defaults to 1.0.
+
+One of the following:
+
+"1.0"
+
+"1.1"
+
+"1.2"
+
+"1.3"
+
+zoneId: optional string
+
+Zone ID of the custom domain.
+
+zoneName: optional string
+
+Zone that the custom domain resides in.
+
+CustomCreateLegacyResponse object { domain }
+
+domain: string
+
+Name of the custom domain.
+
+CustomDeleteLegacyResponse object { domain }
+
+domain: string
+
+Name of the custom domain.
+
+#### R2BucketsDomainsManaged
+
+##### [Get r2.dev Domain of Bucket](/api/resources/r2/subresources/buckets/subresources/domains/subresources/managed/methods/list)
+
+GET/accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed
+
+##### [Update r2.dev Domain of Bucket](/api/resources/r2/subresources/buckets/subresources/domains/subresources/managed/methods/update)
+
+PUT/accounts/{account_id}/r2/buckets/{bucket_name}/domains/managed
+
+##### ModelsExpand Collapse
+
+ManagedListResponse object { bucketId, domain, enabled }
+
+bucketId: string
+
+Bucket ID.
+
+maxLength32
+
+domain: string
+
+Domain name of the bucket’s r2.dev domain.
+
+enabled: boolean
+
+Whether this bucket is publicly accessible at the r2.dev domain.
+
+ManagedUpdateResponse object { bucketId, domain, enabled }
+
+bucketId: string
+
+Bucket ID.
+
+maxLength32
+
+domain: string
+
+Domain name of the bucket’s r2.dev domain.
+
+enabled: boolean
+
+Whether this bucket is publicly accessible at the r2.dev domain.
+
+#### R2BucketsEvent Notifications
+
+##### [List Event Notification Rules](/api/resources/r2/subresources/buckets/subresources/event_notifications/methods/list)
+
+GET/accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration
+
+##### [Get Event Notification Rules for a Queue](/api/resources/r2/subresources/buckets/subresources/event_notifications/methods/get)
+
+GET/accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}
+
+##### [Create Event Notification Rules](/api/resources/r2/subresources/buckets/subresources/event_notifications/methods/update)
+
+PUT/accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}
+
+##### [Delete Event Notification Rules](/api/resources/r2/subresources/buckets/subresources/event_notifications/methods/delete)
+
+DELETE/accounts/{account_id}/event_notifications/r2/{bucket_name}/configuration/queues/{queue_id}
+
+##### ModelsExpand Collapse
+
+EventNotificationListResponse object { bucketName, queues }
+
+bucketName: optional string
+
+Name of the bucket.
+
+queues: optional array of object { queueId, queueName, rules }
+
+List of queues associated with the bucket.
+
+queueId: optional string
+
+Queue ID.
+
+queueName: optional string
+
+Name of the queue.
+
+rules: optional array of object { actions, createdAt, description, 3 more }
+
+actions: array of "PutObject" or "CopyObject" or "DeleteObject" or 2 more
+
+Array of R2 object actions that will trigger notifications.
+
+One of the following:
+
+"PutObject"
+
+"CopyObject"
+
+"DeleteObject"
+
+"CompleteMultipartUpload"
+
+"LifecycleDeletion"
+
+createdAt: optional string
+
+Timestamp when the rule was created.
+
+description: optional string
+
+A description that can be used to identify the event notification rule after creation.
+
+prefix: optional string
+
+Notifications will be sent only for objects with this prefix.
+
+ruleId: optional string
+
+Rule ID.
+
+suffix: optional string
+
+Notifications will be sent only for objects with this suffix.
+
+EventNotificationGetResponse object { queueId, queueName, rules }
+
+queueId: optional string
+
+Queue ID.
+
+queueName: optional string
+
+Name of the queue.
+
+rules: optional array of object { actions, createdAt, description, 3 more }
+
+actions: array of "PutObject" or "CopyObject" or "DeleteObject" or 2 more
+
+Array of R2 object actions that will trigger notifications.
+
+One of the following:
+
+"PutObject"
+
+"CopyObject"
+
+"DeleteObject"
+
+"CompleteMultipartUpload"
+
+"LifecycleDeletion"
+
+createdAt: optional string
+
+Timestamp when the rule was created.
+
+description: optional string
+
+A description that can be used to identify the event notification rule after creation.
+
+prefix: optional string
+
+Notifications will be sent only for objects with this prefix.
+
+ruleId: optional string
+
+Rule ID.
+
+suffix: optional string
+
+Notifications will be sent only for objects with this suffix.
+
+EventNotificationUpdateResponse = unknown
+
+EventNotificationDeleteResponse = unknown
+
+#### R2BucketsLocks
+
+##### [Get Bucket Lock Rules](/api/resources/r2/subresources/buckets/subresources/locks/methods/get)
+
+GET/accounts/{account_id}/r2/buckets/{bucket_name}/lock
+
+##### [Set Bucket Lock Rules](/api/resources/r2/subresources/buckets/subresources/locks/methods/update)
+
+PUT/accounts/{account_id}/r2/buckets/{bucket_name}/lock
+
+##### ModelsExpand Collapse
+
+LockGetResponse object { rules }
+
+rules: optional array of object { id, condition, enabled, prefix }
+
+id: string
+
+Unique identifier for this rule.
+
+condition: object { maxAgeSeconds, type } or object { date, type } or object { type }
+
+Condition to apply a lock rule to an object for how long in seconds.
+
+One of the following:
+
+R2LockRuleAgeCondition object { maxAgeSeconds, type }
+
+Condition to apply a lock rule to an object for how long in seconds.
+
+maxAgeSeconds: number
+
+type: "Age"
+
+R2LockRuleDateCondition object { date, type }
+
+Condition to apply a lock rule to an object until a specific date.
+
+date: string
+
+formatdate-time
+
+type: "Date"
+
+R2LockRuleIndefiniteCondition object { type }
+
+Condition to apply a lock rule indefinitely.
+
+type: "Indefinite"
+
+enabled: boolean
+
+Whether or not this rule is in effect.
+
+prefix: optional string
+
+Rule will only apply to objects/uploads in the bucket that start with the given prefix, an empty prefix can be provided to scope rule to all objects/uploads.
+
+LockUpdateResponse = unknown
+
+#### R2BucketsMetrics
+
+##### [Get Account-Level Metrics](/api/resources/r2/subresources/buckets/subresources/metrics/methods/list)
+
+GET/accounts/{account_id}/r2/metrics
+
+##### ModelsExpand Collapse
+
+MetricListResponse object { infrequentAccess, standard }
+
+Metrics based on the class they belong to.
+
+infrequentAccess: optional object { published, uploaded }
+
+Metrics based on what state they are in(uploaded or published).
+
+published: optional object { metadataSize, objects, payloadSize }
+
+Metrics on number of objects/amount of storage used.
+
+metadataSize: optional number
+
+Amount of.
+
+objects: optional number
+
+Number of objects stored.
+
+payloadSize: optional number
+
+Amount of storage used by object data.
+
+uploaded: optional object { metadataSize, objects, payloadSize }
+
+Metrics on number of objects/amount of storage used.
+
+metadataSize: optional number
+
+Amount of.
+
+objects: optional number
+
+Number of objects stored.
+
+payloadSize: optional number
+
+Amount of storage used by object data.
+
+standard: optional object { published, uploaded }
+
+Metrics based on what state they are in(uploaded or published).
+
+published: optional object { metadataSize, objects, payloadSize }
+
+Metrics on number of objects/amount of storage used.
+
+metadataSize: optional number
+
+Amount of.
+
+objects: optional number
+
+Number of objects stored.
+
+payloadSize: optional number
+
+Amount of storage used by object data.
+
+uploaded: optional object { metadataSize, objects, payloadSize }
+
+Metrics on number of objects/amount of storage used.
+
+metadataSize: optional number
+
+Amount of.
+
+objects: optional number
+
+Number of objects stored.
+
+payloadSize: optional number
+
+Amount of storage used by object data.
+
+#### R2BucketsSippy
+
+##### [Get Sippy Configuration](/api/resources/r2/subresources/buckets/subresources/sippy/methods/get)
+
+GET/accounts/{account_id}/r2/buckets/{bucket_name}/sippy
+
+##### [Enable Sippy](/api/resources/r2/subresources/buckets/subresources/sippy/methods/update)
+
+PUT/accounts/{account_id}/r2/buckets/{bucket_name}/sippy
+
+##### [Disable Sippy](/api/resources/r2/subresources/buckets/subresources/sippy/methods/delete)
+
+DELETE/accounts/{account_id}/r2/buckets/{bucket_name}/sippy
+
+##### ModelsExpand Collapse
+
+Provider = "r2"
+
+Sippy object { destination, enabled, source }
+
+destination: optional object { accessKeyId, account, bucket, provider }
+
+Details about the configured destination bucket.
+
+accessKeyId: optional string
+
+ID of the Cloudflare API token used when writing objects to this
+bucket.
+
+account: optional string
+
+bucket: optional string
+
+Name of the bucket on the provider.
+
+provider: optional [Provider](/api/resources/r2#(resource)%20r2.buckets.sippy%20%3E%20(model)%20provider%20%3E%20(schema))
+
+enabled: optional boolean
+
+State of Sippy for this bucket.
+
+source: optional object { bucket, bucketUrl, container, 2 more }
+
+Details about the configured source bucket.
+
+bucket: optional string
+
+Name of the bucket on the provider (AWS, GCS only).
+
+bucketUrl: optional string
+
+S3-compatible URL (Generic S3-compatible providers only).
+
+container: optional string
+
+Name of the Azure Blob Storage container (Azure only).
+
+provider: optional "aws" or "gcs" or "s3" or "azure"
+
+One of the following:
+
+"aws"
+
+"gcs"
+
+"s3"
+
+"azure"
+
+region: optional string
+
+Region where the bucket resides (AWS only).
+
+SippyDeleteResponse object { enabled }
+
+enabled: optional false
+
+#### R2BucketsObjects
+
+##### [List Objects](/api/resources/r2/subresources/buckets/subresources/objects/methods/list)
+
+GET/accounts/{account_id}/r2/buckets/{bucket_name}/objects
+
+##### [Get Object](/api/resources/r2/subresources/buckets/subresources/objects/methods/get)
+
+GET/accounts/{account_id}/r2/buckets/{bucket_name}/objects/{object_key}
+
+##### [Upload Object](/api/resources/r2/subresources/buckets/subresources/objects/methods/upload)
+
+PUT/accounts/{account_id}/r2/buckets/{bucket_name}/objects/{object_key}
+
+##### [Delete Object](/api/resources/r2/subresources/buckets/subresources/objects/methods/delete)
+
+DELETE/accounts/{account_id}/r2/buckets/{bucket_name}/objects/{object_key}
+
+##### ModelsExpand Collapse
+
+ObjectListResponse object { custom_metadata, etag, http_metadata, 5 more }
+
+Metadata for an R2 object.
+
+custom_metadata: optional map[string]
+
+Custom metadata key-value pairs associated with the object.
+
+etag: optional string
+
+The entity tag for the object. In JSON list/get responses this is the raw
+hex digest (without surrounding quotes). The HTTP `ETag` response header on
+Get Object follows RFC 7232 and IS wrapped in surrounding double-quotes.
+
+http_metadata: optional object { cacheControl, cacheExpiry, contentDisposition, 3 more }
+
+HTTP metadata associated with an R2 object.
+
+cacheControl: optional string
+
+Specifies caching behavior for the object.
+
+cacheExpiry: optional string
+
+The date and time at which the object’s cache entry expires.
+
+formatdate-time
+
+contentDisposition: optional string
+
+Specifies presentational information for the object.
+
+contentEncoding: optional string
+
+Specifies the content encoding applied to the object.
+
+contentLanguage: optional string
+
+The language of the object content.
+
+contentType: optional string
+
+The MIME type of the object.
+
+key: optional string
+
+The object key (name).
+
+last_modified: optional string
+
+The date and time the object was last modified.
+
+formatdate-time
+
+size: optional number
+
+The size of the object in bytes.
+
+ssec: optional boolean
+
+Whether the object is encrypted with a customer-supplied encryption key.
+
+storage_class: optional "Standard" or "InfrequentAccess"
+
+Storage class for newly uploaded objects, unless specified otherwise.
+
+One of the following:
+
+"Standard"
+
+"InfrequentAccess"
+
+ObjectUploadResponse object { etag, key, size, 3 more }
+
+Result of a successful object upload.
+
+etag: optional string
+
+The entity tag for the uploaded object.
+
+key: optional string
+
+The key (name) of the uploaded object.
+
+size: optional string
+
+The size of the uploaded object in bytes (as a string).
+
+storage_class: optional "Standard" or "InfrequentAccess"
+
+Storage class for newly uploaded objects, unless specified otherwise.
+
+One of the following:
+
+"Standard"
+
+"InfrequentAccess"
+
+uploaded: optional string
+
+The date and time the object was uploaded.
+
+formatdate-time
+
+version: optional string
+
+The version UUID of the uploaded object.
+
+ObjectDeleteResponse object { key }
+
+Result of a successful object deletion.
+
+key: optional string
+
+The key (name) of the deleted object.
+
+#### R2BucketsJobs
+
+##### [List Bucket Jobs](/api/resources/r2/subresources/buckets/subresources/jobs/methods/list)
+
+GET/accounts/{account_id}/r2/buckets/{bucket_name}/jobs
+
+##### [Create Bucket Job](/api/resources/r2/subresources/buckets/subresources/jobs/methods/create)
+
+POST/accounts/{account_id}/r2/buckets/{bucket_name}/jobs
+
+##### [Get Bucket Job](/api/resources/r2/subresources/buckets/subresources/jobs/methods/get)
+
+GET/accounts/{account_id}/r2/buckets/{bucket_name}/jobs/{job_id}
+
+##### ModelsExpand Collapse
+
+JobListResponse object { jobs, nextContinuationToken }
+
+jobs: array of object { id, jobType, prefixDelete, 3 more } or object { id, jobType, startTime, 3 more }
+
+Bucket jobs in the current page.
+
+One of the following:
+
+PrefixDelete object { id, jobType, prefixDelete, 3 more }
+
+Descriptor of a prefix-delete job. An empty prefix indicates a job that empties the
+whole bucket.
+
+id: string
+
+Unique identifier used to poll the job.
+
+jobType: "prefixDelete"
+
+The job kind.
+
+prefixDelete: object { deletedObjects, prefix, isBucketClear }
+
+Details specific to the prefix-delete job.
+
+deletedObjects: number
+
+Number of objects deleted by the job so far.
+
+prefix: string
+
+The prefix matched against object keys. An empty string means the entire bucket.
+
+isBucketClear: optional boolean
+
+True when the job was created to clear the entire bucket. This field can be absent
+on jobs created before Empty Bucket job tracking was introduced.
+
+startTime: string
+
+When the job was created.
+
+formatdate-time
+
+status: "ENQUEUED" or "RUNNING" or "COMPLETED" or 2 more
+
+Lifecycle status of a bucket background job.
+
+One of the following:
+
+"ENQUEUED"
+
+"RUNNING"
+
+"COMPLETED"
+
+"FAILED"
+
+"CANCELLED"
+
+endTime: optional string
+
+When the job finished. Absent while the job is still `ENQUEUED` or `RUNNING`.
+
+formatdate-time
+
+StorageClassMigration object { id, jobType, startTime, 3 more }
+
+Descriptor of a bucket-wide storage-class migration job.
+
+id: string
+
+Unique identifier used to poll the job.
+
+jobType: "storageClassMigration"
+
+The job kind.
+
+startTime: string
+
+When the job was created.
+
+formatdate-time
+
+status: "ENQUEUED" or "RUNNING" or "COMPLETED" or 2 more
+
+Lifecycle status of a bucket background job.
+
+One of the following:
+
+"ENQUEUED"
+
+"RUNNING"
+
+"COMPLETED"
+
+"FAILED"
+
+"CANCELLED"
+
+storageClassMigration: object { destinationStorageClass, migratedObjects, sourceStorageClass, 6 more }
+
+destinationStorageClass: "Standard" or "InfrequentAccess"
+
+The storage class objects are migrated to. The source and destination storage
+classes always differ.
+
+One of the following:
+
+"Standard"
+
+"InfrequentAccess"
+
+migratedObjects: number
+
+Number of object versions migrated successfully.
+
+minimum0
+
+sourceStorageClass: "Standard" or "InfrequentAccess"
+
+The storage class objects are migrated from.
+
+One of the following:
+
+"Standard"
+
+"InfrequentAccess"
+
+failedBytes: optional number
+
+Payload bytes belonging to failed object versions.
+
+minimum0
+
+failedObjects: optional number
+
+Number of object versions that failed migration.
+
+minimum0
+
+migratedBytes: optional number
+
+Object payload bytes migrated successfully. Present for Metadata Worker jobs.
+
+minimum0
+
+migratedMetadataBytes: optional number
+
+Object metadata bytes migrated successfully. Present for Metadata Worker jobs.
+
+minimum0
+
+skippedBytes: optional number
+
+Payload bytes belonging to skipped object versions.
+
+minimum0
+
+skippedObjects: optional number
+
+Number of object versions skipped.
+
+minimum0
+
+endTime: optional string
+
+When the job finished. Absent while the job is still `ENQUEUED` or `RUNNING`.
+
+formatdate-time
+
+nextContinuationToken: optional string
+
+Token to pass as `continuationToken` to retrieve the next page.
+
+JobCreateResponse = object { id, jobType, prefixDelete, 3 more } or object { id, jobType, startTime, 3 more }
+
+Descriptor of a bucket background job, discriminated by `jobType`. Returned by the
+Create Bucket Job, Get Bucket Job and List Bucket Jobs endpoints. A small operation can
+already be `COMPLETED` when it is returned.
+
+One of the following:
+
+PrefixDelete object { id, jobType, prefixDelete, 3 more }
+
+Descriptor of a prefix-delete job. An empty prefix indicates a job that empties the
+whole bucket.
+
+id: string
+
+Unique identifier used to poll the job.
+
+jobType: "prefixDelete"
+
+The job kind.
+
+prefixDelete: object { deletedObjects, prefix, isBucketClear }
+
+Details specific to the prefix-delete job.
+
+deletedObjects: number
+
+Number of objects deleted by the job so far.
+
+prefix: string
+
+The prefix matched against object keys. An empty string means the entire bucket.
+
+isBucketClear: optional boolean
+
+True when the job was created to clear the entire bucket. This field can be absent
+on jobs created before Empty Bucket job tracking was introduced.
+
+startTime: string
+
+When the job was created.
+
+formatdate-time
+
+status: "ENQUEUED" or "RUNNING" or "COMPLETED" or 2 more
+
+Lifecycle status of a bucket background job.
+
+One of the following:
+
+"ENQUEUED"
+
+"RUNNING"
+
+"COMPLETED"
+
+"FAILED"
+
+"CANCELLED"
+
+endTime: optional string
+
+When the job finished. Absent while the job is still `ENQUEUED` or `RUNNING`.
+
+formatdate-time
+
+StorageClassMigration object { id, jobType, startTime, 3 more }
+
+Descriptor of a bucket-wide storage-class migration job.
+
+id: string
+
+Unique identifier used to poll the job.
+
+jobType: "storageClassMigration"
+
+The job kind.
+
+startTime: string
+
+When the job was created.
+
+formatdate-time
+
+status: "ENQUEUED" or "RUNNING" or "COMPLETED" or 2 more
+
+Lifecycle status of a bucket background job.
+
+One of the following:
+
+"ENQUEUED"
+
+"RUNNING"
+
+"COMPLETED"
+
+"FAILED"
+
+"CANCELLED"
+
+storageClassMigration: object { destinationStorageClass, migratedObjects, sourceStorageClass, 6 more }
+
+destinationStorageClass: "Standard" or "InfrequentAccess"
+
+The storage class objects are migrated to. The source and destination storage
+classes always differ.
+
+One of the following:
+
+"Standard"
+
+"InfrequentAccess"
+
+migratedObjects: number
+
+Number of object versions migrated successfully.
+
+minimum0
+
+sourceStorageClass: "Standard" or "InfrequentAccess"
+
+The storage class objects are migrated from.
+
+One of the following:
+
+"Standard"
+
+"InfrequentAccess"
+
+failedBytes: optional number
+
+Payload bytes belonging to failed object versions.
+
+minimum0
+
+failedObjects: optional number
+
+Number of object versions that failed migration.
+
+minimum0
+
+migratedBytes: optional number
+
+Object payload bytes migrated successfully. Present for Metadata Worker jobs.
+
+minimum0
+
+migratedMetadataBytes: optional number
+
+Object metadata bytes migrated successfully. Present for Metadata Worker jobs.
+
+minimum0
+
+skippedBytes: optional number
+
+Payload bytes belonging to skipped object versions.
+
+minimum0
+
+skippedObjects: optional number
+
+Number of object versions skipped.
+
+minimum0
+
+endTime: optional string
+
+When the job finished. Absent while the job is still `ENQUEUED` or `RUNNING`.
+
+formatdate-time
+
+JobGetResponse = object { id, jobType, prefixDelete, 3 more } or object { id, jobType, startTime, 3 more }
+
+Descriptor of a bucket background job, discriminated by `jobType`. Returned by the
+Create Bucket Job, Get Bucket Job and List Bucket Jobs endpoints. A small operation can
+already be `COMPLETED` when it is returned.
+
+One of the following:
+
+PrefixDelete object { id, jobType, prefixDelete, 3 more }
+
+Descriptor of a prefix-delete job. An empty prefix indicates a job that empties the
+whole bucket.
+
+id: string
+
+Unique identifier used to poll the job.
+
+jobType: "prefixDelete"
+
+The job kind.
+
+prefixDelete: object { deletedObjects, prefix, isBucketClear }
+
+Details specific to the prefix-delete job.
+
+deletedObjects: number
+
+Number of objects deleted by the job so far.
+
+prefix: string
+
+The prefix matched against object keys. An empty string means the entire bucket.
+
+isBucketClear: optional boolean
+
+True when the job was created to clear the entire bucket. This field can be absent
+on jobs created before Empty Bucket job tracking was introduced.
+
+startTime: string
+
+When the job was created.
+
+formatdate-time
+
+status: "ENQUEUED" or "RUNNING" or "COMPLETED" or 2 more
+
+Lifecycle status of a bucket background job.
+
+One of the following:
+
+"ENQUEUED"
+
+"RUNNING"
+
+"COMPLETED"
+
+"FAILED"
+
+"CANCELLED"
+
+endTime: optional string
+
+When the job finished. Absent while the job is still `ENQUEUED` or `RUNNING`.
+
+formatdate-time
+
+StorageClassMigration object { id, jobType, startTime, 3 more }
+
+Descriptor of a bucket-wide storage-class migration job.
+
+id: string
+
+Unique identifier used to poll the job.
+
+jobType: "storageClassMigration"
+
+The job kind.
+
+startTime: string
+
+When the job was created.
+
+formatdate-time
+
+status: "ENQUEUED" or "RUNNING" or "COMPLETED" or 2 more
+
+Lifecycle status of a bucket background job.
+
+One of the following:
+
+"ENQUEUED"
+
+"RUNNING"
+
+"COMPLETED"
+
+"FAILED"
+
+"CANCELLED"
+
+storageClassMigration: object { destinationStorageClass, migratedObjects, sourceStorageClass, 6 more }
+
+destinationStorageClass: "Standard" or "InfrequentAccess"
+
+The storage class objects are migrated to. The source and destination storage
+classes always differ.
+
+One of the following:
+
+"Standard"
+
+"InfrequentAccess"
+
+migratedObjects: number
+
+Number of object versions migrated successfully.
+
+minimum0
+
+sourceStorageClass: "Standard" or "InfrequentAccess"
+
+The storage class objects are migrated from.
+
+One of the following:
+
+"Standard"
+
+"InfrequentAccess"
+
+failedBytes: optional number
+
+Payload bytes belonging to failed object versions.
+
+minimum0
+
+failedObjects: optional number
+
+Number of object versions that failed migration.
+
+minimum0
+
+migratedBytes: optional number
+
+Object payload bytes migrated successfully. Present for Metadata Worker jobs.
+
+minimum0
+
+migratedMetadataBytes: optional number
+
+Object metadata bytes migrated successfully. Present for Metadata Worker jobs.
+
+minimum0
+
+skippedBytes: optional number
+
+Payload bytes belonging to skipped object versions.
+
+minimum0
+
+skippedObjects: optional number
+
+Number of object versions skipped.
+
+minimum0
+
+endTime: optional string
+
+When the job finished. Absent while the job is still `ENQUEUED` or `RUNNING`.
+
+formatdate-time
+
+#### R2Temporary Credentials
+
+##### [Create Temporary Access Credentials](/api/resources/r2/subresources/temporary_credentials/methods/create)
+
+POST/accounts/{account_id}/r2/temp-access-credentials
+
+##### ModelsExpand Collapse
+
+TemporaryCredential object { bucket, parentAccessKeyId, ttlSeconds, 4 more }
+
+bucket: string
+
+Name of the R2 bucket.
+
+parentAccessKeyId: string
+
+Access key ID of the parent R2 API token. The temporary credentials cannot exceed this token’s permissions.
+
+ttlSeconds: number
+
+Lifetime of the temporary credentials in seconds, up to 604800 seconds (7 days).
+
+maximum604800
+
+minimum0
+
+actions: optional array of "HeadBucket" or "HeadObject" or "GetObject" or 15 more
+
+S3 actions allowed on the credentials; requests for any other action are denied. For example, `["GetObject", "HeadObject"]` allows reading objects without listing them. Exactly one of `permission` or `actions` must be provided. The parent token must have Object Read & Write permission if any action writes, and Object Read otherwise.
+
+One of the following:
+
+"HeadBucket"
+
+"HeadObject"
+
+"GetObject"
+
+"GetBucketLocation"
+
+"ListObjectsV1"
+
+"ListObjectsV2"
+
+"ListMultipartUploads"
+
+"ListParts"
+
+"PutObject"
+
+"DeleteObject"
+
+"DeleteObjects"
+
+"DeleteObjectsByPrefix"
+
+"CopyObject"
+
+"CreateMultipartUpload"
+
+"UploadPart"
+
+"UploadPartCopy"
+
+"AbortMultipartUpload"
+
+"CompleteMultipartUpload"
+
+objects: optional array of string
+
+Optional object paths to scope the credentials to.
+
+permission: optional "admin-read-write" or "admin-read-only" or "object-read-write" or "object-read-only"
+
+Permissions allowed on the credentials. Exactly one of `permission` or `actions` must be provided.
+
+One of the following:
+
+"admin-read-write"
+
+"admin-read-only"
+
+"object-read-write"
+
+"object-read-only"
+
+prefixes: optional array of string
+
+Optional prefix paths to scope the credentials to.
+
+TemporaryCredentialCreateResponse object { accessKeyId, secretAccessKey, sessionToken }
+
+accessKeyId: optional string
+
+ID for new access key.
+
+secretAccessKey: optional string
+
+Secret access key.
+
+sessionToken: optional string
+
+Security token.
+
+#### R2Super Slurper
+
+#### R2Super SlurperJobs
+
+##### [List jobs](/api/resources/r2/subresources/super_slurper/subresources/jobs/methods/list)
+
+GET/accounts/{account_id}/slurper/jobs
+
+##### [Get job details](/api/resources/r2/subresources/super_slurper/subresources/jobs/methods/get)
+
+GET/accounts/{account_id}/slurper/jobs/{job_id}
+
+##### [Create a job](/api/resources/r2/subresources/super_slurper/subresources/jobs/methods/create)
+
+POST/accounts/{account_id}/slurper/jobs
+
+##### [Abort all jobs](/api/resources/r2/subresources/super_slurper/subresources/jobs/methods/abort_all)
+
+PUT/accounts/{account_id}/slurper/jobs/abortAll
+
+##### [Abort a job](/api/resources/r2/subresources/super_slurper/subresources/jobs/methods/abort)
+
+PUT/accounts/{account_id}/slurper/jobs/{job_id}/abort
+
+##### [Pause a job](/api/resources/r2/subresources/super_slurper/subresources/jobs/methods/pause)
+
+PUT/accounts/{account_id}/slurper/jobs/{job_id}/pause
+
+##### [Get job progress](/api/resources/r2/subresources/super_slurper/subresources/jobs/methods/progress)
+
+GET/accounts/{account_id}/slurper/jobs/{job_id}/progress
+
+##### [Resume a job](/api/resources/r2/subresources/super_slurper/subresources/jobs/methods/resume)
+
+PUT/accounts/{account_id}/slurper/jobs/{job_id}/resume
+
+##### ModelsExpand Collapse
+
+JobListResponse object { id, createdAt, finishedAt, 4 more }
+
+id: optional string
+
+createdAt: optional string
+
+finishedAt: optional string
+
+overwrite: optional boolean
+
+source: optional object { bucket, endpoint, keys, 2 more } or object { bucket, keys, pathPrefix, vendor } or object { bucket, jurisdiction, keys, 2 more }
+
+One of the following:
+
+S3SourceResponseSchema object { bucket, endpoint, keys, 2 more }
+
+bucket: optional string
+
+endpoint: optional string
+
+formaturi
+
+keys: optional array of string
+
+pathPrefix: optional string
+
+vendor: optional "s3"
+
+GcsSourceResponseSchema object { bucket, keys, pathPrefix, vendor }
+
+bucket: optional string
+
+keys: optional array of string
+
+pathPrefix: optional string
+
+vendor: optional "gcs"
+
+R2SourceResponseSchema object { bucket, jurisdiction, keys, 2 more }
+
+bucket: optional string
+
+jurisdiction: optional "default" or "eu" or "us" or "fedramp"
+
+One of the following:
+
+"default"
+
+"eu"
+
+"us"
+
+"fedramp"
+
+keys: optional array of string
+
+pathPrefix: optional string
+
+vendor: optional [Provider](/api/resources/r2#(resource)%20r2.buckets.sippy%20%3E%20(model)%20provider%20%3E%20(schema))
+
+status: optional "running" or "paused" or "aborted" or "completed"
+
+One of the following:
+
+"running"
+
+"paused"
+
+"aborted"
+
+"completed"
+
+target: optional object { bucket, jurisdiction, vendor }
+
+bucket: optional string
+
+jurisdiction: optional "default" or "eu" or "us" or "fedramp"
+
+One of the following:
+
+"default"
+
+"eu"
+
+"us"
+
+"fedramp"
+
+vendor: optional [Provider](/api/resources/r2#(resource)%20r2.buckets.sippy%20%3E%20(model)%20provider%20%3E%20(schema))
+
+JobGetResponse object { id, createdAt, finishedAt, 4 more }
+
+id: optional string
+
+createdAt: optional string
+
+finishedAt: optional string
+
+overwrite: optional boolean
+
+source: optional object { bucket, endpoint, keys, 2 more } or object { bucket, keys, pathPrefix, vendor } or object { bucket, jurisdiction, keys, 2 more }
+
+One of the following:
+
+S3SourceResponseSchema object { bucket, endpoint, keys, 2 more }
+
+bucket: optional string
+
+endpoint: optional string
+
+formaturi
+
+keys: optional array of string
+
+pathPrefix: optional string
+
+vendor: optional "s3"
+
+GcsSourceResponseSchema object { bucket, keys, pathPrefix, vendor }
+
+bucket: optional string
+
+keys: optional array of string
+
+pathPrefix: optional string
+
+vendor: optional "gcs"
+
+R2SourceResponseSchema object { bucket, jurisdiction, keys, 2 more }
+
+bucket: optional string
+
+jurisdiction: optional "default" or "eu" or "us" or "fedramp"
+
+One of the following:
+
+"default"
+
+"eu"
+
+"us"
+
+"fedramp"
+
+keys: optional array of string
+
+pathPrefix: optional string
+
+vendor: optional [Provider](/api/resources/r2#(resource)%20r2.buckets.sippy%20%3E%20(model)%20provider%20%3E%20(schema))
+
+status: optional "running" or "paused" or "aborted" or "completed"
+
+One of the following:
+
+"running"
+
+"paused"
+
+"aborted"
+
+"completed"
+
+target: optional object { bucket, jurisdiction, vendor }
+
+bucket: optional string
+
+jurisdiction: optional "default" or "eu" or "us" or "fedramp"
+
+One of the following:
+
+"default"
+
+"eu"
+
+"us"
+
+"fedramp"
+
+vendor: optional [Provider](/api/resources/r2#(resource)%20r2.buckets.sippy%20%3E%20(model)%20provider%20%3E%20(schema))
+
+JobCreateResponse object { id }
+
+id: optional string
+
+JobAbortAllResponse = string
+
+JobAbortResponse = string
+
+JobPauseResponse = string
+
+JobProgressResponse object { id, createdAt, failedObjects, 4 more }
+
+id: optional string
+
+createdAt: optional string
+
+failedObjects: optional number
+
+objects: optional number
+
+skippedObjects: optional number
+
+status: optional "running" or "paused" or "aborted" or "completed"
+
+One of the following:
+
+"running"
+
+"paused"
+
+"aborted"
+
+"completed"
+
+transferredObjects: optional number
+
+JobResumeResponse = string
+
+#### R2Super SlurperJobsLogs
+
+##### [Get job logs](/api/resources/r2/subresources/super_slurper/subresources/jobs/subresources/logs/methods/list)
+
+GET/accounts/{account_id}/slurper/jobs/{job_id}/logs
+
+##### ModelsExpand Collapse
+
+LogListResponse object { createdAt, job, logType, 2 more }
+
+createdAt: optional string
+
+job: optional string
+
+logType: optional "migrationStart" or "migrationComplete" or "migrationAbort" or 12 more
+
+One of the following:
+
+"migrationStart"
+
+"migrationComplete"
+
+"migrationAbort"
+
+"migrationError"
+
+"migrationPause"
+
+"migrationResume"
+
+"migrationErrorFailedContinuation"
+
+"importErrorRetryExhaustion"
+
+"importSkippedStorageClass"
+
+"importSkippedOversized"
+
+"importSkippedEmptyObject"
+
+"importSkippedUnsupportedContentType"
+
+"importSkippedExcludedContentType"
+
+"importSkippedInvalidMedia"
+
+"importSkippedRequiresRetrieval"
+
+message: optional string
+
+objectKey: optional string
+
+#### R2Super SlurperConnectivity Precheck
+
+##### [Check source connectivity](/api/resources/r2/subresources/super_slurper/subresources/connectivity_precheck/methods/source)
+
+PUT/accounts/{account_id}/slurper/source/connectivity-precheck
+
+##### [Check target connectivity](/api/resources/r2/subresources/super_slurper/subresources/connectivity_precheck/methods/target)
+
+PUT/accounts/{account_id}/slurper/target/connectivity-precheck
+
+##### ModelsExpand Collapse
+
+ConnectivityPrecheckSourceResponse object { connectivityStatus }
+
+connectivityStatus: optional "success" or "error"
+
+One of the following:
+
+"success"
+
+"error"
+
+ConnectivityPrecheckTargetResponse object { connectivityStatus }
+
+connectivityStatus: optional "success" or "error"
+
+One of the following:
+
+"success"
+
+"error"
