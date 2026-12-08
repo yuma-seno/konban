@@ -21,7 +21,8 @@
 | ローカルDB | expo-sqlite + Drizzle ORM |
 | LPソルバー | YALPS |
 | レシピデータ | `recipes/*.yaml`(正)→ `npm run db:recipes` で同梱DBを生成 |
-| 状態管理 / 課金 / 同期 | Zustand / RevenueCat / Cloudflare R2(いずれも未導入) |
+| 状態管理 / 課金 | Zustand / RevenueCat(いずれも未導入) |
+| 配信先 | Cloudflare R2(未導入。レシピDBの配信) |
 
 ## 開発の始め方
 
