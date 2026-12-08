@@ -300,12 +300,12 @@
   {
     "path": "sessions/issue-1/atomaton.json",
     "agent": "atomaton",
-    "messages": 201,
+    "messages": 205,
     "calls": 60,
     "failed": 1,
     "refused": 0,
     "skills": [],
-    "reported": false,
+    "reported": true,
     "tools": {
       "bash": 2,
       "commit_and_push": 2,
@@ -774,6 +774,17 @@
           }
         },
         "started": "2026-12-08T13:53:34Z"
+      },
+      {
+        "compactions": 0,
+        "ended": "2026-12-08T18:00:19Z",
+        "ended_because": "completed",
+        "iterations": 1,
+        "loop_recoveries": 0,
+        "messages": 205,
+        "seconds": 18,
+        "server_calls": {},
+        "started": "2026-12-08T18:00:01Z"
       }
     ]
   },
