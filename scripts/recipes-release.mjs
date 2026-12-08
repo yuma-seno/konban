@@ -5,7 +5,9 @@
 // 実アップロードの代わりに配信物の形(ファイルの存在・manifest のキー・dbUrl)を
 // ここまでで確かめられる。
 //
-// 終了コード: 0 成功、1 失敗、2(`manifest-url` だけ)配信先が未設定。
+// 配信先(バケットの公開ドメイン)は `base-url` が Cloudflare API から取る。端末に
+// 焼き込む `src/config.ts` の `recipesManifestUrl` は、CD からは書き換えられない
+// (main は PR 経由の ruleset)ので、設定済みなら API のドメインと一致するかだけを見る。
 //
 // 版の正は src/db/recipes/version.ts。ただ「いま配るものの版」は生成された db の
 // `PRAGMA user_version` を見る。両者が一致することは src/db/schema.test.ts が見張って
@@ -24,14 +26,9 @@ const DEFAULT_BUCKET = 'konban-recipes';
 const DEFAULT_ENDPOINT = 'https://api.cloudflare.com';
 const DEFAULT_OUT = 'build/recipes-release';
 
-// 終了コード。`manifest-url` は「配信先が未設定」と「設定はあるが壊れている」を
-// 分けて返す。呼び出し側(scripts/recipes-cd.sh)は前者だけ飛ばし、後者で落ちる。
-const EXIT_FAILED = 1;
-const EXIT_UNCONFIGURED = 2;
-
-function fail(message, code = EXIT_FAILED) {
+function fail(message) {
   console.error(message);
-  process.exit(code);
+  process.exit(1);
 }
 
 /** 生成されたレシピDBの版。無ければ「先に生成しろ」と言って落ちる。 */
@@ -69,10 +66,9 @@ function readVersionSource(path) {
 }
 
 /**
- * アプリが読む `manifest.json` の URL(配信先)。
+ * アプリが読む `manifest.json` の URL。未設定なら空文字列。
  *
- * CD と端末で同じ 1 か所から決めたいので、`src/config.ts` の `recipesManifestUrl` を
- * 読む。TS を評価せずに 1 行のリテラルだけを見る。
+ * `src/config.ts` は TS なので評価せず、1 行のリテラルだけを見る。
  */
 function readManifestUrl(path) {
   let source;
@@ -88,23 +84,142 @@ function readManifestUrl(path) {
   return match[2].trim();
 }
 
+/** 配信物を置くディレクトリの URL。https だけを受ける。 */
+function normalizeBaseUrl(value) {
+  const trimmed = (value ?? '').trim().replace(/\/+$/, '');
+  if (trimmed === '') {
+    fail('配信先の URL がありません');
+  }
+  let url;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    fail(`配信先が URL として読めません: ${value}`);
+  }
+  if (url.protocol !== 'https:') {
+    fail(`配信先は https にしてください: ${value}`);
+  }
+  return trimmed;
+}
+
 /** `.../manifest.json` の URL から、配信物を置くディレクトリの URL を作る。 */
 function baseUrlFromManifest(manifestUrl) {
   const trimmed = (manifestUrl ?? '').trim().replace(/\/+$/, '');
   if (!trimmed.endsWith(`/${MANIFEST_NAME}`)) {
     fail(`manifest の URL は .../${MANIFEST_NAME} を指している必要があります(いま: ${manifestUrl})`);
   }
-  const base = trimmed.slice(0, -`/${MANIFEST_NAME}`.length);
-  let url;
+  return normalizeBaseUrl(trimmed.slice(0, -`/${MANIFEST_NAME}`.length));
+}
+
+/** deploy のジョブが渡す 2 つのシークレット。無ければ何を入れればよいかを言って落ちる。 */
+function credentials() {
+  const token = (process.env.CLOUDFLARE_API_TOKEN ?? '').trim();
+  const accountId = (process.env.CLOUDFLARE_ACCOUNT_ID ?? '').trim();
+  if (token === '') {
+    fail('CLOUDFLARE_API_TOKEN がありません。R2 書き込み権限つきの API トークンを環境変数で渡してください');
+  }
+  if (accountId === '') {
+    fail('CLOUDFLARE_ACCOUNT_ID がありません。Cloudflare のアカウント ID を環境変数で渡してください');
+  }
+  return { token, accountId };
+}
+
+/** バケットの公開ドメインが取れなかったときの、原因別の言い方。 */
+function domainProblem(status, bucket) {
+  if (status === 401 || status === 403) {
+    return [
+      `R2 のバケット設定を読めませんでした(HTTP ${status})。`,
+      'API トークンに R2 の編集(R2:Edit)権限が要ります。',
+      `または手動で R2 > ${bucket} > Settings > Public Development URL を有効にしてください。`,
+    ].join('\n');
+  }
+  if (status === 404) {
+    return `バケット ${bucket} が見つかりません(HTTP 404)。designs/cloudflare-r2-setup.md の手順で作成してください。`;
+  }
+  return `R2 の公開ドメインを取得できませんでした(HTTP ${status})。`;
+}
+
+/** `{success, result: {domain, enabled}}` を読む。公開が無効なら `enabled` が false。 */
+async function readManagedDomain(response, bucket) {
+  const body = await response.text();
+  if (!response.ok) {
+    fail(`${domainProblem(response.status, bucket)}\n${body}`);
+  }
+  let payload;
   try {
-    url = new URL(base);
+    payload = JSON.parse(body);
   } catch {
-    fail(`manifest の URL が URL として読めません: ${manifestUrl}`);
+    fail(`R2 の公開ドメインの応答が JSON として読めません\n${body}`);
   }
-  if (url.protocol !== 'https:') {
-    fail(`manifest の URL は https にしてください: ${manifestUrl}`);
+  const domain = payload?.result?.domain;
+  if (typeof domain !== 'string' || domain === '') {
+    fail(`R2 の公開ドメインの応答に result.domain がありません\n${body}`);
   }
-  return base;
+  return { domain, enabled: payload.result.enabled !== false };
+}
+
+/**
+ * バケットの公開ドメイン(`https://pub-<ID>.r2.dev`)。公開が無効なら有効にしてから返す。
+ *
+ * `GET .../r2/buckets/<bucket>/domains/managed` が `{domain, enabled}` を返し、
+ * 同じ URL への `PUT {enabled: true}` で有効にできる。
+ */
+async function managedDomain({ endpoint, bucket }) {
+  const { token, accountId } = credentials();
+  const url = `${endpoint}/client/v4/accounts/${encodeURIComponent(accountId)}/r2/buckets/${encodeURIComponent(bucket)}/domains/managed`;
+  const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+
+  const current = await readManagedDomain(await fetch(url, { headers }), bucket);
+  if (current.enabled) {
+    return current.domain;
+  }
+  // stdout は呼び出し側が読む URL だけ。経過は stderr に出す。
+  console.error(`R2 の公開ドメインが無効だったので有効にします: ${current.domain}`);
+  const enabled = await readManagedDomain(
+    await fetch(url, { method: 'PUT', headers, body: JSON.stringify({ enabled: true }) }),
+    bucket,
+  );
+  if (!enabled.enabled) {
+    fail(`R2 の公開ドメインを有効にできませんでした: ${enabled.domain}`);
+  }
+  return enabled.domain;
+}
+
+/**
+ * 配信先を決める。
+ *
+ * `src/config.ts` の `recipesManifestUrl` が未設定なら、API で取ったドメインをそのまま
+ * 使い、人が設定できるよう URL を notice に出す。設定済みなら、API のドメインと
+ * 食い違っていないかを見る(端末が取りに行く先と CD が上げる先を同じに保つ)。
+ */
+async function baseUrl({ config, endpoint, bucket }) {
+  const domain = await managedDomain({ endpoint, bucket });
+  const resolved = normalizeBaseUrl(`https://${domain}`);
+  const configured = readManifestUrl(config);
+
+  if (configured === '') {
+    console.error(
+      [
+        `::notice title=配信先::${resolved}/${MANIFEST_NAME} を src/config.ts の`,
+        'recipesManifestUrl に入れてください。端末はここからレシピDBを取りに来ます。',
+      ].join(' '),
+    );
+    return resolved;
+  }
+
+  const configuredBase = baseUrlFromManifest(configured);
+  if (configuredBase !== resolved) {
+    fail(
+      [
+        '配信先が 2 か所で食い違っています。',
+        `  src/config.ts の recipesManifestUrl: ${configuredBase}/${MANIFEST_NAME}`,
+        `  R2 のバケット ${bucket} の公開ドメイン: ${resolved}/${MANIFEST_NAME}`,
+        '端末が取りに行く先と CD が上げる先を同じにするため、配信しません。',
+        `R2 のドメインに合わせるなら src/config.ts を ${resolved}/${MANIFEST_NAME} にしてください。`,
+      ].join('\n'),
+    );
+  }
+  return configuredBase;
 }
 
 /** `recipes-<版>.db` が SQLite で、manifest と同じ版を持っているか。 */
@@ -218,8 +333,8 @@ function checkVersion({ previousVersionFile }) {
   console.log(`OK: 版が ${previous} から ${current} に上がっています`);
 }
 
-function build({ manifestUrl, out }) {
-  const base = baseUrlFromManifest(manifestUrl);
+function build({ baseUrl: target, out }) {
+  const base = normalizeBaseUrl(target);
   const version = readBuiltVersion();
 
   mkdirSync(out, { recursive: true });
@@ -235,14 +350,7 @@ function build({ manifestUrl, out }) {
 }
 
 async function upload({ dir, endpoint, bucket }) {
-  const token = (process.env.CLOUDFLARE_API_TOKEN ?? '').trim();
-  const accountId = (process.env.CLOUDFLARE_ACCOUNT_ID ?? '').trim();
-  if (token === '') {
-    fail('CLOUDFLARE_API_TOKEN がありません。R2 書き込み権限つきの API トークンを環境変数で渡してください');
-  }
-  if (accountId === '') {
-    fail('CLOUDFLARE_ACCOUNT_ID がありません。Cloudflare のアカウント ID を環境変数で渡してください');
-  }
+  const { token, accountId } = credentials();
 
   verifyRelease(dir, null);
   const manifest = JSON.parse(readFileSync(join(dir, MANIFEST_NAME), 'utf8'));
@@ -285,8 +393,8 @@ function parseArgs(argv) {
 const usage = [
   '使い方:',
   '  node scripts/recipes-release.mjs check-version [--previous-version-file <path>]',
-  '  node scripts/recipes-release.mjs manifest-url [--config <path>]',
-  '  node scripts/recipes-release.mjs build --manifest-url <URL> [--out <dir>]',
+  '  node scripts/recipes-release.mjs base-url [--config <path>] [--endpoint <URL>] [--bucket <name>]',
+  '  node scripts/recipes-release.mjs build --base-url <URL> [--out <dir>]',
   '  node scripts/recipes-release.mjs upload [--dir <dir>] [--endpoint <URL>] [--bucket <name>]',
 ].join('\n');
 
@@ -295,22 +403,17 @@ switch (options.command) {
   case 'check-version':
     checkVersion({ previousVersionFile: options['previous-version-file'] });
     break;
-  case 'manifest-url': {
-    // 空(未設定)は 2、それ以外の「読めない・形が違う」は 1。混ぜると、設定を間違えた
-    // まま deploy が緑で何も配らない状態になる。
-    const manifestUrl = readManifestUrl(options.config ?? configPath);
-    if (manifestUrl === '') {
-      fail(
-        `${options.config ?? configPath} の recipesManifestUrl が空です(配信先が未設定)`,
-        EXIT_UNCONFIGURED,
-      );
-    }
-    baseUrlFromManifest(manifestUrl);
-    console.log(manifestUrl);
+  case 'base-url':
+    console.log(
+      await baseUrl({
+        config: options.config ?? configPath,
+        endpoint: options.endpoint ?? DEFAULT_ENDPOINT,
+        bucket: options.bucket ?? DEFAULT_BUCKET,
+      }),
+    );
     break;
-  }
   case 'build':
-    build({ manifestUrl: options['manifest-url'], out: options.out ?? DEFAULT_OUT });
+    build({ baseUrl: options['base-url'], out: options.out ?? DEFAULT_OUT });
     break;
   case 'upload':
     await upload({

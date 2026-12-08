@@ -82,8 +82,8 @@ deploy:
   #
   # レシピ配信の CD。main への push ごとに呼ばれるが、`recipes/` が変わったときだけ
   # 何かする(絞り込みは scripts/recipes-cd.sh。deploy に変更パスでの絞り込みは無い)。
-  # 配信先(src/config.ts の recipesManifestUrl)が決まるまでは、スクリプトが notice を
-  # 出して飛ばす。シークレットが入るまでは upload で失敗する(黙って配信しないより、
+  # 配信先はバケットの公開ドメイン(R2 の managed domain)を API から取る。バケットが
+  # 無い・トークンの権限が足りないときは失敗する(黙って配信しないより、
   # 配信できていないことを出す)。
   on_merge:
     - name: recipes

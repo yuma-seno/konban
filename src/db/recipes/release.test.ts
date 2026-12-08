@@ -20,15 +20,17 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 // 配信スクリプトは CLI(node scripts/recipes-release.mjs)として確かめる。
 // validate-recipes.mjs と同じく、デプロイが呼ぶ入口をそのまま通す。
-// アップロードは R2 の代わりに同じプロセスの HTTP スタブが受ける。子プロセスを
-// 同期で待つとこのプロセスのイベントループが止まってスタブが答えられないので、
-// execFile を非同期で待つ。
+// Cloudflare API は同じプロセスの HTTP スタブが受ける。子プロセスを同期で待つと
+// このプロセスのイベントループが止まってスタブが答えられないので、execFile を
+// 非同期で待つ。
 const execFileAsync = promisify(execFile);
 const repoRoot = new URL('../../..', import.meta.url).pathname;
 const version = Number(
   readFileSync(new URL('./version.ts', import.meta.url), 'utf8').match(/RECIPES_DB_VERSION = (\d+)/)?.[1],
 );
-const MANIFEST_URL = 'https://pub-example.r2.dev/manifest.json';
+const MANIFEST_URL = 'https://pub-test.r2.dev/manifest.json';
+const MANAGED_PATH = '/client/v4/accounts/test-account/r2/buckets/konban-recipes/domains/managed';
+const CREDENTIALS = { CLOUDFLARE_API_TOKEN: 'test-token', CLOUDFLARE_ACCOUNT_ID: 'test-account' };
 
 type RunResult = { status: number; stdout: string; stderr: string };
 
@@ -87,22 +89,62 @@ type Recorded = {
   body: Buffer;
 };
 
-/** R2 のオブジェクト PUT を受ける代役。受け取ったリクエストを順に残す。 */
-async function startStub(status: number): Promise<{ requests: Recorded[]; endpoint: string }> {
+type StubOptions = {
+  domain?: string;
+  enabled?: boolean;
+  /** managed domain の GET/PUT をこの状態コードで失敗させる。 */
+  managedStatus?: number;
+  /** オブジェクトの PUT の状態コード。 */
+  uploadStatus?: number;
+};
+
+type Stub = {
+  requests: Recorded[];
+  endpoint: string;
+  /** スタブが持っている公開設定。PUT で有効になったかを見る。 */
+  state: { enabled: boolean };
+};
+
+/**
+ * Cloudflare API の代役。バケットの公開ドメイン(GET/PUT)と、オブジェクトの PUT を
+ * 受ける。受け取ったリクエストを順に残す。
+ */
+async function startStub(options: StubOptions = {}): Promise<Stub> {
+  const domain = options.domain ?? 'pub-test.r2.dev';
+  const state = { enabled: options.enabled ?? true };
   const requests: Recorded[] = [];
   const server = createServer((request, response) => {
     const chunks: Buffer[] = [];
     request.on('data', (chunk: Buffer) => chunks.push(chunk));
     request.on('end', () => {
+      const url = request.url ?? '';
       requests.push({
         method: request.method ?? '',
-        url: request.url ?? '',
+        url,
         authorization: String(request.headers.authorization ?? ''),
         contentType: String(request.headers['content-type'] ?? ''),
         body: Buffer.concat(chunks),
       });
-      response.writeHead(status, { 'content-type': 'application/json' });
-      response.end(JSON.stringify({ success: status < 300, errors: [] }));
+
+      const send = (status: number, payload: unknown) => {
+        response.writeHead(status, { 'content-type': 'application/json' });
+        response.end(JSON.stringify(payload));
+      };
+
+      if (url === MANAGED_PATH) {
+        if (options.managedStatus !== undefined) {
+          send(options.managedStatus, { success: false, errors: [{ code: 10000, message: 'denied' }] });
+          return;
+        }
+        if (request.method === 'PUT') {
+          state.enabled = true;
+        }
+        send(200, { success: true, errors: [], result: { domain, enabled: state.enabled } });
+        return;
+      }
+
+      const status = options.uploadStatus ?? 200;
+      send(status, { success: status < 300, errors: [] });
     });
   });
   servers.push(server);
@@ -110,7 +152,7 @@ async function startStub(status: number): Promise<{ requests: Recorded[]; endpoi
     server.listen(0, '127.0.0.1', resolve);
   });
   const { port } = server.address() as AddressInfo;
-  return { requests, endpoint: `http://127.0.0.1:${port}` };
+  return { requests, endpoint: `http://127.0.0.1:${port}`, state };
 }
 
 afterEach(async () => {
@@ -119,9 +161,9 @@ afterEach(async () => {
   );
 });
 
-async function builtRelease(): Promise<string> {
+async function builtRelease(baseUrl = 'https://pub-test.r2.dev'): Promise<string> {
   const out = mkdtempSync(join(tmpdir(), 'recipes-release-'));
-  const result = await run(['build', '--manifest-url', MANIFEST_URL, '--out', out]);
+  const result = await run(['build', '--base-url', baseUrl, '--out', out]);
   expect(result.status, result.stderr).toBe(0);
   return out;
 }
@@ -143,46 +185,100 @@ describe('recipes-release check-version', () => {
   });
 });
 
-describe('recipes-release manifest-url', () => {
-  it('アプリが読む manifest の URL を配信先として返す', async () => {
-    const result = await run(['manifest-url', '--config', configFile(MANIFEST_URL)]);
+describe('recipes-release base-url', () => {
+  it('バケットの公開ドメインを配信先にして、設定すべき URL を notice に出す', async () => {
+    const stub = await startStub();
+    const result = await run(
+      ['base-url', '--config', configFile(''), '--endpoint', stub.endpoint],
+      CREDENTIALS,
+    );
 
     expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout.trim()).toBe(MANIFEST_URL);
+    expect(result.stdout.trim()).toBe('https://pub-test.r2.dev');
+    expect(result.stderr).toContain('::notice');
+    expect(result.stderr).toContain('https://pub-test.r2.dev/manifest.json');
+    expect(stub.requests.map((request) => `${request.method} ${request.url}`)).toEqual([
+      `GET ${MANAGED_PATH}`,
+    ]);
+    expect(stub.requests[0].authorization).toBe('Bearer test-token');
   });
 
-  it('公開 URL が入るまでは 2(未設定)で終わる', async () => {
-    const result = await run(['manifest-url', '--config', configFile('')]);
+  it('公開が無効なら有効にしてから使う', async () => {
+    const stub = await startStub({ enabled: false });
+    const result = await run(
+      ['base-url', '--config', configFile('https://pub-test.r2.dev/manifest.json'), '--endpoint', stub.endpoint],
+      CREDENTIALS,
+    );
 
-    expect(result.status).toBe(2);
-    expect(result.stderr).toContain('recipesManifestUrl');
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout.trim()).toBe('https://pub-test.r2.dev');
+    expect(stub.requests.map((request) => request.method)).toEqual(['GET', 'PUT']);
+    expect(JSON.parse(stub.requests[1].body.toString('utf8'))).toEqual({ enabled: true });
+    expect(stub.state.enabled).toBe(true);
   });
 
-  it('設定はあるが壊れていれば、未設定と区別して 1 で終わる', async () => {
-    const wrongFile = await run(['manifest-url', '--config', configFile('https://pub-example.r2.dev/other.json')]);
-    expect(wrongFile.status).toBe(1);
-    expect(wrongFile.stderr).toContain('manifest.json');
+  it('設定済みで R2 のドメインと一致すれば、そのまま使う', async () => {
+    const stub = await startStub();
+    const result = await run(['base-url', '--config', configFile(MANIFEST_URL), '--endpoint', stub.endpoint], CREDENTIALS);
 
-    const notHttps = await run(['manifest-url', '--config', configFile('http://pub-example.r2.dev/manifest.json')]);
-    expect(notHttps.status).toBe(1);
-    expect(notHttps.stderr).toContain('https');
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout.trim()).toBe('https://pub-test.r2.dev');
+    expect(result.stderr).not.toContain('::notice');
+  });
 
-    const noLiteral = await run(['manifest-url', '--config', versionFile(version)]);
-    expect(noLiteral.status).toBe(1);
-    expect(noLiteral.stderr).toContain('recipesManifestUrl');
+  it('設定済みで食い違えば、配信せずに落ちる', async () => {
+    const stub = await startStub();
+    const result = await run(
+      ['base-url', '--config', configFile('https://pub-other.r2.dev/manifest.json'), '--endpoint', stub.endpoint],
+      CREDENTIALS,
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('pub-other.r2.dev');
+    expect(result.stderr).toContain('pub-test.r2.dev');
+  });
+
+  it('403 はトークンの権限を名指しする', async () => {
+    const stub = await startStub({ managedStatus: 403 });
+    const result = await run(['base-url', '--config', configFile(''), '--endpoint', stub.endpoint], CREDENTIALS);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('R2:Edit');
+    expect(result.stderr).toContain('Public Development URL');
+  });
+
+  it('404 はバケットが無いと言う', async () => {
+    const stub = await startStub({ managedStatus: 404 });
+    const result = await run(['base-url', '--config', configFile(''), '--endpoint', stub.endpoint], CREDENTIALS);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('konban-recipes');
+    expect(result.stderr).toContain('cloudflare-r2-setup.md');
+  });
+
+  it('トークンが無ければ、何を入れればよいかを言って落ちる', async () => {
+    const stub = await startStub();
+    const result = await run(['base-url', '--config', configFile(''), '--endpoint', stub.endpoint], {
+      CLOUDFLARE_API_TOKEN: '',
+      CLOUDFLARE_ACCOUNT_ID: 'test-account',
+    });
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('CLOUDFLARE_API_TOKEN');
+    expect(stub.requests).toEqual([]);
   });
 });
 
 describe('recipes-release build', () => {
-  it('recipes-<版>.db と manifest.json を書き、dbUrl は公開 URL の下を指す', async () => {
+  it('recipes-<版>.db と manifest.json を書き、dbUrl は配信先の下を指す', async () => {
     const out = mkdtempSync(join(tmpdir(), 'recipes-release-'));
-    const result = await run(['build', '--manifest-url', `${MANIFEST_URL}/`, '--out', out]);
+    const result = await run(['build', '--base-url', 'https://pub-test.r2.dev/', '--out', out]);
     expect(result.status, result.stderr).toBe(0);
 
     const manifest = JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8'));
     expect(manifest).toEqual({
       version,
-      dbUrl: `https://pub-example.r2.dev/recipes-${version}.db`,
+      dbUrl: `https://pub-test.r2.dev/recipes-${version}.db`,
     });
 
     const db = new DatabaseSync(join(out, `recipes-${version}.db`), { readOnly: true });
@@ -197,19 +293,16 @@ describe('recipes-release build', () => {
     const result = await run(['build', '--out', mkdtempSync(join(tmpdir(), 'recipes-release-'))]);
 
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain('manifest.json');
+    expect(result.stderr).toContain('配信先');
   });
 });
 
 describe('recipes-release upload', () => {
   it('db を先に、manifest を最後に、決まったキーで上げる', async () => {
     const out = await builtRelease();
-    const stub = await startStub(200);
+    const stub = await startStub();
 
-    const result = await run(['upload', '--dir', out, '--endpoint', stub.endpoint], {
-      CLOUDFLARE_API_TOKEN: 'test-token',
-      CLOUDFLARE_ACCOUNT_ID: 'test-account',
-    });
+    const result = await run(['upload', '--dir', out, '--endpoint', stub.endpoint], CREDENTIALS);
     expect(result.status, result.stderr).toBe(0);
 
     expect(stub.requests.map((request) => request.url)).toEqual([
@@ -223,7 +316,7 @@ describe('recipes-release upload', () => {
     expect(stub.requests[1].contentType).toBe('application/json');
     expect(JSON.parse(stub.requests[1].body.toString('utf8'))).toEqual({
       version,
-      dbUrl: `https://pub-example.r2.dev/recipes-${version}.db`,
+      dbUrl: `https://pub-test.r2.dev/recipes-${version}.db`,
     });
     expect(stub.requests[0].body.length).toBe(statSync(join(out, `recipes-${version}.db`)).size);
   });
@@ -235,12 +328,9 @@ describe('recipes-release upload', () => {
       manifestPath,
       JSON.stringify({ ...JSON.parse(readFileSync(manifestPath, 'utf8')), extra: true }),
     );
-    const stub = await startStub(200);
+    const stub = await startStub();
 
-    const result = await run(['upload', '--dir', out, '--endpoint', stub.endpoint], {
-      CLOUDFLARE_API_TOKEN: 'test-token',
-      CLOUDFLARE_ACCOUNT_ID: 'test-account',
-    });
+    const result = await run(['upload', '--dir', out, '--endpoint', stub.endpoint], CREDENTIALS);
 
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('version と dbUrl');
@@ -249,12 +339,9 @@ describe('recipes-release upload', () => {
 
   it('R2 が拒否したら落ちて、状態コードを出す', async () => {
     const out = await builtRelease();
-    const stub = await startStub(403);
+    const stub = await startStub({ uploadStatus: 403 });
 
-    const result = await run(['upload', '--dir', out, '--endpoint', stub.endpoint], {
-      CLOUDFLARE_API_TOKEN: 'test-token',
-      CLOUDFLARE_ACCOUNT_ID: 'test-account',
-    });
+    const result = await run(['upload', '--dir', out, '--endpoint', stub.endpoint], CREDENTIALS);
 
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('403');
@@ -274,7 +361,7 @@ describe('recipes-release upload', () => {
 });
 
 /**
- * CD の入口(scripts/recipes-cd.sh)の分岐。
+ * CD の入口(scripts/recipes-cd.sh)。
  *
  * deploy のチェックアウトは深さ 1 で前のコミットが無く、このセッションのシェルは
  * git の書き換えを受け付けないので、git だけを差し替える。差し替えた git が返すのは
@@ -290,7 +377,7 @@ function fakeGit(dir: string, changed: string, previousVersion: number): string 
     [
       '#!/bin/sh',
       'case "$1" in',
-      // 前のコミットはある(add されていたら深くしない)。
+      // 前のコミットはある(無ければ深くする経路に入る)。
       '  rev-parse) exit 0 ;;',
       '  diff) printf "%s" "$FAKE_CHANGED" ;;',
       '  show) printf "export const RECIPES_DB_VERSION = %s;\\n" "$FAKE_PREVIOUS_VERSION" ;;',
@@ -314,25 +401,19 @@ function cdWorkspace(manifestUrl: string): string {
   return dir;
 }
 
-async function runCd(
-  manifestUrl: string,
-  changed: string,
-  previousVersion: number,
-  args: string[] = [],
-): Promise<RunResult> {
-  const dir = cdWorkspace(manifestUrl);
-  const bin = fakeGit(dir, changed, previousVersion);
+async function runCdIn(dir: string, args: string[] = [], env: Record<string, string> = {}): Promise<RunResult> {
   try {
     const { stdout, stderr } = await execFileAsync('bash', ['scripts/recipes-cd.sh', ...args], {
       cwd: dir,
       encoding: 'utf8',
       env: {
         ...process.env,
-        PATH: `${bin}:${process.env.PATH ?? ''}`,
-        FAKE_CHANGED: changed,
-        FAKE_PREVIOUS_VERSION: String(previousVersion),
+        PATH: `${join(dir, 'bin')}:${process.env.PATH ?? ''}`,
         RUNNER_TEMP: dir,
+        // ここでは Cloudflare を叩かない(叩く経路はスタブを見るテストが持つ)。
         CLOUDFLARE_API_TOKEN: '',
+        CLOUDFLARE_ACCOUNT_ID: '',
+        ...env,
       },
     });
     return { status: 0, stdout, stderr };
@@ -344,6 +425,20 @@ async function runCd(
       stderr: String(thrown.stderr ?? ''),
     };
   }
+}
+
+async function runCd(
+  manifestUrl: string,
+  changed: string,
+  previousVersion: number,
+  args: string[] = [],
+): Promise<RunResult> {
+  const dir = cdWorkspace(manifestUrl);
+  fakeGit(dir, changed, previousVersion);
+  return runCdIn(dir, args, {
+    FAKE_CHANGED: changed,
+    FAKE_PREVIOUS_VERSION: String(previousVersion),
+  });
 }
 
 describe('recipes-cd.sh', () => {
@@ -361,27 +456,47 @@ describe('recipes-cd.sh', () => {
     expect(result.stderr).toContain('版が上がっていません');
   });
 
-  it('版が上がっていても配信先が未設定なら、notice を出して飛ばす', async () => {
-    const result = await runCd('', 'recipes/carbonara.yaml', version - 1);
-
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toContain('配信先が未設定');
-  });
-
-  it('配信先の設定が壊れていたら、飛ばさずに失敗する', async () => {
-    // 未設定(2)ではなく 1 なので、notice で飛ばさずジョブを落とす。
-    const result = await runCd('https://pub-example.r2.dev/wrong.json', 'recipes/carbonara.yaml', version - 1);
+  it('シークレットが無ければ、配信先を取る時点で落ちる', async () => {
+    const result = await runCd(MANIFEST_URL, 'recipes/carbonara.yaml', version - 1);
 
     expect(result.status).toBe(1);
-    expect(result.stdout).not.toContain('配信先が未設定');
+    expect(result.stderr).toContain('CLOUDFLARE_API_TOKEN');
   });
 
-  it('--republish は変更も版の比較も見ずに、いまの版を上げ直そうとする', async () => {
-    // 配信先は未設定なので、上げ直しの手前で止まる(ここでは git を一度も呼ばない)。
-    const result = await runCd('', '', version, ['--republish']);
+  it('--republish は変更も版の比較も見ずに、配信先の解決まで進む', async () => {
+    const result = await runCd(MANIFEST_URL, '', version, ['--republish']);
 
-    expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain('いまの版をそのまま上げ直します');
-    expect(result.stdout).toContain('配信先が未設定');
+    expect(result.stderr).toContain('CLOUDFLARE_API_TOKEN');
+  });
+
+  it('解決した配信先を build と upload に渡す', async () => {
+    // 呼び出しの並びだけを見るテストなので、node を差し替える(スクリプトの中身は
+    // 上のテストが見ている)。
+    const dir = cdWorkspace(MANIFEST_URL);
+    const bin = fakeGit(dir, 'recipes/carbonara.yaml', version - 1);
+    const calls = join(dir, 'calls.txt');
+    const node = join(bin, 'node');
+    writeFileSync(
+      node,
+      ['#!/bin/sh', `echo "$*" >> "${calls}"`, 'if [ "$2" = "base-url" ]; then echo "https://pub-test.r2.dev"; fi', 'exit 0', ''].join('\n'),
+    );
+    chmodSync(node, 0o755);
+
+    const result = await runCdIn(dir, [], {
+      FAKE_CHANGED: 'recipes/carbonara.yaml',
+      FAKE_PREVIOUS_VERSION: String(version - 1),
+    });
+    expect(result.status, result.stderr).toBe(0);
+
+    const lines = readFileSync(calls, 'utf8').trim().split('\n');
+    expect(lines[0]).toMatch(
+      /^scripts\/recipes-release\.mjs check-version --previous-version-file .*recipes-version\.previous\.ts$/,
+    );
+    expect(lines.slice(1)).toEqual([
+      'scripts/recipes-release.mjs base-url',
+      'scripts/recipes-release.mjs build --base-url https://pub-test.r2.dev',
+      'scripts/recipes-release.mjs upload',
+    ]);
   });
 });

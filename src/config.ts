@@ -11,8 +11,9 @@ export type AppConfig = {
    * 配信先が決まるまでは空文字列。空のときは起動時の差分更新を呼ばず、同梱の DB の
    * まま静かに動く(`recipesUpdateUrl` を参照)。
    *
-   * 配信(CD)もこの値から上げ先を決める(scripts/recipes-release.mjs の
-   * `manifest-url`)。ここを変えると、端末が取りに行く先と CD が上げる先が一度に変わる。
+   * 配信(CD)はバケットの公開ドメインを API から決め(scripts/recipes-release.mjs の
+   * `base-url`)、この値と食い違えば配信を止める。空のままなら、入れるべき URL を
+   * ログの notice に出す。
    */
   recipesManifestUrl: string;
 };
