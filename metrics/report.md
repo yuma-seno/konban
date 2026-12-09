@@ -10,10 +10,10 @@ A session appears in a dated window only if it recorded when its runs ended. Ses
 
 | window | runs | gave up | median seconds | longest | median round trips | median seconds each |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Last 7 days | 290 | 9.7% | 99 | 2,070 | 9 | 12.0 |
-| Last 30 days | 290 | 9.7% | 99 | 2,070 | 9 | 12.0 |
-| Last year | 290 | 9.7% | 99 | 2,070 | 9 | 12.0 |
-| All time | 290 | 9.7% | 99 | 2,070 | 9 | 12.0 |
+| Last 7 days | 291 | 9.6% | 99 | 2,070 | 8 | 12.0 |
+| Last 30 days | 291 | 9.6% | 99 | 2,070 | 8 | 12.0 |
+| Last year | 291 | 9.6% | 99 | 2,070 | 8 | 12.0 |
+| All time | 291 | 9.6% | 99 | 2,070 | 8 | 12.0 |
 
 **Gave up** is every ending that is not `completed` — a ceiling reached, a person asking, a provider hanging up, a loop cut short. Each one is a mechanism deciding the run should not continue, which is worth watching whether or not it was right.
 
@@ -21,7 +21,7 @@ What is left over is not the same as work delivered. `completed` is the core say
 
 | ended because | runs |
 | --- | ---: |
-| `completed` | 262 |
+| `completed` | 263 |
 | `context_limit` | 18 |
 | `failed` | 10 |
 
@@ -38,7 +38,7 @@ What is left over is not the same as work delivered. `completed` is the core say
 | | p50 | p90 | p99 | max | total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | tokens per run | 778,935 | 3,030,718 | 8,073,808 | 8,728,226 | 142,251,075 |
-| messages per session | 109 | 180 | 261 | 277 | 11,519 |
+| messages per session | 109 | 180 | 261 | 277 | 11,524 |
 
 | agent | sessions | share |
 | --- | ---: | ---: |
@@ -69,7 +69,7 @@ What is left over is not the same as work delivered. `completed` is the core say
 | `glob` | 59 | 0 | 0 | 0% |
 | `get_branch` | 51 | 0 | 0 | 0% |
 | `get_pr_reviews` | 51 | 0 | 0 | 0% |
-| `create_pr` | 47 | 1 | 0 | 2.1% |
+| `create_pr` | 48 | 1 | 0 | 2.1% |
 | `list_pr_review_comments` | 41 | 0 | 0 | 0% |
 | `merge_pr` | 40 | 0 | 0 | 0% |
 | `create_sub_issue` | 37 | 1 | 0 | 2.7% |
@@ -122,7 +122,7 @@ What the agents do when they reach for a shell. `search` without a matching `ope
 | | p50 | p90 | p99 | max | total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | tokens per run | 778,935 | 3,030,718 | 8,073,808 | 8,728,226 | 142,251,075 |
-| messages per session | 109 | 180 | 261 | 277 | 11,519 |
+| messages per session | 109 | 180 | 261 | 277 | 11,524 |
 
 | agent | sessions | share |
 | --- | ---: | ---: |
@@ -153,7 +153,7 @@ What the agents do when they reach for a shell. `search` without a matching `ope
 | `glob` | 59 | 0 | 0 | 0% |
 | `get_branch` | 51 | 0 | 0 | 0% |
 | `get_pr_reviews` | 51 | 0 | 0 | 0% |
-| `create_pr` | 47 | 1 | 0 | 2.1% |
+| `create_pr` | 48 | 1 | 0 | 2.1% |
 | `list_pr_review_comments` | 41 | 0 | 0 | 0% |
 | `merge_pr` | 40 | 0 | 0 | 0% |
 | `create_sub_issue` | 37 | 1 | 0 | 2.7% |
@@ -206,7 +206,7 @@ What the agents do when they reach for a shell. `search` without a matching `ope
 | | p50 | p90 | p99 | max | total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | tokens per run | 778,935 | 3,030,718 | 8,073,808 | 8,728,226 | 142,251,075 |
-| messages per session | 109 | 180 | 261 | 277 | 11,519 |
+| messages per session | 109 | 180 | 261 | 277 | 11,524 |
 
 | agent | sessions | share |
 | --- | ---: | ---: |
@@ -237,7 +237,7 @@ What the agents do when they reach for a shell. `search` without a matching `ope
 | `glob` | 59 | 0 | 0 | 0% |
 | `get_branch` | 51 | 0 | 0 | 0% |
 | `get_pr_reviews` | 51 | 0 | 0 | 0% |
-| `create_pr` | 47 | 1 | 0 | 2.1% |
+| `create_pr` | 48 | 1 | 0 | 2.1% |
 | `list_pr_review_comments` | 41 | 0 | 0 | 0% |
 | `merge_pr` | 40 | 0 | 0 | 0% |
 | `create_sub_issue` | 37 | 1 | 0 | 2.7% |
@@ -292,7 +292,7 @@ Neither figure covers 3 sessions with no run record at all — without one, neit
 | | p50 | p90 | p99 | max | total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | tokens per run | 778,935 | 3,030,718 | 8,073,808 | 8,728,226 | 142,251,075 |
-| messages per session | 109 | 180 | 261 | 277 | 11,528 |
+| messages per session | 109 | 180 | 261 | 277 | 11,533 |
 
 | agent | sessions | share |
 | --- | ---: | ---: |
@@ -323,7 +323,7 @@ Neither figure covers 3 sessions with no run record at all — without one, neit
 | `glob` | 59 | 0 | 0 | 0% |
 | `get_branch` | 51 | 0 | 0 | 0% |
 | `get_pr_reviews` | 51 | 0 | 0 | 0% |
-| `create_pr` | 47 | 1 | 0 | 2.1% |
+| `create_pr` | 48 | 1 | 0 | 2.1% |
 | `list_pr_review_comments` | 41 | 0 | 0 | 0% |
 | `merge_pr` | 40 | 0 | 0 | 0% |
 | `create_sub_issue` | 37 | 1 | 0 | 2.7% |
