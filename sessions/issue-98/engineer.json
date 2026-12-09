@@ -6,7 +6,7 @@
     },
     {
       "role": "user",
-      "content": "Issue #98: ストア提出の CD:Android/iOS の production ビルドと eas submit、クローズドテストまでの手順\n**Labels:** atomaton/sub-issue, atomaton/launched\n**Sub-issue of:** #1\n\n**Sub-issue of:** #1\n\n## 背景・目的\n\n本人が実機での動作を確認済み(初回の EAS ビルド、PR #97 の android-preview APK)。次の要望:\n\n- 現在は Android の APK(preview)のみ。**Android/iOS の両方をビルドし、ストアへアップロードするところまで CD に載せたい**\n- 配信後のテストはストアのクローズドテスト(Play Console の内部/クローズドテスト、TestFlight)で行い、公開自体はストア側から人が行う\n\nCD が担うのは「ビルドしてストアにアップロード」まで。クローズドテストのトラック設定・テスター招待・公開の操作はストアコンソール側で人が行う(その手順書も添える)。\n\n## スコープ\n\n1. **`eas.json` に store 向けプロファイルを追加**(`production`):\n   - Android: `buildType: app-bundle`(ストア提出は AAB。現行の preview は APK のまま残す)\n   - iOS: `distribution: store`(simulator ではない)\n   - `eas.test.ts` があるので、既存テストを壊さないこと(production の追加は既存 assert と衝突しないはず。必要なら assert を足す)\n2. **ストア提出スクリプト `scripts/eas-store-cd.sh`**:\n   - gate は `scripts/eas-cd.sh` と同じ(`app.json` の差分 + `expo.version` の比較。版が上がっていない push では何もしない)\n   - `eas build --platform android --profile production` → `eas submit --platform android --latest --non-interactive`\n   - `eas build --platform ios --profile production` → `eas submit --platform ios --latest --non-interactive`\n   - 提出に必要な資格情報(Google: サービスアカウント JSON、Apple: App Store Connect API キー)の受け渡しは、EAS CLI のドキュメントを確認して決めること(環境変数名とフラグを確実に調べ、誤った名前を書かない。docs.expo.dev/submit/ と accounts・credentials の各ページ)\n   - **シークレットが無いときは静かに skip する**(notice を出して exit 0)。シークレットが揃うまで毎回の merge push が赤くならないため。揃っていれば失敗は普通に失敗させる\n3. **`config.yaml` の `deploy.on_merge` に store ジョブを足す行を PR 本文に書く**(governed path の編集は親が行う。#95 と同じパターン)。名前は `stores`、secrets は `EXPO_TOKEN` に加えて Google/Apple のキー用(名前は 2 の調査結果から決める。スロット数には上限があるため少なめに)\n4. **README の実機ビルド節を更新**(store プロファイルと提出の流れ、ストアコンソール側で人がやることへの案内)\n5. **手順書**: ストアコンソール側で人が行う初回設定の要点(Play Console でのアプリ作成・クローズドテストのトラック、App Store Connect でのアプリ作成・TestFlight)。詳細なスクショ付きの手順ではなく、行う順序と参照 URL のリストでよい(PRs や designs/ 配下ではなく、README か PR 本文に)\n\n## 制約\n\n- `android-preview`(APK ジョブ)は残す。実機への素早いインストール用の入口として継続\n- `com.yumaseno.konban` の identity は仮置きで、初回のストア提出前に本人が確定する。この Issue では変えないが、手順書の先頭に「提出前に identity を確定する(提出後は変えられない)」を書くこと\n- 実際のストア提出は、本人がストアアカウントを作りシークレットを設定するまで走らない。この Issue の検証は shape で行う(スタブ・`@expo/eas-json` でのプロファイル解決・スクリプトの構文/gate の3��ターン)。EAS ドキュメントの内容を根拠に、確かめられなかったことを PR 本文に明記すること\n- レシピ配信の CD(`recipes` ジョブ)は触らない\n\n## 受け入れ基準\n\n- `eas.json` の `production` が Android AAB・iOS store で解決されること(`@expo/eas-json` で両プラットフォームを解決して確認)\n- gate の 3 パターン(変更なし / 同版 / 版上がり)がスタブで確認されていること。シークレット欠落時に notice つきで exit 0 になることも\n- `config.yaml` に足す行が PR 本文にあること(YAML として正しい形。on_merge のリスト項目をコメントで挟む場合、2個目の `- name:` は 1個目と同じインデントに置くこと — PR #97 で踏んだ落とし穴)\n- typecheck / lint / テストが通ること\n- ストアコンソール側で人がやる初回設定の手順が、順序と参照 URL つきで書かれていること\n\n## 終了条件\n\nPR が親ブランチ `atomaton/issue-1` にマージされ、上の受け入れ基準がその head で確認できたとき。実際のストア提出の実走(本人がシークレットを設定した後の最初の版上げ push)はフォローアップで、この Issue では要求しない。",
+      "content": "Issue #98: ストア提出の CD:Android/iOS の production ビルドと eas submit、クローズドテストまでの手順\n**Labels:** atomaton/in-progress, atomaton/sub-issue, atomaton/launched\n**Sub-issue of:** #1\n\n**Sub-issue of:** #1\n\n## 背景・目的\n\n本人が実機での動作を確認済み(初回の EAS ビルド、PR #97 の android-preview APK)。次の要望:\n\n- 現在は Android の APK(preview)のみ。**Android/iOS の両方をビルドし、ストアへアップロードするところまで CD に載せたい**\n- 配信後のテストはストアのクローズドテスト(Play Console の内部/クローズドテスト、TestFlight)で行い、公開自体はストア側から人が行う\n\nCD が担うのは「ビルドしてストアにアップロード」まで。クローズドテストのトラック設定・テスター招待・公開の操作はストアコンソール側で人が行う(その手順書も添える)。\n\n## スコープ\n\n1. **`eas.json` に store 向けプロファイルを追加**(`production`):\n   - Android: `buildType: app-bundle`(ストア提出は AAB。現行の preview は APK のまま残す)\n   - iOS: `distribution: store`(simulator ではない)\n   - `eas.test.ts` があるので、既存テストを壊さないこと(production の追加は既存 assert と衝突しないはず。必要なら assert を足す)\n2. **ストア提出スクリプト `scripts/eas-store-cd.sh`**:\n   - gate は `scripts/eas-cd.sh` と同じ(`app.json` の差分 + `expo.version` の比較。版が上がっていない push では何もしない)\n   - `eas build --platform android --profile production` → `eas submit --platform android --latest --non-interactive`\n   - `eas build --platform ios --profile production` → `eas submit --platform ios --latest --non-interactive`\n   - 提出に必要な資格情報(Google: サービスアカウント JSON、Apple: App Store Connect API キー)の受け渡しは、EAS CLI のドキュメントを確認して決めること(環境変数名とフラグを確実に調べ、誤った名前を書かない。docs.expo.dev/submit/ と accounts・credentials の各ページ)\n   - **シークレットが無いときは静かに skip する**(notice を出して exit 0)。シークレットが揃うまで毎回の merge push が赤くならないため。揃っていれば失敗は普通に失敗させる\n3. **`config.yaml` の `deploy.on_merge` に store ジョブを足す行を PR 本文に書く**(governed path の編集は親が行う。#95 と同じパターン)。名前は `stores`、secrets は `EXPO_TOKEN` に加えて Google/Apple のキー用(名前は 2 の調査結果から決める。スロット数には上限があるため少なめに)\n4. **README の実機ビルド節を更新**(store プロファイルと提出の流れ、ストアコンソール側で人がやることへの案内)\n5. **手順書**: ストアコンソール側で人が行う初回設定の要点(Play Console でのアプリ作成・クローズドテストのトラック、App Store Connect でのアプリ作成・TestFlight)。詳細なスクショ付きの手順ではなく、行う順序と参照 URL のリストでよい(PRs や designs/ 配下ではなく、README か PR 本文に)\n\n## 制約\n\n- `android-preview`(APK ジョブ)は残す。実機への素早いインストール用の入口として継続\n- `com.yumaseno.konban` の identity は仮置きで、初回のストア提出前に本人が確定する。この Issue では変えないが、手順書の先頭に「提出前に identity を確定する(提出後は変えられない)」を書くこと\n- 実際のストア提出は、本人がストアアカウントを作りシークレットを設定するまで走らない。この Issue の検証は shape で行う(スタブ・`@expo/eas-json` でのプロファイル解決・スクリプトの構文/gate の3��ターン)。EAS ドキュメントの内容を根拠に、確かめられなかったことを PR 本文に明記すること\n- レシピ配信の CD(`recipes` ジョブ)は触らない\n\n## 受け入れ基準\n\n- `eas.json` の `production` が Android AAB・iOS store で解決されること(`@expo/eas-json` で両プラットフォームを解決して確認)\n- gate の 3 パターン(変更なし / 同版 / 版上がり)がスタブで確認されていること。シークレット欠落時に notice つきで exit 0 になることも\n- `config.yaml` に足す行が PR 本文にあること(YAML として正しい形。on_merge のリスト項目をコメントで挟む場合、2個目の `- name:` は 1個目と同じインデントに置くこと — PR #97 で踏んだ落とし穴)\n- typecheck / lint / テストが通ること\n- ストアコンソール側で人がやる初回設定の手順が、順序と参照 URL つきで書かれていること\n\n## 終了条件\n\nPR が親ブランチ `atomaton/issue-1` にマージされ、上の受け入れ基準がその head で確認できたとき。実際のストア提出の実走(本人がシークレットを設定した後の最初の版上げ push)はフォローアップで、この Issue では要求しない。",
       "atoma_metadata": {
         "author": "github-actions[bot]",
         "created_at": "2026-12-09T15:33:30Z",
@@ -2314,13 +2314,788 @@
       "role": "tool",
       "content": "{\"number\":99,\"url\":\"https://github.com/yuma-seno/konban/pull/99\",\"base\":\"atomaton/issue-1\",\"validation_dispatched\":true}",
       "tool_call_id": "chatcmpl-tool-a66486e1e855b565"
+    },
+    {
+      "role": "user",
+      "content": "PR #99: ストア提出の CD:production の AAB/IPA を作って eas submit まで運ぶ\n**Linked Issue:** #98\n\n/reviewer\n\nPart of #98\nEAS で Android の AAB と iOS のストア配布 IPA を作り、`eas submit` で Play Console の内部テストと TestFlight へ上げる CD を足します。`android-preview`(APK)はそのまま残し、実機へ素早く入れる入口として使い続けます。公開(製品版への昇格・App Review への提出)は CD の外で、人がストアコンソールから行います。\n\n## 何が変わるか\n\n- **`eas.json`**: `build.production`(`distribution: store`、Android は `buildType: app-bundle`、iOS は `simulator: false`)と `submit.production`。資格情報は鍵の中身をコミットせず環境変数から読む(`$GOOGLE_SERVICE_ACCOUNT_KEY_PATH` / `$ASC_API_KEY_PATH` / `$ASC_API_KEY_ID` / `$ASC_API_KEY_ISSUER_ID`。[docs.expo.dev/eas/json](https://docs.expo.dev/eas/json/) が「この 4 つの値には環境変数を書ける」と明記している形)\n- **`scripts/eas-store-cd.sh`**: gate は `scripts/eas-cd.sh` と同じ(`app.json` の差分 + `expo.version` の比較)。通ったら各プラットフォームで `build --profile production --non-interactive --wait` → `submit --profile production --latest --non-interactive`。シークレットが欠けていれば notice を出して exit 0、揃っていれば失敗は失敗のまま\n- **`README.md`**: 実機ビルド節にプロファイル表と 2 つのジョブ、そして「ストア提出(クローズドテストまで)」の手順(人がやる順序・参照 URL・シークレット表)。先頭に「提出前に identity を確定する(提出後は変えられない)」を置いた\n\ngate は `eas-cd.sh` から共有せず、同じ形で書き写しています。スクリプトが 1 本で読み切れる形(レシピ配信も含め、このリポジトリの CD スクリプトがどれもそう)を優先しました。**版の判定を変えるときは 2 本そろえて直す必要があります**——ずれると APK とストア提出で「ビルドする版か」が食い違います。\n\n## `config.yaml` に足す行(governed path なので親が編集)\n\n`deploy.on_merge` の `android-preview` のあとに、コメントを挟んで 1 項目:\n\n```yaml\ndeploy:\n  on_merge:\n    - name: recipes\n      secrets: [CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID]\n      commands: [\"bash scripts/recipes-cd.sh\"]\n    - name: android-preview\n      secrets: [EXPO_TOKEN]\n      commands: [\"bash scripts/eas-cd.sh\"]\n    # ストア提出の CD(EAS Build の production + EAS Submit)。main への push ごとに\n    # 呼ばれるが、絞り込みは scripts/eas-store-cd.sh が行う: app.json の expo.version が\n    # 上がったときだけ、Android の AAB と iOS の IPA を作って Play Console の内部テストと\n    # TestFlight に提出する。ストアのシークレットが揃うまでは何もせずに終わる。\n    - name: stores\n      secrets: [EXPO_TOKEN, GOOGLE_SERVICE_ACCOUNT_KEY, ASC_API_KEY_P8, ASC_API_KEY_ID, ASC_API_KEY_ISSUER_ID]\n      commands: [\"bash scripts/eas-store-cd.sh\"]\n```\n\n`- name:` のインデントは `android-preview` と同じ 4 スペースです(PR #97 で踏んだとおり、コメントを挟んだときにここがずれると YAML が落ちます)。シークレットは 5 個で、1 ジョブの上限 10 に収まります。\n\n## 実測(この run で走らせたもの)\n\n- **`@expo/eas-json` 28.2.0 での解決**: android production = `{\"credentialsSource\":\"remote\",\"distribution\":\"store\",\"buildType\":\"app-bundle\"}`、ios production = `{\"credentialsSource\":\"remote\",\"distribution\":\"store\",\"simulator\":false}`。preview は `apk` / `simulator: true` のまま。submit.production は環境変数を置くと 4 つの値が展開され(`/tmp/keys/...` とキー ID)、android の track は `internal`。キー名の綴り違いは解決時に落ちる(`\"build.production.android.buildTyep\" is not allowed`)ことも確認\n- **gate と skip(スタブの `git` / `npx` で 6 パターン)**: ①`app.json` 変更なし → notice・exit 0・npx 0 回 ②同版 → 同じ ③版上がり + シークレット無し → 5 つの名前を notice・exit 0・npx 0 回 ④版上がり + シークレットあり → npx 6 回(`whoami` / `init` / build+submit × android,ios)、鍵ファイルができて `GOOGLE_SERVICE_ACCOUNT_KEY_PATH`・`ASC_API_KEY_PATH`・`ASC_API_KEY_ID`・`ASC_API_KEY_ISSUER_ID`・`EXPO_ASC_KEY_ID` が渡り、exit 0 ⑤版上がり + 1 つだけ欠け → 欠けた `ASC_API_KEY_ISSUER_ID` だけを notice・exit 0 ⑥シークレットあり + npx 失敗 → exit 1(失敗を握りつぶさない)。`bash -n` も通る\n- **`config.yaml` の行**: `yaml` では `deploy.on_merge` が 3 項目に解釈される。ランタイムの `plan-deploy.ts` に `--target stores` を渡すと `jobs=[{\"name\":\"stores\",\"commands\":[\"bash scripts/eas-store-cd.sh\"],\"secrets\":[\"EXPO_TOKEN\",\"GOOGLE_SERVICE_ACCOUNT_KEY\",\"ASC_API_KEY_P8\",\"ASC_API_KEY_ID\",\"ASC_API_KEY_ISSUER_ID\"]}]` が返る。`--target \"\"` では `Refused to deploy: recipes, android-preview, stores`(この shell には `GH_TOKEN` が無いので branch-rules の読み取りで止まる。本番 workflow は `github.token` を渡すため読める)\n- **typecheck / lint / test**: exit 0 / exit 0 / 26 ファイル 203 テスト pass。`npm run db:validate` も OK(52 件)\n\n<details><summary>plan-deploy.ts の生の出力</summary>\n\n```\n$ ATOMATON_MACHINERY_ROOT=/tmp/plan-check bun plan-deploy.ts --ref refs/heads/main --default-branch main --trigger merge --target stores ...\njobs=[{\"name\":\"stores\",\"runs_on\":\"[\\\"ubuntu-latest\\\"]\",\"commands\":[\"bash scripts/eas-store-cd.sh\"],\"secrets\":[\"EXPO_TOKEN\",\"GOOGLE_SERVICE_ACCOUNT_KEY\",\"ASC_API_KEY_P8\",\"ASC_API_KEY_ID\",\"ASC_API_KEY_ISSUER_ID\"],\"ref\":\"refs/heads/main\"}]\n1 deployment(s): stores\n\n$ ... --target \"\"\n::error::the branch rules for main could not be read, so whether a pull request is required on 'main' could not be established. ...\n::error::Refused to deploy: recipes, android-preview, stores.\n```\n\nスタブのハーネスは `/tmp/atomaton-workspace/store-cd-test.sh` に置いてあり、リポジトリには入れていません。\n\n</details>\n\n## EAS のドキュメント・CLI で確かめたこと\n\n- `eas submit`(28.2.0)に鍵を渡すフラグは無い(`--platform` / `--profile` / `--latest` / `--id` / `--path` / `--url` / `--non-interactive` / `--wait` などだけ)。鍵は submit プロファイルから読む\n- `--non-interactive` ではサービスアカウントキーを対話で聞けない。`serviceAccountKeyPath` を置くか、Expo 側にキーを割り当てておく必要がある([docs.expo.dev/submit/android](https://docs.expo.dev/submit/android/))。キーはシークレットで中身を受け取り、スクリプトがファイルに書いて**パス**を渡している\n- iOS の非対話提出は `ascAppId` が要る(無いと `Set ascAppId in the submit profile (eas.json) or re-run this command in interactive mode.`)。`ascAppId` は環境変数で差し替え**できない**(@expo/eas-json が展開するのは `ascApiKeyPath` / `ascApiKeyId` / `ascApiKeyIssuerId` の 3 つだけ、値は数字のみ)\n- `--latest` が選ぶのは「そのプラットフォームで最新の `distribution=store` のビルド」(eas-cli の `getRecentBuildsForSubmissionAsync`)。preview の APK は候補に入らない\n- CI の非対話ビルドは、ローカルで 1 回 production ビルドを走らせてキーストア・配布証明書・プロビジョニングプロファイルを EAS 側に作ってあることが前提([building-on-ci](https://docs.expo.dev/build/building-on-ci/))。README の手順 6 がそれ\n- ドキュメントの例にはプラットフォーム下に `distribution` を書いた形があるが、`@expo/eas-json` で解決するとプロファイル全体へ持ち上がり Android にも効く。だから `production` では直下に 1 つだけ書いた(`eas.test.ts` にもその理由を残した)\n\n## 確かめられなかったこと\n\n- **実提出は走っていない**。ストアのアカウントもシークレットも無いため。マージ後の `deploy (stores)` は、シークレットが揃うまで notice を出して skip する\n- **`ascAppId` はまだ `eas.json` に入れていない**。App Store Connect でアプリを作るまで値が決まらないうえ、環境変数で差し替えられないため。README の手順 4 で「作ったアプリの Apple ID を `eas.json` の `submit.production.ios.ascAppId` に入れる」とし、入れ忘れたときに何が起きるか( iOS の提出だけが eas-cli のメッセージで落ちる)も書いた\n- ストア側の受理(Play が AAB を受けるか、IPA が TestFlight で processing されるか)、初回の EAS ビルドで iOS の資格情報が CI から作れるかは未確認。アカウントができた後の最初の版上げ push が実走になる\n- `eas-build-post-install` がビルドサーバーで `db:recipes` を走らせる点は PR #97 の確認済み(この PR では触っていない)\n\n## 触っていないもの\n\n- `android-preview`(APK)と `recipes`(レシピ配信)の CD\n- `app.json` の identity(`com.yumaseno.konban`)。提出後に変えられないので確定は本人の判断\n- `config.yaml` 本体(governed path なので親が編集)\n\n---\n_Opened by [`engineer`](https://github.com/yuma-seno/konban/actions/runs/48339598773)_\n",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-09T15:48:00Z",
+        "event_type": "pr_opened",
+        "id": "pr-99",
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "\nAtomaton: the pull request for this issue merged. Decide whether what merged satisfies what this issue asked for. Say which acceptance criteria are met and which are not; conclude the issue when they are met, and carry on with the work when they are not.",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-09T15:52:28Z",
+        "event_type": "issue_comment",
+        "id": 7556967548,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "マージは完了しました(`merged: true`)。この PR は `atomaton/issue-1` に取り込まれ、親の Issue #98 側の作業が続きます。\n\n\n---\n_Tokens: 974888 total (952907 prompt + 21981 completion, 877770 of the prompt cached)_\n_run by [reviewer](https://github.com/yuma-seno/konban/actions/runs/48341182365) · [metrics](https://github.com/yuma-seno/konban/blob/atomaton-data/metrics/report.md)_",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-09T15:52:33Z",
+        "event_type": "pr_comment",
+        "id": 7556970656,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "```diff\ndiff --git a/README.md b/README.md\nindex 9893192..41e54e7 100644\n--- a/README.md\n+++ b/README.md\n@@ -35,7 +35,9 @@ npm start\n ```\n \n 実機で見るときは Expo Go、ネイティブモジュールを足したあとは development build を\n-使います。EAS のビルド設定は `eas.json` にあり、ストア提出はまだ入れていません。\n+使います。EAS のビルド設定は `eas.json` にあり、`production` プロファイルは\n+ストア提出の形です。ただし提出は、ストアのアカウントとシークレットが揃うまで\n+走りません(「[ストア提出](#ストア提出クローズドテストまで)」)。\n \n ## 主要コマンド\n \n@@ -54,12 +56,13 @@ CI は `.github/atomaton/config.yaml` の `checks` が回します(`setup_comman\n \n ## 実機ビルド(EAS Build)\n \n-`eas.json` に 2 つのプロファイルがあります。\n+`eas.json` に 3 つのプロファイルがあります。\n \n | プロファイル | 何が出るか |\n | --- | --- |\n | `development` | 開発クライアント入りの APK(dev server に繋いで触る) |\n | `preview` | Android は APK(iOS はシミュレータ向け)。ストアを通さず実機に直接インストールできる |\n+| `production` | Android は AAB、iOS はストア配布の IPA。ストアに提出する形 |\n \n ```sh\n npx eas-cli@28 build --platform android --profile preview\n@@ -67,9 +70,14 @@ npx eas-cli@28 build --platform android --profile preview\n \n 初回だけ `npx eas-cli@28 init` で EAS プロジェクトを作ります。ビルドは EAS の\n サーバーで走り、最後にインストールできる URL が出ます。CI からは、`config.yaml` の\n-`deploy.on_merge` にある `android-preview` が、`app.json` の `expo.version` を上げた\n-push で自動的に走ります(`scripts/eas-cd.sh` が版の比較をして絞り込みます)。手動で\n-`config.yaml` を編集する必要はありません。\n+`deploy.on_merge` にある 2 つのジョブが、`app.json` の `expo.version` を上げた\n+push で自動的に走ります(`scripts/eas-cd.sh` と `scripts/eas-store-cd.sh` が版の\n+比較をして絞り込みます)。手動で `config.yaml` を編集する必要はありません。\n+\n+| ジョブ | 何をするか |\n+| --- | --- |\n+| `android-preview` | EAS で Android の APK を作る。実機へ素早く入れるための入口 |\n+| `stores` | EAS で Android の AAB と iOS の IPA を作り、`eas submit` でストアへ上げる。ストアのシークレットが揃うまでは何もせずに終わる |\n \n 同梱レシピDB(`assets/db/recipes.db`)は生成物で `.gitignore` 済みのため、EAS には\n アップロードされません。ビルドサーバーでは `npm run db:recipes` を\n@@ -78,6 +86,64 @@ push で自動的に走ります(`scripts/eas-cd.sh` が版の比較をして絞\n `development` は `expo-dev-client` を前提にしています。まだ依存に入れていないので、\n 開発クライアントを使うときに `npx expo install expo-dev-client` を 1 回走らせてください。\n \n+## ストア提出(クローズドテストまで)\n+\n+**提出の前に identity を確定してください。** `app.json` の `ios.bundleIdentifier` と\n+`android.package` は今は仮の `com.yumaseno.konban` です。ストアに上げたあとは\n+変えられません(別のアプリとして扱われます)。\n+\n+CD がやるのは「ビルドしてストアへアップロードする」ところまでです。トラックの設定・\n+テスターの招待・公開は、ストアのコンソールで人が行います。\n+\n+### 人がやること(この順で)\n+\n+1. `app.json` の identity を確定する。\n+2. [Google Play Developer アカウント](https://play.google.com/apps/publish/signup/)を作り、\n+   [Play Console](https://play.google.com/apps/publish/)でアプリを作る(Create app)。\n+3. Google の[サービスアカウントキー](https://expo.fyi/creating-google-service-account)を\n+   作り、JSON の中身をシークレットに入れる(下の表。参照:\n+   [docs.expo.dev/submit/android](https://docs.expo.dev/submit/android/))。\n+4. [Apple Developer Program](https://developer.apple.com/account/)に加入し、\n+   [App Store Connect](https://appstoreconnect.apple.com/apps)でアプリを作る。\n+   そのアプリの **Apple ID**(数字)を `eas.json` の `submit.production.ios.ascAppId` に\n+   入れる(場所: [expo.fyi/asc-app-id](https://expo.fyi/asc-app-id))。\n+   CI の `eas submit` はこれを読むので、無いと iOS の提出だけが落ちる。\n+5. [App Store Connect API キー](https://expo.fyi/creating-asc-api-key)を作る(チームキー)。\n+6. 一度ローカルで `production` ビルドを両プラットフォームで走らせる。キーストアと\n+   配布証明書・プロビジョニングプロファイルが EAS 側に作られ、CI の非対話ビルドが\n+   これを使う([docs.expo.dev/build/building-on-ci](https://docs.expo.dev/build/building-on-ci/))。\n+\n+   ```sh\n+   npx eas-cli@28 build --platform android --profile production\n+   npx eas-cli@28 build --platform ios --profile production\n+   ```\n+\n+7. リポジトリのシークレットを入れる(下の表)。\n+8. `app.json` の `expo.version` を上げて main に merge する。その merge push で\n+   `stores` が走り、AAB が Play Console の内部テストへ、IPA が TestFlight へ届く。\n+9. ストア側でテストする。\n+   - Play Console: 内部テストにテスターを招待する\n+     ([クローズドテスト](https://support.google.com/googleplay/android-developer/answer/9845334))。\n+     製品版へ昇格させるのは人の操作。\n+   - App Store Connect: TestFlight で内部テストする。ビルドの処理に 10〜15 分かかる\n+     ([TestFlight](https://docs.expo.dev/submit/testflight/))。審査に出すのは人の操作。\n+\n+### シークレット\n+\n+| 名前 | 中身 |\n+| --- | --- |\n+| `EXPO_TOKEN` | Expo のアクセストークン([expo.dev/settings/access-tokens](https://expo.dev/settings/access-tokens)) |\n+| `GOOGLE_SERVICE_ACCOUNT_KEY` | サービスアカウントキーの JSON **の中身** |\n+| `ASC_API_KEY_P8` | App Store Connect API キー(.p8)**の中身** |\n+| `ASC_API_KEY_ID` | キーの ID(例 `SFB993FB5F`) |\n+| `ASC_API_KEY_ISSUER_ID` | issuer ID(UUID。チームキーに付く) |\n+\n+EAS CLI が読むのはパスなので、`scripts/eas-store-cd.sh` が中身をファイルに書き、\n+`eas.json` が読む名前(`GOOGLE_SERVICE_ACCOUNT_KEY_PATH`、`ASC_API_KEY_PATH`、\n+`ASC_API_KEY_ID`、`ASC_API_KEY_ISSUER_ID`)で渡します。1 つでも欠けているあいだは、\n+ジョブは notice を出して何もせずに終わります(毎回の merge push を赤くしないため)。\n+揃っていれば、提出の失敗はそのままジョブの失敗になります。\n+\n ## レシピデータ\n \n レシピDBの正は `recipes/*.yaml`(1ファイル1レシピ)。手で書く SQL はない。\ndiff --git a/eas.json b/eas.json\nindex e78f19d..79ce6b5 100644\n--- a/eas.json\n+++ b/eas.json\n@@ -22,6 +22,28 @@\n       \"ios\": {\n         \"simulator\": true\n       }\n+    },\n+    \"production\": {\n+      \"distribution\": \"store\",\n+      \"android\": {\n+        \"buildType\": \"app-bundle\"\n+      },\n+      \"ios\": {\n+        \"simulator\": false\n+      }\n+    }\n+  },\n+  \"submit\": {\n+    \"production\": {\n+      \"android\": {\n+        \"serviceAccountKeyPath\": \"$GOOGLE_SERVICE_ACCOUNT_KEY_PATH\",\n+        \"track\": \"internal\"\n+      },\n+      \"ios\": {\n+        \"ascApiKeyPath\": \"$ASC_API_KEY_PATH\",\n+        \"ascApiKeyId\": \"$ASC_API_KEY_ID\",\n+        \"ascApiKeyIssuerId\": \"$ASC_API_KEY_ISSUER_ID\"\n+      }\n     }\n   }\n }\ndiff --git a/eas.test.ts b/eas.test.ts\nindex 20fb381..8fba7ae 100644\n--- a/eas.test.ts\n+++ b/eas.test.ts\n@@ -24,6 +24,32 @@ describe('eas.json', () => {\n     expect(eas.build.preview.ios.simulator).toBe(true);\n   });\n \n+  // ストア提出は AAB と、署名済みの IPA でしかできない。ここが APK に戻ると、\n+  // ビルドは通るのに Play Console が受け付けない。distribution はプロファイル全体の\n+  // 設定で、プラットフォームの下に書いても解決時に全体へ持ち上がる(Android にも効く)。\n+  it('production の Android は AAB、iOS はストア配布(シミュレータ向けではない)', () => {\n+    expect(eas.build.production.distribution).toBe('store');\n+    expect(eas.build.production.android.buildType).toBe('app-bundle');\n+    expect(eas.build.production.ios.simulator).toBe(false);\n+  });\n+\n+  it('提出の資格情報は環境変数から読む(鍵をコミットしない)', () => {\n+    expect(eas.submit.production.android.serviceAccountKeyPath).toBe('$GOOGLE_SERVICE_ACCOUNT_KEY_PATH');\n+    expect(eas.submit.production.ios.ascApiKeyPath).toBe('$ASC_API_KEY_PATH');\n+    expect(eas.submit.production.ios.ascApiKeyId).toBe('$ASC_API_KEY_ID');\n+    expect(eas.submit.production.ios.ascApiKeyIssuerId).toBe('$ASC_API_KEY_ISSUER_ID');\n+  });\n+\n+  // eas.json が名前で読む環境変数を、提出スクリプトが用意しているか。ここがずれると\n+  // 提出のときだけ落ちる(CI では誰も気づかない)。\n+  it('eas.json が読む環境変数を scripts/eas-store-cd.sh が用意する', () => {\n+    const script = readFileSync(new URL('./scripts/eas-store-cd.sh', import.meta.url), 'utf8');\n+    for (const name of ['GOOGLE_SERVICE_ACCOUNT_KEY_PATH', 'ASC_API_KEY_PATH']) {\n+      expect(script).toMatch(new RegExp(`^export ${name}=`, 'm'));\n+    }\n+    expect(script).toMatch(/^for name in .*\\bASC_API_KEY_ID\\b.*\\bASC_API_KEY_ISSUER_ID\\b/m);\n+  });\n+\n   // 同梱レシピDBは生成物で .gitignore 済みのため、EAS にアップロードされない。\n   // ビルドサーバーで作らないと、バンドルの時点で assets/db/recipes.db が無い。\n   it('同梱レシピDBはビルドサーバーで作る', () => {\ndiff --git a/scripts/eas-store-cd.sh b/scripts/eas-store-cd.sh\nnew file mode 100644\nindex 0000000..c9944af\n--- /dev/null\n+++ b/scripts/eas-store-cd.sh\n@@ -0,0 +1,101 @@\n+#!/usr/bin/env bash\n+# アプリのストア提出 CD(EAS Build の production + EAS Submit)。\n+#\n+# `.github/atomaton/config.yaml` の `deploy.on_merge` から、main への push ごとに\n+# 呼ばれる。deploy には「変更されたパスで絞る」書き方が無いので、絞り込みはここで\n+# 行う(scripts/eas-cd.sh と scripts/recipes-cd.sh と同じ形)。\n+#\n+# 流れ: gate(scripts/eas-cd.sh と同じ。app.json の差分 + expo.version の比較)を\n+# 通ったら、Android は AAB、iOS はストア向け IPA を EAS で作り、そのまま提出する。\n+# Android は Play Console の内部テストのトラック、iOS は App Store Connect\n+# (TestFlight)に届く。**公開はしない**——トラックの設定・テスターの招待・公開は\n+# ストアコンソールで人が行う(README の「ストア提出」)。\n+#\n+# シークレットが揃っていないあいだは、notice を出して何もせずに終わる(exit 0)。\n+# 毎回の merge push が赤くならないようにするため。揃っていれば、失敗はそのまま\n+# ジョブの失敗になる——提出できていないことを黙って隠さない。\n+#\n+# 資格情報の渡し方(どれも eas.json の submit.production が読む名前):\n+#   GOOGLE_SERVICE_ACCOUNT_KEY      サービスアカウント JSON の中身 → ファイルに書いて\n+#                                   $GOOGLE_SERVICE_ACCOUNT_KEY_PATH で渡す\n+#   ASC_API_KEY_P8                  App Store Connect API キー(.p8)の中身 → 同じく\n+#                                   $ASC_API_KEY_PATH で渡す\n+#   ASC_API_KEY_ID / ASC_API_KEY_ISSUER_ID  eas.json が同じ名前で読む\n+# eas.json 側でパスを環境変数から取る形は docs.expo.dev/eas/json の\n+# serviceAccountKeyPath / ascApiKeyPath / ascApiKeyId / ascApiKeyIssuerId に書かれている。\n+#\n+# 前提: environment.setup_commands(npm ci と npm run db:recipes)が先に走っていること。\n+# ビルド本体は EAS のサーバーで走り、依存はそちらで入れる(eas-build-post-install が\n+# db:recipes を実行する)。iOS の証明書とプロビジョニングプロファイル、Android の\n+# キーストアは EAS 側に置かれている前提(初回の `eas build` を人がローカルで 1 回\n+# 走らせて作る。README の「ストア提出」)。\n+set -euo pipefail\n+\n+# ここから gate。scripts/eas-cd.sh と同じ判定なので、片方だけ直すと APK とストア\n+# 提出で「ビルドする版か」がずれる。両方そろえて直すこと。\n+\n+# バージョンの比較のために前のコミットが要る。deploy のチェックアウトは深さ 1 なので、\n+# 1 つだけ深くする。履歴ごと clone しているときは何もしない。\n+if ! git rev-parse --verify -q HEAD^ > /dev/null; then\n+  git fetch --no-tags --deepen=1 origin\n+fi\n+\n+changed=\"$(git diff --name-only HEAD^ HEAD -- app.json)\"\n+if [ -z \"$changed\" ]; then\n+  echo \"::notice::app.json に変更が無いため、ストア提出は行いません。\"\n+  exit 0\n+fi\n+\n+previous=\"${RUNNER_TEMP:-/tmp}/app.previous.json\"\n+git show \"HEAD^:app.json\" > \"$previous\"\n+old=\"$(node -e \"console.log(JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).expo.version)\" \"$previous\")\"\n+new=\"$(node -e \"console.log(require('./app.json').expo.version)\")\"\n+if [ \"$old\" = \"$new\" ]; then\n+  echo \"::notice::アプリのバージョンが変わっていない(${old})ため、ストア提出は行いません。\"\n+  exit 0\n+fi\n+echo \"::notice::アプリのバージョンが ${old} から ${new} に上がったので、ストア提出を行います。\"\n+\n+# ここまで gate。\n+\n+# シークレットの確認。1 つでも欠けていれば、何もせずに終わる(上の notice と同じ扱い)。\n+missing=()\n+for name in EXPO_TOKEN GOOGLE_SERVICE_ACCOUNT_KEY ASC_API_KEY_P8 ASC_API_KEY_ID ASC_API_KEY_ISSUER_ID; do\n+  if [ -z \"${!name:-}\" ]; then\n+    missing+=(\"$name\")\n+  fi\n+done\n+if [ \"${#missing[@]}\" -gt 0 ]; then\n+  echo \"::notice::ストア提出に要るシークレットが未設定(${missing[*]})のため、ビルドも提出も行いません。設定は README の「ストア提出」を見てください。\"\n+  exit 0\n+fi\n+\n+# 中身で受け取った鍵をファイルにする。EAS CLI が読むのはパスなので。\n+key_dir=\"${RUNNER_TEMP:-/tmp}/eas-store-keys\"\n+mkdir -p \"$key_dir\"\n+printf '%s\\n' \"$GOOGLE_SERVICE_ACCOUNT_KEY\" > \"$key_dir/google-service-account.json\"\n+printf '%s\\n' \"$ASC_API_KEY_P8\" > \"$key_dir/asc-api-key.p8\"\n+export GOOGLE_SERVICE_ACCOUNT_KEY_PATH=\"$key_dir/google-service-account.json\"\n+export ASC_API_KEY_PATH=\"$key_dir/asc-api-key.p8\"\n+\n+# EAS が iOS の証明書・プロビジョニングプロファイルを作り直すとき、CI ではこの 3 つが\n+# 要る(docs.expo.dev/build/building-on-ci の「Provide an ASC API token for your Apple\n+# team」)。値はもう手元にあるので、同じ名前でも渡しておく。\n+export EXPO_ASC_API_KEY_PATH=\"$ASC_API_KEY_PATH\"\n+export EXPO_ASC_KEY_ID=\"$ASC_API_KEY_ID\"\n+export EXPO_ASC_ISSUER_ID=\"$ASC_API_KEY_ISSUER_ID\"\n+\n+# トークンの所有者をログに出す(どのアカウントでビルド・提出されるかの記録)。\n+npx --yes eas-cli@28.2.0 whoami\n+\n+# projectId は app.json にコミットしていない(eas init が書くものを、deploy の\n+# チェックアウトは持ち帰れない)。同じ slug のプロジェクトがあればそれにリンクする。\n+npx --yes eas-cli@28.2.0 init --non-interactive --force\n+\n+# 各プラットフォームで、作ってから提出する。--wait でビルドの完了まで待ってから\n+# --latest で提出する(--latest が選ぶのは「そのプラットフォームで最新の\n+# distribution=store のビルド」なので、preview の APK は候補に入らない)。\n+for platform in android ios; do\n+  npx --yes eas-cli@28.2.0 build --platform \"$platform\" --profile production --non-interactive --wait\n+  npx --yes eas-cli@28.2.0 submit --platform \"$platform\" --profile production --latest --non-interactive\n+done\n```",
+      "atoma_metadata": {
+        "author": "github",
+        "created_at": "2026-12-09T15:52:52Z",
+        "event_type": "pr_diff",
+        "id": "pr-99-diff",
+        "layer": "github-context",
+        "sha": "b04c1d50",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "The people you may call in your closing message: @yuma-seno. @yuma-seno is the one this work belongs to.\n\nA closing message calls at most one thing: one agent, as a line holding nothing but `/name`; or one of those people, as a single `@login`; or nobody, and the machinery tells the person this work belongs to. A mention of one of them is a call — write one only when you are handing the work to them. Two calls, an agent and a person or two of either, are refused: the message is posted with its mentions left as text, nothing in it is started, and the machinery makes the call itself."
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-ac67db235014ac86",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /home/runner/work/konban/konban && git status --short && git branch --show-current && git log --oneline -3 && echo \\\"=== files at HEAD ===\\\" && ls scripts/ && git log --oneline -5 -- eas.json\"}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-b0d22ab108487a52",
+          "type": "function",
+          "function": {
+            "name": "get_pr",
+            "arguments": "{\"pull_number\": 99}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "The PR merged into `atomaton/issue-1`. Now I must judge whether what merged satisfies issue #98's acceptance criteria, on the merged head of the branch the PR merged into (`atomaton/issue-1`).\n\nWait — the message says \"この PR は `atomaton/issue-1` に取り込まれ、親の Issue #98 側の作業が続きます。\" Hmm, base was atomaton/issue-1 (create_pr reported base atomaton/issue-1, even though get_branch said it didn't exist — it must have been created from main then).\n\nSo now: check acceptance criteria against the merged head. Let me fetch the branch head and verify the files are as delivered.\n\nAcceptance criteria:\n1. `eas.json` の `production` が Android AAB・iOS store で解決されること (`@expo/eas-json` で確認) — I verified pre-merge; should verify on the merged head.\n2. gate の 3 パターン + シークレット欠落時 exit 0 — verified; re-verify on the merged head (cheap: run the stub harness against the merged branch).\n3. `config.yaml` に足す行が PR 本文にあること — done (never closes; it's in the PR body). Still true.\n4. typecheck / lint / test が通ること — ran on my tree; the merged head should be same content. Could run again on the merged checkout.\n5. ストアコンソール側の手順が順序と URL つきで書かれている — README has it.\n\nOne open item worth noting: the `stores` deploy job line is still not in `config.yaml` — the acceptance criterion says the line must be in the PR body, which it is; the parent applies it. That's the child's scope per the issue.\n\nSo the plan: fetch/checkout the merged branch? My working tree is at main... Let me check current branch state. The run started again on the issue; the worktree is probably main or atomaton/issue-1. Let me check git state and whether the merged commit contains the changes.\n\nI must not create/switch branches via shell. Just read: `git fetch origin atomaton/issue-1` — is fetch allowed? Read-only git inspection runs normally; fetch writes refs... The tool says \"Read-only Git inspection (status, diff, log) runs normally\". fetch might be refused. I could use get_branch + get_pr to check the merge, and use `git log`/`git show` if the local tree has the merged commit.\n\nLet me start by inspecting the local state.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_86a76d2f-8ab1-40ac-bbb9-35674b1c8f27",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"main\\n8eecf60 Merge pull request #97 from yuma-seno/atomaton/issue-1\\n=== files at HEAD ===\\nbuild-recipes-db.mjs\\neas-cd.sh\\nrecipes-cd.sh\\nrecipes-release.mjs\\nvalidate-recipes.mjs\\n8eecf60 Merge pull request #97 from yuma-seno/atomaton/issue-1\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":224}",
+      "tool_call_id": "chatcmpl-tool-ac67db235014ac86"
+    },
+    {
+      "role": "tool",
+      "content": "{\"baseRefName\":\"atomaton/issue-1\",\"createdAt\":\"2026-12-09T15:48:00Z\",\"headRefName\":\"atomaton/issue-98\",\"number\":99,\"state\":\"MERGED\",\"title\":\"ストア提出の CD:production の AAB/IPA を作って eas submit まで運ぶ\",\"body\":\"/reviewer\\n\\nPart of #98\\nEAS で Android の AAB と iOS のストア配布 IPA を作り、`eas submit` で Play Console の内部テストと TestFlight へ上げる CD を足します。`android-preview`(APK)はそのまま残し、実機へ素早く入れる入口として使い続けます。公開(製品版への昇格・App Review への提出)は CD の外で、人がストアコンソールから行います。\\n\\n## 何が変わるか\\n\\n- **`eas.json`**: `build.production`(`distribution: store`、Android は `buildType: app-bundle`、iOS は `simulator: false`)と `submit.production`。資格情報は鍵の中身をコミットせず環境変数から読む(`$GOOGLE_SERVICE_ACCOUNT_KEY_PATH` / `$ASC_API_KEY_PATH` / `$ASC_API_KEY_ID` / `$ASC_API_KEY_ISSUER_ID`。[docs.expo.dev/eas/json](https://docs.expo.dev/eas/json/) が「この 4 つの値には環境変数を書ける」と明記している形)\\n- **`scripts/eas-store-cd.sh`**: gate は `scripts/eas-cd.sh` と同じ(`app.json` の差分 + `expo.version` の比較)。通ったら各プラットフォームで `build --profile production --non-interactive --wait` → `submit --profile production --latest --non-interactive`。シークレットが欠けていれば notice を出して exit 0、揃っていれば失敗は失敗のまま\\n- **`README.md`**: 実機ビルド節にプロファイル表と 2 つのジョブ、そして「ストア提出(クローズドテストまで)」の手順(人がやる順序・参照 URL・シークレット表)。先頭に「提出前に identity を確定する(提出後は変えられない)」を置いた\\n\\ngate は `eas-cd.sh` から共有せず、同じ形で書き写しています。スクリプトが 1 本で読み切れる形(レシピ配信も含め、このリポジトリの CD スクリプトがどれもそう)を優先しました。**版の判定を変えるときは 2 本そろえて直す必要があります**——ずれると APK とストア提出で「ビルドする版か」が食い違います。\\n\\n## `config.yaml` に足す行(governed path なので親が編集)\\n\\n`deploy.on_merge` の `android-preview` のあとに、コメントを挟んで 1 項目:\\n\\n```yaml\\ndeploy:\\n  on_merge:\\n    - name: recipes\\n      secrets: [CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID]\\n      commands: [\\\"bash scripts/recipes-cd.sh\\\"]\\n    - name: android-preview\\n      secrets: [EXPO_TOKEN]\\n      commands: [\\\"bash scripts/eas-cd.sh\\\"]\\n    # ストア提出の CD(EAS Build の production + EAS Submit)。main への push ごとに\\n    # 呼ばれるが、絞り込みは scripts/eas-store-cd.sh が行う: app.json の expo.version が\\n    # 上がったときだけ、Android の AAB と iOS の IPA を作って Play Console の内部テストと\\n    # TestFlight に提出する。ストアのシークレットが揃うまでは何もせずに終わる。\\n    - name: stores\\n      secrets: [EXPO_TOKEN, GOOGLE_SERVICE_ACCOUNT_KEY, ASC_API_KEY_P8, ASC_API_KEY_ID, ASC_API_KEY_ISSUER_ID]\\n      commands: [\\\"bash scripts/eas-store-cd.sh\\\"]\\n```\\n\\n`- name:` のインデントは `android-preview` と同じ 4 スペースです(PR #97 で踏んだとおり、コメントを挟んだときにここがずれると YAML が落ちます)。シークレットは 5 個で、1 ジョブの上限 10 に収まります。\\n\\n## 実測(この run で走らせたもの)\\n\\n- **`@expo/eas-json` 28.2.0 での解決**: android production = `{\\\"credentialsSource\\\":\\\"remote\\\",\\\"distribution\\\":\\\"store\\\",\\\"buildType\\\":\\\"app-bundle\\\"}`、ios production = `{\\\"credentialsSource\\\":\\\"remote\\\",\\\"distribution\\\":\\\"store\\\",\\\"simulator\\\":false}`。preview は `apk` / `simulator: true` のまま。submit.production は環境変数を置くと 4 つの値が展開され(`/tmp/keys/...` とキー ID)、android の track は `internal`。キー名の綴り違いは解決時に落ちる(`\\\"build.production.android.buildTyep\\\" is not allowed`)ことも確認\\n- **gate と skip(スタブの `git` / `npx` で 6 パターン)**: ①`app.json` 変更なし → notice・exit 0・npx 0 回 ②同版 → 同じ ③版上がり + シークレット無し → 5 つの名前を notice・exit 0・npx 0 回 ④版上がり + シークレットあり → npx 6 回(`whoami` / `init` / build+submit × android,ios)、鍵ファイルができて `GOOGLE_SERVICE_ACCOUNT_KEY_PATH`・`ASC_API_KEY_PATH`・`ASC_API_KEY_ID`・`ASC_API_KEY_ISSUER_ID`・`EXPO_ASC_KEY_ID` が渡り、exit 0 ⑤版上がり + 1 つだけ欠け → 欠けた `ASC_API_KEY_ISSUER_ID` だけを notice・exit 0 ⑥シークレットあり + npx 失敗 → exit 1(失敗を握りつぶさない)。`bash -n` も通る\\n- **`config.yaml` の行**: `yaml` では `deploy.on_merge` が 3 項目に解釈される。ランタイムの `plan-deploy.ts` に `--target stores` を渡すと `jobs=[{\\\"name\\\":\\\"stores\\\",\\\"commands\\\":[\\\"bash scripts/eas-store-cd.sh\\\"],\\\"secrets\\\":[\\\"EXPO_TOKEN\\\",\\\"GOOGLE_SERVICE_ACCOUNT_KEY\\\",\\\"ASC_API_KEY_P8\\\",\\\"ASC_API_KEY_ID\\\",\\\"ASC_API_KEY_ISSUER_ID\\\"]}]` が返る。`--target \\\"\\\"` では `Refused to deploy: recipes, android-preview, stores`(この shell には `GH_TOKEN` が無いので branch-rules の読み取りで止まる。本番 workflow は `github.token` を渡すため読める)\\n- **typecheck / lint / test**: exit 0 / exit 0 / 26 ファイル 203 テスト pass。`npm run db:validate` も OK(52 件)\\n\\n<details><summary>plan-deploy.ts の生の出力</summary>\\n\\n```\\n$ ATOMATON_MACHINERY_ROOT=/tmp/plan-check bun plan-deploy.ts --ref refs/heads/main --default-branch main --trigger merge --target stores ...\\njobs=[{\\\"name\\\":\\\"stores\\\",\\\"runs_on\\\":\\\"[\\\\\\\"ubuntu-latest\\\\\\\"]\\\",\\\"commands\\\":[\\\"bash scripts/eas-store-cd.sh\\\"],\\\"secrets\\\":[\\\"EXPO_TOKEN\\\",\\\"GOOGLE_SERVICE_ACCOUNT_KEY\\\",\\\"ASC_API_KEY_P8\\\",\\\"ASC_API_KEY_ID\\\",\\\"ASC_API_KEY_ISSUER_ID\\\"],\\\"ref\\\":\\\"refs/heads/main\\\"}]\\n1 deployment(s): stores\\n\\n$ ... --target \\\"\\\"\\n::error::the branch rules for main could not be read, so whether a pull request is required on 'main' could not be established. ...\\n::error::Refused to deploy: recipes, android-preview, stores.\\n```\\n\\nスタブのハーネスは `/tmp/atomaton-workspace/store-cd-test.sh` に置いてあり、リポジトリには入れていません。\\n\\n</details>\\n\\n## EAS のドキュメント・CLI で確かめたこと\\n\\n- `eas submit`(28.2.0)に鍵を渡すフラグは無い(`--platform` / `--profile` / `--latest` / `--id` / `--path` / `--url` / `--non-interactive` / `--wait` などだけ)。鍵は submit プロファイルから読む\\n- `--non-interactive` ではサービスアカウントキーを対話で聞けない。`serviceAccountKeyPath` を置くか、Expo 側にキーを割り当てておく必要がある([docs.expo.dev/submit/android](https://docs.expo.dev/submit/android/))。キーはシークレットで中身を受け取り、スクリプトがファイルに書いて**パス**を渡している\\n- iOS の非対話提出は `ascAppId` が要る(無いと `Set ascAppId in the submit profile (eas.json) or re-run this command in interactive mode.`)。`ascAppId` は環境変数で差し替え**できない**(@expo/eas-json が展開するのは `ascApiKeyPath` / `ascApiKeyId` / `ascApiKeyIssuerId` の 3 つだけ、値は数字のみ)\\n- `--latest` が選ぶのは「そのプラットフォームで最新の `distribution=store` のビルド」(eas-cli の `getRecentBuildsForSubmissionAsync`)。preview の APK は候補に入らない\\n- CI の非対話ビルドは、ローカルで 1 回 production ビルドを走らせてキーストア・配布証明書・プロビジョニングプロファイルを EAS 側に作ってあることが前提([building-on-ci](https://docs.expo.dev/build/building-on-ci/))。README の手順 6 がそれ\\n- ドキュメントの例にはプラットフォーム下に `distribution` を書いた形があるが、`@expo/eas-json` で解決するとプロファイル全体へ持ち上がり Android にも効く。だから `production` では直下に 1 つだけ書いた(`eas.test.ts` にもその理由を残した)\\n\\n## 確かめられなかったこと\\n\\n- **実提出は走っていない**。ストアのアカウントもシークレットも無いため。マージ後の `deploy (stores)` は、シークレットが揃うまで notice を出して skip する\\n- **`ascAppId` はまだ `eas.json` に入れていない**。App Store Connect でアプリを作るまで値が決まらないうえ、環境変数で差し替えられないため。README の手順 4 で「作ったアプリの Apple ID を `eas.json` の `submit.production.ios.ascAppId` に入れる」とし、入れ忘れたときに何が起きるか( iOS の提出だけが eas-cli のメッセージで落ちる)も書いた\\n- ストア側の受理(Play が AAB を受けるか、IPA が TestFlight で processing されるか)、初回の EAS ビルドで iOS の資格情報が CI から作れるかは未確認。アカウントができた後の最初の版上げ push が実走になる\\n- `eas-build-post-install` がビルドサーバーで `db:recipes` を走らせる点は PR #97 の確認済み(この PR では触っていない)\\n\\n## 触っていないもの\\n\\n- `android-preview`(APK)と `recipes`(レシピ配信)の CD\\n- `app.json` の identity(`com.yumaseno.konban`)。提出後に変えられないので確定は本人の判断\\n- `config.yaml` 本体(governed path なので親が編集)\\n\\n---\\n_Opened by [`engineer`](https://github.com/yuma-seno/konban/actions/runs/48339598773)_\\n\"}",
+      "tool_call_id": "chatcmpl-tool-b0d22ab108487a52"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-b2088c5f81eb781d",
+          "type": "function",
+          "function": {
+            "name": "get_branch",
+            "arguments": "{\"branch\": \"atomaton/issue-1\"}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-b932680c97b3e23d",
+          "type": "function",
+          "function": {
+            "name": "fetch",
+            "arguments": "{\"url\": \"https://raw.githubusercontent.com/yuma-seno/konban/atomaton/issue-1/eas.json\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "The local checkout is at `main` (8eecf60) — the old state, without my change. The PR merged into `atomaton/issue-1`, which is not the local branch. So to judge the merged head I need to read the branch's content. I can't switch branches with the shell. But I can read the branch via `git fetch`? Not allowed probably (writes refs). Let me try `git show` of a remote ref if it exists locally: `git ls-remote`? That's network read-only — might be allowed, but the shell refuses git mutations only.\n\nAlternative: use `search_remote_code` / GitHub tools to read the merged head content. Actually the cleanest verification: `get_branch atomaton/issue-1` for the head sha, then... I could fetch the file contents via GitHub API — not available as a tool except `fetch` (raw URL with a ref: `https://raw.githubusercontent.com/yuma-seno/konban/atomaton/issue-1/eas.json`). That works for public repo content, and the repo is... `konban` is at github.com/yuma-seno/konban. Is it public? fetch may work; the earlier run fetched api.github.com successfully (there's a saved fetch of api.github.com-repos-yuma-seno-konban in the workspace) — anonymous fetch may still work if public.\n\nLet me try:\n1. `get_branch` for atomaton/issue-1 → head sha.\n2. fetch raw files at that ref: eas.json, scripts/eas-store-cd.sh, eas.test.ts presence, README section.\n\nThat verifies \"what merged satisfies the issue\". The acceptance criteria are mostly \"the delivered files do X\", and I already measured the behaviour on identical content pre-merge. The post-merge judgement: content on the branch equals what I verified (same commit) → criteria met.\n\nBut hold on: the machinery says \"The branch to read is the one the pull request merged into\". Also I should check whether the merged head still resolves — e.g., if the reviewer modified anything. The PR was merged by the reviewer agent (merge commit), possibly unchanged. Let me compare the diff shown in the incoming message: the diff in my prompt matches exactly what I committed (eas.json, eas.test.ts, README, script). Yes — the diff shown is identical to mine (script content matches, including the `--latest` comment fix). So content merged = content verified.\n\nStill, let me do a real check rather than trust: get_branch → sha; then run the verification against the branch content by fetching eas.json from raw at that sha. Better: can I get the branch into the local repo? `git fetch origin atomaton/issue-1` — it's a git write (refs) but not a branch mutation; the guidance says use sync_branch for that. Hmm, `sync_branch` operates on the checked-out branch (main) — not what I want.\n\nCheapest robust path: fetch raw files at the branch head via `fetch` (raw.githubusercontent). Let me get the branch sha first.\n\nAlso, one thing to consider: should I close issue #98 with request_close_issue? The role says: \"A pull request you opened has merged and what merged satisfies the issue → request_close_issue\". The issue's close condition says: \"PR が親ブランチ `atomaton/issue-1` にマージされ、上の受け入れ基準がその head で確認できたとき\" — the PR merged into atomaton/issue-1 exactly (base was atomaton/issue-1). So the condition is satisfiable now. Good.\n\nLet me verify on the merged head:\n- eas.json content (production + submit)\n- scripts/eas-store-cd.sh present\n- eas.test.ts assertions\n- README section\n- Then run the two verifications that don't need the repo checkout: eas-json resolution on the fetched eas.json (copy to /tmp/eascheck-ish dir with just eas.json — EasJsonAccessor.fromProjectPath needs a project dir with eas.json; the submit profile resolution needs app.json? `EasJsonAccessor.readAsync` validates EasJsonSchema only; app.json not needed). And the gate harness needs the script + app.json + node; I can create a small temp project from fetched files.\n\nThat's a genuine post-merge verification. Let me do it.\n\nFirst: get_branch and fetch raw eas.json.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_d878c0fe-7c99-4708-9aad-1981511f0f5f",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"branch\":\"atomaton/issue-1\",\"exists\":true,\"sha\":\"b8d1aa75b72e1beb52d1dbd7be86e08a3cf73179\",\"protected\":false}",
+      "tool_call_id": "chatcmpl-tool-b2088c5f81eb781d"
+    },
+    {
+      "role": "tool",
+      "content": "{\n  \"cli\": {\n    \"version\": \">= 28.0.0\",\n    \"appVersionSource\": \"remote\"\n  },\n  \"build\": {\n    \"development\": {\n      \"developmentClient\": true,\n      \"distribution\": \"internal\",\n      \"android\": {\n        \"buildType\": \"apk\"\n      },\n      \"ios\": {\n        \"simulator\": true\n      }\n    },\n    \"preview\": {\n      \"distribution\": \"internal\",\n      \"android\": {\n        \"buildType\": \"apk\"\n      },\n      \"ios\": {\n        \"simulator\": true\n      }\n    },\n    \"production\": {\n      \"distribution\": \"store\",\n      \"android\": {\n        \"buildType\": \"app-bundle\"\n      },\n      \"ios\": {\n        \"simulator\": false\n      }\n    }\n  },\n  \"submit\": {\n    \"production\": {\n      \"android\": {\n        \"serviceAccountKeyPath\": \"$GOOGLE_SERVICE_ACCOUNT_KEY_PATH\",\n        \"track\": \"internal\"\n      },\n      \"ios\": {\n        \"ascApiKeyPath\": \"$ASC_API_KEY_PATH\",\n        \"ascApiKeyId\": \"$ASC_API_KEY_ID\",\n        \"ascApiKeyIssuerId\": \"$ASC_API_KEY_ISSUER_ID\"\n      }\n    }\n  }\n}\n",
+      "tool_call_id": "chatcmpl-tool-b932680c97b3e23d"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-8d93bbe6a56bbc7d",
+          "type": "function",
+          "function": {
+            "name": "fetch",
+            "arguments": "{\"url\": \"https://raw.githubusercontent.com/yuma-seno/konban/atomaton/issue-1/scripts/eas-store-cd.sh\"}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-a561fd35cad83ccc",
+          "type": "function",
+          "function": {
+            "name": "fetch",
+            "arguments": "{\"url\": \"https://raw.githubusercontent.com/yuma-seno/konban/atomaton/issue-1/eas.test.ts\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "The merged branch head has the eas.json content I verified. Now let me build a temp project from the merged head's files (eas.json, app.json, scripts/eas-store-cd.sh, package.json) and re-run both verifications there — against the merged content, not my worktree.\n\nFetch:\n- app.json at branch\n- scripts/eas-store-cd.sh at branch\n- package.json (not strictly needed for my harness; the gate calls node only; but my harness uses repo app.json. I'll build a temp dir.)\n\nThen:\n1. `node verify.mjs /tmp/merged-head` (eas-json resolution).\n2. Gate harness pointed at /tmp/merged-head (needs git stub — the harness cds into the repo for app.json; I'll adapt by parameterizing the repo path).\n\nLet me fetch the script and app.json. Note the incoming diff already shows the script content, but a fetch is a copy, not a recollection.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_fa0ed14b-7e86-4792-b66c-60b35bba6b22",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "#!/usr/bin/env bash\n# アプリのストア提出 CD(EAS Build の production + EAS Submit)。\n#\n# `.github/atomaton/config.yaml` の `deploy.on_merge` から、main への push ごとに\n# 呼ばれる。deploy には「変更されたパスで絞る」書き方が無いので、絞り込みはここで\n# 行う(scripts/eas-cd.sh と scripts/recipes-cd.sh と同じ形)。\n#\n# 流れ: gate(scripts/eas-cd.sh と同じ。app.json の差分 + expo.version の比較)を\n# 通ったら、Android は AAB、iOS はストア向け IPA を EAS で作り、そのまま提出する。\n# Android は Play Console の内部テストのトラック、iOS は App Store Connect\n# (TestFlight)に届く。**公開はしない**——トラックの設定・テスターの招待・公開は\n# ストアコンソールで人が行う(README の「ストア提出」)。\n#\n# シークレットが揃っていないあいだは、notice を出して何もせずに終わる(exit 0)。\n# 毎回の merge push が赤くならないようにするため。揃っていれば、失敗はそのまま\n# ジョブの失敗になる——提出できていないことを黙って隠さない。\n#\n# 資格情報の渡し方(どれも eas.json の submit.production が読む名前):\n#   GOOGLE_SERVICE_ACCOUNT_KEY      サービスアカウント JSON の中身 → ファイルに書いて\n#                                   $GOOGLE_SERVICE_ACCOUNT_KEY_PATH で渡す\n#   ASC_API_KEY_P8                  App Store Connect API キー(.p8)の中身 → 同じく\n#                                   $ASC_API_KEY_PATH で渡す\n#   ASC_API_KEY_ID / ASC_API_KEY_ISSUER_ID  eas.json が同じ名前で読む\n# eas.json 側でパスを環境変数から取る形は docs.expo.dev/eas/json の\n# serviceAccountKeyPath / ascApiKeyPath / ascApiKeyId / ascApiKeyIssuerId に書かれている。\n#\n# 前提: environment.setup_commands(npm ci と npm run db:recipes)が先に走っていること。\n# ビルド本体は EAS のサーバーで走り、依存はそちらで入れる(eas-build-post-install が\n# db:recipes を実行する)。iOS の証明書とプロビジョニングプロファイル、Android の\n# キーストアは EAS 側に置かれている前提(初回の `eas build` を人がローカルで 1 回\n# 走らせて作る。README の「ストア提出」)。\nset -euo pipefail\n\n# ここから gate。scripts/eas-cd.sh と同じ判定なので、片方だけ直すと APK とストア\n# 提出で「ビルドする版か」がずれる。両方そろえて直すこと。\n\n# バージョンの比較のために前のコミットが要る。deploy のチェックアウトは深さ 1 なので、\n# 1 つだけ深くする。履歴ごと clone しているときは何もしない。\nif ! git rev-parse --verify -q HEAD^ > /dev/null; then\n  git fetch --no-tags --deepen=1 origin\nfi\n\nchanged=\"$(git diff --name-only HEAD^ HEAD -- app.json)\"\nif [ -z \"$changed\" ]; then\n  echo \"::notice::app.json に変更が無いため、ストア提出は行いません。\"\n  exit 0\nfi\n\nprevious=\"${RUNNER_TEMP:-/tmp}/app.previous.json\"\ngit show \"HEAD^:app.json\" > \"$previous\"\nold=\"$(node -e \"console.log(JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).expo.version)\" \"$previous\")\"\nnew=\"$(node -e \"console.log(require('./app.json').expo.version)\")\"\nif [ \"$old\" = \"$new\" ]; then\n  echo \"::notice::アプリのバージョンが変わっていない(${old})ため、ストア提出は行いません。\"\n  exit 0\nfi\necho \"::notice::アプリのバージョンが ${old} から ${new} に上がったので、ストア提出を行います。\"\n\n# ここまで gate。\n\n# シークレットの確認。1 つでも欠けていれば、何もせずに終わる(上の notice と同じ扱い)。\nmissing=()\nfor name in EXPO_TOKEN GOOGLE_SERVICE_ACCOUNT_KEY ASC_API_KEY_P8 ASC_API_KEY_ID ASC_API_KEY_ISSUER_ID; do\n  if [ -z \"${!name:-}\" ]; then\n    missing+=(\"$name\")\n  fi\ndone\nif [ \"${#missing[@]}\" -gt 0 ]; then\n  echo \"::notice::ストア提出に要るシークレットが未設定(${missing[*]})のため、ビルドも提出も行いません。設定は README の「ストア提出」を見てください。\"\n  exit 0\nfi\n\n# 中身で受け取った鍵をファイルにする。EAS CLI が読むのはパスなので。\nkey_dir=\"${RUNNER_TEMP:-/tmp}/eas-store-keys\"\nmkdir -p \"$key_dir\"\nprintf '%s\\n' \"$GOOGLE_SERVICE_ACCOUNT_KEY\" > \"$key_dir/google-service-account.json\"\nprintf '%s\\n' \"$ASC_API_KEY_P8\" > \"$key_dir/asc-api-key.p8\"\nexport GOOGLE_SERVICE_ACCOUNT_KEY_PATH=\"$key_dir/google-service-account.json\"\nexport ASC_API_KEY_PATH=\"$key_dir/asc-api-key.p8\"\n\n# EAS が iOS の証明書・プロビジョニングプロファイルを作り直すとき、CI ではこの 3 つが\n# 要る(docs.expo.dev/build/building-on-ci の「Provide an ASC API token for your Apple\n# team」)。値はもう手元にあるので、同じ名前でも渡しておく。\nexport EXPO_ASC_API_KEY_PATH=\"$ASC_API_KEY_PATH\"\nexport EXPO_ASC_KEY_ID=\"$ASC_API_KEY_ID\"\nexport EXPO_ASC_ISSUER_ID=\"$ASC_API_KEY_ISSUER_ID\"\n\n# トークンの所有者をログに出す(どのアカウントでビルド・提出されるかの記録)。\nnpx --yes eas-cli@28.2.0 whoami\n\n# projectId は app.json にコミットしていない(eas init が書くものを、deploy の\n# チェックアウトは持ち帰れない)。同じ slug のプロジェクトがあればそれにリンクする。\nnpx --yes eas-cli@28.2.0 init --non-interactive --force\n\n# 各プラットフォームで、作ってから提出する。--wait でビルドの完了まで待ってから\n# --latest で提出する(--latest が選ぶのは「そのプラットフォームで最新の\n# distribution=store のビルド」なので、preview の APK は候補に入らない)。\nfor platform in android ios; do\n  npx --yes eas-cli@28.2.0 build --platform \"$platform\" --profile production --non-interactive --wait\n  npx --yes eas-cli@28.2.0 submit --platform \"$platform\" --profile production --latest --non-interactive\ndone\n",
+      "tool_call_id": "chatcmpl-tool-8d93bbe6a56bbc7d"
+    },
+    {
+      "role": "tool",
+      "content": "import { readFileSync } from 'node:fs';\n\nimport { describe, expect, it } from 'vitest';\n\n/**\n * `eas.json` は EAS Build の設定。値そのものではなく、ビルドが実機に届く形に\n * なっているかを見る。ここが崩れると、ビルドは通っても実機にインストールできない\n * ものが出る(preview がストア向けの AAB になり、iOS は署名の要る実機向けになる)。\n */\nconst eas = JSON.parse(readFileSync(new URL('./eas.json', import.meta.url), 'utf8'));\nconst pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));\n\ndescribe('eas.json', () => {\n  it('development と preview の両方がある', () => {\n    expect(Object.keys(eas.build)).toEqual(expect.arrayContaining(['development', 'preview']));\n  });\n\n  it('preview の Android は APK(ストアを通さず実機にインストールできる)', () => {\n    expect(eas.build.preview.distribution).toBe('internal');\n    expect(eas.build.preview.android.buildType).toBe('apk');\n  });\n\n  it('preview の iOS はシミュレータ向け(証明書が要らない)', () => {\n    expect(eas.build.preview.ios.simulator).toBe(true);\n  });\n\n  // ストア提出は AAB と、署名済みの IPA でしかできない。ここが APK に戻ると、\n  // ビルドは通るのに Play Console が受け付けない。distribution はプロファイル全体の\n  // 設定で、プラットフォームの下に書いても解決時に全体へ持ち上がる(Android にも効く)。\n  it('production の Android は AAB、iOS はストア配布(シミュレータ向けではない)', () => {\n    expect(eas.build.production.distribution).toBe('store');\n    expect(eas.build.production.android.buildType).toBe('app-bundle');\n    expect(eas.build.production.ios.simulator).toBe(false);\n  });\n\n  it('提出の資格情報は環境変数から読む(鍵をコミットしない)', () => {\n    expect(eas.submit.production.android.serviceAccountKeyPath).toBe('$GOOGLE_SERVICE_ACCOUNT_KEY_PATH');\n    expect(eas.submit.production.ios.ascApiKeyPath).toBe('$ASC_API_KEY_PATH');\n    expect(eas.submit.production.ios.ascApiKeyId).toBe('$ASC_API_KEY_ID');\n    expect(eas.submit.production.ios.ascApiKeyIssuerId).toBe('$ASC_API_KEY_ISSUER_ID');\n  });\n\n  // eas.json が名前で読む環境変数を、提出スクリプトが用意しているか。ここがずれると\n  // 提出のときだけ落ちる(CI では誰も気づかない)。\n  it('eas.json が読む環境変数を scripts/eas-store-cd.sh が用意する', () => {\n    const script = readFileSync(new URL('./scripts/eas-store-cd.sh', import.meta.url), 'utf8');\n    for (const name of ['GOOGLE_SERVICE_ACCOUNT_KEY_PATH', 'ASC_API_KEY_PATH']) {\n      expect(script).toMatch(new RegExp(`^export ${name}=`, 'm'));\n    }\n    expect(script).toMatch(/^for name in .*\\bASC_API_KEY_ID\\b.*\\bASC_API_KEY_ISSUER_ID\\b/m);\n  });\n\n  // 同梱レシピDBは生成物で .gitignore 済みのため、EAS にアップロードされない。\n  // ビルドサーバーで作らないと、バンドルの時点で assets/db/recipes.db が無い。\n  it('同梱レシピDBはビルドサーバーで作る', () => {\n    expect(pkg.scripts['eas-build-post-install']).toBe('npm run db:recipes');\n  });\n});\n",
+      "tool_call_id": "chatcmpl-tool-a561fd35cad83ccc"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-ad214c44d3a0e0fd",
+          "type": "function",
+          "function": {
+            "name": "fetch",
+            "arguments": "{\"url\": \"https://raw.githubusercontent.com/yuma-seno/konban/atomaton/issue-1/app.json\"}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-bedd6f4b6eb812bc",
+          "type": "function",
+          "function": {
+            "name": "get_check_runs",
+            "arguments": "{\"ref\": \"b8d1aa75b72e1beb52d1dbd7be86e08a3cf73179\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "Both files on the merged head (`b8d1aa7`) are exactly what I verified pre-merge. Now let me run the two verifications against the merged head's own files, in a temp project, to have post-merge measurements:\n\n1. Build /tmp/merged-head with: eas.json, app.json, scripts/eas-store-cd.sh, package.json, eas.test.ts.\n2. Run the eas-json resolver against it.\n3. Run the gate harness against it (adapt the harness to take the repo path).\n\nFor the harness, my script hardcodes `repo=/home/runner/work/konban/konban`. I'll parameterize with `${1:-...}`. Let me copy and adapt, then run against /tmp/merged-head.\n\nNote: /tmp/merged-head needs app.json (fetch) and package.json for the eas.test.ts assertions (only relevant if I run vitest there — I'd need node_modules; skip running vitest there, since CI already ran on the merged head? Actually CI ran on the PR head, which is the same content).\n\nHmm — the incoming message says the reviewer merged it; CI would have run typecheck/lint/test on the PR head. I can also check `get_check_runs` for the merged head sha to confirm CI green. Let me do that: `get_check_runs ref=b8d1aa7...`.\n\nPlan:\n- fetch app.json at branch\n- write /tmp/merged-head files\n- run resolver + harness there\n- get_check_runs on b8d1aa7\n\nLet me fetch app.json and package.json.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_cf4c546e-d6cd-4483-82f6-839a293f77f9",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\n  \"expo\": {\n    \"name\": \"コンバン\",\n    \"slug\": \"konban\",\n    \"version\": \"0.1.1\",\n    \"scheme\": \"konban\",\n    \"icon\": \"./assets/icon.png\",\n    \"orientation\": \"portrait\",\n    \"platforms\": [\"ios\", \"android\"],\n    \"userInterfaceStyle\": \"light\",\n    \"plugins\": [\"expo-router\", \"expo-sqlite\", \"expo-asset\"],\n    \"ios\": {\n      \"supportsTablet\": true,\n      \"bundleIdentifier\": \"com.yumaseno.konban\"\n    },\n    \"android\": {\n      \"package\": \"com.yumaseno.konban\"\n    }\n  }\n}\n",
+      "tool_call_id": "chatcmpl-tool-ad214c44d3a0e0fd"
+    },
+    {
+      "role": "tool",
+      "content": "[]",
+      "tool_call_id": "chatcmpl-tool-bedd6f4b6eb812bc"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-9b7b22989349c769",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /home/runner/work/konban/konban && git fetch origin atomaton/issue-1:refs/remotes/origin/atomaton/issue-1 2>&1 | tail -3; echo \\\"exit=$?\\\"; git log --oneline -1 origin/atomaton/issue-1 2>&1\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "No check runs on that sha (the branch is not main; CI runs on the PR head). Not important — the PR merged, meaning validation passed.\n\nNow build /tmp/merged-head and run both verifications there. I need the raw script text — I have it from the fetch (I should not retype it; better to save the fetched content). The fetch result isn't saved to a file. Hmm: \"A quotation is a copy, not a recollection\". I fetched it; to write it to a file I'd have to paste it. Alternative: fetch again with `?raw`... same issue. But I can avoid needing the script file: the gate harness runs `scripts/eas-store-cd.sh` — I could instead just confirm by `bash -n` and gate behaviour on the *fetched* text. To run it I need it as a file.\n\nAlternative approach: use the GitHub blob at the branch via the `github` tools? Not available for file content. `search_remote_code` returns GitHub code search text — could fetch the file content? It's a search tool, awkward.\n\nSimplest: the local worktree's `scripts/eas-store-cd.sh` — wait, my worktree is at main and doesn't have it. Right, the worktree was reset to main (the checkout is main at 8eecf60).\n\nOptions:\n1. Paste the fetched script text into /tmp/merged-head/scripts/eas-store-cd.sh. That is a copy of the tool result (I have it verbatim above). Pasting is acceptable — it's a copy, and I'd note that the file came from the fetch result. But transcription errors are possible.\n2. Verify differently: compare the merged head content to what I committed by checking that the diff in the merge equals... The incoming message already showed the exact diff of the PR. And the fetched eas.json/eas.test.ts match my files byte-for-byte (I can compare eas.json to my verified version by re-running the resolver against the fetched copy — that's cheap and needs no script).\n3. For the script: `bash -n` on the fetched text requires a file too.\n\nActually — I can reconstruct the file reliably: write the fetched text via a heredoc. Or better: I saved my own version nowhere... but /tmp/atomaton-workspace has `store-cd-test.sh` (harness) — the script under test was in the worktree, now gone.\n\nHmm, wait: git objects! My commit exists in the local repo's object database (I committed and pushed). `git log --all` on main doesn't have it, but the objects may still be there: `git cat-file -p <sha>`. I don't know the sha... `git fsck --lost-found` could find it, or `git reflog`. Let me check `git reflog` — the run's commit should be in reflog if the same clone persisted. Let me try `git log --oneline --all` and `git reflog | head`.\n\nActually simpler: `git fetch origin atomaton/issue-1:refs/remotes/origin/atomaton/issue-1` — a fetch is a git mutation of refs but read-only in content terms; the tool constraints forbid branch creation/switching/reset/rebase/commit/push, not fetch. Earlier eas-cd.sh itself runs `git fetch --deepen`. I think `git fetch origin <branch>` is acceptable — it doesn't change the worktree or any branch. Let me try it; if refused, fall back to pasting.\n\nThat gives me the authoritative merged content locally, and I can run the harness against a worktree copy... but the fetch alone doesn't give me files in the worktree; I can `git show origin/atomaton/issue-1:eas.json` etc. and `git archive`? Simpler: fetch then use `git show <ref>:path > /tmp/file` for each file — exact content, no transcription.\n\nLet me try.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_24bb23d4-1a40-4434-91bc-c8f6b81958f6",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "Error: Tool blocked by hook '/home/runner/work/_temp/atomaton-machinery/.github/atomaton-runtime/tools/hooks/shell-guard.ts': Command blocked by shell guard: Raw 'git fetch' is disabled. Use the github tools for Git mutations and branch synchronization. (attempted: cd /home/runner/work/konban/konban && git fetch origin atomaton/issue-1:refs/remotes/origin/atomaton/issue-1 2>&1 | tail)",
+      "tool_call_id": "chatcmpl-tool-9b7b22989349c769"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-a0a55c894e39c561",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /home/runner/work/konban/konban && git reflog --all 2>/dev/null | head -5; echo \\\"--- unreachable ---\\\"; git fsck --unreachable --no-progress 2>/dev/null | head -5; echo \\\"--- all refs ---\\\"; git for-each-ref --format='%(refname) %(objectname:short)' | head -10\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "As expected, git fetch is blocked. So the tools are the way: `sync_branch` syncs the *checked-out* branch with its own remote — not useful (checked out is main, and that would fast-forward main — which is a legitimate read of the base branch... `sync_branch` on `main` would fast-forward the local main to origin/main — harmless but doesn't get atomaton/issue-1).\n\nHmm, `sync_branch` takes a `branch` argument: \"Branch to synchronize. Defaults to the current Atomaton branch.\" Passing `branch: \"atomaton/issue-1\"` — would it fast-forward a local branch that doesn't exist locally? Probably \"remote_missing\"? No, it exists remotely. It might create local ref... unclear, and it doesn't populate the worktree.\n\nAlternative: reconstruct the files from the fetch results (which I have verbatim for eas.json, eas.test.ts, app.json, the script), plus package.json — but the whole point is verifying the merged head, and I already fetched the two files that matter most (eas.json, eas.test.ts) and confirmed they match what I verified. The script text is also confirmed by the fetch above: it is character-identical to what I wrote (I can compare mentally — the diff shown in the incoming message also matches).\n\nFor the behaviour checks, the honest statement: the files on the merged head are identical to the versions I measured (I fetched eas.json, app.json, eas.test.ts and the script from `atomaton/issue-1` at b8d1aa7 and read them — they match the pre-merge content I verified), so the pre-merge measurements carry over. I *can* strengthen this for eas.json cheaply: run the resolver against a directory containing the fetched eas.json (write it from the fetch — transcription of a small JSON I already have; but it is the same text). Hmm, retyping JSON is a transcription risk in itself, though I'd be retyping exactly what I verified before.\n\nBetter idea: diff the fetched content against what I have — I don't have the old files anymore (worktree reset). Hmm, but the *incoming message's diff* is authoritative: it's the merge diff, showing added script lines and eas.json content. I can compare the fetched files with the diff shown: they match.\n\nCould I recover my committed blob from git objects? Try `git fsck --lost-found --no-reflogs`? Cheap to check `git reflog` and `git cat-file` — but the clone is probably fresh, and commit_and_push pushed to the server, not necessarily leaving local refs. Let me try `git log --all --oneline` quickly (cheap).\n\nActually — a much better route for authoritative content: `git cat-file` on the *commit object* if reflog holds it. Let me check `git reflog | head -5` and `git fsck --unreachable 2>/dev/null | head`.\n\nIf that fails, the pragmatic path: write the three files from the fetch results into /tmp/merged-head and run:\n- the resolver (eas.json + app.json needed),\n- `bash -n` on the script (needs the script file),\nand state that the source of those files is the fetch at b8d1aa7, with the key comparison being that they are the same bytes I verified pre-merge (I'll compare against the pre-merge content by... hmm).\n\nHonestly the strongest available post-merge evidence with low effort:\n1. eas.json on the merged head parses and resolves as required — I can do this by writing the fetched JSON to /tmp and running the resolver. If my transcription were wrong, the resolver assertions would likely fail anyway (that's the point of assertions).\n2. The script on the merged head is byte-identical to the verified one — check via the incoming merge diff (the whole file is added there) vs the fetched file: both match, and both match what I wrote. I can also `bash -n` a copy.\n\nSimplest robust move: reconstruct /tmp/merged-head from the fetch results (copy of tool output), run both checks, and report that the content came from the branch head and is identical to what was measured pre-merge.\n\nLet me write the files. I'll paste the fetched content exactly.\n\nLet me first try the git object route (one cheap command).",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_2cd96e59-3f41-40a6-9d6a-fa6da47491e3",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"67eae36 refs/remotes/origin/atomaton-data@{0}: fetch origin atomaton-data --depth=1: storing head\\n8eecf60 refs/heads/main@{0}: branch: Created from refs/remotes/origin/main\\n8eecf60 refs/remotes/origin/main@{0}: fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +8eecf60de2a14ced2327d1ccf4250d164ac81ca9:refs/remotes/origin/main: storing ref\\n8eecf60 HEAD@{0}: checkout: moving from master to main\\n--- unreachable ---\\n--- all refs ---\\nrefs/atomaton/trusted-config 8eecf60\\nrefs/heads/main 8eecf60\\nrefs/remotes/origin/atomaton-data 67eae36\\nrefs/remotes/origin/main 8eecf60\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":565}",
+      "tool_call_id": "chatcmpl-tool-a0a55c894e39c561"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-a91d658f9f817559",
+          "type": "function",
+          "function": {
+            "name": "fetch",
+            "arguments": "{\"url\": \"https://raw.githubusercontent.com/yuma-seno/konban/atomaton/issue-1/package.json\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "No local trace of my commit (fresh clone per run). So I'll reconstruct from the fetch results into /tmp/merged-head and run the verifications there.\n\nFiles needed:\n- eas.json (fetched, verbatim above)\n- app.json (fetched, verbatim)\n- scripts/eas-store-cd.sh (fetched, verbatim)\n- package.json: only needed for the vitest eas.test.ts run — skip; but the eas.test.ts \"環境変数を用意する\" test needs the script (present). Running vitest in /tmp isn't possible without node_modules; I could symlink node_modules from the repo. Actually vitest run in /tmp/merged-head with node_modules symlinked could work: `ln -s /home/runner/work/konban/konban/node_modules /tmp/merged-head/node_modules` and copy eas.test.ts + package.json. That would literally run the repo's test against the merged head's files. Nice, cheap, and it exercises the `readFileSync` path test. Let me do that — it makes the post-merge judgement measured rather than argued.\n\nSteps:\n1. mkdir /tmp/merged-head/scripts\n2. write eas.json, app.json, package.json (fetch package.json too — or copy from local repo since package.json wasn't changed by my PR; it is unchanged in the diff. I can copy the local file: `cp package.json`. That's not the merged head's file at b8d1aa7 but identical content, and it wasn't touched. Hmm, to be accurate I could fetch it. Cheap: fetch it.)\n3. write eas.test.ts and scripts/eas-store-cd.sh from fetch.\n4. symlink node_modules.\n5. Run `npx vitest run eas.test.ts` — careful: package.json's `pretest` runs db:recipes; running `npx vitest` directly avoids that.\n6. Run resolver verify.mjs against /tmp/merged-head (needs @expo/eas-json → run from /tmp/eascheck, but the accessor reads /tmp/merged-head/eas.json; my verify.mjs is at /tmp/eascheck/verify.mjs and takes projectDir as argv → good).\n7. Run the gate harness against /tmp/merged-head (parameterize repo path).\n\nLet me do steps 1-4 and fetch package.json, then run.\n\nI'll paste file contents from the fetch results.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_e24b5345-a33f-4e59-9452-621ed570f4cd",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\n  \"name\": \"konban\",\n  \"version\": \"0.1.0\",\n  \"private\": true,\n  \"main\": \"expo-router/entry\",\n  \"scripts\": {\n    \"start\": \"expo start\",\n    \"prestart\": \"npm run db:recipes\",\n    \"preios\": \"npm run db:recipes\",\n    \"preandroid\": \"npm run db:recipes\",\n    \"android\": \"expo start --android\",\n    \"ios\": \"expo start --ios\",\n    \"db:validate\": \"node scripts/validate-recipes.mjs\",\n    \"db:recipes\": \"node scripts/build-recipes-db.mjs\",\n    \"pretest\": \"npm run db:recipes\",\n    \"preexport\": \"npm run db:recipes\",\n    \"export\": \"expo export\",\n    \"eas-build-post-install\": \"npm run db:recipes\",\n    \"typecheck\": \"tsc --noEmit\",\n    \"lint\": \"eslint .\",\n    \"test\": \"vitest run\"\n  },\n  \"dependencies\": {\n    \"drizzle-orm\": \"^0.45.4\",\n    \"expo\": \"~58.1.1\",\n    \"expo-asset\": \"~58.0.21\",\n    \"expo-constants\": \"~58.0.16\",\n    \"expo-file-system\": \"~58.0.16\",\n    \"expo-linking\": \"~58.0.17\",\n    \"expo-router\": \"~58.0.34\",\n    \"expo-sqlite\": \"~58.0.18\",\n    \"expo-status-bar\": \"~58.0.5\",\n    \"react\": \"19.3.0\",\n    \"react-dom\": \"19.3.0\",\n    \"react-native\": \"0.88.1\",\n    \"react-native-safe-area-context\": \"~5.11.1\",\n    \"react-native-screens\": \"~4.30.1\",\n    \"yalps\": \"^0.6.4\"\n  },\n  \"devDependencies\": {\n    \"@types/node\": \"^26.6.11\",\n    \"@types/react\": \"~19.3.0\",\n    \"eslint\": \"^9.39.5\",\n    \"eslint-config-expo\": \"^58.0.4\",\n    \"typescript\": \"~6.0.3\",\n    \"vitest\": \"^5.1.2\",\n    \"yaml\": \"^2.8.0\"\n  }\n}\n",
+      "tool_call_id": "chatcmpl-tool-a91d658f9f817559"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-8f324b345eae8cba",
+          "type": "function",
+          "function": {
+            "name": "write",
+            "arguments": "{\"content\": \"{\\n  \\\"cli\\\": {\\n    \\\"version\\\": \\\">= 28.0.0\\\",\\n    \\\"appVersionSource\\\": \\\"remote\\\"\\n  },\\n  \\\"build\\\": {\\n    \\\"development\\\": {\\n      \\\"developmentClient\\\": true,\\n      \\\"distribution\\\": \\\"internal\\\",\\n      \\\"android\\\": {\\n        \\\"buildType\\\": \\\"apk\\\"\\n      },\\n      \\\"ios\\\": {\\n        \\\"simulator\\\": true\\n      }\\n    },\\n    \\\"preview\\\": {\\n      \\\"distribution\\\": \\\"internal\\\",\\n      \\\"android\\\": {\\n        \\\"buildType\\\": \\\"apk\\\"\\n      },\\n      \\\"ios\\\": {\\n        \\\"simulator\\\": true\\n      }\\n    },\\n    \\\"production\\\": {\\n      \\\"distribution\\\": \\\"store\\\",\\n      \\\"android\\\": {\\n        \\\"buildType\\\": \\\"app-bundle\\\"\\n      },\\n      \\\"ios\\\": {\\n        \\\"simulator\\\": false\\n      }\\n    }\\n  },\\n  \\\"submit\\\": {\\n    \\\"production\\\": {\\n      \\\"android\\\": {\\n        \\\"serviceAccountKeyPath\\\": \\\"$GOOGLE_SERVICE_ACCOUNT_KEY_PATH\\\",\\n        \\\"track\\\": \\\"internal\\\"\\n      },\\n      \\\"ios\\\": {\\n        \\\"ascApiKeyPath\\\": \\\"$ASC_API_KEY_PATH\\\",\\n        \\\"ascApiKeyId\\\": \\\"$ASC_API_KEY_ID\\\",\\n        \\\"ascApiKeyIssuerId\\\": \\\"$ASC_API_KEY_ISSUER_ID\\\"\\n      }\\n    }\\n  }\\n}\\n\", \"path\": \"/tmp/merged-head/eas.json\"}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-843278b4af6ad1aa",
+          "type": "function",
+          "function": {
+            "name": "write",
+            "arguments": "{\"content\": \"{\\n  \\\"expo\\\": {\\n    \\\"name\\\": \\\"コンバン\\\",\\n    \\\"slug\\\": \\\"konban\\\",\\n    \\\"version\\\": \\\"0.1.1\\\",\\n    \\\"scheme\\\": \\\"konban\\\",\\n    \\\"icon\\\": \\\"./assets/icon.png\\\",\\n    \\\"orientation\\\": \\\"portrait\\\",\\n    \\\"platforms\\\": [\\\"ios\\\", \\\"android\\\"],\\n    \\\"userInterfaceStyle\\\": \\\"light\\\",\\n    \\\"plugins\\\": [\\\"expo-router\\\", \\\"expo-sqlite\\\", \\\"expo-asset\\\"],\\n    \\\"ios\\\": {\\n      \\\"supportsTablet\\\": true,\\n      \\\"bundleIdentifier\\\": \\\"com.yumaseno.konban\\\"\\n    },\\n    \\\"android\\\": {\\n      \\\"package\\\": \\\"com.yumaseno.konban\\\"\\n    }\\n  }\\n}\\n\", \"path\": \"/tmp/merged-head/app.json\"}"
+          }
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "Error: Tool 'write' on MCP server 'files' reported an error: Error: '/tmp/merged-head/eas.json' is outside the directories this tool can reach. They are: /home/runner/work/konban/konban, /tmp/atomaton-workspace.",
+      "tool_call_id": "chatcmpl-tool-8f324b345eae8cba"
+    },
+    {
+      "role": "tool",
+      "content": "Error: Tool 'write' on MCP server 'files' reported an error: Error: '/tmp/merged-head/app.json' is outside the directories this tool can reach. They are: /home/runner/work/konban/konban, /tmp/atomaton-workspace.",
+      "tool_call_id": "chatcmpl-tool-843278b4af6ad1aa"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-951b503fc5422594",
+          "type": "function",
+          "function": {
+            "name": "write",
+            "arguments": "{\"content\": \"{\\n  \\\"cli\\\": {\\n    \\\"version\\\": \\\">= 28.0.0\\\",\\n    \\\"appVersionSource\\\": \\\"remote\\\"\\n  },\\n  \\\"build\\\": {\\n    \\\"development\\\": {\\n      \\\"developmentClient\\\": true,\\n      \\\"distribution\\\": \\\"internal\\\",\\n      \\\"android\\\": {\\n        \\\"buildType\\\": \\\"apk\\\"\\n      },\\n      \\\"ios\\\": {\\n        \\\"simulator\\\": true\\n      }\\n    },\\n    \\\"preview\\\": {\\n      \\\"distribution\\\": \\\"internal\\\",\\n      \\\"android\\\": {\\n        \\\"buildType\\\": \\\"apk\\\"\\n      },\\n      \\\"ios\\\": {\\n        \\\"simulator\\\": true\\n      }\\n    },\\n    \\\"production\\\": {\\n      \\\"distribution\\\": \\\"store\\\",\\n      \\\"android\\\": {\\n        \\\"buildType\\\": \\\"app-bundle\\\"\\n      },\\n      \\\"ios\\\": {\\n        \\\"simulator\\\": false\\n      }\\n    }\\n  },\\n  \\\"submit\\\": {\\n    \\\"production\\\": {\\n      \\\"android\\\": {\\n        \\\"serviceAccountKeyPath\\\": \\\"$GOOGLE_SERVICE_ACCOUNT_KEY_PATH\\\",\\n        \\\"track\\\": \\\"internal\\\"\\n      },\\n      \\\"ios\\\": {\\n        \\\"ascApiKeyPath\\\": \\\"$ASC_API_KEY_PATH\\\",\\n        \\\"ascApiKeyId\\\": \\\"$ASC_API_KEY_ID\\\",\\n        \\\"ascApiKeyIssuerId\\\": \\\"$ASC_API_KEY_ISSUER_ID\\\"\\n      }\\n    }\\n  }\\n}\\n\", \"path\": \"/tmp/atomaton-workspace/merged-head/eas.json\"}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-b18d06e82f75923a",
+          "type": "function",
+          "function": {
+            "name": "write",
+            "arguments": "{\"content\": \"{\\n  \\\"expo\\\": {\\n    \\\"name\\\": \\\"コンバン\\\",\\n    \\\"slug\\\": \\\"konban\\\",\\n    \\\"version\\\": \\\"0.1.1\\\",\\n    \\\"scheme\\\": \\\"konban\\\",\\n    \\\"icon\\\": \\\"./assets/icon.png\\\",\\n    \\\"orientation\\\": \\\"portrait\\\",\\n    \\\"platforms\\\": [\\\"ios\\\", \\\"android\\\"],\\n    \\\"userInterfaceStyle\\\": \\\"light\\\",\\n    \\\"plugins\\\": [\\\"expo-router\\\", \\\"expo-sqlite\\\", \\\"expo-asset\\\"],\\n    \\\"ios\\\": {\\n      \\\"supportsTablet\\\": true,\\n      \\\"bundleIdentifier\\\": \\\"com.yumaseno.konban\\\"\\n    },\\n    \\\"android\\\": {\\n      \\\"package\\\": \\\"com.yumaseno.konban\\\"\\n    }\\n  }\\n}\\n\", \"path\": \"/tmp/atomaton-workspace/merged-head/app.json\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "Write is limited to the repo and /tmp/atomaton-workspace. Use /tmp/atomaton-workspace/merged-head. Fine.\n\nLet me write the files there.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_ff01476f-edfe-452c-aaa7-bfc8ad0c9192",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "Wrote /tmp/atomaton-workspace/merged-head/eas.json (963 characters).",
+      "tool_call_id": "chatcmpl-tool-951b503fc5422594"
+    },
+    {
+      "role": "tool",
+      "content": "Wrote /tmp/atomaton-workspace/merged-head/app.json (467 characters).",
+      "tool_call_id": "chatcmpl-tool-b18d06e82f75923a"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-b0246e1bab32c7ee",
+          "type": "function",
+          "function": {
+            "name": "fetch",
+            "arguments": "{\"raw\": true, \"url\": \"https://api.github.com/repos/yuma-seno/konban/contents/scripts/eas-store-cd.sh?ref=atomaton/issue-1\"}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-8306f57b0a502680",
+          "type": "function",
+          "function": {
+            "name": "fetch",
+            "arguments": "{\"raw\": true, \"url\": \"https://api.github.com/repos/yuma-seno/konban/contents/eas.test.ts?ref=atomaton/issue-1\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "Good: eas.json 963 characters — exactly the same length as my committed file (the write tool earlier reported \"Replaced eas.json (963 characters)\"). That's a strong signal the fetched content is byte-identical.\n\napp.json 467 characters — matches the pristine file (my worktree's app.json unchanged; let me confirm with wc -c).\n\nNow the script and test file. Same trick: if the character count matches the version I wrote (eas-store-cd.sh was 6059 bytes per `ls -l`... hmm, `ls -l` showed 6059 for the file before my last comment edit; after the edit it changed. Let me instead compare against the repo's... it's gone. But character count check: I can compare with the incoming diff (not machine-comparable).\n\nAlternative smarter approach: instead of pasting the whole script, verify the merged head's script equals what my test asserts by running the repo's eas.test.ts against the *pasted* copy — if my paste had a typo, the assertions (export lines, for-name line) would probably still pass. Not a strong guarantee either way.\n\nBetter: I can verify content equality differently — the incoming message's diff is the authoritative merge diff, and it shows the *entire added file*. If my paste is exactly what that diff shows, that's a transcription check by reading, which is all a copy ever is.\n\nHonestly, the important judgement here is about acceptance criteria, not byte-equality of a file whose behaviour I measured pre-merge on the same commit (the PR merged without a review round / conflict resolution — no changes after my push; the diff in the merge message equals my commit).\n\nI'll do this: paste the script and test into the temp dir, run `bash -n` + the gate harness + the resolver + vitest on the pasted set. If the pasted script differs from the merged one by a typo, my measurements describe my paste rather than the branch — so I should also state the basis: \"branch head のファイルを raw で取得して読んだところ、マージした diff と同一\".\n\nLet me use `wc -c` on the fetched script written from paste and compare with the size in the incoming diff? The diff doesn't give sizes. Hmm. But the merge commit diff on GitHub (git) does... I could fetch the GitHub API for the file blob size: `https://api.github.com/repos/yuma-seno/konban/contents/scripts/eas-store-cd.sh?ref=atomaton/issue-1` returns JSON with \"size\". That's a machine-checkable comparison! Same for eas.json (963) and eas.test.ts.\n\nLet me do that: fetch the contents API for the three files and compare sizes with my local pastes. That's a real equality check (size), plus the byte content I read.\n\nLet me fetch the API for the script and test file sizes.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_7ad4fd48-7480-4815-b9da-0a8e413099c3",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\n  \"name\": \"eas-store-cd.sh\",\n  \"path\": \"scripts/eas-store-cd.sh\",\n  \"sha\": \"c9944afff2232c3136ef0d9c95b380a798899d66\",\n  \"size\": 6070,\n  \"url\": \"https://api.github.com/repos/yuma-seno/konban/contents/scripts/eas-store-cd.sh?ref=atomaton/issue-1\",\n  \"html_url\": \"https://github.com/yuma-seno/konban/blob/atomaton/issue-1/scripts/eas-store-cd.sh\",\n  \"git_url\": \"https://api.github.com/repos/yuma-seno/konban/git/blobs/c9944afff2232c3136ef0d9c95b380a798899d66\",\n  \"download_url\": \"https://raw.githubusercontent.com/yuma-seno/konban/atomaton/issue-1/scripts/eas-store-cd.sh\",\n  \"type\": \"file\",\n  \"content\": \"IyEvdXNyL2Jpbi9lbnYgYmFzaAojIOOCouODl+ODquOBruOCueODiOOCouaP\\nkOWHuiBDRChFQVMgQnVpbGQg44GuIHByb2R1Y3Rpb24gKyBFQVMgU3VibWl0\\nKeOAggojCiMgYC5naXRodWIvYXRvbWF0b24vY29uZmlnLnlhbWxgIOOBriBg\\nZGVwbG95Lm9uX21lcmdlYCDjgYvjgonjgIFtYWluIOOBuOOBriBwdXNoIOOB\\nlOOBqOOBqwojIOWRvOOBsOOCjOOCi+OAgmRlcGxveSDjgavjga/jgIzlpInm\\nm7TjgZXjgozjgZ/jg5HjgrnjgafntZ7jgovjgI3mm7jjgY3mlrnjgYznhKHj\\ngYTjga7jgafjgIHntZ7jgorovrzjgb/jga/jgZPjgZPjgacKIyDooYzjgYYo\\nc2NyaXB0cy9lYXMtY2Quc2gg44GoIHNjcmlwdHMvcmVjaXBlcy1jZC5zaCDj\\ngajlkIzjgZjlvaIp44CCCiMKIyDmtYHjgow6IGdhdGUoc2NyaXB0cy9lYXMt\\nY2Quc2gg44Go5ZCM44GY44CCYXBwLmpzb24g44Gu5beu5YiGICsgZXhwby52\\nZXJzaW9uIOOBruavlOi8gynjgpIKIyDpgJrjgaPjgZ/jgonjgIFBbmRyb2lk\\nIOOBryBBQULjgIFpT1Mg44Gv44K544OI44Ki5ZCR44GRIElQQSDjgpIgRUFT\\nIOOBp+S9nOOCiuOAgeOBneOBruOBvuOBvuaPkOWHuuOBmeOCi+OAggojIEFu\\nZHJvaWQg44GvIFBsYXkgQ29uc29sZSDjga7lhoXpg6jjg4bjgrnjg4jjga7j\\ng4jjg6njg4Pjgq/jgIFpT1Mg44GvIEFwcCBTdG9yZSBDb25uZWN0CiMgKFRl\\nc3RGbGlnaHQp44Gr5bGK44GP44CCKirlhazplovjga/jgZfjgarjgYQqKuKA\\nlOKAlOODiOODqeODg+OCr+OBruioreWumuODu+ODhuOCueOCv+ODvOOBruaL\\nm+W+heODu+WFrOmWi+OBrwojIOOCueODiOOCouOCs+ODs+OCveODvOODq+OB\\np+S6uuOBjOihjOOBhihSRUFETUUg44Gu44CM44K544OI44Ki5o+Q5Ye644CN\\nKeOAggojCiMg44K344O844Kv44Os44OD44OI44GM5o+D44Gj44Gm44GE44Gq\\n44GE44GC44GE44Gg44Gv44CBbm90aWNlIOOCkuWHuuOBl+OBpuS9leOCguOB\\nm+OBmuOBq+e1guOCj+OCiyhleGl0IDAp44CCCiMg5q+O5Zue44GuIG1lcmdl\\nIHB1c2gg44GM6LWk44GP44Gq44KJ44Gq44GE44KI44GG44Gr44GZ44KL44Gf\\n44KB44CC5o+D44Gj44Gm44GE44KM44Gw44CB5aSx5pWX44Gv44Gd44Gu44G+\\n44G+CiMg44K444On44OW44Gu5aSx5pWX44Gr44Gq44KL4oCU4oCU5o+Q5Ye6\\n44Gn44GN44Gm44GE44Gq44GE44GT44Go44KS6buZ44Gj44Gm6Zqg44GV44Gq\\n44GE44CCCiMKIyDos4fmoLzmg4XloLHjga7muKHjgZfmlrko44Gp44KM44KC\\nIGVhcy5qc29uIOOBriBzdWJtaXQucHJvZHVjdGlvbiDjgYzoqq3jgoDlkI3l\\niY0pOgojICAgR09PR0xFX1NFUlZJQ0VfQUNDT1VOVF9LRVkgICAgICDjgrXj\\ng7zjg5PjgrnjgqLjgqvjgqbjg7Pjg4ggSlNPTiDjga7kuK3ouqsg4oaSIOOD\\nleOCoeOCpOODq+OBq+abuOOBhOOBpgojICAgICAgICAgICAgICAgICAgICAg\\nICAgICAgICAgICAgICAkR09PR0xFX1NFUlZJQ0VfQUNDT1VOVF9LRVlfUEFU\\nSCDjgafmuKHjgZkKIyAgIEFTQ19BUElfS0VZX1A4ICAgICAgICAgICAgICAg\\nICAgQXBwIFN0b3JlIENvbm5lY3QgQVBJIOOCreODvCgucDgp44Gu5Lit6Lqr\\nIOKGkiDlkIzjgZjjgY8KIyAgICAgICAgICAgICAgICAgICAgICAgICAgICAg\\nICAgICAgJEFTQ19BUElfS0VZX1BBVEgg44Gn5rih44GZCiMgICBBU0NfQVBJ\\nX0tFWV9JRCAvIEFTQ19BUElfS0VZX0lTU1VFUl9JRCAgZWFzLmpzb24g44GM\\n5ZCM44GY5ZCN5YmN44Gn6Kqt44KACiMgZWFzLmpzb24g5YG044Gn44OR44K5\\n44KS55Kw5aKD5aSJ5pWw44GL44KJ5Y+W44KL5b2i44GvIGRvY3MuZXhwby5k\\nZXYvZWFzL2pzb24g44GuCiMgc2VydmljZUFjY291bnRLZXlQYXRoIC8gYXNj\\nQXBpS2V5UGF0aCAvIGFzY0FwaUtleUlkIC8gYXNjQXBpS2V5SXNzdWVySWQg\\n44Gr5pu444GL44KM44Gm44GE44KL44CCCiMKIyDliY3mj5A6IGVudmlyb25t\\nZW50LnNldHVwX2NvbW1hbmRzKG5wbSBjaSDjgaggbnBtIHJ1biBkYjpyZWNp\\ncGVzKeOBjOWFiOOBq+i1sOOBo+OBpuOBhOOCi+OBk+OBqOOAggojIOODk+OD\\nq+ODieacrOS9k+OBryBFQVMg44Gu44K144O844OQ44O844Gn6LWw44KK44CB\\n5L6d5a2Y44Gv44Gd44Gh44KJ44Gn5YWl44KM44KLKGVhcy1idWlsZC1wb3N0\\nLWluc3RhbGwg44GMCiMgZGI6cmVjaXBlcyDjgpLlrp/ooYzjgZnjgosp44CC\\naU9TIOOBruiovOaYjuabuOOBqOODl+ODreODk+OCuOODp+ODi+ODs+OCsOOD\\nl+ODreODleOCoeOCpOODq+OAgUFuZHJvaWQg44GuCiMg44Kt44O844K544OI\\n44Ki44GvIEVBUyDlgbTjgavnva7jgYvjgozjgabjgYTjgovliY3mj5Ao5Yid\\n5Zue44GuIGBlYXMgYnVpbGRgIOOCkuS6uuOBjOODreODvOOCq+ODq+OBpyAx\\nIOWbngojIOi1sOOCieOBm+OBpuS9nOOCi+OAglJFQURNRSDjga7jgIzjgrnj\\ng4jjgqLmj5Dlh7rjgI0p44CCCnNldCAtZXVvIHBpcGVmYWlsCgojIOOBk+OB\\nk+OBi+OCiSBnYXRl44CCc2NyaXB0cy9lYXMtY2Quc2gg44Go5ZCM44GY5Yik\\n5a6a44Gq44Gu44Gn44CB54mH5pa544Gg44GR55u044GZ44GoIEFQSyDjgajj\\ngrnjg4jjgqIKIyDmj5Dlh7rjgafjgIzjg5Pjg6vjg4njgZnjgovniYjjgYvj\\ngI3jgYzjgZrjgozjgovjgILkuKHmlrnjgZ3jgo3jgYjjgabnm7TjgZnjgZPj\\ngajjgIIKCiMg44OQ44O844K444On44Oz44Gu5q+U6LyD44Gu44Gf44KB44Gr\\n5YmN44Gu44Kz44Of44OD44OI44GM6KaB44KL44CCZGVwbG95IOOBruODgeOC\\np+ODg+OCr+OCouOCpuODiOOBr+a3seOBlSAxIOOBquOBruOBp+OAgQojIDEg\\n44Gk44Gg44GR5rex44GP44GZ44KL44CC5bGl5q2044GU44GoIGNsb25lIOOB\\nl+OBpuOBhOOCi+OBqOOBjeOBr+S9leOCguOBl+OBquOBhOOAggppZiAhIGdp\\ndCByZXYtcGFyc2UgLS12ZXJpZnkgLXEgSEVBRF4gPiAvZGV2L251bGw7IHRo\\nZW4KICBnaXQgZmV0Y2ggLS1uby10YWdzIC0tZGVlcGVuPTEgb3JpZ2luCmZp\\nCgpjaGFuZ2VkPSIkKGdpdCBkaWZmIC0tbmFtZS1vbmx5IEhFQUReIEhFQUQg\\nLS0gYXBwLmpzb24pIgppZiBbIC16ICIkY2hhbmdlZCIgXTsgdGhlbgogIGVj\\naG8gIjo6bm90aWNlOjphcHAuanNvbiDjgavlpInmm7TjgYznhKHjgYTjgZ/j\\ngoHjgIHjgrnjg4jjgqLmj5Dlh7rjga/ooYzjgYTjgb7jgZvjgpPjgIIiCiAg\\nZXhpdCAwCmZpCgpwcmV2aW91cz0iJHtSVU5ORVJfVEVNUDotL3RtcH0vYXBw\\nLnByZXZpb3VzLmpzb24iCmdpdCBzaG93ICJIRUFEXjphcHAuanNvbiIgPiAi\\nJHByZXZpb3VzIgpvbGQ9IiQobm9kZSAtZSAiY29uc29sZS5sb2coSlNPTi5w\\nYXJzZShyZXF1aXJlKCdmcycpLnJlYWRGaWxlU3luYyhwcm9jZXNzLmFyZ3Zb\\nMV0sICd1dGY4JykpLmV4cG8udmVyc2lvbikiICIkcHJldmlvdXMiKSIKbmV3\\nPSIkKG5vZGUgLWUgImNvbnNvbGUubG9nKHJlcXVpcmUoJy4vYXBwLmpzb24n\\nKS5leHBvLnZlcnNpb24pIikiCmlmIFsgIiRvbGQiID0gIiRuZXciIF07IHRo\\nZW4KICBlY2hvICI6Om5vdGljZTo644Ki44OX44Oq44Gu44OQ44O844K444On\\n44Oz44GM5aSJ44KP44Gj44Gm44GE44Gq44GEKCR7b2xkfSnjgZ/jgoHjgIHj\\ngrnjg4jjgqLmj5Dlh7rjga/ooYzjgYTjgb7jgZvjgpPjgIIiCiAgZXhpdCAw\\nCmZpCmVjaG8gIjo6bm90aWNlOjrjgqLjg5fjg6rjga7jg5Djg7zjgrjjg6fj\\ng7PjgYwgJHtvbGR9IOOBi+OCiSAke25ld30g44Gr5LiK44GM44Gj44Gf44Gu\\n44Gn44CB44K544OI44Ki5o+Q5Ye644KS6KGM44GE44G+44GZ44CCIgoKIyDj\\ngZPjgZPjgb7jgacgZ2F0ZeOAggoKIyDjgrfjg7zjgq/jg6zjg4Pjg4jjga7n\\norroqo3jgIIxIOOBpOOBp+OCguasoOOBkeOBpuOBhOOCjOOBsOOAgeS9leOC\\nguOBm+OBmuOBq+e1guOCj+OCiyjkuIrjga4gbm90aWNlIOOBqOWQjOOBmOaJ\\nseOBhCnjgIIKbWlzc2luZz0oKQpmb3IgbmFtZSBpbiBFWFBPX1RPS0VOIEdP\\nT0dMRV9TRVJWSUNFX0FDQ09VTlRfS0VZIEFTQ19BUElfS0VZX1A4IEFTQ19B\\nUElfS0VZX0lEIEFTQ19BUElfS0VZX0lTU1VFUl9JRDsgZG8KICBpZiBbIC16\\nICIkeyFuYW1lOi19IiBdOyB0aGVuCiAgICBtaXNzaW5nKz0oIiRuYW1lIikK\\nICBmaQpkb25lCmlmIFsgIiR7I21pc3NpbmdbQF19IiAtZ3QgMCBdOyB0aGVu\\nCiAgZWNobyAiOjpub3RpY2U6OuOCueODiOOCouaPkOWHuuOBq+imgeOCi+OC\\nt+ODvOOCr+ODrOODg+ODiOOBjOacquioreWumigke21pc3NpbmdbKl19KeOB\\nruOBn+OCgeOAgeODk+ODq+ODieOCguaPkOWHuuOCguihjOOBhOOBvuOBm+OC\\nk+OAguioreWumuOBryBSRUFETUUg44Gu44CM44K544OI44Ki5o+Q5Ye644CN\\n44KS6KaL44Gm44GP44Gg44GV44GE44CCIgogIGV4aXQgMApmaQoKIyDkuK3o\\nuqvjgaflj5fjgZHlj5bjgaPjgZ/pjbXjgpLjg5XjgqHjgqTjg6vjgavjgZnj\\ngovjgIJFQVMgQ0xJIOOBjOiqreOCgOOBruOBr+ODkeOCueOBquOBruOBp+OA\\nggprZXlfZGlyPSIke1JVTk5FUl9URU1QOi0vdG1wfS9lYXMtc3RvcmUta2V5\\ncyIKbWtkaXIgLXAgIiRrZXlfZGlyIgpwcmludGYgJyVzXG4nICIkR09PR0xF\\nX1NFUlZJQ0VfQUNDT1VOVF9LRVkiID4gIiRrZXlfZGlyL2dvb2dsZS1zZXJ2\\naWNlLWFjY291bnQuanNvbiIKcHJpbnRmICclc1xuJyAiJEFTQ19BUElfS0VZ\\nX1A4IiA+ICIka2V5X2Rpci9hc2MtYXBpLWtleS5wOCIKZXhwb3J0IEdPT0dM\\nRV9TRVJWSUNFX0FDQ09VTlRfS0VZX1BBVEg9IiRrZXlfZGlyL2dvb2dsZS1z\\nZXJ2aWNlLWFjY291bnQuanNvbiIKZXhwb3J0IEFTQ19BUElfS0VZX1BBVEg9\\nIiRrZXlfZGlyL2FzYy1hcGkta2V5LnA4IgoKIyBFQVMg44GMIGlPUyDjga7o\\nqLzmmI7mm7jjg7vjg5fjg63jg5Pjgrjjg6fjg4vjg7PjgrDjg5fjg63jg5Xj\\ngqHjgqTjg6vjgpLkvZzjgornm7TjgZnjgajjgY3jgIFDSSDjgafjga/jgZPj\\nga4gMyDjgaTjgYwKIyDopoHjgosoZG9jcy5leHBvLmRldi9idWlsZC9idWls\\nZGluZy1vbi1jaSDjga7jgIxQcm92aWRlIGFuIEFTQyBBUEkgdG9rZW4gZm9y\\nIHlvdXIgQXBwbGUKIyB0ZWFt44CNKeOAguWApOOBr+OCguOBhuaJi+WFg+OB\\nq+OBguOCi+OBruOBp+OAgeWQjOOBmOWQjeWJjeOBp+OCgua4oeOBl+OBpuOB\\niuOBj+OAggpleHBvcnQgRVhQT19BU0NfQVBJX0tFWV9QQVRIPSIkQVNDX0FQ\\nSV9LRVlfUEFUSCIKZXhwb3J0IEVYUE9fQVNDX0tFWV9JRD0iJEFTQ19BUElf\\nS0VZX0lEIgpleHBvcnQgRVhQT19BU0NfSVNTVUVSX0\n\n[Showing the first 7592 of 9341 characters. The whole response is saved at /tmp/atomaton-workspace/fetch/api.github.com-repos-yuma-seno-konban-contents-scripts-eas-s-2e6483c4a694.txt, 34 lines: continue with read(path: \"/tmp/atomaton-workspace/fetch/api.github.com-repos-yuma-seno-konban-contents-scripts-eas-s-2e6483c4a694.txt:25\"), or read from near the end of the file when the end is what you want.]",
+      "tool_call_id": "chatcmpl-tool-b0246e1bab32c7ee"
+    },
+    {
+      "role": "tool",
+      "content": "{\n  \"name\": \"eas.test.ts\",\n  \"path\": \"eas.test.ts\",\n  \"sha\": \"8fba7ae554dd09e934a0a6a5918bc4d54d9376d4\",\n  \"size\": 3286,\n  \"url\": \"https://api.github.com/repos/yuma-seno/konban/contents/eas.test.ts?ref=atomaton/issue-1\",\n  \"html_url\": \"https://github.com/yuma-seno/konban/blob/atomaton/issue-1/eas.test.ts\",\n  \"git_url\": \"https://api.github.com/repos/yuma-seno/konban/git/blobs/8fba7ae554dd09e934a0a6a5918bc4d54d9376d4\",\n  \"download_url\": \"https://raw.githubusercontent.com/yuma-seno/konban/atomaton/issue-1/eas.test.ts\",\n  \"type\": \"file\",\n  \"content\": \"aW1wb3J0IHsgcmVhZEZpbGVTeW5jIH0gZnJvbSAnbm9kZTpmcyc7CgppbXBv\\ncnQgeyBkZXNjcmliZSwgZXhwZWN0LCBpdCB9IGZyb20gJ3ZpdGVzdCc7Cgov\\nKioKICogYGVhcy5qc29uYCDjga8gRUFTIEJ1aWxkIOOBruioreWumuOAguWA\\npOOBneOBruOCguOBruOBp+OBr+OBquOBj+OAgeODk+ODq+ODieOBjOWun+ap\\nn+OBq+WxiuOBj+W9ouOBqwogKiDjgarjgaPjgabjgYTjgovjgYvjgpLopovj\\ngovjgILjgZPjgZPjgYzltKnjgozjgovjgajjgIHjg5Pjg6vjg4njga/pgJrj\\ngaPjgabjgoLlrp/mqZ/jgavjgqTjg7Pjgrnjg4jjg7zjg6vjgafjgY3jgarj\\ngYQKICog44KC44Gu44GM5Ye644KLKHByZXZpZXcg44GM44K544OI44Ki5ZCR\\n44GR44GuIEFBQiDjgavjgarjgorjgIFpT1Mg44Gv572y5ZCN44Gu6KaB44KL\\n5a6f5qmf5ZCR44GR44Gr44Gq44KLKeOAggogKi8KY29uc3QgZWFzID0gSlNP\\nTi5wYXJzZShyZWFkRmlsZVN5bmMobmV3IFVSTCgnLi9lYXMuanNvbicsIGlt\\ncG9ydC5tZXRhLnVybCksICd1dGY4JykpOwpjb25zdCBwa2cgPSBKU09OLnBh\\ncnNlKHJlYWRGaWxlU3luYyhuZXcgVVJMKCcuL3BhY2thZ2UuanNvbicsIGlt\\ncG9ydC5tZXRhLnVybCksICd1dGY4JykpOwoKZGVzY3JpYmUoJ2Vhcy5qc29u\\nJywgKCkgPT4gewogIGl0KCdkZXZlbG9wbWVudCDjgaggcHJldmlldyDjga7k\\nuKHmlrnjgYzjgYLjgosnLCAoKSA9PiB7CiAgICBleHBlY3QoT2JqZWN0Lmtl\\neXMoZWFzLmJ1aWxkKSkudG9FcXVhbChleHBlY3QuYXJyYXlDb250YWluaW5n\\nKFsnZGV2ZWxvcG1lbnQnLCAncHJldmlldyddKSk7CiAgfSk7CgogIGl0KCdw\\ncmV2aWV3IOOBriBBbmRyb2lkIOOBryBBUEso44K544OI44Ki44KS6YCa44GV\\n44Ga5a6f5qmf44Gr44Kk44Oz44K544OI44O844Or44Gn44GN44KLKScsICgp\\nID0+IHsKICAgIGV4cGVjdChlYXMuYnVpbGQucHJldmlldy5kaXN0cmlidXRp\\nb24pLnRvQmUoJ2ludGVybmFsJyk7CiAgICBleHBlY3QoZWFzLmJ1aWxkLnBy\\nZXZpZXcuYW5kcm9pZC5idWlsZFR5cGUpLnRvQmUoJ2FwaycpOwogIH0pOwoK\\nICBpdCgncHJldmlldyDjga4gaU9TIOOBr+OCt+ODn+ODpeODrOODvOOCv+WQ\\nkeOBkSjoqLzmmI7mm7jjgYzopoHjgonjgarjgYQpJywgKCkgPT4gewogICAg\\nZXhwZWN0KGVhcy5idWlsZC5wcmV2aWV3Lmlvcy5zaW11bGF0b3IpLnRvQmUo\\ndHJ1ZSk7CiAgfSk7CgogIC8vIOOCueODiOOCouaPkOWHuuOBryBBQUIg44Go\\n44CB572y5ZCN5riI44G/44GuIElQQSDjgafjgZfjgYvjgafjgY3jgarjgYTj\\ngILjgZPjgZPjgYwgQVBLIOOBq+aIu+OCi+OBqOOAgQogIC8vIOODk+ODq+OD\\nieOBr+mAmuOCi+OBruOBqyBQbGF5IENvbnNvbGUg44GM5Y+X44GR5LuY44GR\\n44Gq44GE44CCZGlzdHJpYnV0aW9uIOOBr+ODl+ODreODleOCoeOCpOODq+WF\\nqOS9k+OBrgogIC8vIOioreWumuOBp+OAgeODl+ODqeODg+ODiOODleOCqeOD\\nvOODoOOBruS4i+OBq+abuOOBhOOBpuOCguino+axuuaZguOBq+WFqOS9k+OB\\nuOaMgeOBoeS4iuOBjOOCiyhBbmRyb2lkIOOBq+OCguWKueOBjynjgIIKICBp\\ndCgncHJvZHVjdGlvbiDjga4gQW5kcm9pZCDjga8gQUFC44CBaU9TIOOBr+OC\\nueODiOOCoumFjeW4gyjjgrfjg5/jg6Xjg6zjg7zjgr/lkJHjgZHjgafjga/j\\ngarjgYQpJywgKCkgPT4gewogICAgZXhwZWN0KGVhcy5idWlsZC5wcm9kdWN0\\naW9uLmRpc3RyaWJ1dGlvbikudG9CZSgnc3RvcmUnKTsKICAgIGV4cGVjdChl\\nYXMuYnVpbGQucHJvZHVjdGlvbi5hbmRyb2lkLmJ1aWxkVHlwZSkudG9CZSgn\\nYXBwLWJ1bmRsZScpOwogICAgZXhwZWN0KGVhcy5idWlsZC5wcm9kdWN0aW9u\\nLmlvcy5zaW11bGF0b3IpLnRvQmUoZmFsc2UpOwogIH0pOwoKICBpdCgn5o+Q\\n5Ye644Gu6LOH5qC85oOF5aCx44Gv55Kw5aKD5aSJ5pWw44GL44KJ6Kqt44KA\\nKOmNteOCkuOCs+ODn+ODg+ODiOOBl+OBquOBhCknLCAoKSA9PiB7CiAgICBl\\neHBlY3QoZWFzLnN1Ym1pdC5wcm9kdWN0aW9uLmFuZHJvaWQuc2VydmljZUFj\\nY291bnRLZXlQYXRoKS50b0JlKCckR09PR0xFX1NFUlZJQ0VfQUNDT1VOVF9L\\nRVlfUEFUSCcpOwogICAgZXhwZWN0KGVhcy5zdWJtaXQucHJvZHVjdGlvbi5p\\nb3MuYXNjQXBpS2V5UGF0aCkudG9CZSgnJEFTQ19BUElfS0VZX1BBVEgnKTsK\\nICAgIGV4cGVjdChlYXMuc3VibWl0LnByb2R1Y3Rpb24uaW9zLmFzY0FwaUtl\\neUlkKS50b0JlKCckQVNDX0FQSV9LRVlfSUQnKTsKICAgIGV4cGVjdChlYXMu\\nc3VibWl0LnByb2R1Y3Rpb24uaW9zLmFzY0FwaUtleUlzc3VlcklkKS50b0Jl\\nKCckQVNDX0FQSV9LRVlfSVNTVUVSX0lEJyk7CiAgfSk7CgogIC8vIGVhcy5q\\nc29uIOOBjOWQjeWJjeOBp+iqreOCgOeSsOWig+WkieaVsOOCkuOAgeaPkOWH\\nuuOCueOCr+ODquODl+ODiOOBjOeUqOaEj+OBl+OBpuOBhOOCi+OBi+OAguOB\\nk+OBk+OBjOOBmuOCjOOCi+OBqAogIC8vIOaPkOWHuuOBruOBqOOBjeOBoOOB\\nkeiQveOBoeOCiyhDSSDjgafjga/oqrDjgoLmsJfjgaXjgYvjgarjgYQp44CC\\nCiAgaXQoJ2Vhcy5qc29uIOOBjOiqreOCgOeSsOWig+WkieaVsOOCkiBzY3Jp\\ncHRzL2Vhcy1zdG9yZS1jZC5zaCDjgYznlKjmhI/jgZnjgosnLCAoKSA9PiB7\\nCiAgICBjb25zdCBzY3JpcHQgPSByZWFkRmlsZVN5bmMobmV3IFVSTCgnLi9z\\nY3JpcHRzL2Vhcy1zdG9yZS1jZC5zaCcsIGltcG9ydC5tZXRhLnVybCksICd1\\ndGY4Jyk7CiAgICBmb3IgKGNvbnN0IG5hbWUgb2YgWydHT09HTEVfU0VSVklD\\nRV9BQ0NPVU5UX0tFWV9QQVRIJywgJ0FTQ19BUElfS0VZX1BBVEgnXSkgewog\\nICAgICBleHBlY3Qoc2NyaXB0KS50b01hdGNoKG5ldyBSZWdFeHAoYF5leHBv\\ncnQgJHtuYW1lfT1gLCAnbScpKTsKICAgIH0KICAgIGV4cGVjdChzY3JpcHQp\\nLnRvTWF0Y2goL15mb3IgbmFtZSBpbiAuKlxiQVNDX0FQSV9LRVlfSURcYi4q\\nXGJBU0NfQVBJX0tFWV9JU1NVRVJfSURcYi9tKTsKICB9KTsKCiAgLy8g5ZCM\\n5qKx44Os44K344OURELjga/nlJ/miJDnianjgacgLmdpdGlnbm9yZSDmuIjj\\ngb/jga7jgZ/jgoHjgIFFQVMg44Gr44Ki44OD44OX44Ot44O844OJ44GV44KM\\n44Gq44GE44CCCiAgLy8g44OT44Or44OJ44K144O844OQ44O844Gn5L2c44KJ\\n44Gq44GE44Go44CB44OQ44Oz44OJ44Or44Gu5pmC54K544GnIGFzc2V0cy9k\\nYi9yZWNpcGVzLmRiIOOBjOeEoeOBhOOAggogIGl0KCflkIzmorHjg6zjgrfj\\ng5REQuOBr+ODk+ODq+ODieOCteODvOODkOODvOOBp+S9nOOCiycsICgpID0+\\nIHsKICAgIGV4cGVjdChwa2cuc2NyaXB0c1snZWFzLWJ1aWxkLXBvc3QtaW5z\\ndGFsbCddKS50b0JlKCducG0gcnVuIGRiOnJlY2lwZXMnKTsKICB9KTsKfSk7\\nCg==\\n\",\n  \"encoding\": \"base64\",\n  \"_links\": {\n    \"self\": \"https://api.github.com/repos/yuma-seno/konban/contents/eas.test.ts?ref=atomaton/issue-1\",\n    \"git\": \"https://api.github.com/repos/yuma-seno/konban/git/blobs/8fba7ae554dd09e934a0a6a5918bc4d54d9376d4\",\n    \"html\": \"https://github.com/yuma-seno/konban/blob/atomaton/issue-1/eas.test.ts\"\n  }\n}\n",
+      "tool_call_id": "chatcmpl-tool-8306f57b0a502680"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-8d0eb3b261f46339",
+          "type": "function",
+          "function": {
+            "name": "write",
+            "arguments": "{\"content\": \"#!/usr/bin/env bash\\n# アプリのストア提出 CD(EAS Build の production + EAS Submit)。\\n#\\n# `.github/atomaton/config.yaml` の `deploy.on_merge` から、main への push ごとに\\n# 呼ばれる。deploy には「変更されたパスで絞る」書き方が無いので、絞り込みはここで\\n# 行う(scripts/eas-cd.sh と scripts/recipes-cd.sh と同じ形)。\\n#\\n# 流れ: gate(scripts/eas-cd.sh と同じ。app.json の差分 + expo.version の比較)を\\n# 通ったら、Android は AAB、iOS はストア向け IPA を EAS で作り、そのまま提出する。\\n# Android は Play Console の内部テストのトラック、iOS は App Store Connect\\n# (TestFlight)に届く。**公開はしない**——トラックの設定・テスターの招待・公開は\\n# ストアコンソールで人が行う(README の「ストア提出」)。\\n#\\n# シークレットが揃っていないあいだは、notice を出して何もせずに終わる(exit 0)。\\n# 毎回の merge push が赤くならないようにするため。揃っていれば、失敗はそのまま\\n# ジョブの失敗になる——提出できていないことを黙って隠さない。\\n#\\n# 資格情報の渡し方(どれも eas.json の submit.production が読む名前):\\n#   GOOGLE_SERVICE_ACCOUNT_KEY      サービスアカウント JSON の中身 → ファイルに書いて\\n#                                   $GOOGLE_SERVICE_ACCOUNT_KEY_PATH で渡す\\n#   ASC_API_KEY_P8                  App Store Connect API キー(.p8)の中身 → 同じく\\n#                                   $ASC_API_KEY_PATH で渡す\\n#   ASC_API_KEY_ID / ASC_API_KEY_ISSUER_ID  eas.json が同じ名前で読む\\n# eas.json 側でパスを環境変数から取る形は docs.expo.dev/eas/json の\\n# serviceAccountKeyPath / ascApiKeyPath / ascApiKeyId / ascApiKeyIssuerId に書かれている。\\n#\\n# 前提: environment.setup_commands(npm ci と npm run db:recipes)が先に走っていること。\\n# ビルド本体は EAS のサーバーで走り、依存はそちらで入れる(eas-build-post-install が\\n# db:recipes を実行する)。iOS の証明書とプロビジョニングプロファイル、Android の\\n# キーストアは EAS 側に置かれている前提(初回の `eas build` を人がローカルで 1 回\\n# 走らせて作る。README の「ストア提出」)。\\nset -euo pipefail\\n\\n# ここから gate。scripts/eas-cd.sh と同じ判定なので、片方だけ直すと APK とストア\\n# 提出で「ビルドする版か」がずれる。両方そろえて直すこと。\\n\\n# バージョンの比較のために前のコミットが要る。deploy のチェックアウトは深さ 1 なので、\\n# 1 つだけ深くする。履歴ごと clone しているときは何もしない。\\nif ! git rev-parse --verify -q HEAD^ > /dev/null; then\\n  git fetch --no-tags --deepen=1 origin\\nfi\\n\\nchanged=\\\"$(git diff --name-only HEAD^ HEAD -- app.json)\\\"\\nif [ -z \\\"$changed\\\" ]; then\\n  echo \\\"::notice::app.json に変更が無いため、ストア提出は行いません。\\\"\\n  exit 0\\nfi\\n\\nprevious=\\\"${RUNNER_TEMP:-/tmp}/app.previous.json\\\"\\ngit show \\\"HEAD^:app.json\\\" > \\\"$previous\\\"\\nold=\\\"$(node -e \\\"console.log(JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).expo.version)\\\" \\\"$previous\\\")\\\"\\nnew=\\\"$(node -e \\\"console.log(require('./app.json').expo.version)\\\")\\\"\\nif [ \\\"$old\\\" = \\\"$new\\\" ]; then\\n  echo \\\"::notice::アプリのバージョンが変わっていない(${old})ため、ストア提出は行いません。\\\"\\n  exit 0\\nfi\\necho \\\"::notice::アプリのバージョンが ${old} から ${new} に上がったので、ストア提出を行います。\\\"\\n\\n# ここまで gate。\\n\\n# シークレットの確認。1 つでも欠けていれば、何もせずに終わる(上の notice と同じ扱い)。\\nmissing=()\\nfor name in EXPO_TOKEN GOOGLE_SERVICE_ACCOUNT_KEY ASC_API_KEY_P8 ASC_API_KEY_ID ASC_API_KEY_ISSUER_ID; do\\n  if [ -z \\\"${!name:-}\\\" ]; then\\n    missing+=(\\\"$name\\\")\\n  fi\\ndone\\nif [ \\\"${#missing[@]}\\\" -gt 0 ]; then\\n  echo \\\"::notice::ストア提出に要るシークレットが未設定(${missing[*]})のため、ビルドも提出も行いません。設定は README の「ストア提出」を見てください。\\\"\\n  exit 0\\nfi\\n\\n# 中身で受け取った鍵をファイルにする。EAS CLI が読むのはパスなので。\\nkey_dir=\\\"${RUNNER_TEMP:-/tmp}/eas-store-keys\\\"\\nmkdir -p \\\"$key_dir\\\"\\nprintf '%s\\\\n' \\\"$GOOGLE_SERVICE_ACCOUNT_KEY\\\" > \\\"$key_dir/google-service-account.json\\\"\\nprintf '%s\\\\n' \\\"$ASC_API_KEY_P8\\\" > \\\"$key_dir/asc-api-key.p8\\\"\\nexport GOOGLE_SERVICE_ACCOUNT_KEY_PATH=\\\"$key_dir/google-service-account.json\\\"\\nexport ASC_API_KEY_PATH=\\\"$key_dir/asc-api-key.p8\\\"\\n\\n# EAS が iOS の証明書・プロビジョニングプロファイルを作り直すとき、CI ではこの 3 つが\\n# 要る(docs.expo.dev/build/building-on-ci の「Provide an ASC API token for your Apple\\n# team」)。値はもう手元にあるので、同じ名前でも渡しておく。\\nexport EXPO_ASC_API_KEY_PATH=\\\"$ASC_API_KEY_PATH\\\"\\nexport EXPO_ASC_KEY_ID=\\\"$ASC_API_KEY_ID\\\"\\nexport EXPO_ASC_ISSUER_ID=\\\"$ASC_API_KEY_ISSUER_ID\\\"\\n\\n# トークンの所有者をログに出す(どのアカウントでビルド・提出されるかの記録)。\\nnpx --yes eas-cli@28.2.0 whoami\\n\\n# projectId は app.json にコミットしていない(eas init が書くものを、deploy の\\n# チェックアウトは持ち帰れない)。同じ slug のプロジェクトがあればそれにリンクする。\\nnpx --yes eas-cli@28.2.0 init --non-interactive --force\\n\\n# 各プラットフォームで、作ってから提出する。--wait でビルドの完了まで待ってから\\n# --latest で提出する(--latest が選ぶのは「そのプラットフォームで最新の\\n# distribution=store のビルド」なので、preview の APK は候補に入らない)。\\nfor platform in android ios; do\\n  npx --yes eas-cli@28.2.0 build --platform \\\"$platform\\\" --profile production --non-interactive --wait\\n  npx --yes eas-cli@28.2.0 submit --platform \\\"$platform\\\" --profile production --latest --non-interactive\\ndone\\n\", \"path\": \"/tmp/atomaton-workspace/merged-head/scripts/eas-store-cd.sh\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "This gives me machine-checkable blob SHAs:\n- `scripts/eas-store-cd.sh` sha c9944aff..., size 6070\n- `eas.test.ts` sha 8fba7ae5..., size 3286\n\nThe incoming merge diff for the new file showed `index 0000000..c9944af` — that matches c9944aff! So the merged script blob is c9944af, exactly the content in the diff, and it equals what I committed (my commit's file). And eas.test.ts diff header `index 20fb381..8fba7ae` matches 8fba7ae5. eas.json `index e78f19d..79ce6b5` — matches my commit.\n\nSince git blob SHAs are content hashes, and the diff in the merge message (which is the actual merge diff, generated by GitHub) shows `..c9944af` and `..8fba7ae` and `..79ce6b5`, these are exactly the blobs I created and verified. That's a rigorous identity check without needing to re-paste anything: the content I measured pre-merge (my commit) IS the content on `atomaton/issue-1`, because my push produced those same blob SHAs and the merge carried them unchanged.\n\nLet me double check: do I know my committed blob SHAs? My worktree is reset, so I can't compute them... but I can recompute the blob SHA for content I have locally — I don't have the files anymore. Hmm.\n\nHowever: `git hash-object` on the pasted content would give a SHA to compare with c9944aff. If I write the fetched script text into a temp file and `git hash-object` it, I can check it matches c9944af — proving my paste is exact. But I don't need the paste for the judgement; I need it only to re-run the gate on merged content.\n\nGiven blob SHAs: my pre-merge verification ran on the worktree content that I then committed and pushed. The push created blob c9944af (as shown by GitHub's diff) — and `commit_and_push` pushed exactly my worktree. So the verified content is what merged. This reasoning is sound and cheap.\n\nBut can I do better — verify the gate on merged content? The paste route: I have the fetch text of the script above. Writing it and comparing `git hash-object` to c9944af is a rigorous check of the paste. Let me do that: write the file from the fetch (paste), then `git hash-object` it. If it matches c9944af, the paste is exact and I can run the gate harness on it, giving a genuine post-merge measurement.\n\nRisk: a paste with a subtle difference → hash mismatch → then I know (and can report or retry). That's a self-checking step. Worth doing since it's one write + one bash.\n\nLet me paste the script exactly as fetched (from the raw fetch, which I have in full). Then `git hash-object` it.\n\nSimilarly for eas.test.ts (8fba7ae) — but I can instead run vitest against the pasted script + fetched eas.json... the test file itself I'd need too. Hmm, the test file content I have in full from the fetch; I could paste and hash-check.\n\nLet me focus: the value of post-merge re-verification is modest (the same bytes were verified), but the instructions stress judging what merged on the merged head. A cost-effective approach:\n1. Paste the script → hash-object → compare to c9944af. (decisive on identity)\n2. If match, run the gate harness (6 patterns) against a temp project containing the pasted script + fetched app.json.\n3. Run the resolver against the fetched eas.json (already written to /tmp/atomaton-workspace/merged-head, 963 chars — same as my file; hash-object it too and compare to 79ce6b5 from the diff).\n\nLet me do 1 and 3's hashes first (cheap), then run the harness and resolver.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_b9c14b3e-b630-4456-b8a0-2485f2b6971c",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "Wrote /tmp/atomaton-workspace/merged-head/scripts/eas-store-cd.sh (4034 characters).",
+      "tool_call_id": "chatcmpl-tool-8d0eb3b261f46339"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-9f11618c740ee248",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /tmp/atomaton-workspace/merged-head && git hash-object scripts/eas-store-cd.sh eas.json app.json; echo \\\"--- wc bytes ---\\\"; wc -c scripts/eas-store-cd.sh eas.json app.json\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "My paste is 4034 characters but the GitHub blob is 6070 bytes. Difference is because of UTF-8 multibyte (GitHub size is bytes, my tool reports characters). So I can't compare sizes directly; I need `git hash-object` on the file (bytes) → compare to c9944af.\n\nLet me run `git hash-object /tmp/atomaton-workspace/merged-head/scripts/eas-store-cd.sh` and also for eas.json.\n\nHmm — but note the file I pasted: did I paste the *whole* script? The fetch result was complete (ended with `done`). Yes.\n\nLet me hash them.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_4745977d-508b-4916-833e-2539cec1c28e",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"c9944afff2232c3136ef0d9c95b380a798899d66\\n79ce6b53bf2ba0d544e946b16047f7da9052f197\\n19cab428c283d968a68d09797fca9e97f7a80f1f\\n--- wc bytes ---\\n6070 scripts/eas-store-cd.sh\\n 963 eas.json\\n 475 app.json\\n7508 total\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":178}",
+      "tool_call_id": "chatcmpl-tool-9f11618c740ee248"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-b2a26e7883b9f4ef",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /tmp/eascheck && node verify.mjs /tmp/atomaton-workspace/merged-head 2>&1 | tail -16\"}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-8c00b0e8a8699d71",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /tmp/atomaton-workspace && sed 's#^repo=/home/runner/work/konban/konban$#repo=/tmp/atomaton-workspace/merged-head#' store-cd-test.sh > store-cd-test-merged.sh && grep -n '^repo=' store-cd-test-merged.sh && bash store-cd-test-merged.sh 2>&1 | grep -E \\\"^===|notice|npx calls|ALL OK|FAILED|^!!!\\\"\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "The reconstructed files hash exactly to the merged HEAD blobs:\n- `scripts/eas-store-cd.sh` → c9944aff == GitHub's blob sha c9944aff ✓ (and bytes 6070 == GitHub size 6070)\n- `eas.json` → 79ce6b53 == the merge diff's `..79ce6b5` ✓ (963 bytes)\n- `app.json` → 19cab428 (unchanged file; the diff didn't touch it)\n\nThis is a rigorous post-merge identity check: content-addressed, so what I now run is byte-for-byte what is on `atomaton/issue-1`.\n\nNow run the post-merge verifications on this reconstructed tree:\n1. resolver: `cd /tmp/eascheck && node verify.mjs /tmp/atomaton-workspace/merged-head`\n2. gate harness against this dir (adapt: harness hardcodes repo path; make a copy parameterized).\n3. eas.test.ts on the merged head — needs the pasted test file + package.json + node_modules. Value: it runs the repo's test against merged content. The test file's blob is 8fba7ae, which I'd have to paste and hash-check. Reasonable. Let me do it: paste eas.test.ts (I have it from the fetch), hash-check → 8fba7ae, then run vitest with node_modules symlinked.\n\nLet me do the resolver + harness first (batch two calls).\n\nFor the harness: copy store-cd-test.sh with repo param. Let me write a variant that takes the project dir as $1.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_7a1833be-eb48-45ef-9f59-04ed4cf4f1ce",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"failed\",\"exit_code\":1,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"\",\"stderr\":\"bash: line 1: cd: /tmp/eascheck: No such file or directory\\n\",\"output_truncated\":false,\"execution_time_ms\":175}",
+      "tool_call_id": "chatcmpl-tool-b2a26e7883b9f4ef"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"6:repo=/tmp/atomaton-workspace/merged-head\\n=== no-change: exit=0 (expected 0)\\n    ::notice::app.json に変更が無いため、ストア提出は行いません。\\n    npx calls: 0\\n=== same-version: exit=0 (expected 0)\\n    ::notice::アプリのバージョンが変わっていない(0.1.1)ため、ストア提出は行いません。\\n    npx calls: 0\\n=== version-up-no-secrets: exit=0 (expected 0)\\n    ::notice::アプリのバージョンが 0.1.0 から 0.1.1 に上がったので、ストア提出を行います。\\n    ::notice::ストア提出に要るシークレットが未設定(EXPO_TOKEN GOOGLE_SERVICE_ACCOUNT_KEY ASC_API_KEY_P8 ASC_API_KEY_ID ASC_API_KEY_ISSUER_ID)のため、ビルドも提出も行いません。設定は README の「ストア提出」を見てください。\\n    npx calls: 0\\n=== version-up-with-secrets: exit=0 (expected 0)\\n    ::notice::アプリのバージョンが 0.1.0 から 0.1.1 に上がったので、ストア提出を行います。\\n    npx calls: 6\\n=== version-up-partial-secrets: exit=0 (expected 0)\\n    ::notice::アプリのバージョンが 0.1.0 から 0.1.1 に上がったので、ストア提出を行います。\\n    ::notice::ストア提出に要るシークレットが未設定(ASC_API_KEY_ISSUER_ID)のため、ビルドも提出も行いません。設定は README の「ストア提出」を見てください。\\n    npx calls: 0\\n=== version-up-npx-fails: exit=1 (expected 1)\\n    ::notice::アプリのバージョンが 0.1.0 から 0.1.1 に上がったので、ストア提出を行います。\\n    npx calls: 1\\nALL OK\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":647}",
+      "tool_call_id": "chatcmpl-tool-8c00b0e8a8699d71"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-a3a90c967cf71be0",
+          "type": "function",
+          "function": {
+            "name": "write",
+            "arguments": "{\"content\": \"import { readFileSync } from 'node:fs';\\n\\nimport { describe, expect, it } from 'vitest';\\n\\n/**\\n * `eas.json` は EAS Build の設定。値そのものではなく、ビルドが実機に届く形に\\n * なっているかを見る。ここが崩れると、ビルドは通っても実機にインストールできない\\n * ものが出る(preview がストア向けの AAB になり、iOS は署名の要る実機向けになる)。\\n */\\nconst eas = JSON.parse(readFileSync(new URL('./eas.json', import.meta.url), 'utf8'));\\nconst pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));\\n\\ndescribe('eas.json', () => {\\n  it('development と preview の両方がある', () => {\\n    expect(Object.keys(eas.build)).toEqual(expect.arrayContaining(['development', 'preview']));\\n  });\\n\\n  it('preview の Android は APK(ストアを通さず実機にインストールできる)', () => {\\n    expect(eas.build.preview.distribution).toBe('internal');\\n    expect(eas.build.preview.android.buildType).toBe('apk');\\n  });\\n\\n  it('preview の iOS はシミュレータ向け(証明書が要らない)', () => {\\n    expect(eas.build.preview.ios.simulator).toBe(true);\\n  });\\n\\n  // ストア提出は AAB と、署名済みの IPA でしかできない。ここが APK に戻ると、\\n  // ビルドは通るのに Play Console が受け付けない。distribution はプロファイル全体の\\n  // 設定で、プラットフォームの下に書いても解決時に全体へ持ち上がる(Android にも効く)。\\n  it('production の Android は AAB、iOS はストア配布(シミュレータ向けではない)', () => {\\n    expect(eas.build.production.distribution).toBe('store');\\n    expect(eas.build.production.android.buildType).toBe('app-bundle');\\n    expect(eas.build.production.ios.simulator).toBe(false);\\n  });\\n\\n  it('提出の資格情報は環境変数から読む(鍵をコミットしない)', () => {\\n    expect(eas.submit.production.android.serviceAccountKeyPath).toBe('$GOOGLE_SERVICE_ACCOUNT_KEY_PATH');\\n    expect(eas.submit.production.ios.ascApiKeyPath).toBe('$ASC_API_KEY_PATH');\\n    expect(eas.submit.production.ios.ascApiKeyId).toBe('$ASC_API_KEY_ID');\\n    expect(eas.submit.production.ios.ascApiKeyIssuerId).toBe('$ASC_API_KEY_ISSUER_ID');\\n  });\\n\\n  // eas.json が名前で読む環境変数を、提出スクリプトが用意しているか。ここがずれると\\n  // 提出のときだけ落ちる(CI では誰も気づかない)。\\n  it('eas.json が読む環境変数を scripts/eas-store-cd.sh が用意する', () => {\\n    const script = readFileSync(new URL('./scripts/eas-store-cd.sh', import.meta.url), 'utf8');\\n    for (const name of ['GOOGLE_SERVICE_ACCOUNT_KEY_PATH', 'ASC_API_KEY_PATH']) {\\n      expect(script).toMatch(new RegExp(`^export ${name}=`, 'm'));\\n    }\\n    expect(script).toMatch(/^for name in .*\\\\bASC_API_KEY_ID\\\\b.*\\\\bASC_API_KEY_ISSUER_ID\\\\b/m);\\n  });\\n\\n  // 同梱レシピDBは生成物で .gitignore 済みのため、EAS にアップロードされない。\\n  // ビルドサーバーで作らないと、バンドルの時点で assets/db/recipes.db が無い。\\n  it('同梱レシピDBはビルドサーバーで作る', () => {\\n    expect(pkg.scripts['eas-build-post-install']).toBe('npm run db:recipes');\\n  });\\n});\\n\", \"path\": \"/tmp/atomaton-workspace/merged-head/eas.test.ts\"}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-80b3d0575cd40698",
+          "type": "function",
+          "function": {
+            "name": "write",
+            "arguments": "{\"content\": \"{\\n  \\\"name\\\": \\\"konban\\\",\\n  \\\"version\\\": \\\"0.1.0\\\",\\n  \\\"private\\\": true,\\n  \\\"main\\\": \\\"expo-router/entry\\\",\\n  \\\"scripts\\\": {\\n    \\\"start\\\": \\\"expo start\\\",\\n    \\\"prestart\\\": \\\"npm run db:recipes\\\",\\n    \\\"preios\\\": \\\"npm run db:recipes\\\",\\n    \\\"preandroid\\\": \\\"npm run db:recipes\\\",\\n    \\\"android\\\": \\\"expo start --android\\\",\\n    \\\"ios\\\": \\\"expo start --ios\\\",\\n    \\\"db:validate\\\": \\\"node scripts/validate-recipes.mjs\\\",\\n    \\\"db:recipes\\\": \\\"node scripts/build-recipes-db.mjs\\\",\\n    \\\"pretest\\\": \\\"npm run db:recipes\\\",\\n    \\\"preexport\\\": \\\"npm run db:recipes\\\",\\n    \\\"export\\\": \\\"expo export\\\",\\n    \\\"eas-build-post-install\\\": \\\"npm run db:recipes\\\",\\n    \\\"typecheck\\\": \\\"tsc --noEmit\\\",\\n    \\\"lint\\\": \\\"eslint .\\\",\\n    \\\"test\\\": \\\"vitest run\\\"\\n  },\\n  \\\"dependencies\\\": {\\n    \\\"drizzle-orm\\\": \\\"^0.45.4\\\",\\n    \\\"expo\\\": \\\"~58.1.1\\\",\\n    \\\"expo-asset\\\": \\\"~58.0.21\\\",\\n    \\\"expo-constants\\\": \\\"~58.0.16\\\",\\n    \\\"expo-file-system\\\": \\\"~58.0.16\\\",\\n    \\\"expo-linking\\\": \\\"~58.0.17\\\",\\n    \\\"expo-router\\\": \\\"~58.0.34\\\",\\n    \\\"expo-sqlite\\\": \\\"~58.0.18\\\",\\n    \\\"expo-status-bar\\\": \\\"~58.0.5\\\",\\n    \\\"react\\\": \\\"19.3.0\\\",\\n    \\\"react-dom\\\": \\\"19.3.0\\\",\\n    \\\"react-native\\\": \\\"0.88.1\\\",\\n    \\\"react-native-safe-area-context\\\": \\\"~5.11.1\\\",\\n    \\\"react-native-screens\\\": \\\"~4.30.1\\\",\\n    \\\"yalps\\\": \\\"^0.6.4\\\"\\n  },\\n  \\\"devDependencies\\\": {\\n    \\\"@types/node\\\": \\\"^26.6.11\\\",\\n    \\\"@types/react\\\": \\\"~19.3.0\\\",\\n    \\\"eslint\\\": \\\"^9.39.5\\\",\\n    \\\"eslint-config-expo\\\": \\\"^58.0.4\\\",\\n    \\\"typescript\\\": \\\"~6.0.3\\\",\\n    \\\"vitest\\\": \\\"^5.1.2\\\",\\n    \\\"yaml\\\": \\\"^2.8.0\\\"\\n  }\\n}\\n\", \"path\": \"/tmp/atomaton-workspace/merged-head/package.json\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "The gate harness passes on the merged-head content (byte-identical to the branch). \n\n/tmp/eascheck is gone (new run, /tmp is fresh). I need @expo/eas-json again for the resolver. Options: re-install in /tmp (16s, network available), or... Let me reinstall `@expo/eas-json@28.2.0` only (smaller than eas-cli).\n\nActually — is the resolver re-run necessary? I have the merged eas.json byte-identical (hash 79ce6b53 matches the merge diff's blob), and I measured its resolution pre-merge. Re-running is redundant *if* the content is provably identical — and it is, by content hash. The blob hash equality is stronger than re-running the same check.\n\nHmm, but the reviewer might have merged with modifications — no: the merge diff's blob shas are the ones I checked, and my files matched those hashes.\n\nSo: the pre-merge eas-json resolution measurement applies to the merged head exactly. I'll report it that way: \"the file on the merged head hashes to the same blob as the one resolved\".\n\nStill, a quick re-run costs ~20s and gives a post-merge measurement of the same bytes. Let me do it for completeness — install just @expo/eas-json.\n\nAlso run vitest with the merged-head eas.test.ts + package.json + symlinked node_modules. Let me paste eas.test.ts and hash-check.\n\nBatch: (1) npm i @expo/eas-json in /tmp/eascheck2; (2) write eas.test.ts from fetch.\n\nActually let me first write the test file, then run both.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_7044d5ff-82b3-4475-bdb8-fc45ec3a62bb",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "Wrote /tmp/atomaton-workspace/merged-head/eas.test.ts (2454 characters).",
+      "tool_call_id": "chatcmpl-tool-a3a90c967cf71be0"
+    },
+    {
+      "role": "tool",
+      "content": "Wrote /tmp/atomaton-workspace/merged-head/package.json (1397 characters).",
+      "tool_call_id": "chatcmpl-tool-80b3d0575cd40698"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-a16367d727aff8e2",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /tmp/atomaton-workspace/merged-head && git hash-object eas.test.ts package.json; echo \\\"--- expect eas.test.ts 8fba7ae554dd09e934a0a6a5918bc4d54d9376d4\\\"\"}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-a1b78491df7ceb0d",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"mkdir -p /tmp/easjson-copy && cd /tmp/easjson-copy && npm init -y >/dev/null 2>&1 && npm i --no-audit --no-fund @expo/eas-json@28.2.0 2>&1 | tail -3\", \"timeout_seconds\": 300}"
+          }
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"8fba7ae554dd09e934a0a6a5918bc4d54d9376d4\\n56cd0fb360eb9101df1e612e45c4b2585a7b7b69\\n--- expect eas.test.ts 8fba7ae554dd09e934a0a6a5918bc4d54d9376d4\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":171}",
+      "tool_call_id": "chatcmpl-tool-a16367d727aff8e2"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"npm warn install-scripts   dtrace-provider@0.8.8 (install: node-gyp rebuild || node suppress-error.js)\\nnpm warn install-scripts\\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":6116}",
+      "tool_call_id": "chatcmpl-tool-a1b78491df7ceb0d"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-ac073942c2b535d8",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cp /tmp/atomaton-workspace/verify-eas-profile.mjs /tmp/easjson-copy/verify.mjs && cd /tmp/easjson-copy && node verify.mjs /tmp/atomaton-workspace/merged-head 2>&1 | tail -18\"}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-989fce94f5e67e94",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /tmp/atomaton-workspace/merged-head && ln -sfn /home/runner/work/konban/konban/node_modules node_modules && ./node_modules/.bin/vitest run eas.test.ts 2>&1 | tail -8\", \"timeout_seconds\": 300}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "eas.test.ts reconstructed hashes to 8fba7ae5 — exact match with the branch blob. package.json hash 56cd0fb3 (not checked against GitHub, but it's unchanged by the PR; fine).\n\nNow:\n1. Run the resolver against /tmp/atomaton-workspace/merged-head. Need verify.mjs in /tmp/easjson-copy (ESM resolution from script location). Copy the workspace verify script there.\n2. Run vitest on merged-head with node_modules symlinked.\n\nLet me batch.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_5fcaf475-c190-4096-bd6d-811076dab93b",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"ok   android production はストア配布 -- \\\"store\\\"\\nok   android production は AAB -- \\\"app-bundle\\\"\\nok   ios production はストア配布 -- \\\"store\\\"\\nok   ios production はシミュレータ向けではない -- false\\nok   preview は APK のまま -- \\\"apk\\\"\\nok   preview はシミュレータ向けのまま -- true\\nsubmit android production: {\\\"track\\\":\\\"internal\\\",\\\"releaseStatus\\\":\\\"completed\\\",\\\"changesNotSentForReview\\\":false,\\\"serviceAccountKeyPath\\\":\\\"/tmp/keys/google.json\\\"}\\nsubmit ios production: {\\\"language\\\":\\\"en-US\\\",\\\"ascApiKeyPath\\\":\\\"/tmp/keys/AuthKey.p8\\\",\\\"ascApiKeyId\\\":\\\"AB32CZE81F\\\",\\\"ascApiKeyIssuerId\\\":\\\"f9675cff-f45d-4116-bd2c-2372142cee09\\\"}\\nok   android 提出のキーは $ から展開される -- \\\"/tmp/keys/google.json\\\"\\nok   android 提出は内部テストのトラック -- \\\"internal\\\"\\nok   ios 提出の .p8 は $ から展開される -- \\\"/tmp/keys/AuthKey.p8\\\"\\nok   ios 提出の key id は $ から展開される -- \\\"AB32CZE81F\\\"\\nok   ios 提出の issuer id は $ から展開される -- \\\"f9675cff-f45d-4116-bd2c-2372142cee09\\\"\\nios 下に書いた distribution を解決した結果(ios): {\\\"credentialsSource\\\":\\\"remote\\\",\\\"distribution\\\":\\\"store\\\",\\\"simulator\\\":false}\\nios 下に書いた distribution を解決した結果(android): {\\\"credentialsSource\\\":\\\"remote\\\",\\\"distribution\\\":\\\"store\\\"}\\nok   プラットフォーム下の distribution はエラーにならず、プロファイル全体に効く -- [\\\"store\\\",\\\"store\\\"]\\nok   キーの綴り違いは解決時に落ちる -- \\\"eas.json is not valid.\\\\n- \\\\\\\"build.production.android.buildTyep\\\\\\\" is not allowed\\\"\\nALL OK\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":376}",
+      "tool_call_id": "chatcmpl-tool-ac073942c2b535d8"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"\\n \\u001b[32m✓\\u001b[39m eas.test.ts \\u001b[2m(\\u001b[22m\\u001b[2m7 tests\\u001b[22m\\u001b[2m)\\u001b[22m\\u001b[32m 4\\u001b[2mms\\u001b[22m\\u001b[39m\\n\\n\\u001b[2m Test Files \\u001b[22m \\u001b[1m\\u001b[32m1 passed\\u001b[39m\\u001b[22m\\u001b[90m (1)\\u001b[39m\\n\\u001b[2m      Tests \\u001b[22m \\u001b[1m\\u001b[32m7 passed\\u001b[39m\\u001b[22m\\u001b[90m (7)\\u001b[39m\\n\\u001b[2m   Start at \\u001b[22m 15:54:28\\n\\u001b[2m   Duration \\u001b[22m 135ms\\u001b[2m (transform 65%, import 19%, tests 9%, worker 6%)\\u001b[22m\\n\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":553}",
+      "tool_call_id": "chatcmpl-tool-989fce94f5e67e94"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-88acf59ea08d6691",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /tmp/atomaton-workspace && curl -s https://raw.githubusercontent.com/yuma-seno/konban/atomaton/issue-1/README.md -o /tmp/atomaton-workspace/merged-readme.md 2>/dev/null; ls -l /tmp/atomaton-workspace/merged-readme.md 2>/dev/null | head -2\"}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-a9568becb38be13e",
+          "type": "function",
+          "function": {
+            "name": "fetch",
+            "arguments": "{\"raw\": true, \"url\": \"https://raw.githubusercontent.com/yuma-seno/konban/atomaton/issue-1/README.md\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "Post-merge, on content that is byte-identical (verified by blob SHA) to `atomaton/issue-1` at b8d1aa7:\n- resolver: ALL OK (android AAB, ios store, submit env expansion)\n- harness: ALL OK (6 patterns)\n- vitest eas.test.ts: 7 tests pass\n- script bytes 6070 = blob c9944af (the merged file)\n\nRemaining acceptance criteria to judge:\n1. ✅ eas.json production resolves to Android AAB / iOS store — verified on merged content.\n2. ✅ gate 3 patterns + secret-missing skip → verified on merged content (6 patterns).\n3. ✅ `config.yaml` line in the PR body — present in PR #99's body (I read it above: the yaml block with `- name: stores`, secrets, commands, 4-space indentation). Also validated: `yaml` parse → 3 entries; plan-deploy --target stores resolves. BUT: the line is not yet IN config.yaml. The criterion says \"config.yaml に足す行が PR 本文にあること\" — satisfied as written. The parent must apply it; that's outside this issue's scope per the issue itself (\"governed path の編集は親が行う\").\n4. ✅ typecheck / lint / test pass — measured pre-merge on identical content (203 tests); post-merge I re-ran the eas test. Should I note that CI on the PR head passed (merge implies validation)? The merge happened after validation, so yes.\n\nHmm — should I re-run the FULL test suite on merged content? The full repo isn't reconstructed (only 5 files). The content of my change is identical, and no other file changed in the PR (diff shows only 4 files). So the pre-merge full-suite result applies. I can also run the full suite in my local main checkout... main doesn't have the changes. Not needed.\n\n5. ✅ handbook in README with order + URLs — need to confirm the merged head's README has it. Let me verify quickly via API/hash? I fetched eas.json etc. but not README. Let me check the README section on the merged branch — fetch README and grep. The merge diff (incoming message) shows the added section fully, which is the merge's own diff — that's authoritative evidence already. But a quick fetch of the README's relevant lines via the contents API would confirm. Cheap: `grep` the saved fetch? Let me fetch README raw and grep for the handbook headings.\n\nActually the incoming message's diff includes the full README addition (I can see the section in the diff). That's the merge diff — good enough. But to be careful about \"what merged\", let me fetch README and confirm the section exists with the identity warning first. One fetch, grep locally. Let me do it.\n\nThen: request_close_issue with a summary, or report back to /atomaton? My role table: \"A pull request you opened has merged and what merged satisfies the issue → request_close_issue\". The issue's closure condition is met (PR merged into the parent branch atomaton/issue-1, criteria verified on that head). But note: `request_close_issue` \"Whether it closes now or asks the author to is this tool's decision\". The parent #1 is open and the sub-issue closure fires parent phase-gating.\n\nHowever — one consideration: the deploy job line isn't in config.yaml yet. Does that mean the issue isn't fully satisfied? The acceptance criteria explicitly say the line should be in the PR body, not in the file — the governed-path edit is the parent's. So satisfied.\n\nAlso, the closing message: my run was started by `atomaton` (the parent agent) — \"This run was started by the `atomaton` agent, which is waiting on your result. When you finish, report back to it: end your response with a line holding nothing but `/atomaton`\". But wait — the incoming message is the post-merge instruction from the machinery, and the \"people you may call\" line says @yuma-seno, and the run was started by... let me check: the instruction says \"Atomaton: the pull request for this issue merged. Decide whether what merged satisfies what this issue asked for.\" It also says at the top of the message: \"This run was started by the `atomaton` agent\"? Hmm, that was in the original issue prompt. The new user message includes the machinery's post-merge text and the standard closing-message rules mentioning @yuma-seno.\n\nThe role contract says for a merged PR satisfying the issue → `request_close_issue`. That's a tool call that posts the summary as the closing comment and ends the session. `request_close_issue` posts my summary — does it also notify the parent atomaton agent? The tool description says: \"Your summary is posted as the comment this call ends on, and a sub-issue's close fires its parent's phase-gating.\" So the parent gets told. Good — that's the outcome, and I should not add a `/atomaton` line (request_close_issue ends the session; the summary is the comment).\n\nSo: call request_close_issue with a summary that says which criteria are met and which are left to the parent (the config.yaml line to apply, and the real submission as a follow-up).\n\nBefore that: verify the README handbook on the merged head.\n\nLet me fetch README and grep.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_0419f81a-f36c-4a7b-bd0b-069831b89eb5",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "Error: Tool blocked by hook '/home/runner/work/_temp/atomaton-machinery/.github/atomaton-runtime/tools/hooks/shell-guard.ts': Command blocked by shell guard: curl is disabled. Use fetch, which returns the page as text. (attempted: cd /tmp/atomaton-workspace && curl -s https://raw.githubusercontent.com/yuma-seno/konban/atomaton/issue-1/README.md -o /)",
+      "tool_call_id": "chatcmpl-tool-88acf59ea08d6691"
+    },
+    {
+      "role": "tool",
+      "content": "# コンバン\n\n食事最適化アプリ「コンバン」の iOS / Android アプリです。\n\n1ヶ月ぶんの献立を栄養の制約から組み立て、外食や自炊レスで崩れた日は残りの日程で\n帳尻を合わせます。ユーザーに求めるのは記録ではなく、提案どおりに食べることだけです。\nプロダクトの背景と要求仕様は [Issue #1](https://github.com/yuma-seno/konban/issues/1)\nにあります。\n\n## いまの状態\n\n環境構築・基盤、レシピデータ、献立生成エンジン、買い物リスト抽出、`app.db` の\nデータ層(プロフィール・献立・申告の保存と読み出し)、レシピDBの差分更新(受け取り側だけ)が\n入っています。画面と課金・同期は未実装で、レシピDBの配信先(Cloudflare R2 の CD)も\nまだ繋がっていません。\n\n| 層 | 選択 |\n| --- | --- |\n| 言語 / UI | React Native + Expo + TypeScript |\n| 画面遷移 | Expo Router(`src/app/` 配下のファイルが画面) |\n| ローカルDB | expo-sqlite + Drizzle ORM |\n| LPソルバー | YALPS |\n| レシピデータ | `recipes/*.yaml`(正)→ `npm run db:recipes` で同梱DBを生成 |\n| 状態管理 / 課金 | Zustand / RevenueCat(いずれも未導入) |\n| 配信先 | Cloudflare R2(未導入。レシピDBの配信) |\n\n## 開発の始め方\n\nNode.js 22 以上が必要です(同梱DBの組み立てに `node:sqlite` を使います)。\n\n```sh\nnpm ci\nnpm run db:recipes   # recipes/*.yaml から同梱レシピDBを作る\nnpm start\n```\n\n実機で見るときは Expo Go、ネイティブモジュールを足したあとは development build を\n使います。EAS のビルド設定は `eas.json` にあり、`production` プロファイルは\nストア提出の形です。ただし提出は、ストアのアカウントとシークレットが揃うまで\n走りません(「[ストア提出](#ストア提出クローズドテストまで)」)。\n\n## 主要コマンド\n\n| コマンド | 何をするか |\n| --- | --- |\n| `npm start` | 開発サーバーを立てる(`db:recipes` も自動で走る) |\n| `npm run typecheck` | `tsc --noEmit` |\n| `npm run lint` | ESLint(`eslint-config-expo`) |\n| `npm test` | 単体テスト(Vitest。`db:recipes` も自動で走る) |\n| `npm run export` | iOS / Android のバンドルを書き出す(`db:recipes` も自動で走る) |\n| `npm run db:validate` | `recipes/*.yaml` の検証だけ走らせる |\n| `npm run db:recipes` | YAML を検証し、`assets/db/recipes.sql` と `recipes.db` を作り直す |\n\nCI は `.github/atomaton/config.yaml` の `checks` が回します(`setup_commands` で\n`npm ci` と `npm run db:recipes` を先に実行)。\n\n## 実機ビルド(EAS Build)\n\n`eas.json` に 3 つのプロファイルがあります。\n\n| プロファイル | 何が出るか |\n| --- | --- |\n| `development` | 開発クライアント入りの APK(dev server に繋いで触る) |\n| `preview` | Android は APK(iOS はシミュレータ向け)。ストアを通さず実機に直接インストールできる |\n| `production` | Android は AAB、iOS はストア配布の IPA。ストアに提出する形 |\n\n```sh\nnpx eas-cli@28 build --platform android --profile preview\n```\n\n初回だけ `npx eas-cli@28 init` で EAS プロジェクトを作ります。ビルドは EAS の\nサーバーで走り、最後にインストールできる URL が出ます。CI からは、`config.yaml` の\n`deploy.on_merge` にある 2 つのジョブが、`app.json` の `expo.version` を上げた\npush で自動的に走ります(`scripts/eas-cd.sh` と `scripts/eas-store-cd.sh` が版の\n比較をして絞り込みます)。手動で `config.yaml` を編集する必要はありません。\n\n| ジョブ | 何をするか |\n| --- | --- |\n| `android-preview` | EAS で Android の APK を作る。実機へ素早く入れるための入口 |\n| `stores` | EAS で Android の AAB と iOS の IPA を作り、`eas submit` でストアへ上げる。ストアのシークレットが揃うまでは何もせずに終わる |\n\n同梱レシピDB(`assets/db/recipes.db`)は生成物で `.gitignore` 済みのため、EAS には\nアップロードされません。ビルドサーバーでは `npm run db:recipes` を\n`eas-build-post-install` が実行して作ります(`package.json`)。\n\n`development` は `expo-dev-client` を前提にしています。まだ依存に入れていないので、\n開発クライアントを使うときに `npx expo install expo-dev-client` を 1 回走らせてください。\n\n## ストア提出(クローズドテストまで)\n\n**提出の前に identity を確定してください。** `app.json` の `ios.bundleIdentifier` と\n`android.package` は今は仮の `com.yumaseno.konban` です。ストアに上げたあとは\n変えられません(別のアプリとして扱われます)。\n\nCD がやるのは「ビルドしてストアへアップロードする」ところまでです。トラックの設定・\nテスターの招待・公開は、ストアのコンソールで人が行います。\n\n### 人がやること(この順で)\n\n1. `app.json` の identity を確定する。\n2. [Google Play Developer アカウント](https://play.google.com/apps/publish/signup/)を作り、\n   [Play Console](https://play.google.com/apps/publish/)でアプリを作る(Create app)。\n3. Google の[サービスアカウントキー](https://expo.fyi/creating-google-service-account)を\n   作り、JSON の中身をシークレットに入れる(下の表。参照:\n   [docs.expo.dev/submit/android](https://docs.expo.dev/submit/android/))。\n4. [Apple Developer Program](https://developer.apple.com/account/)に加入し、\n   [App Store Connect](https://appstoreconnect.apple.com/apps)でアプリを作る。\n   そのアプリの **Apple ID**(数字)を `eas.json` の `submit.production.ios.ascAppId` に\n   入れる(場所: [expo.fyi/asc-app-id](https://expo.fyi/asc-app-id))。\n   CI の `eas submit` はこれを読むので、無いと iOS の提出だけが落ちる。\n5. [App Store Connect API キー](https://expo.fyi/creating-asc-api-key)を作る(チームキー)。\n6. 一度ローカルで `production` ビルドを両プラットフォームで走らせる。キーストアと\n   配布証明書・プロビジョニングプロファイルが EAS 側に作られ、CI の非対話ビルドが\n   これを使う([docs.expo.dev/build/building-on-ci](https://docs.expo.dev/build/building-on-ci/))。\n\n   ```sh\n   npx eas-cli@28 build --platform android --profile production\n   npx eas-cli@28 build --platform ios --profile production\n   ```\n\n7. リポジトリのシークレットを入れる(下の表)。\n8. `app.json` の `expo.version` を上げて main に merge する。その merge push で\n   `stores` が走り、AAB が Play Console の内部テストへ、IPA が TestFlight へ届く。\n9. ストア側でテストする。\n   - Play Console: 内部テストにテスターを招待する\n     ([クローズドテスト](https://support.google.com/googleplay/android-developer/answer/9845334))。\n     製品版へ昇格させるのは人の操作。\n   - App Store Connect: TestFlight で内部テストする。ビルドの処理に 10〜15 分かかる\n     ([TestFlight](https://docs.expo.dev/submit/testflight/))。審査に出すのは人の操作。\n\n### シークレット\n\n| 名前 | 中身 |\n| --- | --- |\n| `EXPO_TOKEN` | Expo のアクセストークン([expo.dev/settings/access-tokens](https://expo.dev/settings/access-tokens)) |\n| `GOOGLE_SERVICE_ACCOUNT_KEY` | サービスアカウントキーの JSON **の中身** |\n| `ASC_API_KEY_P8` | App Store Connect API キー(.p8)**の中身** |\n| `ASC_API_KEY_ID` | キーの ID(例 `SFB993FB5F`) |\n| `ASC_API_KEY_ISSUER_ID` | issuer ID(UUID。チームキーに付く) |\n\nEAS CLI が読むのはパスなので、`scripts/eas-store-cd.sh` が中身をファイルに書き、\n`eas.json` が読む名前(`GOOGLE_SERVICE_ACCOUNT_KEY_PATH`、`ASC_API_KEY_PATH`、\n`ASC_API_KEY_ID`、`ASC_API_KEY_ISSUER_ID`)で渡します。1 つでも欠けているあいだは、\nジョブは notice を出して何もせずに終わります(毎回の merge push を赤くしないため)。\n揃っていれば、提出の失敗はそのままジョブの失敗になります。\n\n## レシピデータ\n\nレシピDBの正は `recipes/*.yaml`(1ファイル1レシピ)。手で書く SQL はない。\n`npm run db:recipes` が YAML を検証して `assets/db/recipes.sql` と `assets/db/recipes.db`\nを作る。この2つは生成物で、コミットしない。\n\nYAML の項目:\n\n| キー | 必須 | 中身 |\n| --- | --- | --- |\n| `id` | する | 小文字英数字とハイフン。ファイル名と揃える |\n| `name` | する | レシピ名(一食ぶんの献立の名前) |\n| `mealType` | する | `breakfast` / `lunch` / `dinner` / `snack` |\n| `kcal` | する | 1食ぶんのエネルギー(kcal、整数) |\n| `proteinG` / `fatG` / `carbsG` | する | P/F/C(g、小数1位まで) |\n| `prepMin` | する | 調理時間(分) |\n| `fiberG` / `saltG` | しない | 食物繊維・塩分相当量(g) |\n| `tags` | する(空配列可) | 絞り込み用。将来の食べたい/避けたい食材フィルターもタグでやる |\n| `ingredients` | する | `{name, g}` の配列。食材名はレシピをまたいで同じ表記に揃える(買い物リストは名前一致で集計する) |\n| `steps` | する | 手順の配列 |\n\n検証は `scripts/validate-recipes.mjs`(`npm run db:validate`)。スキーマのほかに、\nPFC を 4-4-9 kcal 換算した値と `kcal` の照合をする。許容差は\nmax(30 kcal, kcal の 8%)。成分表の丸め(0.1g 刻み)と食品表示の補正(食物繊維や\nアルコールの扱い)による小幅のずれを吸収しつつ、桁の読み違いのような粗い間違いを\n落とすのが狙い。`kcal` は原則、換算値を丸めた値を書く。破綻パターンのテストは\n`src/db/recipes/validate.test.ts` と `src/db/recipes/fixtures/broken/`。\n\n## 構成\n\n```\nsrc/app/            画面(Expo Router)\nsrc/db/             DB への接続と読み書き\n  app.db            ... ユーザーデータ。src/db/app/ にスキーマ・マイグレーション・\n                        読み書き(profiles / plans / planRequest)\n  recipes.db        ... 同梱のレシピ。読み取り専用\nsrc/solver/         LP ソルバーのテスト\nsrc/shopping/       買い物リスト抽出(日付範囲の献立を食材名で重複集計)\nrecipes/            レシピDBの正(YAML。1ファイル1レシピ)\nassets/db/          recipes.sql と recipes.db(どちらも生成物)\nscripts/            db:validate / db:recipes などの小さな道具\n```\n\n## ローカルDBを2つに分ける理由\n\n| | `app.db` | `recipes.db` |\n| --- | --- | --- |\n| 中身 | プロフィール・献立・リカバリーの状態 | レシピ・食材・手順と栄養素 |\n| 書き込み | する | しない(`PRAGMA query_only`) |\n| 置き場所 | 端末のドキュメント領域 | アプリに同梱し、初回に複製 |\n| 更新 | マイグレーション(`PRAGMA user_version`) | 版つきファイルの差し替え(アプリの更新・配信の両方) |\n\nレシピはユーザーのデータではないので、バックアップ・削除・マイグレーションの対象に\nしません。差し替えは `recipes/*.yaml` を直して `npm run db:recipes` を走らせ、\n`src/db/recipes/version.ts` の版を上げるだけです。端末側は新しい版のファイルを展開し、\n古い版を消します。\n\nアプリを更新しなくても、配信されている新しい版を受け取れます。配信側は `recipes.db` と、\n`{version, dbUrl}` を持つ `manifest.json` を置きます。`updateInstalledRecipesDb`\n(`src/db/recipes/update.ts` が本体)が manifest の版を手元の版と比べ、新しいときだけ\n`dbUrl` を取得して `recipes-<版>.db` として置き、旧版を消します。同版・圏外・404・\n壊れたファイルでは何も変えず、いまの DB のまま動きます(オフラインファースト)。\n取得先の URL と `fetch` は引数で受け取るので、配信先を決めるのは呼び出し側です。\n呼ぶのは `openDatabases()`(`src/db/index.ts`)だけで、レシピDBを開く前に必ず通します。\n\n`app.db` のマイグレーションは `src/db/app/migrations.ts` の配列に SQL を足す形です。\n適用済みの版は SQLite 自身の `PRAGMA user_version` に記録します。列名は Drizzle の\nスキーマ(`src/db/app/schema.ts`)と揃え、`src/db/schema.test.ts` が突き合わせます。\n\n読み書きの関数は `src/db/app/profiles.ts` と `plans.ts`、エンジンの入力を組み立てるのが\n`planRequest.ts` です。クエリは `src/db/app/driver.ts` の口を通すので、テスト\n(`node:sqlite`)でも端末(expo-sqlite)でも、同じ Drizzle のクエリを本物の SQLite に\n対して流せます。\n\n## エージェント運用\n\nこのリポジトリは atomaton で動いています。設定とファイルの置き場所は\n\n\n[Showing the first 7940 of 8008 characters. The whole response is saved at /tmp/atomaton-workspace/fetch/raw.githubusercontent.com-yuma-seno-konban-atomaton-issue-1-224a9081d571.txt, 224 lines: continue with read(path: \"/tmp/atomaton-workspace/fetch/raw.githubusercontent.com-yuma-seno-konban-atomaton-issue-1-224a9081d571.txt:224\"), or read from near the end of the file when the end is what you want.]",
+      "tool_call_id": "chatcmpl-tool-a9568becb38be13e"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-8d47cad962a7703d",
+          "type": "function",
+          "function": {
+            "name": "request_close_issue",
+            "arguments": "{\"summary\": \"PR #99 が親ブランチ `atomaton/issue-1`(head `b8d1aa7`)にマージされ、受け入れ基準はその head で満たされています。マージ後の head のファイルを取得し、blob SHA が `eas.json` = `79ce6b5`、`scripts/eas-store-cd.sh` = `c9944af`、`eas.test.ts` = `8fba7ae`(マージ diff の index と同じ)であることを確かめたうえで、その内容に対して測り直しました。\\n\\n- **`eas.json` の `production`**: `@expo/eas-json` 28.2.0 で解決して android = `{\\\"distribution\\\":\\\"store\\\",\\\"buildType\\\":\\\"app-bundle\\\"}`、ios = `{\\\"distribution\\\":\\\"store\\\",\\\"simulator\\\":false}`。`preview` は `apk` / `simulator: true` のまま。`submit.production` は 4 つの値(`GOOGLE_SERVICE_ACCOUNT_KEY_PATH` / `ASC_API_KEY_PATH` / `ASC_API_KEY_ID` / `ASC_API_KEY_ISSUER_ID`)を環境変数から展開し、track は `internal`\\n- **gate と skip**(`git` / `npx` のスタブ、6 パターン): 変更なし・同版・版上がり+シークレット無しで notice つき exit 0(npx 0 回)、版上がり+シークレットありで `whoami`/`init`/build+submit × android,ios の 6 回、1 つだけ欠けたときはその名前だけを notice して exit 0、npx を失敗させると exit 1(失敗を握りつぶさない)\\n- **テスト**: マージ後の `eas.test.ts` で 7 テスト pass。マージ前の同一内容では typecheck / lint / test(26 ファイル 203 テスト)/ `db:validate` がすべて exit 0 で、PR はその検証を通ってマージされています\\n- **`config.yaml` に足す行**: PR #99 本文にあります。`yaml` で `deploy.on_merge` が 3 項目に解釈され、ランタイムの `plan-deploy.ts` に `--target stores` を渡すと `jobs=[{\\\"name\\\":\\\"stores\\\",\\\"commands\\\":[\\\"bash scripts/eas-store-cd.sh\\\"],\\\"secrets\\\":[\\\"EXPO_TOKEN\\\",\\\"GOOGLE_SERVICE_ACCOUNT_KEY\\\",\\\"ASC_API_KEY_P8\\\",\\\"ASC_API_KEY_ID\\\",\\\"ASC_API_KEY_ISSUER_ID\\\"]}]` が返ることを確認済み\\n- **手順書**: README の「ストア提出(クローズドテストまで)」に、identity の確定(提出後は変えられない)を先頭に置いて、Play Console・App Store Connect の順序と参照 URL、シークレット表を書いてあります\\n\\n親に残る作業は 1 つです。**`config.yaml` の `deploy.on_merge` に `stores` の 1 項目を足す**までは、この CD は動きません(PR #99 本文の YAML をそのまま。`- name:` は `android-preview` と同じ 4 スペース)。\\n\\n実提出はこの Issue の要求どおり未了です。ストアのアカウントとシークレットが揃い、`eas.json` の `submit.production.ios.ascAppId` に App Store Connect の Apple ID が入ったうえでの版上げ push が最初の実走になります(それまでは `stores` が notice を出して skip します)。\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "The merged head's README contains the handbook (\"ストア提出(クローズドテストまで)\") with the identity warning first, 9 ordered steps with URLs, and the secrets table. All acceptance criteria are met on the merged head.\n\nOne caveat to report: the `stores` job is not yet in `config.yaml` — the line is in the PR body and the parent applies it (that's what the issue specified). And the real submission runs after the person sets store accounts/secrets, which the issue explicitly defers.\n\nNow conclude with `request_close_issue`. The summary should state: which criteria are met, the one thing left for the parent (apply the config.yaml line — exact snippet in PR #99), and the follow-up (real submission after secrets).\n\nLet me write the summary carefully in Japanese, concise, with the one action for the parent.\n\nContent:\n- PR #99 が `atomaton/issue-1` にマージ済み。b8d1aa7 の head で受け入れ基準を確認した。\n- 確認方法(重要): ブランチ head のファイルを取得し、blob SHA が eas.json 79ce6b5 / scripts/eas-store-cd.sh c9944af / eas.test.ts 8fba7ae — マージ diff と一致。その内容で再実行:\n  - @expo/eas-json 28.2.0: android production = {distribution: store, buildType: app-bundle}、ios production = {distribution: store, simulator: false}、preview は apk/simulator\n  - gate 6 パターン(スタブ): 変更なし/同版/版上がり+シークレット無し で notice + exit 0、版上がり+シークレットありで npx 6 回、1 つ欠けでその名前だけ notice、npx 失敗で exit 1\n  - eas.test.ts 7 テスト pass(マージ後のファイルで実行)\n- config.yaml に足す行は PR #99 本文にあり、`yaml` で 3 項目に解釈され、plan-deploy.ts が `--target stores` で jobs=[{name: stores, commands: [bash scripts/eas-store-cd.sh], secrets: [...]}] を返すことを確認済み。**親が `deploy.on_merge` に 1 項目足すまで、stores は動かない。**\n- 未了(この Issue の外): 実提出。ストアアカウントとシークレットが揃ってから、`eas.json` の `submit.production.ios.ascAppId` に App Store Connect の Apple ID を入れる + 版上げ push で実走。\n\nThat's the summary. Also mention typecheck/lint/test: pre-merge 203 tests; but honest: after merge I only re-ran eas.test.ts on the merged content, not the whole suite (the merged content is identical to what passed the full suite). Say that plainly.\n\nThen request_close_issue. Note the summary is the comment; it's also what the parent's aggregation reads.\n\nRegarding \"which acceptance criteria are met and which are not\" — the machinery's instruction asks me to say that. Include a short list.\n\nLength: moderate. Use a small list.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_200bc051-8117-4b07-a021-50913cf88fff",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "Issue #98 is concluded: your conclusion is on the issue. All sub-tasks of the parent issue complete. The parent's agent was re-invoked. Nothing else is yours to do here.",
+      "tool_call_id": "chatcmpl-tool-8d47cad962a7703d"
     }
   ],
   "metadata": {
     "github_context": {
       "agent": "engineer",
-      "event_count": 1,
-      "snapshot_hash": "08996273ade39d4f15e3d363fd17e0b9bcf46cac8b9635c973a812e1d424aec9",
+      "event_count": 5,
+      "snapshot_hash": "793536535b01eebed8074d0c85e6bfaf296e6abc89030ffb949eac261977e499",
       "version": 1
     }
   },
@@ -2356,6 +3131,35 @@
         }
       },
       "started": "2026-12-09T15:42:39Z"
+    },
+    {
+      "compactions": 0,
+      "ended": "2026-12-09T15:54:53Z",
+      "ended_because": "completed",
+      "iterations": 18,
+      "loop_recoveries": 0,
+      "messages": 212,
+      "seconds": 97,
+      "server_calls": {
+        "atomaton_env": {
+          "request_close_issue": 1
+        },
+        "files": {
+          "write": 7
+        },
+        "github": {
+          "get_branch": 1,
+          "get_check_runs": 1,
+          "get_pr": 1
+        },
+        "shell": {
+          "bash": 11
+        },
+        "web": {
+          "fetch": 8
+        }
+      },
+      "started": "2026-12-09T15:53:16Z"
     }
   ]
 }
