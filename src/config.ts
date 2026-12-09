@@ -19,7 +19,7 @@ export type AppConfig = {
 };
 
 export const appConfig: AppConfig = {
-  recipesManifestUrl: '',
+  recipesManifestUrl: 'https://pub-4b9df7260a3c4ee0a8e0d8c6040590a6.r2.dev/manifest.json',
 };
 
 /**
