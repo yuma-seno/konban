@@ -35,7 +35,7 @@ npm start
 ```
 
 実機で見るときは Expo Go、ネイティブモジュールを足したあとは development build を
-使います。EAS のビルド設定とストア提出はまだ入れていません。
+使います。EAS のビルド設定は `eas.json` にあり、ストア提出はまだ入れていません。
 
 ## 主要コマンド
 
@@ -51,6 +51,32 @@ npm start
 
 CI は `.github/atomaton/config.yaml` の `checks` が回します(`setup_commands` で
 `npm ci` と `npm run db:recipes` を先に実行)。
+
+## 実機ビルド(EAS Build)
+
+`eas.json` に 2 つのプロファイルがあります。
+
+| プロファイル | 何が出るか |
+| --- | --- |
+| `development` | 開発クライアント入りの APK(dev server に繋いで触る) |
+| `preview` | Android は APK(iOS はシミュレータ向け)。ストアを通さず実機に直接インストールできる |
+
+```sh
+npx eas-cli@28 build --platform android --profile preview
+```
+
+初回だけ `npx eas-cli@28 init` で EAS プロジェクトを作ります(`app.json` の
+`extra.eas.projectId` に書かれます)。ビルドは EAS のサーバーで走り、最後に
+インストールできる URL が出ます。CI から流す場合は `config.yaml` の
+`deploy.on_demand` に `android-preview` を足します(`config.yaml` は人の手で変更する
+governed path)。
+
+同梱レシピDB(`assets/db/recipes.db`)は生成物で `.gitignore` 済みのため、EAS には
+アップロードされません。ビルドサーバーでは `npm run db:recipes` を
+`eas-build-post-install` が実行して作ります(`package.json`)。
+
+`development` は `expo-dev-client` を前提にしています。まだ依存に入れていないので、
+開発クライアントを使うときに `npx expo install expo-dev-client` を 1 回走らせてください。
 
 ## レシピデータ
 
