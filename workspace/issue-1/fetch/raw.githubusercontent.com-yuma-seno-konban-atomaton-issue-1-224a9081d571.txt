@@ -36,7 +36,7 @@ npm start
 
 実機で見るときは Expo Go、ネイティブモジュールを足したあとは development build を
 使います。EAS のビルド設定は `eas.json` にあり、`production` プロファイルは
-ストア提出の形です。ただし提出は、ストアのアカウントとシークレットが揃うまで
+ストア提出の形です。ただし提出は、ストアのアカウントと `EXPO_TOKEN` が揃うまで
 走りません(「[ストア提出](#ストア提出クローズドテストまで)」)。
 
 ## 主要コマンド
@@ -77,7 +77,7 @@ push で自動的に走ります(`scripts/eas-cd.sh` と `scripts/eas-store-cd.s
 | ジョブ | 何をするか |
 | --- | --- |
 | `android-preview` | EAS で Android の APK を作る。実機へ素早く入れるための入口 |
-| `stores` | EAS で Android の AAB と iOS の IPA を作り、`eas submit` でストアへ上げる。ストアのシークレットが揃うまでは何もせずに終わる |
+| `stores` | EAS で Android の AAB と iOS の IPA を作り、`eas submit` でストアへ上げる。`EXPO_TOKEN` が未設定のあいだは何もせずに終わる |
 
 同梱レシピDB(`assets/db/recipes.db`)は生成物で `.gitignore` 済みのため、EAS には
 アップロードされません。ビルドサーバーでは `npm run db:recipes` を
@@ -92,23 +92,43 @@ push で自動的に走ります(`scripts/eas-cd.sh` と `scripts/eas-store-cd.s
 `android.package` は今は仮の `com.yumaseno.konban` です。ストアに上げたあとは
 変えられません(別のアプリとして扱われます)。
 
-CD がやるのは「ビルドしてストアへアップロードする」ところまでです。トラックの設定・
-テスターの招待・公開は、ストアのコンソールで人が行います。
+CD がやるのは「ビルドしてストアへアップロードする」ところまでです。**ストア側の
+アプリ作成は EAS がやりません。** 人が Play Console と App Store Connect で作り、
+提出先のアプリが無いと提出の段で落ちます。トラックの設定・テスターの招待・公開も
+同じく人の操作です。
+
+ストアの資格情報(Google のサービスアカウントキー、App Store Connect API キー、iOS の
+証明書・プロビジョニングプロファイル、Android のキーストア)は **Expo 側**に置きます。
+GitHub Secrets に置くのは Expo のアクセストークン 1 つだけです。
 
 ### 人がやること(この順で)
 
 1. `app.json` の identity を確定する。
 2. [Google Play Developer アカウント](https://play.google.com/apps/publish/signup/)を作り、
-   [Play Console](https://play.google.com/apps/publish/)でアプリを作る(Create app)。
+   [Play Console](https://play.google.com/apps/publish/)でアプリを作る(Create app。
+   アプリ名・デフォルトの言語・アプリ/ゲームの別・無料/有料を答える)。
 3. Google の[サービスアカウントキー](https://expo.fyi/creating-google-service-account)を
-   作り、JSON の中身をシークレットに入れる(下の表。参照:
-   [docs.expo.dev/submit/android](https://docs.expo.dev/submit/android/))。
+   作り、Expo 側のアプリに割り当てる。ダッシュボードなら Credentials → Android →
+   アプリの Application identifier → Service credentials の「Google service account key
+   for Expo Submit」で Add、CLI なら `npx eas-cli@28 credentials --platform android` で
+   production を選び、Google Service Account から Play Store Submissions 用のキーを
+   設定する。`eas.json` に `serviceAccountKeyPath` を書かなければ、非対話の
+   `eas submit --non-interactive` はこの割り当てたキーを使う
+   ([docs.expo.dev/submit/android](https://docs.expo.dev/submit/android/))。
+   割り当て済みならこの手順は飛ばす。
 4. [Apple Developer Program](https://developer.apple.com/account/)に加入し、
-   [App Store Connect](https://appstoreconnect.apple.com/apps)でアプリを作る。
-   そのアプリの **Apple ID**(数字)を `eas.json` の `submit.production.ios.ascAppId` に
-   入れる(場所: [expo.fyi/asc-app-id](https://expo.fyi/asc-app-id))。
-   CI の `eas submit` はこれを読むので、無いと iOS の提出だけが落ちる。
-5. [App Store Connect API キー](https://expo.fyi/creating-asc-api-key)を作る(チームキー)。
+   [App Store Connect](https://appstoreconnect.apple.com/apps)でアプリを作る(New App。
+   プラットフォーム・名前・プライマリ言語・Bundle ID・SKU・ユーザーアクセスを答える)。
+   そのアプリの **Apple ID**(数字。App Information → General Information)を
+   `eas.json` の `submit.production.ios.ascAppId` に入れる
+   ([expo.fyi/asc-app-id](https://expo.fyi/asc-app-id))。CI の `eas submit` はこれを読むので、
+   無いと iOS の提出だけが eas-cli のメッセージで落ちる。**環境変数では差し替えられない**
+   ので、値を決めてコミットする。
+5. [App Store Connect API キー](https://expo.fyi/creating-asc-api-key)を作り、Expo 側に
+   割り当てる(`npx eas-cli@28 credentials --platform ios` で production を選び、
+   App Store Connect: Manage your API Key → 「Set up your project to use an API Key for
+   Expo Submit」。ダッシュボードの Credentials → iOS からも同じ)。割り当て済みなら
+   この手順は飛ばす。
 6. 一度ローカルで `production` ビルドを両プラットフォームで走らせる。キーストアと
    配布証明書・プロビジョニングプロファイルが EAS 側に作られ、CI の非対話ビルドが
    これを使う([docs.expo.dev/build/building-on-ci](https://docs.expo.dev/build/building-on-ci/))。
@@ -118,7 +138,7 @@ CD がやるのは「ビルドしてストアへアップロードする」と�
    npx eas-cli@28 build --platform ios --profile production
    ```
 
-7. リポジトリのシークレットを入れる(下の表)。
+7. リポジトリのシークレットに `EXPO_TOKEN` を入れる(下の表)。
 8. `app.json` の `expo.version` を上げて main に merge する。その merge push で
    `stores` が走り、AAB が Play Console の内部テストへ、IPA が TestFlight へ届く。
 9. ストア側でテストする。
@@ -133,16 +153,13 @@ CD がやるのは「ビルドしてストアへアップロードする」と�
 | 名前 | 中身 |
 | --- | --- |
 | `EXPO_TOKEN` | Expo のアクセストークン([expo.dev/settings/access-tokens](https://expo.dev/settings/access-tokens)) |
-| `GOOGLE_SERVICE_ACCOUNT_KEY` | サービスアカウントキーの JSON **の中身** |
-| `ASC_API_KEY_P8` | App Store Connect API キー(.p8)**の中身** |
-| `ASC_API_KEY_ID` | キーの ID(例 `SFB993FB5F`) |
-| `ASC_API_KEY_ISSUER_ID` | issuer ID(UUID。チームキーに付く) |
 
-EAS CLI が読むのはパスなので、`scripts/eas-store-cd.sh` が中身をファイルに書き、
-`eas.json` が読む名前(`GOOGLE_SERVICE_ACCOUNT_KEY_PATH`、`ASC_API_KEY_PATH`、
-`ASC_API_KEY_ID`、`ASC_API_KEY_ISSUER_ID`)で渡します。1 つでも欠けているあいだは、
-ジョブは notice を出して何もせずに終わります(毎回の merge push を赤くしないため)。
-揃っていれば、提出の失敗はそのままジョブの失敗になります。
+これが未設定のあいだは、ジョブは notice を出して何もせずに終わります(毎回の merge push を
+赤くしないため)。あれば、提出の失敗はそのままジョブの失敗になります。
+
+`GOOGLE_SERVICE_ACCOUNT_KEY` / `ASC_API_KEY_P8` / `ASC_API_KEY_ID` / `ASC_API_KEY_ISSUER_ID`
+は GitHub Secrets には置きません。`eas.json` の submit プロファイルも鍵のパスを指さないので、
+CI で空のパスを読んで提出が落ちることもありません。
 
 ## レシピデータ
 
