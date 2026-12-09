@@ -1423,26 +1423,26 @@
   {
     "path": "sessions/issue-1/atomaton.json",
     "agent": "atomaton",
-    "messages": 226,
-    "calls": 64,
+    "messages": 234,
+    "calls": 67,
     "failed": 0,
     "refused": 3,
     "skills": [],
     "reported": true,
     "tools": {
-      "bash": 50,
+      "bash": 51,
       "edit": 4,
       "commit_and_push": 2,
       "create_pr": 1,
       "read": 2,
       "grep": 1,
-      "get_pr": 1,
-      "get_check_runs": 1,
+      "get_pr": 2,
+      "get_check_runs": 2,
       "get_pr_reviews": 1,
       "check_merge_readiness": 1
     },
     "acts": {
-      "other": 36,
+      "other": 37,
       "edit": 5,
       "verify": 5,
       "open": 1,
@@ -2106,6 +2106,25 @@
         "seconds": 22,
         "server_calls": {},
         "started": "2026-12-09T08:30:30Z"
+      },
+      {
+        "compactions": 0,
+        "ended": "2026-12-09T08:48:31Z",
+        "ended_because": "completed",
+        "iterations": 3,
+        "loop_recoveries": 0,
+        "messages": 234,
+        "seconds": 36,
+        "server_calls": {
+          "github": {
+            "get_check_runs": 1,
+            "get_pr": 1
+          },
+          "shell": {
+            "bash": 1
+          }
+        },
+        "started": "2026-12-09T08:47:55Z"
       }
     ]
   },
