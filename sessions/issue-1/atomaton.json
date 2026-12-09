@@ -849,7 +849,7 @@
     },
     {
       "role": "user",
-      "content": "Issue #1: 環境構築・初期実装\n**Labels:** atomaton/waiting-for-person\n\n食事アプリ「コンバン」を作ります。名前は確定しています。この Issue は、検討から環境構築・初期実装までを進める親 Issue です。プロダクト構想は次のとおりです。\n\n> # Project: meal-optimizer (仮) - プロダクト構想・要求仕様書 (V2)\n>\n> ## 1. プロダクト哲学・コアビジョン\n>\n> ### 1.1. 「自己規律」を強いない、徹底的な“優しさ”の設計\n>\n> 従来のヘルスケア・栄養管理アプリは「ユーザーの強い意志と自己管理能力」を前提としており、食べたものを手入力させ、目標未達やカロリーオーバーを減点方式で可視化する構造になっていました。これが「挫折と罪悪感によるアプリ離脱（チャーン）」の最大の原因です。\n>\n> 本プロダクトは、「自分を律すること」をユーザーに求めません。日々の思考コスト、記録・計算の手間、そして失敗時の罪悪感をすべてシステム側が肩代わりし、「誰でも楽して献立が決まり、提案された通りに食べるだけで最高水準の栄養が摂れる」という、ユーザーの弱さに寄り添う徹底的な優しさを根幹に据えます。\n>\n> ### 1.2. 既存サービスとのポジショニング比較\n>\n> | 項目 | 従来の記録型アプリ（あすけん等） | レシピ検索型（クラシル等） | 本プロダクト (meal-optimizer) |\n> | --- | --- | --- | --- |\n> | アプローチ | 過去の記録・反省（減点型） | その場の単発検索（手順型） | 未来の行動提案・自動化（実行型） |\n> | ユーザーの手間 | 毎食の検索・グラム数手入力 | 食べたいものを能動的に探す | 記録ゼロ（提案通りに作るだけ） |\n> | 食生活が乱れた時 | 点数が下がり罪悪感を植え付ける | 特にフォローなし | 1タップで残り日程を自動リカバリー |\n> | メンタルモデル | 厳しい監視官・採点者 | デジタル料理本 | 頼もしく優しいパーソナル参謀 |\n>\n> ## 2. ターゲット & 解決する課題 (Who & Pain)\n>\n> 初期ターゲット（V1）：自炊をしており、PFCバランスや栄養素に関心が高いボディメイク層・健康志向層。\n>\n> ペインの本質：\n>\n> - 思考コスト：PFCや栄養素の計算は理解していても、破綻のない1週間〜1ヶ月分の献立を組み立てる脳のキャパシティがない。\n> - 記録コスト：毎食の食材検索や手入力が面倒で継続できない。\n> - 罪悪感による挫折：外食や乱れが発生した際、記録が途切れたり目標から乖離することで自己嫌悪に陥りアプリを放棄してしまう。\n> - 既存LLM生成の限界：毎回プロンプトを投げてレシピ生成する方式はレスポンスが遅くAPIコストが嵩む上、栄養計算の正確性に欠ける。\n>\n> ## 3. コア体験 & 機能要件 (UX & Features)\n>\n> ### 3.1. マルチプロフィール栄養設定 ＆ 制約条件設定（入力層）\n>\n> - 家族・個人ごとに目標栄養素（PFC・カロリー・微量栄養素）を設定。\n> - 食材フィルター：食べたい食材 / 避けたい食材（アレルギー、苦手なもの、冷蔵庫の余り等）を制約条件として指定。\n> - 直感的なUI：初心者向け「シークバー調整」 / 玄人向け「全項目手入力」。\n>\n> ### 3.2. 1ヶ月一括献立ジェネレート（生成層）\n>\n> - 事前生成された厳密なレシピDBから、個人の栄養目標と制約条件に合致する1ヶ月分の献立を組み合わせ一括生成。\n> - 毎日の「今日何食べよう？」という認知負荷を完全にゼロ化。\n>\n> ### 3.3. 罪悪感ゼロの「動的辻褄合わせ」再計算エンジン（リカバリー層）\n>\n> - 1タップ帳消し機能：「ラーメン食べた」「飲み会だった」「自炊サボった」などの1タップ申告で、ソルバーが即座に残りの日程（例：明日〜日曜日）の栄養素を自動調整し、期間トータルでの目標達成を担保。\n> - 連続記録（ストリーク）のプレッシャー排除：日ごとの完璧さではなく「週・月単位の総合帳尻合わせ」を可視化し、いつでも挽回できる安心感を提供。\n> - 自炊レス逃げ道プリセット：疲れて自炊できない日のために、コンビニ（セブン-イレブン、ファミリーマート等）で買えるPFC最適化組み合わせへのワンタップ切り替えをサポート。\n>\n> ### 3.4. 範囲選択 ✕ 買い物リスト抽出（実行層）\n>\n> - カレンダー長押しで指定した範囲（例：今日〜日曜日）の必要食材を自動重複集計してリスト化。\n> - スーパーでの無駄買い・買い忘れを防止し、食材ロスを極小化。\n>\n> ## 4. 技術アーキテクチャ & ビジネスモデル (How & Business)\n>\n> - 事前レシピDB ✕ 線形計画法ソルバー：あらかじめAI等で大量のレシピと厳密な栄養素データを構造化DBとして用意し、ユーザー端末側で数理最適化を実行。\n> - オフラインファースト（ローカル完結型）：最適化アルゴリズムをローカルで動かすことで、サーバーインフラ費用（APIコスト）を実質ゼロ化、爆速レスポンス、完全なプライバシー保護を実現。\n> - マネタイズ：固定費がほぼゼロのため、無料体験期間付きの超低価格サブスクリプション（月額500〜800円前後）でも利益率95%以上を維持可能。\n>\n> ## 5. 弟（プロダクトデザイナー）とのデザイン要件・ディスカッションアジェンダ\n>\n> - トーン＆マナー・世界観の策定：\n>   - ユーザーを叱責・警告する表現（赤い警告色、悲しい表情のアイコン、未達の強調）を完全排除。\n>   - 「冷静で頼もしく、いつでもリカバリーしてくれる優しい相棒」としてのスマートなビジュアル設計。\n> - シームレスなUIレイアウト設計：\n>   - 「カレンダー1ヶ月俯瞰」⇄「1日3食詳細」⇄「買い物リスト範囲選択」を迷わず行き来できる導線。\n> - 動的辻褄合わせのマイクロインタラクション：\n>   - メニュー変更や外食申告時に、残りの日程が再計算されて最適化される感覚を心地よいアニメーションで演出。\n> - 初心者と玄人の設定画面切り替え：\n>   - 直感的なスライダーUIと、厳密な数値入力UIの滑らかな統合。\n\n進め方は次のとおりです。\n\nまず、一緒に検討して決めます。決めるのは、技術スタック、環境構築や実装の進め方、テーマカラーとロゴの3つです。\n\n検討が固まるまでは、勝手に実装に入らないでください。固まったら、この Issue の下にサブ Issue を切って、環境構築と初期実装を進めるよう依頼します。\n\nまず技術スタックの検討からお願いします。",
+      "content": "Issue #1: 環境構築・初期実装\n**Labels:** atomaton/in-progress\n\n食事アプリ「コンバン」を作ります。名前は確定しています。この Issue は、検討から環境構築・初期実装までを進める親 Issue です。プロダクト構想は次のとおりです。\n\n> # Project: meal-optimizer (仮) - プロダクト構想・要求仕様書 (V2)\n>\n> ## 1. プロダクト哲学・コアビジョン\n>\n> ### 1.1. 「自己規律」を強いない、徹底的な“優しさ”の設計\n>\n> 従来のヘルスケア・栄養管理アプリは「ユーザーの強い意志と自己管理能力」を前提としており、食べたものを手入力させ、目標未達やカロリーオーバーを減点方式で可視化する構造になっていました。これが「挫折と罪悪感によるアプリ離脱（チャーン）」の最大の原因です。\n>\n> 本プロダクトは、「自分を律すること」をユーザーに求めません。日々の思考コスト、記録・計算の手間、そして失敗時の罪悪感をすべてシステム側が肩代わりし、「誰でも楽して献立が決まり、提案された通りに食べるだけで最高水準の栄養が摂れる」という、ユーザーの弱さに寄り添う徹底的な優しさを根幹に据えます。\n>\n> ### 1.2. 既存サービスとのポジショニング比較\n>\n> | 項目 | 従来の記録型アプリ（あすけん等） | レシピ検索型（クラシル等） | 本プロダクト (meal-optimizer) |\n> | --- | --- | --- | --- |\n> | アプローチ | 過去の記録・反省（減点型） | その場の単発検索（手順型） | 未来の行動提案・自動化（実行型） |\n> | ユーザーの手間 | 毎食の検索・グラム数手入力 | 食べたいものを能動的に探す | 記録ゼロ（提案通りに作るだけ） |\n> | 食生活が乱れた時 | 点数が下がり罪悪感を植え付ける | 特にフォローなし | 1タップで残り日程を自動リカバリー |\n> | メンタルモデル | 厳しい監視官・採点者 | デジタル料理本 | 頼もしく優しいパーソナル参謀 |\n>\n> ## 2. ターゲット & 解決する課題 (Who & Pain)\n>\n> 初期ターゲット（V1）：自炊をしており、PFCバランスや栄養素に関心が高いボディメイク層・健康志向層。\n>\n> ペインの本質：\n>\n> - 思考コスト：PFCや栄養素の計算は理解していても、破綻のない1週間〜1ヶ月分の献立を組み立てる脳のキャパシティがない。\n> - 記録コスト：毎食の食材検索や手入力が面倒で継続できない。\n> - 罪悪感による挫折：外食や乱れが発生した際、記録が途切れたり目標から乖離することで自己嫌悪に陥りアプリを放棄してしまう。\n> - 既存LLM生成の限界：毎回プロンプトを投げてレシピ生成する方式はレスポンスが遅くAPIコストが嵩む上、栄養計算の正確性に欠ける。\n>\n> ## 3. コア体験 & 機能要件 (UX & Features)\n>\n> ### 3.1. マルチプロフィール栄養設定 ＆ 制約条件設定（入力層）\n>\n> - 家族・個人ごとに目標栄養素（PFC・カロリー・微量栄養素）を設定。\n> - 食材フィルター：食べたい食材 / 避けたい食材（アレルギー、苦手なもの、冷蔵庫の余り等）を制約条件として指定。\n> - 直感的なUI：初心者向け「シークバー調整」 / 玄人向け「全項目手入力」。\n>\n> ### 3.2. 1ヶ月一括献立ジェネレート（生成層）\n>\n> - 事前生成された厳密なレシピDBから、個人の栄養目標と制約条件に合致する1ヶ月分の献立を組み合わせ一括生成。\n> - 毎日の「今日何食べよう？」という認知負荷を完全にゼロ化。\n>\n> ### 3.3. 罪悪感ゼロの「動的辻褄合わせ」再計算エンジン（リカバリー層）\n>\n> - 1タップ帳消し機能：「ラーメン食べた」「飲み会だった」「自炊サボった」などの1タップ申告で、ソルバーが即座に残りの日程（例：明日〜日曜日）の栄養素を自動調整し、期間トータルでの目標達成を担保。\n> - 連続記録（ストリーク）のプレッシャー排除：日ごとの完璧さではなく「週・月単位の総合帳尻合わせ」を可視化し、いつでも挽回できる安心感を提供。\n> - 自炊レス逃げ道プリセット：疲れて自炊できない日のために、コンビニ（セブン-イレブン、ファミリーマート等）で買えるPFC最適化組み合わせへのワンタップ切り替えをサポート。\n>\n> ### 3.4. 範囲選択 ✕ 買い物リスト抽出（実行層）\n>\n> - カレンダー長押しで指定した範囲（例：今日〜日曜日）の必要食材を自動重複集計してリスト化。\n> - スーパーでの無駄買い・買い忘れを防止し、食材ロスを極小化。\n>\n> ## 4. 技術アーキテクチャ & ビジネスモデル (How & Business)\n>\n> - 事前レシピDB ✕ 線形計画法ソルバー：あらかじめAI等で大量のレシピと厳密な栄養素データを構造化DBとして用意し、ユーザー端末側で数理最適化を実行。\n> - オフラインファースト（ローカル完結型）：最適化アルゴリズムをローカルで動かすことで、サーバーインフラ費用（APIコスト）を実質ゼロ化、爆速レスポンス、完全なプライバシー保護を実現。\n> - マネタイズ：固定費がほぼゼロのため、無料体験期間付きの超低価格サブスクリプション（月額500〜800円前後）でも利益率95%以上を維持可能。\n>\n> ## 5. 弟（プロダクトデザイナー）とのデザイン要件・ディスカッションアジェンダ\n>\n> - トーン＆マナー・世界観の策定：\n>   - ユーザーを叱責・警告する表現（赤い警告色、悲しい表情のアイコン、未達の強調）を完全排除。\n>   - 「冷静で頼もしく、いつでもリカバリーしてくれる優しい相棒」としてのスマートなビジュアル設計。\n> - シームレスなUIレイアウト設計：\n>   - 「カレンダー1ヶ月俯瞰」⇄「1日3食詳細」⇄「買い物リスト範囲選択」を迷わず行き来できる導線。\n> - 動的辻褄合わせのマイクロインタラクション：\n>   - メニュー変更や外食申告時に、残りの日程が再計算されて最適化される感覚を心地よいアニメーションで演出。\n> - 初心者と玄人の設定画面切り替え：\n>   - 直感的なスライダーUIと、厳密な数値入力UIの滑らかな統合。\n\n進め方は次のとおりです。\n\nまず、一緒に検討して決めます。決めるのは、技術スタック、環境構築や実装の進め方、テーマカラーとロゴの3つです。\n\n検討が固まるまでは、勝手に実装に入らないでください。固まったら、この Issue の下にサブ Issue を切って、環境構築と初期実装を進めるよう依頼します。\n\nまず技術スタックの検討からお願いします。",
       "atoma_metadata": {
         "author": "yuma-seno",
         "created_at": "2026-12-04T09:05:32Z",
@@ -2524,14 +2524,229 @@
       "role": "tool",
       "content": "{\"dispatched\":[\"#98→engineer\"],\"failed\":[],\"complete\":true,\"note\":\"Every sub-agent is running. This session ends here, and resumes when all sub-issues are closed.\"}",
       "tool_call_id": "call_e68343edf8134bb6abe411fb"
+    },
+    {
+      "role": "user",
+      "content": "<details><summary>Report</summary>\n\n**Sub-issue #98**\n\nPR #99 が親ブランチ `atomaton/issue-1`(head `b8d1aa7`)にマージされ、受け入れ基準はその head で満たされています。マージ後の head のファイルを取得し、blob SHA が `eas.json` = `79ce6b5`、`scripts/eas-store-cd.sh` = `c9944af`、`eas.test.ts` = `8fba7ae`(マージ diff の index と同じ)であることを確かめたうえで、その内容に対して測り直しました。\n\n- **`eas.json` の `production`**: `@expo/eas-json` 28.2.0 で解決して android = `{\"distribution\":\"store\",\"buildType\":\"app-bundle\"}`、ios = `{\"distribution\":\"store\",\"simulator\":false}`。`preview` は `apk` / `simulator: true` のまま。`submit.production` は 4 つの値(`GOOGLE_SERVICE_ACCOUNT_KEY_PATH` / `ASC_API_KEY_PATH` / `ASC_API_KEY_ID` / `ASC_API_KEY_ISSUER_ID`)を環境変数から展開し、track は `internal`\n- **gate と skip**(`git` / `npx` のスタブ、6 パターン): 変更なし・同版・版上がり+シークレット無しで notice つき exit 0(npx 0 回)、版上がり+シークレットありで `whoami`/`init`/build+submit × android,ios の 6 回、1 つだけ欠けたときはその名前だけを notice して exit 0、npx を失敗させると exit 1(失敗を握りつぶさない)\n- **テスト**: マージ後の `eas.test.ts` で 7 テスト pass。マージ前の同一内容では typecheck / lint / test(26 ファイル 203 テスト)/ `db:validate` がすべて exit 0 で、PR はその検証を通ってマージされています\n- **`config.yaml` に足す行**: PR #99 本文にあります。`yaml` で `deploy.on_merge` が 3 項目に解釈され、ランタイムの `plan-deploy.ts` に `--target stores` を渡すと `jobs=[{\"name\":\"stores\",\"commands\":[\"bash scripts/eas-store-cd.sh\"],\"secrets\":[\"EXPO_TOKEN\",\"GOOGLE_SERVICE_ACCOUNT_KEY\",\"ASC_API_KEY_P8\",\"ASC_API_KEY_ID\",\"ASC_API_KEY_ISSUER_ID\"]}]` が返ることを確認済み\n- **手順書**: README の「ストア提出(クローズドテストまで)」に、identity の確定(提出後は変えられない)を先頭に置いて、Play Console・App Store Connect の順序と参照 URL、シークレット表を書いてあります\n\n親に残る作業は 1 つです。**`config.yaml` の `deploy.on_merge` に `stores` の 1 項目を足す**までは、この CD は動きません(PR #99 本文の YAML をそのまま。`- name:` は `android-preview` と同じ 4 スペース)。\n\n実提出はこの Issue の要求どおり未了です。ストアのアカウントとシークレットが揃い、`eas.json` の `submit.production.ios.ascAppId` に App Store Connect の Apple ID が入ったうえでの版上げ push が最初の実走になります(それまでは `stores` が notice を出して skip します)。\n\nLinked pull requests:\n- #99 ストア提出の CD:production の AAB/IPA を作って eas submit まで運ぶ (done)\n\n</details>",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-09T15:54:45Z",
+        "event_type": "issue_comment",
+        "id": 7557045009,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "Atomaton: All sub-tasks completed (last: #98). Re-invoking the parent's agent for aggregation.",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-09T15:54:49Z",
+        "event_type": "issue_comment",
+        "id": 7557046844,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "The people you may call in your closing message: @yuma-seno. @yuma-seno is the one this work belongs to.\n\nA closing message calls at most one thing: one agent, as a line holding nothing but `/name`; or one of those people, as a single `@login`; or nobody, and the machinery tells the person this work belongs to. A mention of one of them is a call — write one only when you are handing the work to them. Two calls, an agent and a person or two of either, are refused: the message is posted with its mentions left as text, nothing in it is started, and the machinery makes the call itself."
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_479812553d7f4e8e94f9b566",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\":\"git branch --show-current; git log --oneline -6; git status --short | head\"}"
+          }
+        }
+      ],
+      "reasoning_content": "Child #98 done, PR #99 merged into parent branch. Now aggregate: create PR for this issue's branch to main? The current branch — let me check. The parent issue #1 branch is atomaton/issue-1, which is cut from main. PR #99 merged into atomaton/issue-1. Now parent aggregation: create_pr from atomaton/issue-1 to main (like PR #13, #24 etc.).\n\nI'm on... need to check the worktree. Earlier runs: this issue's branch is atomaton/issue-1. Create PR with reviewer.\n\nFirst check git state.",
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"atomaton/issue-1\\nb8d1aa7 Merge pull request #99 from yuma-seno/atomaton/issue-98\\nb04c1d5 ストア提出の CD:production の AAB/IPA を作って eas submit まで運ぶ\\n8eecf60 Merge pull request #97 from yuma-seno/atomaton/issue-1\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":239}",
+      "tool_call_id": "call_479812553d7f4e8e94f9b566"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_fd05ae3ae01d4a71adeb48c1",
+          "type": "function",
+          "function": {
+            "name": "read",
+            "arguments": "{\"limit\":30,\"offset\":85,\"path\":\".github/atomaton/config.yaml\"}"
+          }
+        },
+        {
+          "id": "call_94b97c8902ee4515b62bd1a7",
+          "type": "function",
+          "function": {
+            "name": "read",
+            "arguments": "{\"limit\":40,\"offset\":1,\"path\":\"scripts/eas-store-cd.sh\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": ".github/atomaton/config.yaml lines 85-114 of 292\n\n85\t  # 配信先はバケットの公開ドメイン(R2 の managed domain)を API から取る。バケットが\n86\t  # 無い・トークンの権限が足りないときは失敗する(黙って配信しないより、\n87\t  # 配信できていないことを出す)。\n88\t  on_merge:\n89\t    - name: recipes\n90\t      secrets: [CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID]\n91\t      commands: [\"bash scripts/recipes-cd.sh\"]\n92\t  # staging などの例:\n93\t  # - name: staging\n94\t  #   branches: [develop]\n95\t  #   secrets: [STAGING_TOKEN]\n96\t  #   commands: [\"./deploy.sh staging\"]\n97\t  #\n98\t  # アプリビルドの CD(EAS Build)。main への push ごとに呼ばれるが、絞り込みは\n99\t  # scripts/eas-cd.sh が行う: app.json の expo.version が上がったときだけ EAS で\n100\t  # Android の APK を作る(preview プロファイル)。APK の URL はジョブのログに出る。\n101\t  # eas.json の appVersionSource は remote なので versionCode は Expo 側で上がり、\n102\t  # この gate に必要なのは app.json のバージョンを上げることだけ。\n103\t    - name: android-preview\n104\t      secrets: [EXPO_TOKEN]\n105\t      commands: [\"bash scripts/eas-cd.sh\"]\n106\t\n107\t  # Ships when a matching tag is pushed. A literal tag, or a prefix and a `*`.\n108\t  #\n109\t  # `branches` here says which branch the tag has to point INTO — a tag names a\n110\t  # commit, not a branch, and a commit that is not on your release branch is one\n111\t  # nobody reviewed. Leave it out and it means the default branch, as above.\n112\t  on_tag: []\n113\t  # on_tag:\n114\t  #   - name: production\n\n[178 more lines. Continue with read(path: \".github/atomaton/config.yaml:115\"), or add offset: 115 to this call.]",
+      "tool_call_id": "call_fd05ae3ae01d4a71adeb48c1"
+    },
+    {
+      "role": "tool",
+      "content": "scripts/eas-store-cd.sh lines 1-40 of 101\n\n1\t#!/usr/bin/env bash\n2\t# アプリのストア提出 CD(EAS Build の production + EAS Submit)。\n3\t#\n4\t# `.github/atomaton/config.yaml` の `deploy.on_merge` から、main への push ごとに\n5\t# 呼ばれる。deploy には「変更されたパスで絞る」書き方が無いので、絞り込みはここで\n6\t# 行う(scripts/eas-cd.sh と scripts/recipes-cd.sh と同じ形)。\n7\t#\n8\t# 流れ: gate(scripts/eas-cd.sh と同じ。app.json の差分 + expo.version の比較)を\n9\t# 通ったら、Android は AAB、iOS はストア向け IPA を EAS で作り、そのまま提出する。\n10\t# Android は Play Console の内部テストのトラック、iOS は App Store Connect\n11\t# (TestFlight)に届く。**公開はしない**——トラックの設定・テスターの招待・公開は\n12\t# ストアコンソールで人が行う(README の「ストア提出」)。\n13\t#\n14\t# シークレットが揃っていないあいだは、notice を出して何もせずに終わる(exit 0)。\n15\t# 毎回の merge push が赤くならないようにするため。揃っていれば、失敗はそのまま\n16\t# ジョブの失敗になる——提出できていないことを黙って隠さない。\n17\t#\n18\t# 資格情報の渡し方(どれも eas.json の submit.production が読む名前):\n19\t#   GOOGLE_SERVICE_ACCOUNT_KEY      サービスアカウント JSON の中身 → ファイルに書いて\n20\t#                                   $GOOGLE_SERVICE_ACCOUNT_KEY_PATH で渡す\n21\t#   ASC_API_KEY_P8                  App Store Connect API キー(.p8)の中身 → 同じく\n22\t#                                   $ASC_API_KEY_PATH で渡す\n23\t#   ASC_API_KEY_ID / ASC_API_KEY_ISSUER_ID  eas.json が同じ名前で読む\n24\t# eas.json 側でパスを環境変数から取る形は docs.expo.dev/eas/json の\n25\t# serviceAccountKeyPath / ascApiKeyPath / ascApiKeyId / ascApiKeyIssuerId に書かれている。\n26\t#\n27\t# 前提: environment.setup_commands(npm ci と npm run db:recipes)が先に走っていること。\n28\t# ビルド本体は EAS のサーバーで走り、依存はそちらで入れる(eas-build-post-install が\n29\t# db:recipes を実行する)。iOS の証明書とプロビジョニングプロファイル、Android の\n30\t# キーストアは EAS 側に置かれている前提(初回の `eas build` を人がローカルで 1 回\n31\t# 走らせて作る。README の「ストア提出」)。\n32\tset -euo pipefail\n33\t\n34\t# ここから gate。scripts/eas-cd.sh と同じ判定なので、片方だけ直すと APK とストア\n35\t# 提出で「ビルドする版か」がずれる。両方そろえて直すこと。\n36\t\n37\t# バージョンの比較のために前のコミットが要る。deploy のチェックアウトは深さ 1 なので、\n38\t# 1 つだけ深くする。履歴ごと clone しているときは何もしない。\n39\tif ! git rev-parse --verify -q HEAD^ > /dev/null; then\n40\t  git fetch --no-tags --deepen=1 origin\n\n[61 more lines. Continue with read(path: \"scripts/eas-store-cd.sh:41\"), or add offset: 41 to this call.]",
+      "tool_call_id": "call_94b97c8902ee4515b62bd1a7"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_c512373645254935ab8d42e9",
+          "type": "function",
+          "function": {
+            "name": "read",
+            "arguments": "{\"limit\":62,\"offset\":40,\"path\":\"scripts/eas-store-cd.sh\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "scripts/eas-store-cd.sh lines 40-101 of 101\n\n40\t  git fetch --no-tags --deepen=1 origin\n41\tfi\n42\t\n43\tchanged=\"$(git diff --name-only HEAD^ HEAD -- app.json)\"\n44\tif [ -z \"$changed\" ]; then\n45\t  echo \"::notice::app.json に変更が無いため、ストア提出は行いません。\"\n46\t  exit 0\n47\tfi\n48\t\n49\tprevious=\"${RUNNER_TEMP:-/tmp}/app.previous.json\"\n50\tgit show \"HEAD^:app.json\" > \"$previous\"\n51\told=\"$(node -e \"console.log(JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).expo.version)\" \"$previous\")\"\n52\tnew=\"$(node -e \"console.log(require('./app.json').expo.version)\")\"\n53\tif [ \"$old\" = \"$new\" ]; then\n54\t  echo \"::notice::アプリのバージョンが変わっていない(${old})ため、ストア提出は行いません。\"\n55\t  exit 0\n56\tfi\n57\techo \"::notice::アプリのバージョンが ${old} から ${new} に上がったので、ストア提出を行います。\"\n58\t\n59\t# ここまで gate。\n60\t\n61\t# シークレットの確認。1 つでも欠けていれば、何もせずに終わる(上の notice と同じ扱い)。\n62\tmissing=()\n63\tfor name in EXPO_TOKEN GOOGLE_SERVICE_ACCOUNT_KEY ASC_API_KEY_P8 ASC_API_KEY_ID ASC_API_KEY_ISSUER_ID; do\n64\t  if [ -z \"${!name:-}\" ]; then\n65\t    missing+=(\"$name\")\n66\t  fi\n67\tdone\n68\tif [ \"${#missing[@]}\" -gt 0 ]; then\n69\t  echo \"::notice::ストア提出に要るシークレットが未設定(${missing[*]})のため、ビルドも提出も行いません。設定は README の「ストア提出」を見てください。\"\n70\t  exit 0\n71\tfi\n72\t\n73\t# 中身で受け取った鍵をファイルにする。EAS CLI が読むのはパスなので。\n74\tkey_dir=\"${RUNNER_TEMP:-/tmp}/eas-store-keys\"\n75\tmkdir -p \"$key_dir\"\n76\tprintf '%s\\n' \"$GOOGLE_SERVICE_ACCOUNT_KEY\" > \"$key_dir/google-service-account.json\"\n77\tprintf '%s\\n' \"$ASC_API_KEY_P8\" > \"$key_dir/asc-api-key.p8\"\n78\texport GOOGLE_SERVICE_ACCOUNT_KEY_PATH=\"$key_dir/google-service-account.json\"\n79\texport ASC_API_KEY_PATH=\"$key_dir/asc-api-key.p8\"\n80\t\n81\t# EAS が iOS の証明書・プロビジョニングプロファイルを作り直すとき、CI ではこの 3 つが\n82\t# 要る(docs.expo.dev/build/building-on-ci の「Provide an ASC API token for your Apple\n83\t# team」)。値はもう手元にあるので、同じ名前でも渡しておく。\n84\texport EXPO_ASC_API_KEY_PATH=\"$ASC_API_KEY_PATH\"\n85\texport EXPO_ASC_KEY_ID=\"$ASC_API_KEY_ID\"\n86\texport EXPO_ASC_ISSUER_ID=\"$ASC_API_KEY_ISSUER_ID\"\n87\t\n88\t# トークンの所有者をログに出す(どのアカウントでビルド・提出されるかの記録)。\n89\tnpx --yes eas-cli@28.2.0 whoami\n90\t\n91\t# projectId は app.json にコミットしていない(eas init が書くものを、deploy の\n92\t# チェックアウトは持ち帰れない)。同じ slug のプロジェクトがあればそれにリンクする。\n93\tnpx --yes eas-cli@28.2.0 init --non-interactive --force\n94\t\n95\t# 各プラットフォームで、作ってから提出する。--wait でビルドの完了まで待ってから\n96\t# --latest で提出する(--latest が選ぶのは「そのプラットフォームで最新の\n97\t# distribution=store のビルド」なので、preview の APK は候補に入らない)。\n98\tfor platform in android ios; do\n99\t  npx --yes eas-cli@28.2.0 build --platform \"$platform\" --profile production --non-interactive --wait\n100\t  npx --yes eas-cli@28.2.0 submit --platform \"$platform\" --profile production --latest --non-interactive\n101\tdone",
+      "tool_call_id": "call_c512373645254935ab8d42e9"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_37e338e0a04f4043a5f50d63",
+          "type": "function",
+          "function": {
+            "name": "get_pr",
+            "arguments": "{\"pull_number\":99}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"baseRefName\":\"atomaton/issue-1\",\"createdAt\":\"2026-12-09T15:48:00Z\",\"headRefName\":\"atomaton/issue-98\",\"number\":99,\"state\":\"MERGED\",\"title\":\"ストア提出の CD:production の AAB/IPA を作って eas submit まで運ぶ\",\"body\":\"/reviewer\\n\\nPart of #98\\nEAS で Android の AAB と iOS のストア配布 IPA を作り、`eas submit` で Play Console の内部テストと TestFlight へ上げる CD を足します。`android-preview`(APK)はそのまま残し、実機へ素早く入れる入口として使い続けます。公開(製品版への昇格・App Review への提出)は CD の外で、人がストアコンソールから行います。\\n\\n## 何が変わるか\\n\\n- **`eas.json`**: `build.production`(`distribution: store`、Android は `buildType: app-bundle`、iOS は `simulator: false`)と `submit.production`。資格情報は鍵の中身をコミットせず環境変数から読む(`$GOOGLE_SERVICE_ACCOUNT_KEY_PATH` / `$ASC_API_KEY_PATH` / `$ASC_API_KEY_ID` / `$ASC_API_KEY_ISSUER_ID`。[docs.expo.dev/eas/json](https://docs.expo.dev/eas/json/) が「この 4 つの値には環境変数を書ける」と明記している形)\\n- **`scripts/eas-store-cd.sh`**: gate は `scripts/eas-cd.sh` と同じ(`app.json` の差分 + `expo.version` の比較)。通ったら各プラットフォームで `build --profile production --non-interactive --wait` → `submit --profile production --latest --non-interactive`。シークレットが欠けていれば notice を出して exit 0、揃っていれば失敗は失敗のまま\\n- **`README.md`**: 実機ビルド節にプロファイル表と 2 つのジョブ、そして「ストア提出(クローズドテストまで)」の手順(人がやる順序・参照 URL・シークレット表)。先頭に「提出前に identity を確定する(提出後は変えられない)」を置いた\\n\\ngate は `eas-cd.sh` から共有せず、同じ形で書き写しています。スクリプトが 1 本で読み切れる形(レシピ配信も含め、このリポジトリの CD スクリプトがどれもそう)を優先しました。**版の判定を変えるときは 2 本そろえて直す必要があります**——ずれると APK とストア提出で「ビルドする版か」が食い違います。\\n\\n## `config.yaml` に足す行(governed path なので親が編集)\\n\\n`deploy.on_merge` の `android-preview` のあとに、コメントを挟んで 1 項目:\\n\\n```yaml\\ndeploy:\\n  on_merge:\\n    - name: recipes\\n      secrets: [CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID]\\n      commands: [\\\"bash scripts/recipes-cd.sh\\\"]\\n    - name: android-preview\\n      secrets: [EXPO_TOKEN]\\n      commands: [\\\"bash scripts/eas-cd.sh\\\"]\\n    # ストア提出の CD(EAS Build の production + EAS Submit)。main への push ごとに\\n    # 呼ばれるが、絞り込みは scripts/eas-store-cd.sh が行う: app.json の expo.version が\\n    # 上がったときだけ、Android の AAB と iOS の IPA を作って Play Console の内部テストと\\n    # TestFlight に提出する。ストアのシークレットが揃うまでは何もせずに終わる。\\n    - name: stores\\n      secrets: [EXPO_TOKEN, GOOGLE_SERVICE_ACCOUNT_KEY, ASC_API_KEY_P8, ASC_API_KEY_ID, ASC_API_KEY_ISSUER_ID]\\n      commands: [\\\"bash scripts/eas-store-cd.sh\\\"]\\n```\\n\\n`- name:` のインデントは `android-preview` と同じ 4 スペースです(PR #97 で踏んだとおり、コメントを挟んだときにここがずれると YAML が落ちます)。シークレットは 5 個で、1 ジョブの上限 10 に収まります。\\n\\n## 実測(この run で走らせたもの)\\n\\n- **`@expo/eas-json` 28.2.0 での解決**: android production = `{\\\"credentialsSource\\\":\\\"remote\\\",\\\"distribution\\\":\\\"store\\\",\\\"buildType\\\":\\\"app-bundle\\\"}`、ios production = `{\\\"credentialsSource\\\":\\\"remote\\\",\\\"distribution\\\":\\\"store\\\",\\\"simulator\\\":false}`。preview は `apk` / `simulator: true` のまま。submit.production は環境変数を置くと 4 つの値が展開され(`/tmp/keys/...` とキー ID)、android の track は `internal`。キー名の綴り違いは解決時に落ちる(`\\\"build.production.android.buildTyep\\\" is not allowed`)ことも確認\\n- **gate と skip(スタブの `git` / `npx` で 6 パターン)**: ①`app.json` 変更なし → notice・exit 0・npx 0 回 ②同版 → 同じ ③版上がり + シークレット無し → 5 つの名前を notice・exit 0・npx 0 回 ④版上がり + シークレットあり → npx 6 回(`whoami` / `init` / build+submit × android,ios)、鍵ファイルができて `GOOGLE_SERVICE_ACCOUNT_KEY_PATH`・`ASC_API_KEY_PATH`・`ASC_API_KEY_ID`・`ASC_API_KEY_ISSUER_ID`・`EXPO_ASC_KEY_ID` が渡り、exit 0 ⑤版上がり + 1 つだけ欠け → 欠けた `ASC_API_KEY_ISSUER_ID` だけを notice・exit 0 ⑥シークレットあり + npx 失敗 → exit 1(失敗を握りつぶさない)。`bash -n` も通る\\n- **`config.yaml` の行**: `yaml` では `deploy.on_merge` が 3 項目に解釈される。ランタイムの `plan-deploy.ts` に `--target stores` を渡すと `jobs=[{\\\"name\\\":\\\"stores\\\",\\\"commands\\\":[\\\"bash scripts/eas-store-cd.sh\\\"],\\\"secrets\\\":[\\\"EXPO_TOKEN\\\",\\\"GOOGLE_SERVICE_ACCOUNT_KEY\\\",\\\"ASC_API_KEY_P8\\\",\\\"ASC_API_KEY_ID\\\",\\\"ASC_API_KEY_ISSUER_ID\\\"]}]` が返る。`--target \\\"\\\"` では `Refused to deploy: recipes, android-preview, stores`(この shell には `GH_TOKEN` が無いので branch-rules の読み取りで止まる。本番 workflow は `github.token` を渡すため読める)\\n- **typecheck / lint / test**: exit 0 / exit 0 / 26 ファイル 203 テスト pass。`npm run db:validate` も OK(52 件)\\n\\n<details><summary>plan-deploy.ts の生の出力</summary>\\n\\n```\\n$ ATOMATON_MACHINERY_ROOT=/tmp/plan-check bun plan-deploy.ts --ref refs/heads/main --default-branch main --trigger merge --target stores ...\\njobs=[{\\\"name\\\":\\\"stores\\\",\\\"runs_on\\\":\\\"[\\\\\\\"ubuntu-latest\\\\\\\"]\\\",\\\"commands\\\":[\\\"bash scripts/eas-store-cd.sh\\\"],\\\"secrets\\\":[\\\"EXPO_TOKEN\\\",\\\"GOOGLE_SERVICE_ACCOUNT_KEY\\\",\\\"ASC_API_KEY_P8\\\",\\\"ASC_API_KEY_ID\\\",\\\"ASC_API_KEY_ISSUER_ID\\\"],\\\"ref\\\":\\\"refs/heads/main\\\"}]\\n1 deployment(s): stores\\n\\n$ ... --target \\\"\\\"\\n::error::the branch rules for main could not be read, so whether a pull request is required on 'main' could not be established. ...\\n::error::Refused to deploy: recipes, android-preview, stores.\\n```\\n\\nスタブのハーネスは `/tmp/atomaton-workspace/store-cd-test.sh` に置いてあり、リポジトリには入れていません。\\n\\n</details>\\n\\n## EAS のドキュメント・CLI で確かめたこと\\n\\n- `eas submit`(28.2.0)に鍵を渡すフラグは無い(`--platform` / `--profile` / `--latest` / `--id` / `--path` / `--url` / `--non-interactive` / `--wait` などだけ)。鍵は submit プロファイルから読む\\n- `--non-interactive` ではサービスアカウントキーを対話で聞けない。`serviceAccountKeyPath` を置くか、Expo 側にキーを割り当てておく必要がある([docs.expo.dev/submit/android](https://docs.expo.dev/submit/android/))。キーはシークレットで中身を受け取り、スクリプトがファイルに書いて**パス**を渡している\\n- iOS の非対話提出は `ascAppId` が要る(無いと `Set ascAppId in the submit profile (eas.json) or re-run this command in interactive mode.`)。`ascAppId` は環境変数で差し替え**できない**(@expo/eas-json が展開するのは `ascApiKeyPath` / `ascApiKeyId` / `ascApiKeyIssuerId` の 3 つだけ、値は数字のみ)\\n- `--latest` が選ぶのは「そのプラットフォームで最新の `distribution=store` のビルド」(eas-cli の `getRecentBuildsForSubmissionAsync`)。preview の APK は候補に入らない\\n- CI の非対話ビルドは、ローカルで 1 回 production ビルドを走らせてキーストア・配布証明書・プロビジョニングプロファイルを EAS 側に作ってあることが前提([building-on-ci](https://docs.expo.dev/build/building-on-ci/))。README の手順 6 がそれ\\n- ドキュメントの例にはプラットフォーム下に `distribution` を書いた形があるが、`@expo/eas-json` で解決するとプロファイル全体へ持ち上がり Android にも効く。だから `production` では直下に 1 つだけ書いた(`eas.test.ts` にもその理由を残した)\\n\\n## 確かめられなかったこと\\n\\n- **実提出は走っていない**。ストアのアカウントもシークレットも無いため。マージ後の `deploy (stores)` は、シークレットが揃うまで notice を出して skip する\\n- **`ascAppId` はまだ `eas.json` に入れていない**。App Store Connect でアプリを作るまで値が決まらないうえ、環境変数で差し替えられないため。README の手順 4 で「作ったアプリの Apple ID を `eas.json` の `submit.production.ios.ascAppId` に入れる」とし、入れ忘れたときに何が起きるか( iOS の提出だけが eas-cli のメッセージで落ちる)も書いた\\n- ストア側の受理(Play が AAB を受けるか、IPA が TestFlight で processing されるか)、初回の EAS ビルドで iOS の資格情報が CI から作れるかは未確認。アカウントができた後の最初の版上げ push が実走になる\\n- `eas-build-post-install` がビルドサーバーで `db:recipes` を走らせる点は PR #97 の確認済み(この PR では触っていない)\\n\\n## 触っていないもの\\n\\n- `android-preview`(APK)と `recipes`(レシピ配信)の CD\\n- `app.json` の identity(`com.yumaseno.konban`)。提出後に変えられないので確定は本人の判断\\n- `config.yaml` 本体(governed path なので親が編集)\\n\\n---\\n_Opened by [`engineer`](https://github.com/yuma-seno/konban/actions/runs/48339598773)_\\n\"}",
+      "tool_call_id": "call_37e338e0a04f4043a5f50d63"
+    },
+    {
+      "role": "assistant",
+      "content": "PR #99 が親ブランチに着地しました。残っていた「`config.yaml` に `stores` の項目を足す」を、本人の指示どおりこちらで編集します。",
+      "tool_calls": [
+        {
+          "id": "call_be4232977e2a464186c79048",
+          "type": "function",
+          "function": {
+            "name": "edit",
+            "arguments": "{\"new_string\":\"    - name: android-preview\\n      secrets: [EXPO_TOKEN]\\n      commands: [\\\"bash scripts/eas-cd.sh\\\"]\\n  # ストア提出の CD(EAS Build の production + EAS Submit)。main への push ごとに\\n  # 呼ばれるが、絞り込みは scripts/eas-store-cd.sh が行う: app.json の expo.version が\\n  # 上がったときだけ、Android の AAB と iOS の IPA を作って Play Console の内部テストと\\n  # TestFlight に提出する。ストアのシークレットが揃うまでは何もせずに終わる。\\n    - name: stores\\n      secrets: [EXPO_TOKEN, GOOGLE_SERVICE_ACCOUNT_KEY, ASC_API_KEY_P8, ASC_API_KEY_ID, ASC_API_KEY_ISSUER_ID]\\n      commands: [\\\"bash scripts/eas-store-cd.sh\\\"]\",\"old_string\":\"    - name: android-preview\\n      secrets: [EXPO_TOKEN]\\n      commands: [\\\"bash scripts/eas-cd.sh\\\"]\",\"path\":\".github/atomaton/config.yaml\"}"
+          }
+        }
+      ],
+      "reasoning_content": "The PR #99 is merged into the parent branch `atomaton/issue-1`. The remaining work: add the `stores` entry to config.yaml `deploy.on_merge`. The parent said earlier that I (atomaton) can edit the governed path and the person merges. So I should add the stores entry myself now, commit, and create the PR to main (the parent branch delivery).\n\nThe PR #99 body gives the exact YAML lines to add. Let me add them, validate YAML, commit and push, then create PR.\n\nThe current branch is `atomaton/issue-1` with head b8d1aa7. Editing config.yaml here and committing will go to this branch; then the delivery PR from atomaton/issue-1 to main carries it. Actually the machinery: commit_and_push on this branch. Then I should open the delivery PR? The re-entry flow: all children done → deliver accumulated work via create_pr for this issue's branch. But this delivery also includes... PR #99 already merged into atomaton/issue-1; the only new change is config.yaml. A delivery PR to main would carry config.yaml change plus everything already merged from main's perspective? The parent branch has merges of #97 etc. already delivered to main (8eecf60 merged to main? Actually #97 was merged to main). main currently has through PR #97. atomaton/issue-1 additionally has #99. So a delivery PR would include #99's changes + the config.yaml edit. That's the correct delivery.\n\nAlso there might be a pending config.yaml note: config.yaml:85-87 comment says bucket missing fails, outdated (noted earlier as human's job). Not my scope now.\n\nAlso, is there an earlier undelivered change? The recipe manifest URL etc. all merged to main. So the delivery PR = #99 + config.yaml stores entry.\n\nPlan: edit config.yaml, validate with yaml parser + plan-deploy resolver, commit_and_push, then create_pr with reviewer. Given governed path, merge is by person. Previous deliveries used create_pr with reviewer \"reviewer\". I'll do that and name the person merge need.",
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "Replaced 1 occurrence(s) in .github/atomaton/config.yaml.",
+      "tool_call_id": "call_be4232977e2a464186c79048"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_009668c7b81a40b7894e5ad4",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\":\"node -e \\\"\\nconst yaml = require('yaml');\\nconst fs = require('fs');\\nconst doc = yaml.parseDocument(fs.readFileSync('.github/atomaton/config.yaml', 'utf8'));\\nconsole.log('errors:', doc.errors.length);\\nfor (const job of doc.toJS().deploy.on_merge) console.log(job.name, '|', job.secrets.join(','));\\n\\\"\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"errors: 0\\nrecipes | CLOUDFLARE_API_TOKEN,CLOUDFLARE_ACCOUNT_ID\\nandroid-preview | EXPO_TOKEN\\nstores | EXPO_TOKEN,GOOGLE_SERVICE_ACCOUNT_KEY,ASC_API_KEY_P8,ASC_API_KEY_ID,ASC_API_KEY_ISSUER_ID\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":211}",
+      "tool_call_id": "call_009668c7b81a40b7894e5ad4"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_b2abe1d63b2a430d84595cb6",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\":\"# Verify the runtime resolver accepts it too.\\nenv -u ATOMATON_MACHINERY_ROOT bun run ./.github/atomaton-runtime/scripts/plan-deploy.ts --ref refs/heads/main --default-branch main --trigger merge --target stores --repo yuma-seno/konban 2>&1 | head -3\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"jobs=[{\\\"name\\\":\\\"stores\\\",\\\"runs_on\\\":\\\"[\\\\\\\"ubuntu-latest\\\\\\\"]\\\",\\\"commands\\\":[\\\"bash scripts/eas-store-cd.sh\\\"],\\\"secrets\\\":[\\\"EXPO_TOKEN\\\",\\\"GOOGLE_SERVICE_ACCOUNT_KEY\\\",\\\"ASC_API_KEY_P8\\\",\\\"ASC_API_KEY_ID\\\",\\\"ASC_API_KEY_ISSUER_ID\\\"],\\\"ref\\\":\\\"refs/heads/main\\\"}]\\n1 deployment(s): stores\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":180}",
+      "tool_call_id": "call_b2abe1d63b2a430d84595cb6"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_1154f55ef4a24467a8ffef12",
+          "type": "function",
+          "function": {
+            "name": "commit_and_push",
+            "arguments": "{\"message\":\"deploy.on_merge に stores ジョブを追加(#98 / PR #99 の締め)\\n\\neas-store-cd.sh を deploy に載せる。app.json の expo.version が上がった push で\\nAndroid の AAB と iOS の IPA を作り、Play Console の内部テストと TestFlight に提出する。\\nストアのシークレットが揃うまでは notice を出して skip する。\\nYAML は 3 項目に正しく解釈されることと、plan-deploy.ts の resolver が stores を\\n受け付けることを実機コードで確認済み。\",\"resolved_paths\":[\".github/atomaton/config.yaml\"]}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"ok\":true,\"committed\":true,\"pushed\":true}",
+      "tool_call_id": "call_1154f55ef4a24467a8ffef12"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_6535512543eb4977819912fa",
+          "type": "function",
+          "function": {
+            "name": "create_pr",
+            "arguments": "{\"body\":\"PR #99(ストア提出の CD)の締めです。`config.yaml` の `deploy.on_merge` に `stores` ジョブを 1 項目足しただけの差分です。\\n\\n## 何が入るか\\n\\n`app.json` の `expo.version` が上がった main への push で、EAS が Android の AAB と iOS の IPA を作り、`eas submit` で Play Console の内部テスト(トラック `internal`)と TestFlight に提出します。ストアのシークレット(`GOOGLE_SERVICE_ACCOUNT_KEY` / `ASC_API_KEY_P8` / `ASC_API_KEY_ID` / `ASC_API_KEY_ISSUER_ID`)が揃っていないあいだは、notice を出して何もせずに終わるので、merge push が赤くなりません。`android-preview`(APK)と `recipes`(レシピ配信)は無変更です。\\n\\n## 検証(この run で実行)\\n\\n- **YAML**: `deploy.on_merge` は 3 項目に正しく解釈されます(`yaml.parseDocument` で errors 0、`recipes` / `android-preview` / `stores` の順に並ぶ)\\n- **resolver**: ランタイムの `plan-deploy.ts` に `--target stores` を渡すと `jobs=[{\\\"name\\\":\\\"stores\\\",\\\"secrets\\\":[EXPO_TOKEN, GOOGLE_SERVICE_ACCOUNT_KEY, ASC_API_KEY_P8, ASC_API_KEY_ID, ASC_API_KEY_ISSUER_ID],\\\"commands\\\":[\\\"bash scripts/eas-store-cd.sh\\\"]}]` が返ります(PR #99 と同じ手順での再確認)\\n\\n## スクリプト側の根拠\\n\\n`scripts/eas-store-cd.sh` と `eas.json` の `production` / `submit.production` は PR #99 で着地済みです。実測の詳細(gate の 6 パターン、`@expo/eas-json` でのプロファイル解決、`eas submit` が鍵をフラグで取らずプロファイルから読むこと、`ascAppId` だけは環境変数で差し替えられないこと)は PR #99 の本文にあります。\\n\\n## マージ後に人がやること\\n\\nREADME の「ストア提出(クローズドテストまで)」に手順があります。要点だけ:\\n\\n1. **identity の確定**(`com.yumaseno.konban`。ストア提出後は変えられないので、提出前に判断してください)\\n2. Play Console でアプリを作り、サービスアカウント JSON を発行\\n3. App Store Connect でアプリを作り、API キー(.p8 / key ID / issuer ID)を発行。作ったアプリの Apple ID を `eas.json` の `submit.production.ios.ascAppId` に入れる(環境変数で差し替えられないためコミットする必要があります。入れ忘れると iOS の提出だけが eas-cli のメッセージで落ちます)\\n4. GitHub Secrets に 5 つの値を設定(`README.md` のシークレット表)\\n5. 初回の資格情報作成のため、ローカルで 1 回 `eas build --profile production` を走らせる(iOS の証明書・プロビジョニングプロファイル、Android のキーストアを EAS 側に作る)\\n\\nシークレットが揃ったあとの最初の版上げ push が実提出です。公開(製品版への昇格・App Review)はストアコンソール側で人の手です。\",\"reviewer\":\"reviewer\",\"title\":\"stores ジョブを deploy.on_merge に追加(PR #99 の締め)\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"number\":100,\"url\":\"https://github.com/yuma-seno/konban/pull/100\",\"base\":\"\",\"validation_dispatched\":true}",
+      "tool_call_id": "call_6535512543eb4977819912fa"
     }
   ],
   "metadata": {
     "github_context": {
       "agent": "atomaton",
-      "event_count": 96,
+      "event_count": 98,
       "session_number": "1",
-      "snapshot_hash": "e5c4a6c3680a208c4af73983e53fc335b7764ed75fef8945bee6603e1ec9c1ba",
+      "snapshot_hash": "19746cbe76b2f9aa53bb8f355810560419b444f3039a5f245c3aea37a08d2b73",
       "type": "issue",
       "version": 1
     }
@@ -3243,6 +3458,30 @@
         }
       },
       "started": "2026-12-09T15:41:35Z"
+    },
+    {
+      "compactions": 0,
+      "ended": "2026-12-09T15:57:59Z",
+      "ended_because": "completed",
+      "iterations": 9,
+      "loop_recoveries": 0,
+      "messages": 264,
+      "seconds": 94,
+      "server_calls": {
+        "files": {
+          "edit": 1,
+          "read": 3
+        },
+        "github": {
+          "commit_and_push": 1,
+          "create_pr": 1,
+          "get_pr": 1
+        },
+        "shell": {
+          "bash": 3
+        }
+      },
+      "started": "2026-12-09T15:56:25Z"
     }
   ]
 }
