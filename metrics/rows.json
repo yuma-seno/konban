@@ -8074,6 +8074,42 @@
     ]
   },
   {
+    "path": "sessions/issue-89/atomaton.json",
+    "agent": "atomaton",
+    "messages": 16,
+    "calls": 6,
+    "failed": 0,
+    "refused": 0,
+    "skills": [
+      "japanese"
+    ],
+    "reported": true,
+    "tools": {
+      "get_issue": 2,
+      "load_skill": 1,
+      "get_issue_comments": 3
+    },
+    "acts": {},
+    "runs": [
+      {
+        "compactions": 0,
+        "ended": "2026-12-09T04:37:30Z",
+        "ended_because": "completed",
+        "iterations": 6,
+        "loop_recoveries": 0,
+        "messages": 16,
+        "seconds": 111,
+        "server_calls": {
+          "github": {
+            "get_issue": 2,
+            "get_issue_comments": 3
+          }
+        },
+        "started": "2026-12-09T04:35:39Z"
+      }
+    ]
+  },
+  {
     "path": "sessions/issue-89/engineer.json",
     "agent": "engineer",
     "messages": 48,
