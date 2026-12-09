@@ -39,8 +39,9 @@ else
   node scripts/recipes-release.mjs check-version --previous-version-file "$previous_version"
 fi
 
-# 配信先はバケットの公開ドメイン(R2 の managed domain)を API から取る。`src/config.ts`
-# の recipesManifestUrl が設定済みなら、そこから作った URL と一致するかまで見る。
+# 配信先はバケットの公開ドメイン(R2 の managed domain)を API から取る。バケットが
+# 無ければそこで作られる(初回の配信はここでバケットができる)。`src/config.ts` の
+# recipesManifestUrl が設定済みなら、そこから作った URL と一致するかまで見る。
 # 未設定なら、入れるための URL をここで notice に出す。
 base_url="$(node scripts/recipes-release.mjs base-url)"
 

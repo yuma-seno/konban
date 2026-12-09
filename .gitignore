@@ -42,9 +42,3 @@ assets/db/*.db
 
 # generated: the release bundle the recipes CD builds (config.yaml deploy.on_merge)
 /build/
-
-# terraform: プロバイダの実体と状態ファイルはリポジトリに置かない。
-# .terraform.lock.hcl はプロバイダの版を固定するのでコミットする。
-.terraform/
-*.tfstate
-*.tfstate.*
