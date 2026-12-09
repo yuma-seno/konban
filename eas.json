@@ -36,13 +36,7 @@
   "submit": {
     "production": {
       "android": {
-        "serviceAccountKeyPath": "$GOOGLE_SERVICE_ACCOUNT_KEY_PATH",
         "track": "internal"
-      },
-      "ios": {
-        "ascApiKeyPath": "$ASC_API_KEY_PATH",
-        "ascApiKeyId": "$ASC_API_KEY_ID",
-        "ascApiKeyIssuerId": "$ASC_API_KEY_ISSUER_ID"
       }
     }
   }
