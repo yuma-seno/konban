@@ -1696,20 +1696,76 @@
     {
       "role": "assistant",
       "content": "質問への回答としてまとめ直します。これで完了です。\n\n**アプリ本体はまだどこにもデプロイされていません。** 見られる URL は存在しません。\n\nいま `main` で「配信」されているのはアプリではなくレシピデータです。`https://pub-4b9df7260a3c4ee0a8e0d8c6040590a6.r2.dev/manifest.json` は、端末にインストールされたアプリが起動時に読みに行く差分更新用の JSON で、開いても中身が1行見えるだけです。\n\nコンバンは React Native アプリなので、画面を見るには次のいずれかが必要です。\n\n1. **Expo Go**(一番手軽): あなたの PC で `npm start` を実行し、スマホの Expo Go から QR コードを読む。CI に開発サーバーを外部公開する仕組みが無いため、手元での作業になります\n2. **EAS Build**: Expo アカウント(紐付け済み)で EAS を有効化し、`EXPO_TOKEN` を GitHub Secrets に入れれば、CI から実機にインストールできる apk/ipa を作れます。設定(`eas.json`)と CI 導線はこちらで組めます\n3. **ストア経由**(TestFlight / 内部テスト): App Store Connect・Google Play Console の契約が要るため、RevenueCat と同じリリース準備の段まで待つのが妥当です\n\n現状この環境に実機・シミュレータは無く、ビルドの産物は検証用の `expo export` バンドルまで。アプリを実際に触れる状態にするには **2 の EAS ビルド**が最短で、ご希望なら `EXPO_TOKEN` を Secrets に入れて「EAS ビルドを組んで」と一言いただくだけで始められます。",
-      "reasoning_content": "The question was a question — answered. But the machinery says: if work remains, make a tool call. Actually the question was answered; no work is needed. The report stands. But the instruction says a message that ends with a next-step introduction is wrong. My message offered EAS build as next step and invited them to say so. That's an answer to a question — the outcome \"answer the question\" is valid. But machinery now re-prompts. I should just restate concisely as a finished report without calling anyone... Actually per rules, answering a question IS an outcome, ending without a call. The machinery message is a generic re-invocation. I should end with the report again, no tool call, no next-step sentence.",
-      "finish_reason": "stop",
       "atoma_metadata": {
-        "github_comment_id": 7543100891,
-        "agent": "atomaton"
+        "agent": "atomaton",
+        "github_comment_id": 7543100891
+      },
+      "reasoning_content": "The question was a question — answered. But the machinery says: if work remains, make a tool call. Actually the question was answered; no work is needed. The report stands. But the instruction says a message that ends with a next-step introduction is wrong. My message offered EAS build as next step and invited them to say so. That's an answer to a question — the outcome \"answer the question\" is valid. But machinery now re-prompts. I should just restate concisely as a finished report without calling anyone... Actually per rules, answering a question IS an outcome, ending without a call. The machinery message is a generic re-invocation. I should end with the report again, no tool call, no next-step sentence.",
+      "finish_reason": "stop"
+    },
+    {
+      "role": "user",
+      "content": "/atomaton\nEXPO_TOKENをシークレットに追加しました。2で進めてください。",
+      "atoma_metadata": {
+        "author": "yuma-seno",
+        "created_at": "2026-12-09T07:14:57Z",
+        "event_type": "issue_comment",
+        "id": 7543447688,
+        "layer": "github-context",
+        "source": "github"
       }
+    },
+    {
+      "role": "user",
+      "content": "The people you may call in your closing message: @yuma-seno. @yuma-seno is the one this work belongs to.\n\nA closing message calls at most one thing: one agent, as a line holding nothing but `/name`; or one of those people, as a single `@login`; or nobody, and the machinery tells the person this work belongs to. A mention of one of them is a call — write one only when you are handing the work to them. Two calls, an agent and a person or two of either, are refused: the message is posted with its mentions left as text, nothing in it is started, and the machinery makes the call itself."
+    },
+    {
+      "role": "assistant",
+      "content": "EAS ビルドの構築を 1 件のリーフとして投入します。",
+      "tool_calls": [
+        {
+          "id": "call_f913d5f1a8d7451a9278d387",
+          "type": "function",
+          "function": {
+            "name": "create_sub_issue",
+            "arguments": "{\"body\":\"**Sub-issue of #1**(実機で画面を触れる状態を作る。`EXPO_TOKEN` は GitHub Secrets に設定済み — 親スレッドで本人確定)\\n\\nEAS Build でインストール可能なビルドを作り、実機にインストールできる URL を届けます。\\n\\n## 背景\\n\\n- Expo アカウントは本人が所持し、Google / Apple アカウントと紐付け済み。`EXPO_TOKEN` は GitHub Secrets に設定済み\\n- この環境に実機・シミュレータは無い。いまの検証は `expo export` バンドルとテストのみ\\n- app.json は `platforms: [\\\"ios\\\", \\\"android\\\"]`、Expo SDK 58\\n\\n## スコープ\\n\\n1. **`eas.json` の作成**: development と preview の 2 プロファイル。preview は Android を **APK**(ストアを通さず実機に直接インストールできる形式)、iOS はシミュレータ向けビルド(署名不要)にする。iOS の実機ビルド(App Store Connect の契約・証明書)は対象外 — 後続\\n2. **CI からのビルド導線**: `config.yaml` の deploy か checks に EAS ビルドを組む(`eas build --platform android --profile preview` など)。`EXPO_TOKEN` を読む。**ただし `config.yaml` は governed path でエージェントは編集・マージできない**ので、まずは手元でビルドを成功させ、PR 本文に「人が config.yaml に足すべき行」を書いて届ける。config.yaml の変更が必要なら、その部分は人が取り込む\\n3. **手元でのビルド実行**: `EXPO_TOKEN` は CI のシークレットでこの run からは読めない可能性が高い。読めない場合、ビルド実行は「シークレットを通した CI ジョブで行う」形にし、PR には設定と検証済みの eas.json・コマンドを出す。手元でビルドできた場合(トークンが環境にある場合)はビルド結果の URL を PR に添える\\n4. **検証**: `eas.json` の shape(profile のパス・APK 指定)を確認。ビルドが通らない原因は CLI の出力ごと PR に記録する\\n\\n## 受け入れ基準(観測可能)\\n\\n- `eas.json` が repo にあり、preview プロファイルの Android が APK を出す設定になっている\\n- CI ジョブとして動かすための `config.yaml` への追記行が PR 本文に書かれている(governed path のため)\\n- 手元でビルドできた場合はビルド成果物の URL を PR に記録。できなかった場合は、どこまで確認できてどのシークレット/契約が足りないかを明記する(でっち上げの URL を書かない)\\n\\n## 終了条件(いつ・誰が閉じるか)\\n\\nPR が親ブランチにマージされ、eas.json と導線が届いたとき。実ビルドの成功確認はシークレットが CI で読める状態になった最初の実行で行い、そこはフォローアップとして記録する。\\n\\n## 制約\\n\\n- iOS の実機ビルド・ストア提出は対象外(App Store Connect 契約待ち。RevenueCat と同じ段)\\n- `config.yaml` は編集・マージしない(人の手)\",\"title\":\"EAS Build の導線:eas.json と CI からのビルド(実機にインストールできる形)\"}"
+          }
+        }
+      ],
+      "reasoning_content": "Create a sub-issue for EAS build setup and dispatch to engineer or atomaton. This involves a decision-ish config (eas.json, CI wiring) but it's fairly well-defined: set up eas.json, CI job to build and produce installable apk/ipa, share install URL. The engineer leaf conditions: one coherent responsibility, observable acceptance criteria, no material architecture decision. Building Android apk (installable directly) is the simplest. iOS requires signing/dev account — that's a constraint. I think this is an engineer-ready leaf: create eas.json, wire CI (config.yaml checks or deploy?) to run eas build for Android APK, report install link. There's a decision: Android APK vs iOS — but we can scope to Android APK first (installable without store), iOS later. That's derivable. Dispatch to engineer.",
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"number\":94,\"url\":\"https://github.com/yuma-seno/konban/issues/94\",\"parent\":1}",
+      "tool_call_id": "call_f913d5f1a8d7451a9278d387"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_442b093d12744fd5be93d4c7",
+          "type": "function",
+          "function": {
+            "name": "launch_sub_agent",
+            "arguments": "{\"tasks\":[{\"agent\": \"engineer\", \"issue\": 94}]}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"dispatched\":[\"#94→engineer\"],\"failed\":[],\"complete\":true,\"note\":\"Every sub-agent is running. This session ends here, and resumes when all sub-issues are closed.\"}",
+      "tool_call_id": "call_442b093d12744fd5be93d4c7"
     }
   ],
   "metadata": {
     "github_context": {
       "agent": "atomaton",
-      "event_count": 82,
+      "event_count": 83,
       "session_number": "1",
-      "snapshot_hash": "caf0169ae41a76cd2a77e1ffa161b82339c1f15e8525bdd808210e81daf83962",
+      "snapshot_hash": "7b3501c6f5945dccd758b481f4a3c8eaa9eb8fa58ec804f0084a96d7eea05e90",
       "type": "issue",
       "version": 1
     }
@@ -2243,6 +2299,24 @@
       "seconds": 15,
       "server_calls": {},
       "started": "2026-12-09T06:57:54Z"
+    },
+    {
+      "compactions": 0,
+      "ended": "2026-12-09T07:17:30Z",
+      "ended_because": "completed",
+      "iterations": 2,
+      "loop_recoveries": 0,
+      "messages": 170,
+      "seconds": 51,
+      "server_calls": {
+        "atomaton": {
+          "launch_sub_agent": 1
+        },
+        "github": {
+          "create_sub_issue": 1
+        }
+      },
+      "started": "2026-12-09T07:16:39Z"
     }
   ]
 }
