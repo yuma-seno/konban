@@ -5,8 +5,9 @@
 // 実アップロードの代わりに配信物の形(ファイルの存在・manifest のキー・dbUrl)を
 // ここまでで確かめられる。
 //
-// 配信先(バケットの公開ドメイン)は `base-url` が Cloudflare API から取る。端末に
-// 焼き込む `src/config.ts` の `recipesManifestUrl` は、CD からは書き換えられない
+// 配信先(バケットの公開ドメイン)は `base-url` が Cloudflare API から取る。バケットが
+// 無ければそこで作り、公開が無効なら有効にする(初回の配信はバケット作成から始まる)。
+// 端末に焼き込む `src/config.ts` の `recipesManifestUrl` は、CD からは書き換えられない
 // (main は PR 経由の ruleset)ので、設定済みなら API のドメインと一致するかだけを見る。
 //
 // 版の正は src/db/recipes/version.ts。ただ「いま配るものの版」は生成された db の
@@ -23,6 +24,10 @@ const builtDbPath = join(root, 'assets', 'db', 'recipes.db');
 const configPath = join(root, 'src', 'config.ts');
 const MANIFEST_NAME = 'manifest.json';
 const DEFAULT_BUCKET = 'konban-recipes';
+// 端末は日本から取得する。location はバケットを最初に作るときしか効かず、消して同じ
+// 名前で作り直しても最初の場所が使われる(Cloudflare の API リファレンス)。作成の口は
+// CD が開けるので、ここで決めておく。違う場所で作ってしまうと、あとからは直せない。
+const BUCKET_LOCATION = 'apac';
 const DEFAULT_ENDPOINT = 'https://api.cloudflare.com';
 const DEFAULT_OUT = 'build/recipes-release';
 
@@ -133,9 +138,6 @@ function domainProblem(status, bucket) {
       `または手動で R2 > ${bucket} > Settings > Public Development URL を有効にしてください。`,
     ].join('\n');
   }
-  if (status === 404) {
-    return `バケット ${bucket} が見つかりません(HTTP 404)。designs/cloudflare-r2-setup.md の手順で作成してください。`;
-  }
   return `R2 の公開ドメインを取得できませんでした(HTTP ${status})。`;
 }
 
@@ -159,17 +161,72 @@ async function readManagedDomain(response, bucket) {
 }
 
 /**
- * バケットの公開ドメイン(`https://pub-<ID>.r2.dev`)。公開が無効なら有効にしてから返す。
+ * バケットを作る。公開ドメインの読み出しが 404 のとき(バケットが無いとき)に呼ぶ。
+ *
+ * 「既にある」は失敗ではないので、ここでは成否を決めない。作ったあとに公開ドメインを
+ * 読み直し、それで判断する。既存バケットへの作成がどの形で返るか(409 とエラーコード、
+ * という想定)は実機で確かめられていないため、応答はそのままログに出す。判定を応答の
+ * 形に頼らせないのは、形が違っていても初回の配信が止まらないようにするため。
+ *
+ * 401/403 だけは待っても直らないので、権限の話をして落とす。
+ *
+ * 場所(`BUCKET_LOCATION`)はここでしか決められない。応答の `result.location` に実際の
+ * 値が出るので、body ごとログに残す。
+ */
+async function createBucket({ endpoint, token, accountId, bucket }) {
+  const url = `${endpoint}/client/v4/accounts/${encodeURIComponent(accountId)}/r2/buckets`;
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: bucket, locationHint: BUCKET_LOCATION }),
+  });
+  const body = await response.text();
+
+  if (response.status === 401 || response.status === 403) {
+    fail(
+      [
+        `バケット ${bucket} を作れませんでした(HTTP ${response.status})。`,
+        'API トークンに R2 の編集(R2:Edit)権限が要ります。',
+        `ダッシュボードの R2 > Create bucket で ${bucket} を手で作ることもできます(そのあと、もう一度実行してください)。`,
+        body,
+      ].join('\n'),
+    );
+  }
+
+  const verb = response.ok ? '作成しました' : '作成を試みました';
+  console.error(`バケット ${bucket} が無かったので${verb}(HTTP ${response.status})。応答: ${body}`);
+  return { status: response.status, body };
+}
+
+/**
+ * バケットの公開ドメイン(`https://pub-<ID>.r2.dev`)。バケットが無ければ作り、公開が
+ * 無効なら有効にしてから返す。
  *
  * `GET .../r2/buckets/<bucket>/domains/managed` が `{domain, enabled}` を返し、
- * 同じ URL への `PUT {enabled: true}` で有効にできる。
+ * 同じ URL への `PUT {enabled: true}` で有効にできる。初回の CD はバケットが無い状態
+ * から始まるので、404 のときは `POST .../r2/buckets` で作って読み直す。
  */
 async function managedDomain({ endpoint, bucket }) {
   const { token, accountId } = credentials();
   const url = `${endpoint}/client/v4/accounts/${encodeURIComponent(accountId)}/r2/buckets/${encodeURIComponent(bucket)}/domains/managed`;
   const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
 
-  const current = await readManagedDomain(await fetch(url, { headers }), bucket);
+  let response = await fetch(url, { headers });
+  if (response.status === 404) {
+    const created = await createBucket({ endpoint, token, accountId, bucket });
+    response = await fetch(url, { headers });
+    if (response.status === 404) {
+      fail(
+        [
+          `バケット ${bucket} を作ろうとしましたが、まだ見つかりません(HTTP 404)。`,
+          `作成 API の応答: HTTP ${created.status} ${created.body}`,
+          '少し待ってからもう一度実行してください。',
+        ].join('\n'),
+      );
+    }
+  }
+
+  const current = await readManagedDomain(response, bucket);
   if (current.enabled) {
     return current.domain;
   }
@@ -393,6 +450,7 @@ function parseArgs(argv) {
 const usage = [
   '使い方:',
   '  node scripts/recipes-release.mjs check-version [--previous-version-file <path>]',
+  '  node scripts/recipes-release.mjs manifest-url [--config <path>]',
   '  node scripts/recipes-release.mjs base-url [--config <path>] [--endpoint <URL>] [--bucket <name>]',
   '  node scripts/recipes-release.mjs build --base-url <URL> [--out <dir>]',
   '  node scripts/recipes-release.mjs upload [--dir <dir>] [--endpoint <URL>] [--bucket <name>]',
@@ -402,6 +460,10 @@ const options = parseArgs(process.argv.slice(2));
 switch (options.command) {
   case 'check-version':
     checkVersion({ previousVersionFile: options['previous-version-file'] });
+    break;
+  case 'manifest-url':
+    // 端末に焼き込んだ配信先。空なら、この実行が初回の配信(config 側が決める番)。
+    console.log(readManifestUrl(options.config ?? configPath));
     break;
   case 'base-url':
     console.log(

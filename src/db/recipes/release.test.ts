@@ -30,6 +30,7 @@ const version = Number(
 );
 const MANIFEST_URL = 'https://pub-test.r2.dev/manifest.json';
 const MANAGED_PATH = '/client/v4/accounts/test-account/r2/buckets/konban-recipes/domains/managed';
+const BUCKETS_PATH = '/client/v4/accounts/test-account/r2/buckets';
 const CREDENTIALS = { CLOUDFLARE_API_TOKEN: 'test-token', CLOUDFLARE_ACCOUNT_ID: 'test-account' };
 
 type RunResult = { status: number; stdout: string; stderr: string };
@@ -92,26 +93,32 @@ type Recorded = {
 type StubOptions = {
   domain?: string;
   enabled?: boolean;
-  /** managed domain の GET/PUT をこの状態コードで失敗させる。 */
+  /** managed domain の GET/PUT をこの状態コードで失敗させる(バケットはある前提)。 */
   managedStatus?: number;
   /** オブジェクトの PUT の状態コード。 */
   uploadStatus?: number;
+  /** バケットが無い状態から始める。作成(POST)が通れば以後は見えるようになる。 */
+  bucketMissing?: boolean;
+  /** バケット作成(POST)の状態コード。省略すると作れたことにする。 */
+  createStatus?: number;
+  /** バケット作成(POST)の応答。 */
+  createBody?: unknown;
 };
 
 type Stub = {
   requests: Recorded[];
   endpoint: string;
-  /** スタブが持っている公開設定。PUT で有効になったかを見る。 */
-  state: { enabled: boolean };
+  /** スタブが持っている状態。PUT で有効になったか、POST でバケットが生えたかを見る。 */
+  state: { enabled: boolean; bucketExists: boolean };
 };
 
 /**
- * Cloudflare API の代役。バケットの公開ドメイン(GET/PUT)と、オブジェクトの PUT を
- * 受ける。受け取ったリクエストを順に残す。
+ * Cloudflare API の代役。バケットの作成(POST)、公開ドメイン(GET/PUT)、
+ * オブジェクトの PUT を受ける。受け取ったリクエストを順に残す。
  */
 async function startStub(options: StubOptions = {}): Promise<Stub> {
   const domain = options.domain ?? 'pub-test.r2.dev';
-  const state = { enabled: options.enabled ?? true };
+  const state = { enabled: options.enabled ?? true, bucketExists: options.bucketMissing !== true };
   const requests: Recorded[] = [];
   const server = createServer((request, response) => {
     const chunks: Buffer[] = [];
@@ -131,7 +138,21 @@ async function startStub(options: StubOptions = {}): Promise<Stub> {
         response.end(JSON.stringify(payload));
       };
 
+      if (url === BUCKETS_PATH && request.method === 'POST') {
+        const status = options.createStatus ?? 200;
+        // 2xx は作れた、409 は既にあった。どちらも以後はバケットが見える。
+        if (status < 300 || status === 409) {
+          state.bucketExists = true;
+        }
+        send(status, options.createBody ?? { success: true, errors: [], result: { name: 'konban-recipes' } });
+        return;
+      }
+
       if (url === MANAGED_PATH) {
+        if (!state.bucketExists) {
+          send(404, { success: false, errors: [{ code: 10006, message: 'The specified bucket does not exist' }] });
+          return;
+        }
         if (options.managedStatus !== undefined) {
           send(options.managedStatus, { success: false, errors: [{ code: 10000, message: 'denied' }] });
           return;
@@ -247,13 +268,71 @@ describe('recipes-release base-url', () => {
     expect(result.stderr).toContain('Public Development URL');
   });
 
-  it('404 はバケットが無いと言う', async () => {
+  it('バケットが無ければ作ってから公開ドメインを読み直す', async () => {
+    const stub = await startStub({ bucketMissing: true });
+    const result = await run(['base-url', '--config', configFile(''), '--endpoint', stub.endpoint], CREDENTIALS);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout.trim()).toBe('https://pub-test.r2.dev');
+    expect(stub.requests.map((request) => `${request.method} ${request.url}`)).toEqual([
+      `GET ${MANAGED_PATH}`,
+      `POST ${BUCKETS_PATH}`,
+      `GET ${MANAGED_PATH}`,
+    ]);
+    expect(stub.requests[1].authorization).toBe('Bearer test-token');
+    expect(JSON.parse(stub.requests[1].body.toString('utf8'))).toEqual({
+      name: 'konban-recipes',
+      // 場所は最初の作成でしか効かないので、作成のリクエストに載っていること自体を見る。
+      locationHint: 'apac',
+    });
+    expect(stub.state.bucketExists).toBe(true);
+  });
+
+  it('作成が「既にある」を返しても、読み直して通ればそのまま続ける', async () => {
+    // バケットは既にあるのに managed domain の GET が 404 を返した、という食い違い。
+    // 作成 API の応答の形は実機で未確認なので、判定は読み直しの側に置いてある。
+    const stub = await startStub({
+      bucketMissing: true,
+      createStatus: 409,
+      createBody: {
+        success: false,
+        errors: [{ code: 10004, message: 'The bucket you tried to create already exists' }],
+      },
+    });
+    const result = await run(['base-url', '--config', configFile(''), '--endpoint', stub.endpoint], CREDENTIALS);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout.trim()).toBe('https://pub-test.r2.dev');
+    expect(stub.requests.map((request) => `${request.method} ${request.url}`)).toEqual([
+      `GET ${MANAGED_PATH}`,
+      `POST ${BUCKETS_PATH}`,
+      `GET ${MANAGED_PATH}`,
+    ]);
+  });
+
+  it('バケット作成が 403 なら、トークンの権限を名指しして落ちる', async () => {
+    const stub = await startStub({
+      bucketMissing: true,
+      createStatus: 403,
+      createBody: { success: false, errors: [{ code: 10000, message: 'denied' }] },
+    });
+    const result = await run(['base-url', '--config', configFile(''), '--endpoint', stub.endpoint], CREDENTIALS);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('R2:Edit');
+    expect(result.stderr).toContain('Create bucket');
+    // 権限が無いまま読み直しても同じ 403 なので、作成で止める。
+    expect(stub.requests.map((request) => request.method)).toEqual(['GET', 'POST']);
+  });
+
+  it('作ったのにまだ 404 なら、作成 API の応答を添えて落ちる', async () => {
     const stub = await startStub({ managedStatus: 404 });
     const result = await run(['base-url', '--config', configFile(''), '--endpoint', stub.endpoint], CREDENTIALS);
 
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('konban-recipes');
-    expect(result.stderr).toContain('cloudflare-r2-setup.md');
+    expect(result.stderr).toContain('まだ見つかりません');
+    expect(result.stderr).toContain('作成 API の応答');
   });
 
   it('トークンが無ければ、何を入れればよいかを言って落ちる', async () => {
@@ -441,12 +520,44 @@ async function runCd(
   });
 }
 
+/** CD のテスト用に node を差し替える。manifest-url と base-url にだけ答え、呼び出しを残す。 */
+function fakeNode(dir: string): string {
+  const calls = join(dir, 'calls.txt');
+  const node = join(dir, 'bin', 'node');
+  writeFileSync(
+    node,
+    [
+      '#!/bin/sh',
+      `echo "$*" >> "${calls}"`,
+      'case "$2" in',
+      '  manifest-url) printf "%s" "$FAKE_MANIFEST_URL" ;;',
+      '  base-url) echo "https://pub-test.r2.dev" ;;',
+      'esac',
+      'exit 0',
+      '',
+    ].join('\n'),
+  );
+  chmodSync(node, 0o755);
+  return calls;
+}
+
 describe('recipes-cd.sh', () => {
-  it('recipes/ が変わっていない push では何もしない', async () => {
+  it('配信先が設定済みで recipes/ も変わっていない push では何もしない', async () => {
     const result = await runCd(MANIFEST_URL, '', version);
 
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain('recipes/ に変更が無い');
+    expect(result.stdout).not.toContain('初回の配信');
+  });
+
+  it('配信先が未設定なら、recipes/ に変更が無くても初回の配信へ進む', async () => {
+    const result = await runCd('', '', version);
+
+    // 資格情報は無いので配信先を取るところで止まるが、変更が無いとは言わない。
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain('初回の配信');
+    expect(result.stdout).not.toContain('recipes/ に変更が無い');
+    expect(result.stderr).toContain('CLOUDFLARE_API_TOKEN');
   });
 
   it('recipes/ が変わって版がそのままなら失敗する', async () => {
@@ -474,26 +585,43 @@ describe('recipes-cd.sh', () => {
     // 呼び出しの並びだけを見るテストなので、node を差し替える(スクリプトの中身は
     // 上のテストが見ている)。
     const dir = cdWorkspace(MANIFEST_URL);
-    const bin = fakeGit(dir, 'recipes/carbonara.yaml', version - 1);
-    const calls = join(dir, 'calls.txt');
-    const node = join(bin, 'node');
-    writeFileSync(
-      node,
-      ['#!/bin/sh', `echo "$*" >> "${calls}"`, 'if [ "$2" = "base-url" ]; then echo "https://pub-test.r2.dev"; fi', 'exit 0', ''].join('\n'),
-    );
-    chmodSync(node, 0o755);
+    fakeGit(dir, 'recipes/carbonara.yaml', version - 1);
+    const calls = fakeNode(dir);
 
     const result = await runCdIn(dir, [], {
       FAKE_CHANGED: 'recipes/carbonara.yaml',
       FAKE_PREVIOUS_VERSION: String(version - 1),
+      FAKE_MANIFEST_URL: MANIFEST_URL,
     });
     expect(result.status, result.stderr).toBe(0);
 
     const lines = readFileSync(calls, 'utf8').trim().split('\n');
-    expect(lines[0]).toMatch(
+    expect(lines[0]).toBe('scripts/recipes-release.mjs manifest-url');
+    expect(lines[1]).toMatch(
       /^scripts\/recipes-release\.mjs check-version --previous-version-file .*recipes-version\.previous\.ts$/,
     );
-    expect(lines.slice(1)).toEqual([
+    expect(lines.slice(2)).toEqual([
+      'scripts/recipes-release.mjs base-url',
+      'scripts/recipes-release.mjs build --base-url https://pub-test.r2.dev',
+      'scripts/recipes-release.mjs upload',
+    ]);
+  });
+
+  it('配信先が未設定なら、変更も版の比較も見ずに build と upload まで進む', async () => {
+    const dir = cdWorkspace('');
+    fakeGit(dir, '', version);
+    const calls = fakeNode(dir);
+
+    const result = await runCdIn(dir, [], {
+      FAKE_CHANGED: '',
+      FAKE_PREVIOUS_VERSION: String(version),
+      FAKE_MANIFEST_URL: '',
+    });
+    expect(result.status, result.stderr).toBe(0);
+
+    // gate(check-version と git の diff)が無いこと自体が、確認を飛ばした証拠。
+    expect(readFileSync(calls, 'utf8').trim().split('\n')).toEqual([
+      'scripts/recipes-release.mjs manifest-url',
       'scripts/recipes-release.mjs base-url',
       'scripts/recipes-release.mjs build --base-url https://pub-test.r2.dev',
       'scripts/recipes-release.mjs upload',
