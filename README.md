@@ -35,7 +35,9 @@ npm start
 ```
 
 実機で見るときは Expo Go、ネイティブモジュールを足したあとは development build を
-使います。EAS のビルド設定は `eas.json` にあり、ストア提出はまだ入れていません。
+使います。EAS のビルド設定は `eas.json` にあり、`production` プロファイルは
+ストア提出の形です。ただし提出は、ストアのアカウントとシークレットが揃うまで
+走りません(「[ストア提出](#ストア提出クローズドテストまで)」)。
 
 ## 主要コマンド
 
@@ -54,12 +56,13 @@ CI は `.github/atomaton/config.yaml` の `checks` が回します(`setup_comman
 
 ## 実機ビルド(EAS Build)
 
-`eas.json` に 2 つのプロファイルがあります。
+`eas.json` に 3 つのプロファイルがあります。
 
 | プロファイル | 何が出るか |
 | --- | --- |
 | `development` | 開発クライアント入りの APK(dev server に繋いで触る) |
 | `preview` | Android は APK(iOS はシミュレータ向け)。ストアを通さず実機に直接インストールできる |
+| `production` | Android は AAB、iOS はストア配布の IPA。ストアに提出する形 |
 
 ```sh
 npx eas-cli@28 build --platform android --profile preview
@@ -67,9 +70,14 @@ npx eas-cli@28 build --platform android --profile preview
 
 初回だけ `npx eas-cli@28 init` で EAS プロジェクトを作ります。ビルドは EAS の
 サーバーで走り、最後にインストールできる URL が出ます。CI からは、`config.yaml` の
-`deploy.on_merge` にある `android-preview` が、`app.json` の `expo.version` を上げた
-push で自動的に走ります(`scripts/eas-cd.sh` が版の比較をして絞り込みます)。手動で
-`config.yaml` を編集する必要はありません。
+`deploy.on_merge` にある 2 つのジョブが、`app.json` の `expo.version` を上げた
+push で自動的に走ります(`scripts/eas-cd.sh` と `scripts/eas-store-cd.sh` が版の
+比較をして絞り込みます)。手動で `config.yaml` を編集する必要はありません。
+
+| ジョブ | 何をするか |
+| --- | --- |
+| `android-preview` | EAS で Android の APK を作る。実機へ素早く入れるための入口 |
+| `stores` | EAS で Android の AAB と iOS の IPA を作り、`eas submit` でストアへ上げる。ストアのシークレットが揃うまでは何もせずに終わる |
 
 同梱レシピDB(`assets/db/recipes.db`)は生成物で `.gitignore` 済みのため、EAS には
 アップロードされません。ビルドサーバーでは `npm run db:recipes` を
@@ -77,6 +85,64 @@ push で自動的に走ります(`scripts/eas-cd.sh` が版の比較をして絞
 
 `development` は `expo-dev-client` を前提にしています。まだ依存に入れていないので、
 開発クライアントを使うときに `npx expo install expo-dev-client` を 1 回走らせてください。
+
+## ストア提出(クローズドテストまで)
+
+**提出の前に identity を確定してください。** `app.json` の `ios.bundleIdentifier` と
+`android.package` は今は仮の `com.yumaseno.konban` です。ストアに上げたあとは
+変えられません(別のアプリとして扱われます)。
+
+CD がやるのは「ビルドしてストアへアップロードする」ところまでです。トラックの設定・
+テスターの招待・公開は、ストアのコンソールで人が行います。
+
+### 人がやること(この順で)
+
+1. `app.json` の identity を確定する。
+2. [Google Play Developer アカウント](https://play.google.com/apps/publish/signup/)を作り、
+   [Play Console](https://play.google.com/apps/publish/)でアプリを作る(Create app)。
+3. Google の[サービスアカウントキー](https://expo.fyi/creating-google-service-account)を
+   作り、JSON の中身をシークレットに入れる(下の表。参照:
+   [docs.expo.dev/submit/android](https://docs.expo.dev/submit/android/))。
+4. [Apple Developer Program](https://developer.apple.com/account/)に加入し、
+   [App Store Connect](https://appstoreconnect.apple.com/apps)でアプリを作る。
+   そのアプリの **Apple ID**(数字)を `eas.json` の `submit.production.ios.ascAppId` に
+   入れる(場所: [expo.fyi/asc-app-id](https://expo.fyi/asc-app-id))。
+   CI の `eas submit` はこれを読むので、無いと iOS の提出だけが落ちる。
+5. [App Store Connect API キー](https://expo.fyi/creating-asc-api-key)を作る(チームキー)。
+6. 一度ローカルで `production` ビルドを両プラットフォームで走らせる。キーストアと
+   配布証明書・プロビジョニングプロファイルが EAS 側に作られ、CI の非対話ビルドが
+   これを使う([docs.expo.dev/build/building-on-ci](https://docs.expo.dev/build/building-on-ci/))。
+
+   ```sh
+   npx eas-cli@28 build --platform android --profile production
+   npx eas-cli@28 build --platform ios --profile production
+   ```
+
+7. リポジトリのシークレットを入れる(下の表)。
+8. `app.json` の `expo.version` を上げて main に merge する。その merge push で
+   `stores` が走り、AAB が Play Console の内部テストへ、IPA が TestFlight へ届く。
+9. ストア側でテストする。
+   - Play Console: 内部テストにテスターを招待する
+     ([クローズドテスト](https://support.google.com/googleplay/android-developer/answer/9845334))。
+     製品版へ昇格させるのは人の操作。
+   - App Store Connect: TestFlight で内部テストする。ビルドの処理に 10〜15 分かかる
+     ([TestFlight](https://docs.expo.dev/submit/testflight/))。審査に出すのは人の操作。
+
+### シークレット
+
+| 名前 | 中身 |
+| --- | --- |
+| `EXPO_TOKEN` | Expo のアクセストークン([expo.dev/settings/access-tokens](https://expo.dev/settings/access-tokens)) |
+| `GOOGLE_SERVICE_ACCOUNT_KEY` | サービスアカウントキーの JSON **の中身** |
+| `ASC_API_KEY_P8` | App Store Connect API キー(.p8)**の中身** |
+| `ASC_API_KEY_ID` | キーの ID(例 `SFB993FB5F`) |
+| `ASC_API_KEY_ISSUER_ID` | issuer ID(UUID。チームキーに付く) |
+
+EAS CLI が読むのはパスなので、`scripts/eas-store-cd.sh` が中身をファイルに書き、
+`eas.json` が読む名前(`GOOGLE_SERVICE_ACCOUNT_KEY_PATH`、`ASC_API_KEY_PATH`、
+`ASC_API_KEY_ID`、`ASC_API_KEY_ISSUER_ID`)で渡します。1 つでも欠けているあいだは、
+ジョブは notice を出して何もせずに終わります(毎回の merge push を赤くしないため)。
+揃っていれば、提出の失敗はそのままジョブの失敗になります。
 
 ## レシピデータ
 
