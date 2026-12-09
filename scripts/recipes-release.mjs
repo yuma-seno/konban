@@ -450,6 +450,7 @@ function parseArgs(argv) {
 const usage = [
   '使い方:',
   '  node scripts/recipes-release.mjs check-version [--previous-version-file <path>]',
+  '  node scripts/recipes-release.mjs manifest-url [--config <path>]',
   '  node scripts/recipes-release.mjs base-url [--config <path>] [--endpoint <URL>] [--bucket <name>]',
   '  node scripts/recipes-release.mjs build --base-url <URL> [--out <dir>]',
   '  node scripts/recipes-release.mjs upload [--dir <dir>] [--endpoint <URL>] [--bucket <name>]',
@@ -459,6 +460,10 @@ const options = parseArgs(process.argv.slice(2));
 switch (options.command) {
   case 'check-version':
     checkVersion({ previousVersionFile: options['previous-version-file'] });
+    break;
+  case 'manifest-url':
+    // 端末に焼き込んだ配信先。空なら、この実行が初回の配信(config 側が決める番)。
+    console.log(readManifestUrl(options.config ?? configPath));
     break;
   case 'base-url':
     console.log(

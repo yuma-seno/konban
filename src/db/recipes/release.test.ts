@@ -520,12 +520,44 @@ async function runCd(
   });
 }
 
+/** CD のテスト用に node を差し替える。manifest-url と base-url にだけ答え、呼び出しを残す。 */
+function fakeNode(dir: string): string {
+  const calls = join(dir, 'calls.txt');
+  const node = join(dir, 'bin', 'node');
+  writeFileSync(
+    node,
+    [
+      '#!/bin/sh',
+      `echo "$*" >> "${calls}"`,
+      'case "$2" in',
+      '  manifest-url) printf "%s" "$FAKE_MANIFEST_URL" ;;',
+      '  base-url) echo "https://pub-test.r2.dev" ;;',
+      'esac',
+      'exit 0',
+      '',
+    ].join('\n'),
+  );
+  chmodSync(node, 0o755);
+  return calls;
+}
+
 describe('recipes-cd.sh', () => {
-  it('recipes/ が変わっていない push では何もしない', async () => {
+  it('配信先が設定済みで recipes/ も変わっていない push では何もしない', async () => {
     const result = await runCd(MANIFEST_URL, '', version);
 
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain('recipes/ に変更が無い');
+    expect(result.stdout).not.toContain('初回の配信');
+  });
+
+  it('配信先が未設定なら、recipes/ に変更が無くても初回の配信へ進む', async () => {
+    const result = await runCd('', '', version);
+
+    // 資格情報は無いので配信先を取るところで止まるが、変更が無いとは言わない。
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain('初回の配信');
+    expect(result.stdout).not.toContain('recipes/ に変更が無い');
+    expect(result.stderr).toContain('CLOUDFLARE_API_TOKEN');
   });
 
   it('recipes/ が変わって版がそのままなら失敗する', async () => {
@@ -553,26 +585,43 @@ describe('recipes-cd.sh', () => {
     // 呼び出しの並びだけを見るテストなので、node を差し替える(スクリプトの中身は
     // 上のテストが見ている)。
     const dir = cdWorkspace(MANIFEST_URL);
-    const bin = fakeGit(dir, 'recipes/carbonara.yaml', version - 1);
-    const calls = join(dir, 'calls.txt');
-    const node = join(bin, 'node');
-    writeFileSync(
-      node,
-      ['#!/bin/sh', `echo "$*" >> "${calls}"`, 'if [ "$2" = "base-url" ]; then echo "https://pub-test.r2.dev"; fi', 'exit 0', ''].join('\n'),
-    );
-    chmodSync(node, 0o755);
+    fakeGit(dir, 'recipes/carbonara.yaml', version - 1);
+    const calls = fakeNode(dir);
 
     const result = await runCdIn(dir, [], {
       FAKE_CHANGED: 'recipes/carbonara.yaml',
       FAKE_PREVIOUS_VERSION: String(version - 1),
+      FAKE_MANIFEST_URL: MANIFEST_URL,
     });
     expect(result.status, result.stderr).toBe(0);
 
     const lines = readFileSync(calls, 'utf8').trim().split('\n');
-    expect(lines[0]).toMatch(
+    expect(lines[0]).toBe('scripts/recipes-release.mjs manifest-url');
+    expect(lines[1]).toMatch(
       /^scripts\/recipes-release\.mjs check-version --previous-version-file .*recipes-version\.previous\.ts$/,
     );
-    expect(lines.slice(1)).toEqual([
+    expect(lines.slice(2)).toEqual([
+      'scripts/recipes-release.mjs base-url',
+      'scripts/recipes-release.mjs build --base-url https://pub-test.r2.dev',
+      'scripts/recipes-release.mjs upload',
+    ]);
+  });
+
+  it('配信先が未設定なら、変更も版の比較も見ずに build と upload まで進む', async () => {
+    const dir = cdWorkspace('');
+    fakeGit(dir, '', version);
+    const calls = fakeNode(dir);
+
+    const result = await runCdIn(dir, [], {
+      FAKE_CHANGED: '',
+      FAKE_PREVIOUS_VERSION: String(version),
+      FAKE_MANIFEST_URL: '',
+    });
+    expect(result.status, result.stderr).toBe(0);
+
+    // gate(check-version と git の diff)が無いこと自体が、確認を飛ばした証拠。
+    expect(readFileSync(calls, 'utf8').trim().split('\n')).toEqual([
+      'scripts/recipes-release.mjs manifest-url',
       'scripts/recipes-release.mjs base-url',
       'scripts/recipes-release.mjs build --base-url https://pub-test.r2.dev',
       'scripts/recipes-release.mjs upload',
