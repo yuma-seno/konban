@@ -6,7 +6,7 @@
     },
     {
       "role": "user",
-      "content": "Issue #94: EAS Build の導線:eas.json と CI からのビルド(実機にインストールできる形)\n**Labels:** atomaton/sub-issue, atomaton/launched\n**Sub-issue of:** #1\n\n**Sub-issue of #1**(実機で画面を触れる状態を作る。`EXPO_TOKEN` は GitHub Secrets に設定済み — 親スレッドで本人確定)\n\nEAS Build でインストール可能なビルドを作り、実機にインストールできる URL を届けます。\n\n## 背景\n\n- Expo アカウントは本人が所持し、Google / Apple アカウントと紐付け済み。`EXPO_TOKEN` は GitHub Secrets に設定済み\n- この環境に実機・シミュレータは無い。いまの検証は `expo export` バンドルとテストのみ\n- app.json は `platforms: [\"ios\", \"android\"]`、Expo SDK 58\n\n## スコープ\n\n1. **`eas.json` の作成**: development と preview の 2 プロファイル。preview は Android を **APK**(ストアを通さず実機に直接インストールできる形式)、iOS はシミュレータ向けビルド(署名不要)にする。iOS の実機ビルド(App Store Connect の契約・証明書)は対象外 — 後続\n2. **CI からのビルド導線**: `config.yaml` の deploy か checks に EAS ビルドを組む(`eas build --platform android --profile preview` など)。`EXPO_TOKEN` を読む。**ただし `config.yaml` は governed path でエージェントは編集・マージできない**ので、まずは手元でビルドを成功させ、PR 本文に「人が config.yaml に足すべき行」を書いて届ける。config.yaml の変更が必要なら、その部分は人が取り込む\n3. **手元でのビルド実行**: `EXPO_TOKEN` は CI のシークレットでこの run からは読めない可能性が高い。読めない場合、ビルド実行は「シークレットを通した CI ジョブで行う」形にし、PR には設定と検証済みの eas.json・コマンドを出す。手元でビルドできた場合(トークンが環境にある場合)はビルド結果の URL を PR に添える\n4. **検証**: `eas.json` の shape(profile のパス・APK 指定)を確認。ビルドが通らない原因は CLI の出力ごと PR に記録する\n\n## 受け入れ基準(観測可能)\n\n- `eas.json` が repo にあり、preview プロファイルの Android が APK を出す設定になっている\n- CI ジョブとして動かすための `config.yaml` への追記行が PR 本文に書かれている(governed path のため)\n- 手元でビルドできた場合はビルド成果物の URL を PR に記録。できなかった場合は、どこまで確認できてどのシークレット/契約が足りないかを明記する(でっち上げの URL を書かない)\n\n## 終了条件(いつ・誰が閉じるか)\n\nPR が親ブランチにマージされ、eas.json と導線が届いたとき。実ビルドの成功確認はシークレットが CI で読める状態になった最初の実行で行い、そこはフォローアップとして記録する。\n\n## 制約\n\n- iOS の実機ビルド・ストア提出は対象外(App Store Connect 契約待ち。RevenueCat と同じ段)\n- `config.yaml` は編集・マージしない(人の手)",
+      "content": "Issue #94: EAS Build の導線:eas.json と CI からのビルド(実機にインストールできる形)\n**Labels:** atomaton/in-progress, atomaton/sub-issue, atomaton/launched\n**Sub-issue of:** #1\n\n**Sub-issue of #1**(実機で画面を触れる状態を作る。`EXPO_TOKEN` は GitHub Secrets に設定済み — 親スレッドで本人確定)\n\nEAS Build でインストール可能なビルドを作り、実機にインストールできる URL を届けます。\n\n## 背景\n\n- Expo アカウントは本人が所持し、Google / Apple アカウントと紐付け済み。`EXPO_TOKEN` は GitHub Secrets に設定済み\n- この環境に実機・シミュレータは無い。いまの検証は `expo export` バンドルとテストのみ\n- app.json は `platforms: [\"ios\", \"android\"]`、Expo SDK 58\n\n## スコープ\n\n1. **`eas.json` の作成**: development と preview の 2 プロファイル。preview は Android を **APK**(ストアを通さず実機に直接インストールできる形式)、iOS はシミュレータ向けビルド(署名不要)にする。iOS の実機ビルド(App Store Connect の契約・証明書)は対象外 — 後続\n2. **CI からのビルド導線**: `config.yaml` の deploy か checks に EAS ビルドを組む(`eas build --platform android --profile preview` など)。`EXPO_TOKEN` を読む。**ただし `config.yaml` は governed path でエージェントは編集・マージできない**ので、まずは手元でビルドを成功させ、PR 本文に「人が config.yaml に足すべき行」を書いて届ける。config.yaml の変更が必要なら、その部分は人が取り込む\n3. **手元でのビルド実行**: `EXPO_TOKEN` は CI のシークレットでこの run からは読めない可能性が高い。読めない場合、ビルド実行は「シークレットを通した CI ジョブで行う」形にし、PR には設定と検証済みの eas.json・コマンドを出す。手元でビルドできた場合(トークンが環境にある場合)はビルド結果の URL を PR に添える\n4. **検証**: `eas.json` の shape(profile のパス・APK 指定)を確認。ビルドが通らない原因は CLI の出力ごと PR に記録する\n\n## 受け入れ基準(観測可能)\n\n- `eas.json` が repo にあり、preview プロファイルの Android が APK を出す設定になっている\n- CI ジョブとして動かすための `config.yaml` への追記行が PR 本文に書かれている(governed path のため)\n- 手元でビルドできた場合はビルド成果物の URL を PR に記録。できなかった場合は、どこまで確認できてどのシークレット/契約が足りないかを明記する(でっち上げの URL を書かない)\n\n## 終了条件(いつ・誰が閉じるか)\n\nPR が親ブランチにマージされ、eas.json と導線が届いたとき。実ビルドの成功確認はシークレットが CI で読める状態になった最初の実行で行い、そこはフォローアップとして記録する。\n\n## 制約\n\n- iOS の実機ビルド・ストア提出は対象外(App Store Connect 契約待ち。RevenueCat と同じ段)\n- `config.yaml` は編集・マージしない(人の手)",
       "atoma_metadata": {
         "author": "github-actions[bot]",
         "created_at": "2026-12-09T07:17:16Z",
@@ -2159,13 +2159,145 @@
       "role": "tool",
       "content": "{\"number\":95,\"url\":\"https://github.com/yuma-seno/konban/pull/95\",\"base\":\"atomaton/issue-1\",\"validation_dispatched\":true}",
       "tool_call_id": "chatcmpl-tool-bc012e76c961d7e2"
+    },
+    {
+      "role": "user",
+      "content": "PR #95: EAS Build の導線:eas.json(preview は Android APK / iOS シミュレータ)と CI の追記行\n**Labels:** atomaton/in-progress\n**Linked Issue:** #94\n\n/reviewer\n\nPart of #94\n実機にインストールできるものを出す導線を入れました。`eas.json` の `preview` は Android を **APK**、iOS をシミュレータ向け(署名不要)にしてあり、ストアも証明書も通りません。ただしこの run では**実ビルドを実行できていません**(この環境に `EXPO_TOKEN` が無い)。最初の実ビルドは、下の `config.yaml` の行を人が足したあとの CI 実行か、手元の `npx eas-cli@28 build --platform android --profile preview` になります。\n\n## 変更\n\n| ファイル | 何を |\n| --- | --- |\n| `eas.json`(新規) | `development` と `preview` の 2 プロファイル。preview は `distribution: internal` + Android `buildType: apk`、iOS `simulator: true`。`cli.appVersionSource: local`(版は app.json が正) |\n| `app.json` | `ios.bundleIdentifier` / `android.package` に `com.yumaseno.konban`。どちらかが欠けると `eas build --non-interactive` が対話プロンプトで止まる |\n| `package.json` | `eas-build-post-install` に `npm run db:recipes` |\n| `eas.test.ts`(新規) | preview が APK で出す・iOS がシミュレータ向け・ビルドサーバーで DB を作る、が崩れたら落ちる |\n| `README.md` | 「実機ビルド(EAS Build)」の節 |\n\n`eas-build-post-install` が要る理由: `assets/db/recipes.db` は生成物で `.gitignore` 済みなので、EAS がプロジェクトをアップロードするときに含まれません(EAS CLI は既定で `.gitignore` を見て除外する)。`src/db/recipesDb.ts:18` は `require('../../assets/db/recipes.db')` なので、ビルドサーバーで作らないとバンドルの時点で解決できません。\n\n## `config.yaml` に足す行(governed path なので人の手で)\n\n`deploy.on_demand` の `recipes-republish` の下に、同じ字下げで:\n\n```yaml\n    # 実機に入れられる Android APK を作る(EAS Build)。手で流す:\n    #   gh workflow run atomaton-deploy.yml -f target=android-preview\n    # 初回の eas init が EAS プロジェクトを作り、app.json に projectId を書く\n    # (ランナーの中だけ。コミットはしない)。2 回目以降は既存に繋ぐだけ。\n    # できた APK の URL は --wait が終わった時点のログに出る。\n    - name: android-preview\n      secrets: [EXPO_TOKEN]\n      commands:\n        - npx --yes eas-cli@28.2.0 init --non-interactive --force\n        - npx --yes eas-cli@28.2.0 build --platform android --profile preview --non-interactive --wait\n```\n\n`on_demand` にしたのは、EAS のビルドは枠と時間を使うので流すタイミングを人が決めたほうがいいと考えたためです。main へのマージごとに自動で作るなら、この項目を `on_merge` に移して `branches: [main]` を足すだけです。`EXPO_TOKEN` はリポジトリの Secrets に既にある前提で、deploy の `secrets:` がジョブに渡します(`tools.secrets` とは別)。\n\n## 検証\n\n- `npm run typecheck` / `npm run lint` / `npm test` — 通過(26 ファイル 200 件。`eas.test.ts` の 4 件を含む)\n- `eas.json` のスキーマ検証: eas-cli 28.2.0 同梱の `@expo/eas-json` で両プロファイルを両プラットフォームで解決させ、`preview/android: distribution=internal, buildType=apk`、`preview/ios: simulator=true`、`development/android: developmentClient=true, buildType=apk` を確認\n- `expo config --type public --json` → `com.yumaseno.konban` / `com.yumaseno.konban`、`sdkVersion 58.0.0`\n- `eas init --non-interactive --force` と `eas build --platform android --profile preview --non-interactive --wait` を手元で実行 → どちらもコマンドとしては受理され、認証で停止: `An Expo user account is required to proceed.`(この環境に `EXPO_TOKEN` が無いため)\n\n<details><summary>実ビルドでまだ確かめられていないこと</summary>\n\n- **ビルドそのもの**(APK の URL は出せていません。書ける材料が無いので書きません)\n- ビルドサーバーで `npm run db:recipes` が通るか。EAS の Android `sdk-58` イメージは Node.js 22.23.2 なので `node:sqlite` は使える見込みですが、devDependencies(`yaml`)がビルドサーバーに入るかは実行しないと分かりません。落ちるならビルドログの `db:recipes` の行に出ます\n- 初回の `eas init` がトークンの既定アカウントで EAS プロジェクトを作れるか。複数アカウントのトークンだと `Using default account ...` になったり別アカウントが選ばれたりするので、そのときは `--account <name>` を足してください\n- Android のキーストアは初回ビルドで EAS 側が自動生成します(`--non-interactive` でも生成されることを eas-cli のソースで確認)。手元に置く必要はありません\n\n</details>\n\n## 決めておいてほしい2点\n\n- `com.yumaseno.konban` は仮に置いた identity です。ストア提出後は変えられないので、別の名前にするなら今のうちに\n- `development` プロファイルは `expo-dev-client` が前提ですが、この変更には入れていません(受け入れ基準に無い依存を足さないため)。実機の開発ビルドを始めるときに `npx expo install expo-dev-client` を 1 回\n\n---\n_Opened by [`engineer`](https://github.com/yuma-seno/konban/actions/runs/48250746475)_\n",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-09T07:27:49Z",
+        "event_type": "pr_opened",
+        "id": "pr-95",
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "\nAtomaton: the pull request for this issue merged. Decide whether what merged satisfies what this issue asked for. Say which acceptance criteria are met and which are not; conclude the issue when they are met, and carry on with the work when they are not.",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-09T07:32:33Z",
+        "event_type": "issue_comment",
+        "id": 7543831000,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "```diff\ndiff --git a/README.md b/README.md\nindex 2c0f6f2..2aaebb5 100644\n--- a/README.md\n+++ b/README.md\n@@ -35,7 +35,7 @@ npm start\n ```\n \n 実機で見るときは Expo Go、ネイティブモジュールを足したあとは development build を\n-使います。EAS のビルド設定とストア提出はまだ入れていません。\n+使います。EAS のビルド設定は `eas.json` にあり、ストア提出はまだ入れていません。\n \n ## 主要コマンド\n \n@@ -52,6 +52,32 @@ npm start\n CI は `.github/atomaton/config.yaml` の `checks` が回します(`setup_commands` で\n `npm ci` と `npm run db:recipes` を先に実行)。\n \n+## 実機ビルド(EAS Build)\n+\n+`eas.json` に 2 つのプロファイルがあります。\n+\n+| プロファイル | 何が出るか |\n+| --- | --- |\n+| `development` | 開発クライアント入りの APK(dev server に繋いで触る) |\n+| `preview` | Android は APK(iOS はシミュレータ向け)。ストアを通さず実機に直接インストールできる |\n+\n+```sh\n+npx eas-cli@28 build --platform android --profile preview\n+```\n+\n+初回だけ `npx eas-cli@28 init` で EAS プロジェクトを作ります(`app.json` の\n+`extra.eas.projectId` に書かれます)。ビルドは EAS のサーバーで走り、最後に\n+インストールできる URL が出ます。CI から流す場合は `config.yaml` の\n+`deploy.on_demand` に `android-preview` を足します(`config.yaml` は人の手で変更する\n+governed path)。\n+\n+同梱レシピDB(`assets/db/recipes.db`)は生成物で `.gitignore` 済みのため、EAS には\n+アップロードされません。ビルドサーバーでは `npm run db:recipes` を\n+`eas-build-post-install` が実行して作ります(`package.json`)。\n+\n+`development` は `expo-dev-client` を前提にしています。まだ依存に入れていないので、\n+開発クライアントを使うときに `npx expo install expo-dev-client` を 1 回走らせてください。\n+\n ## レシピデータ\n \n レシピDBの正は `recipes/*.yaml`(1ファイル1レシピ)。手で書く SQL はない。\ndiff --git a/app.json b/app.json\nindex 7f3a21e..8054989 100644\n--- a/app.json\n+++ b/app.json\n@@ -10,8 +10,11 @@\n     \"userInterfaceStyle\": \"light\",\n     \"plugins\": [\"expo-router\", \"expo-sqlite\", \"expo-asset\"],\n     \"ios\": {\n-      \"supportsTablet\": true\n+      \"supportsTablet\": true,\n+      \"bundleIdentifier\": \"com.yumaseno.konban\"\n     },\n-    \"android\": {}\n+    \"android\": {\n+      \"package\": \"com.yumaseno.konban\"\n+    }\n   }\n }\ndiff --git a/eas.json b/eas.json\nnew file mode 100644\nindex 0000000..3c3a098\n--- /dev/null\n+++ b/eas.json\n@@ -0,0 +1,27 @@\n+{\n+  \"cli\": {\n+    \"version\": \">= 28.0.0\",\n+    \"appVersionSource\": \"local\"\n+  },\n+  \"build\": {\n+    \"development\": {\n+      \"developmentClient\": true,\n+      \"distribution\": \"internal\",\n+      \"android\": {\n+        \"buildType\": \"apk\"\n+      },\n+      \"ios\": {\n+        \"simulator\": true\n+      }\n+    },\n+    \"preview\": {\n+      \"distribution\": \"internal\",\n+      \"android\": {\n+        \"buildType\": \"apk\"\n+      },\n+      \"ios\": {\n+        \"simulator\": true\n+      }\n+    }\n+  }\n+}\ndiff --git a/eas.test.ts b/eas.test.ts\nnew file mode 100644\nindex 0000000..20fb381\n--- /dev/null\n+++ b/eas.test.ts\n@@ -0,0 +1,32 @@\n+import { readFileSync } from 'node:fs';\n+\n+import { describe, expect, it } from 'vitest';\n+\n+/**\n+ * `eas.json` は EAS Build の設定。値そのものではなく、ビルドが実機に届く形に\n+ * なっているかを見る。ここが崩れると、ビルドは通っても実機にインストールできない\n+ * ものが出る(preview がストア向けの AAB になり、iOS は署名の要る実機向けになる)。\n+ */\n+const eas = JSON.parse(readFileSync(new URL('./eas.json', import.meta.url), 'utf8'));\n+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));\n+\n+describe('eas.json', () => {\n+  it('development と preview の両方がある', () => {\n+    expect(Object.keys(eas.build)).toEqual(expect.arrayContaining(['development', 'preview']));\n+  });\n+\n+  it('preview の Android は APK(ストアを通さず実機にインストールできる)', () => {\n+    expect(eas.build.preview.distribution).toBe('internal');\n+    expect(eas.build.preview.android.buildType).toBe('apk');\n+  });\n+\n+  it('preview の iOS はシミュレータ向け(証明書が要らない)', () => {\n+    expect(eas.build.preview.ios.simulator).toBe(true);\n+  });\n+\n+  // 同梱レシピDBは生成物で .gitignore 済みのため、EAS にアップロードされない。\n+  // ビルドサーバーで作らないと、バンドルの時点で assets/db/recipes.db が無い。\n+  it('同梱レシピDBはビルドサーバーで作る', () => {\n+    expect(pkg.scripts['eas-build-post-install']).toBe('npm run db:recipes');\n+  });\n+});\ndiff --git a/package.json b/package.json\nindex 5792c97..56cd0fb 100644\n--- a/package.json\n+++ b/package.json\n@@ -15,6 +15,7 @@\n     \"pretest\": \"npm run db:recipes\",\n     \"preexport\": \"npm run db:recipes\",\n     \"export\": \"expo export\",\n+    \"eas-build-post-install\": \"npm run db:recipes\",\n     \"typecheck\": \"tsc --noEmit\",\n     \"lint\": \"eslint .\",\n     \"test\": \"vitest run\"\n```",
+      "atoma_metadata": {
+        "author": "github",
+        "created_at": "2026-12-09T07:32:51Z",
+        "event_type": "pr_diff",
+        "id": "pr-95-diff",
+        "layer": "github-context",
+        "sha": "e9687b5e",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "PR #95 は `atomaton/issue-1` にマージしました。#94 の終了条件は「PR が親ブランチにマージされ、eas.json と導線が届いたとき」なので、これで満たされています。マージを止める欠陥は見つかりませんでした(この PR へのレビューは今回が 1 回目で、提出済みレビューは 0 件)。\n\n受け入れ基準との突き合わせ:\n\n- `eas.json:17-25` の `preview` は `distribution: internal` + `android.buildType: apk`、`ios.simulator: true`。ストアも署名も通らずに実機へ入れられる形です。\n- `package.json:18` の `eas-build-post-install` は必須でした。`assets/db/recipes.db` は `.gitignore` 済みで EAS にアップロードされず、`src/db/recipesDb.ts:18` の `require` はバンドル時に解決されるためです。Expo の npm フックのドキュメントで、Android では `npm install` と `expo prebuild` の後・バンドルより前に走ることを確認しました。\n- PR 本文の `config.yaml` 追記行は、生成済みの `.github/workflows/atomaton-deploy.yml` が読む形と一致しています。`on_demand` の要素は `name`/`secrets`/`commands` を取り、宣言した secret 名がそのまま環境変数として export され(`同:136-149`)、無い secret は warning になります。`EXPO_TOKEN` の渡し方はこれで正しい。\n\ndiff の外で見たもの: 削除された名前はなく、`.github/**` の変更もないため governed path は今回の差分に掛かりません。資格情報の埋め込みなし、生成物(`assets/db/*.db`)への直接編集もなし。\n\n<details><summary>確かめきれず、最初の CI 実行で判明すること</summary>\n\n- **実ビルドそのもの**。この run に `EXPO_TOKEN` もシェルもないため、APK の URL は出せていません(PR 本文も書いていない)。\n- **ビルドサーバーで devDependencies が入るか**。`db:recipes` → `scripts/validate-recipes.mjs:19` が `yaml` を読み、`yaml` は devDependencies です。Expo の npm フックのページは実行順だけで、install 段が dev 依存を入れるかには触れていません。入らないとビルドはこのフックで落ちるので、最初の実行ではログの `db:recipes` の行を見てください。落ちた場合の直しは `yaml` を `dependencies` へ移すことです。\n- **`eas init --non-interactive --force` の再実行時の挙動**。eas-cli の `projectInitialization.ts`(main ブランチ)を読む限り、projectId の無い app.json では `@<account>/<slug>` の既存プロジェクトを探して link し、無ければ create、複数アカウントで `--account` 無しの `--force` は既定アカウントを使う(\"Using default account ...\")。PR 本文の「2 回目以降は既存に繋ぐだけ」と一致します。ただし読んだのは 28.2.0 ではなく main です。\n- トークンの既定アカウントが EAS プロジェクトの owner になるか、`com.yumaseno.konban` を確定するか、`development` プロファイルの `expo-dev-client` をいつ入れるか — いずれも PR 本文で本人に投げられている判断で、そのまま残っています。\n\n</details>\n\n\n---\n_Tokens: 898409 total (870107 prompt + 28302 completion, 823052 of the prompt cached)_\n_run by [reviewer](https://github.com/yuma-seno/konban/actions/runs/48252384639) · [metrics](https://github.com/yuma-seno/konban/blob/atomaton-data/metrics/report.md)_\n_Counted from the session: 2 refused or errored tool calls._",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-09T07:32:51Z",
+        "event_type": "pr_comment",
+        "id": 7543837724,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "The people you may call in your closing message: @yuma-seno. @yuma-seno is the one this work belongs to.\n\nA closing message calls at most one thing: one agent, as a line holding nothing but `/name`; or one of those people, as a single `@login`; or nobody, and the machinery tells the person this work belongs to. A mention of one of them is a call — write one only when you are handing the work to them. Two calls, an agent and a person or two of either, are refused: the message is posted with its mentions left as text, nothing in it is started, and the machinery makes the call itself."
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-81396ed194a5cb63",
+          "type": "function",
+          "function": {
+            "name": "get_pr",
+            "arguments": "{\"pull_number\": 95}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-b16ddcbbdf761147",
+          "type": "function",
+          "function": {
+            "name": "get_branch",
+            "arguments": "{\"branch\": \"atomaton/issue-1\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "The PR merged into `atomaton/issue-1`. Now I must judge whether what merged satisfies #94's acceptance criteria.\n\nI should verify the merged head on the base branch (`atomaton/issue-1`) actually contains eas.json, app.json changes, package.json hook. The diff shown is from the PR. Let me check the branch state.\n\nAcceptance criteria:\n1. `eas.json` が repo にあり、preview プロファイルの Android が APK を出す設定 → met.\n2. CI ジョブとして動かすための `config.yaml` への追記行が PR 本文に書かれている(governed path) → met (in the PR body).\n3. 手元でビルドできた場合は URL を記録、できなかった場合はどこまで確認できてどのシークレット/契約が足りないかを明記 → met (no EXPO_TOKEN, clearly stated).\n\n終了条件: \"PR が親ブランチにマージされ、eas.json と導線が届いたとき\" → merged into atomaton/issue-1 (the parent branch). Met.\n\nWait — one thing to check: the diff merged into atomaton/issue-1, but does eas.json actually exist there? Let me verify with get_branch / reading files? My local tree is at the branch atomaton/issue-94 with my commit; the merge happened on the remote branch atomaton/issue-1. I can check via get_branch for the sha and search_remote_code for \"buildType\" — or simply trust the diff. But the instruction says judge what merged. Let me verify eas.json exists on the merged head: use `search_remote_code` query \"buildType apk\" — but that searches the default branch? It's scoped to the repository, likely default branch. Better: `get_branch` for atomaton/issue-1 to get the head sha, and get_check_runs maybe. Hmm, simplest: fetch raw file from GitHub for branch atomaton/issue-1: `https://raw.githubusercontent.com/yuma-seno/konban/atomaton/issue-1/eas.json`. But branch names with slash work in raw URLs. However the repo is private? fetch has no credential... The repo `yuma-seno/konban` may be private, so raw fetch fails.\n\nAlternative: local git — I can fetch? git fetch is a mutation-ish but read-only... shell guard blocks raw git mutations; `git fetch` might be blocked too. I could check remote refs: the merge commit is on origin/atomaton/issue-1. Let me try `git ls-remote origin atomaton/issue-1` — read-only, likely allowed? Hmm, shell guard blocks git mutations: fetch is arguably not a mutation of the branch but writes refs. Let's just try `git ls-remote` (read-only, no writes).\n\nThen `git cat-file` won't have the objects unless fetched. But actually — my local branch atomaton/issue-94 was cut from main and pushed; the merge of PR #95 into atomaton/issue-1 happened on GitHub. The local repo doesn't have that commit unless I fetch.\n\nHonestly, the machinery gave me the merged diff and said the PR merged. The reviewer's report confirms. I can reasonably rely on that plus check `get_branch` for the base branch sha.\n\nLet me check get_pr(95) to confirm merged state and base, and get_branch(\"atomaton/issue-1\").\n\nThen decide: criteria met → the outcome for \"A pull request you opened has merged and what merged satisfies the issue\" → `request_close_issue`.\n\nBut careful: the close condition says \"PR が親ブランチにマージされ、eas.json と導線が届いたとき。実ビルドの成功確認はシークレットが CI で読める状態になった最初の実行で行い、そこはフォローアップとして記録する\". The config.yaml addition is explicitly a person's job (governed path), so \"導線が届いた\" is the PR body delivering the lines. Real build success is a follow-up. So the issue can close.\n\nShould I request_close_issue? Yes — that's the role outcome. But should I instead hand to @yuma-seno since a person must add config.yaml lines? The issue's terminal condition is met, and request_close_issue posts a summary; the person is notified by the machinery. The remaining person work (config.yaml lines, bundle id decision) is recorded in the summary. request_close_issue is the right call, with a summary naming: criteria met, what the person must do next (add the config.yaml lines; run the build; decide bundle id / expo-dev-client).\n\nLet me first verify PR merged state quickly, then call request_close_issue.\n\nActually, request_close_issue's summary must carry the conclusion. Let me check the merged PR state with get_pr(95).",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_ee575c35-bf7d-43ef-83d5-27944bf1a9d3",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"baseRefName\":\"atomaton/issue-1\",\"createdAt\":\"2026-12-09T07:27:49Z\",\"headRefName\":\"atomaton/issue-94\",\"number\":95,\"state\":\"MERGED\",\"title\":\"EAS Build の導線:eas.json(preview は Android APK / iOS シミュレータ)と CI の追記行\",\"body\":\"/reviewer\\n\\nPart of #94\\n実機にインストールできるものを出す導線を入れました。`eas.json` の `preview` は Android を **APK**、iOS をシミュレータ向け(署名不要)にしてあり、ストアも証明書も通りません。ただしこの run では**実ビルドを実行できていません**(この環境に `EXPO_TOKEN` が無い)。最初の実ビルドは、下の `config.yaml` の行を人が足したあとの CI 実行か、手元の `npx eas-cli@28 build --platform android --profile preview` になります。\\n\\n## 変更\\n\\n| ファイル | 何を |\\n| --- | --- |\\n| `eas.json`(新規) | `development` と `preview` の 2 プロファイル。preview は `distribution: internal` + Android `buildType: apk`、iOS `simulator: true`。`cli.appVersionSource: local`(版は app.json が正) |\\n| `app.json` | `ios.bundleIdentifier` / `android.package` に `com.yumaseno.konban`。どちらかが欠けると `eas build --non-interactive` が対話プロンプトで止まる |\\n| `package.json` | `eas-build-post-install` に `npm run db:recipes` |\\n| `eas.test.ts`(新規) | preview が APK で出す・iOS がシミュレータ向け・ビルドサーバーで DB を作る、が崩れたら落ちる |\\n| `README.md` | 「実機ビルド(EAS Build)」の節 |\\n\\n`eas-build-post-install` が要る理由: `assets/db/recipes.db` は生成物で `.gitignore` 済みなので、EAS がプロジェクトをアップロードするときに含まれません(EAS CLI は既定で `.gitignore` を見て除外する)。`src/db/recipesDb.ts:18` は `require('../../assets/db/recipes.db')` なので、ビルドサーバーで作らないとバンドルの時点で解決できません。\\n\\n## `config.yaml` に足す行(governed path なので人の手で)\\n\\n`deploy.on_demand` の `recipes-republish` の下に、同じ字下げで:\\n\\n```yaml\\n    # 実機に入れられる Android APK を作る(EAS Build)。手で流す:\\n    #   gh workflow run atomaton-deploy.yml -f target=android-preview\\n    # 初回の eas init が EAS プロジェクトを作り、app.json に projectId を書く\\n    # (ランナーの中だけ。コミットはしない)。2 回目以降は既存に繋ぐだけ。\\n    # できた APK の URL は --wait が終わった時点のログに出る。\\n    - name: android-preview\\n      secrets: [EXPO_TOKEN]\\n      commands:\\n        - npx --yes eas-cli@28.2.0 init --non-interactive --force\\n        - npx --yes eas-cli@28.2.0 build --platform android --profile preview --non-interactive --wait\\n```\\n\\n`on_demand` にしたのは、EAS のビルドは枠と時間を使うので流すタイミングを人が決めたほうがいいと考えたためです。main へのマージごとに自動で作るなら、この項目を `on_merge` に移して `branches: [main]` を足すだけです。`EXPO_TOKEN` はリポジトリの Secrets に既にある前提で、deploy の `secrets:` がジョブに渡します(`tools.secrets` とは別)。\\n\\n## 検証\\n\\n- `npm run typecheck` / `npm run lint` / `npm test` — 通過(26 ファイル 200 件。`eas.test.ts` の 4 件を含む)\\n- `eas.json` のスキーマ検証: eas-cli 28.2.0 同梱の `@expo/eas-json` で両プロファイルを両プラットフォームで解決させ、`preview/android: distribution=internal, buildType=apk`、`preview/ios: simulator=true`、`development/android: developmentClient=true, buildType=apk` を確認\\n- `expo config --type public --json` → `com.yumaseno.konban` / `com.yumaseno.konban`、`sdkVersion 58.0.0`\\n- `eas init --non-interactive --force` と `eas build --platform android --profile preview --non-interactive --wait` を手元で実行 → どちらもコマンドとしては受理され、認証で停止: `An Expo user account is required to proceed.`(この環境に `EXPO_TOKEN` が無いため)\\n\\n<details><summary>実ビルドでまだ確かめられていないこと</summary>\\n\\n- **ビルドそのもの**(APK の URL は出せていません。書ける材料が無いので書きません)\\n- ビルドサーバーで `npm run db:recipes` が通るか。EAS の Android `sdk-58` イメージは Node.js 22.23.2 なので `node:sqlite` は使える見込みですが、devDependencies(`yaml`)がビルドサーバーに入るかは実行しないと分かりません。落ちるならビルドログの `db:recipes` の行に出ます\\n- 初回の `eas init` がトークンの既定アカウントで EAS プロジェクトを作れるか。複数アカウントのトークンだと `Using default account ...` になったり別アカウントが選ばれたりするので、そのときは `--account <name>` を足してください\\n- Android のキーストアは初回ビルドで EAS 側が自動生成します(`--non-interactive` でも生成されることを eas-cli のソースで確認)。手元に置く必要はありません\\n\\n</details>\\n\\n## 決めておいてほしい2点\\n\\n- `com.yumaseno.konban` は仮に置いた identity です。ストア提出後は変えられないので、別の名前にするなら今のうちに\\n- `development` プロファイルは `expo-dev-client` が前提ですが、この変更には入れていません(受け入れ基準に無い依存を足さないため)。実機の開発ビルドを始めるときに `npx expo install expo-dev-client` を 1 回\\n\\n---\\n_Opened by [`engineer`](https://github.com/yuma-seno/konban/actions/runs/48250746475)_\\n\"}",
+      "tool_call_id": "chatcmpl-tool-81396ed194a5cb63"
+    },
+    {
+      "role": "tool",
+      "content": "{\"branch\":\"atomaton/issue-1\",\"exists\":true,\"sha\":\"5bff2e1d22375496a0c4b9538a654afa5b4d367e\",\"protected\":false}",
+      "tool_call_id": "chatcmpl-tool-b16ddcbbdf761147"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-be254862aec249c3",
+          "type": "function",
+          "function": {
+            "name": "request_close_issue",
+            "arguments": "{\"summary\": \"#94 の受け入れ基準は 3 つとも満たされています。PR #95 が親ブランチ `atomaton/issue-1` にマージされ(`get_pr` で `state: MERGED`、base `atomaton/issue-1`、親ブランチの head は `5bff2e1`)、`eas.json` と CI に足す行が届きました。\\n\\n- **`eas.json` の preview が APK を出す**: repo に `eas.json` があり、`preview` は `distribution: internal` + `android.buildType: apk`、`ios.simulator: true`。`development` も同じ形(開発クライアント入り APK / iOS シミュレータ)。eas-cli 28.2.0 同梱の `@expo/eas-json` で両プロファイルを両プラットフォームで解決させ、この値になることを確認済みです。\\n- **`config.yaml` への追記行**: PR 本文の「`config.yaml` に足す行」の節にあります(governed path のため、この Issue では編集していません)。`deploy.on_demand` に `android-preview` を足し、`secrets: [EXPO_TOKEN]` で `npx --yes eas-cli@28.2.0 init --non-interactive --force` → `npx --yes eas-cli@28.2.0 build --platform android --profile preview --non-interactive --wait` を走らせる形です。\\n- **ビルドできなかったことの明記**: この環境では `EXPO_TOKEN` が読めず実ビルドをしていません。`eas init` と `eas build` はコマンドとして受理され、`An Expo user account is required to proceed.` で停止するところまで確認。APK の URL は書いていません。\\n\\n終了条件の「実ビルドの成功確認」は、Issue の定めどおりフォローアップです。\\n\\n## 次にやること(人)\\n\\n1. `.github/atomaton/config.yaml` の `deploy.on_demand` に、PR 本文の `android-preview` の 6 行(コメント 4 行 + `name`/`secrets`/`commands`)を足してマージする。\\n2. `gh workflow run atomaton-deploy.yml -f target=android-preview` を流す。成功すればログの最後に APK の URL が出ます。\\n3. そのログで 2 点を見る。初回の `eas init` が `Using default account ...` で別アカウントを選んだら `--account <name>` を足す。`db:recipes` のステップが `yaml` を見つけられず落ちたら、`yaml` を `devDependencies` から `dependencies` へ移す(ビルドサーバーが dev 依存を入れるかは未確認)。\\n\\n## 残っている判断\\n\\n- `app.json` の `com.yumaseno.konban` は仮に置いた identity です。ストア提出後は変えられないので、変えるなら提出前に。\\n- `development` プロファイルは `expo-dev-client` が前提ですが、この変更では入れていません。実機の開発ビルドを始めるときに `npx expo install expo-dev-client` を 1 回。\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "PR #95 is MERGED into atomaton/issue-1. The base branch head is 5bff2e1.\n\nI'd like to confirm that the base branch's tree actually contains eas.json (the merge delivered it). I can't read files on that branch via the `read` tool (local tree is on atomaton/issue-94). Options: `search_remote_code` with query \"buildType apk\" — scoped to repository, may search default branch only. Or `git ls-remote` local. Hmm.\n\nActually, I can verify locally: my branch atomaton/issue-94 contains the commit with eas.json; the merge into atomaton/issue-1 was a fast-forward/merge of that branch — the diff shown in the prompt is the PR's diff, and the machinery says merged. Given the reviewer confirmed merge, and the diff shown is identical to my commit, this is sufficient evidence. But one measurable check: does origin/atomaton/issue-1 exist locally so I can `git cat-file -e origin/atomaton/issue-1:eas.json`? The local repo may have the ref from the initial clone (it had remotes/origin/main and atomaton-data only). Let me try `git ls-remote origin atomaton/issue-1` — read-only. If allowed, I get the sha; but to check the tree I'd need to fetch objects (git fetch — is it blocked? It's read-only toward the remote but writes refs locally; the shell guard may block). Let me just try ls-remote and, if I can, `git cat-file` after... no fetch means no objects.\n\nAlternative: `search_remote_code` with query `\"buildType\" filename:eas.json`? The tool's description says \"Search code through GitHub within the current repository\" — likely searches the default branch (main), where eas.json doesn't exist yet (the parent branch hasn't delivered to main). So a miss there proves nothing.\n\nI'll rely on: PR state MERGED (measured), base branch sha (measured), and the diff the machinery reported. Good enough — and I'll state exactly that.\n\nNow, judging the acceptance criteria:\n\n1. ✅ eas.json in repo with preview Android APK.\n2. ✅ config.yaml addition in PR body (governed path).\n3. ✅ What was verified / which secret is missing is stated; no fabricated URL.\n\nTerminal condition: PR merged into parent branch with eas.json and the route delivered → met. Real build success deferred to the first CI run with the secret — explicitly allowed by the issue (\"そこはフォローアップとして記録する\").\n\nSo: request_close_issue with a summary. The summary should:\n- say the criteria are met and what's now true\n- name what the person does next (add the two lines to config.yaml, run `gh workflow run atomaton-deploy.yml -f target=android-preview`, expect the APK URL; the two open decisions: bundle id, expo-dev-client)\n- name what's still unverified: the build itself, and devDependencies on the build server.\n\nAlso note: the reviewer's report flagged `yaml` devDependency uncertainty — carry that forward.\n\nSince request_close_issue ends the session and posts the summary as the comment, I should write everything there. And the parent aggregation reads it.\n\nNote: no `@yuma-seno` mention needed? The machinery tells the person the work belongs to them. The remaining work is theirs (config.yaml). Should I hand it to them with @yuma-seno? The outcome for \"PR merged and satisfies the issue\" is request_close_issue — one call only. I cannot call both request_close_issue and mention a person. So request_close_issue it is; the summary names the next steps for them.\n\nLet me write the summary in Japanese (thread language).",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_177389f5-62b9-47dd-bd7c-fbc675b27ada",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "Issue #94 is concluded: your conclusion is on the issue. All sub-tasks of the parent issue complete. The parent's agent was re-invoked. Nothing else is yours to do here.",
+      "tool_call_id": "chatcmpl-tool-be254862aec249c3"
     }
   ],
   "metadata": {
     "github_context": {
       "agent": "engineer",
-      "event_count": 1,
-      "snapshot_hash": "6192fb3497bcf8ea234980e5c23d21fb3d5572f147782a5a0037580975350d9e",
+      "event_count": 5,
+      "snapshot_hash": "a4361c1ecf0564a868d117047319e5b77cf5271663bde4cd30dbc491f40f6266",
       "version": 1
     }
   },
@@ -2198,6 +2330,25 @@
         }
       },
       "started": "2026-12-09T07:18:19Z"
+    },
+    {
+      "compactions": 0,
+      "ended": "2026-12-09T07:34:00Z",
+      "ended_because": "completed",
+      "iterations": 2,
+      "loop_recoveries": 0,
+      "messages": 169,
+      "seconds": 36,
+      "server_calls": {
+        "atomaton_env": {
+          "request_close_issue": 1
+        },
+        "github": {
+          "get_branch": 1,
+          "get_pr": 1
+        }
+      },
+      "started": "2026-12-09T07:33:24Z"
     }
   ]
 }
