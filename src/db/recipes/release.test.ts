@@ -30,6 +30,7 @@ const version = Number(
 );
 const MANIFEST_URL = 'https://pub-test.r2.dev/manifest.json';
 const MANAGED_PATH = '/client/v4/accounts/test-account/r2/buckets/konban-recipes/domains/managed';
+const BUCKETS_PATH = '/client/v4/accounts/test-account/r2/buckets';
 const CREDENTIALS = { CLOUDFLARE_API_TOKEN: 'test-token', CLOUDFLARE_ACCOUNT_ID: 'test-account' };
 
 type RunResult = { status: number; stdout: string; stderr: string };
@@ -92,26 +93,32 @@ type Recorded = {
 type StubOptions = {
   domain?: string;
   enabled?: boolean;
-  /** managed domain の GET/PUT をこの状態コードで失敗させる。 */
+  /** managed domain の GET/PUT をこの状態コードで失敗させる(バケットはある前提)。 */
   managedStatus?: number;
   /** オブジェクトの PUT の状態コード。 */
   uploadStatus?: number;
+  /** バケットが無い状態から始める。作成(POST)が通れば以後は見えるようになる。 */
+  bucketMissing?: boolean;
+  /** バケット作成(POST)の状態コード。省略すると作れたことにする。 */
+  createStatus?: number;
+  /** バケット作成(POST)の応答。 */
+  createBody?: unknown;
 };
 
 type Stub = {
   requests: Recorded[];
   endpoint: string;
-  /** スタブが持っている公開設定。PUT で有効になったかを見る。 */
-  state: { enabled: boolean };
+  /** スタブが持っている状態。PUT で有効になったか、POST でバケットが生えたかを見る。 */
+  state: { enabled: boolean; bucketExists: boolean };
 };
 
 /**
- * Cloudflare API の代役。バケットの公開ドメイン(GET/PUT)と、オブジェクトの PUT を
- * 受ける。受け取ったリクエストを順に残す。
+ * Cloudflare API の代役。バケットの作成(POST)、公開ドメイン(GET/PUT)、
+ * オブジェクトの PUT を受ける。受け取ったリクエストを順に残す。
  */
 async function startStub(options: StubOptions = {}): Promise<Stub> {
   const domain = options.domain ?? 'pub-test.r2.dev';
-  const state = { enabled: options.enabled ?? true };
+  const state = { enabled: options.enabled ?? true, bucketExists: options.bucketMissing !== true };
   const requests: Recorded[] = [];
   const server = createServer((request, response) => {
     const chunks: Buffer[] = [];
@@ -131,7 +138,21 @@ async function startStub(options: StubOptions = {}): Promise<Stub> {
         response.end(JSON.stringify(payload));
       };
 
+      if (url === BUCKETS_PATH && request.method === 'POST') {
+        const status = options.createStatus ?? 200;
+        // 2xx は作れた、409 は既にあった。どちらも以後はバケットが見える。
+        if (status < 300 || status === 409) {
+          state.bucketExists = true;
+        }
+        send(status, options.createBody ?? { success: true, errors: [], result: { name: 'konban-recipes' } });
+        return;
+      }
+
       if (url === MANAGED_PATH) {
+        if (!state.bucketExists) {
+          send(404, { success: false, errors: [{ code: 10006, message: 'The specified bucket does not exist' }] });
+          return;
+        }
         if (options.managedStatus !== undefined) {
           send(options.managedStatus, { success: false, errors: [{ code: 10000, message: 'denied' }] });
           return;
@@ -247,13 +268,71 @@ describe('recipes-release base-url', () => {
     expect(result.stderr).toContain('Public Development URL');
   });
 
-  it('404 はバケットが無いと言う', async () => {
+  it('バケットが無ければ作ってから公開ドメインを読み直す', async () => {
+    const stub = await startStub({ bucketMissing: true });
+    const result = await run(['base-url', '--config', configFile(''), '--endpoint', stub.endpoint], CREDENTIALS);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout.trim()).toBe('https://pub-test.r2.dev');
+    expect(stub.requests.map((request) => `${request.method} ${request.url}`)).toEqual([
+      `GET ${MANAGED_PATH}`,
+      `POST ${BUCKETS_PATH}`,
+      `GET ${MANAGED_PATH}`,
+    ]);
+    expect(stub.requests[1].authorization).toBe('Bearer test-token');
+    expect(JSON.parse(stub.requests[1].body.toString('utf8'))).toEqual({
+      name: 'konban-recipes',
+      // 場所は最初の作成でしか効かないので、作成のリクエストに載っていること自体を見る。
+      locationHint: 'apac',
+    });
+    expect(stub.state.bucketExists).toBe(true);
+  });
+
+  it('作成が「既にある」を返しても、読み直して通ればそのまま続ける', async () => {
+    // バケットは既にあるのに managed domain の GET が 404 を返した、という食い違い。
+    // 作成 API の応答の形は実機で未確認なので、判定は読み直しの側に置いてある。
+    const stub = await startStub({
+      bucketMissing: true,
+      createStatus: 409,
+      createBody: {
+        success: false,
+        errors: [{ code: 10004, message: 'The bucket you tried to create already exists' }],
+      },
+    });
+    const result = await run(['base-url', '--config', configFile(''), '--endpoint', stub.endpoint], CREDENTIALS);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout.trim()).toBe('https://pub-test.r2.dev');
+    expect(stub.requests.map((request) => `${request.method} ${request.url}`)).toEqual([
+      `GET ${MANAGED_PATH}`,
+      `POST ${BUCKETS_PATH}`,
+      `GET ${MANAGED_PATH}`,
+    ]);
+  });
+
+  it('バケット作成が 403 なら、トークンの権限を名指しして落ちる', async () => {
+    const stub = await startStub({
+      bucketMissing: true,
+      createStatus: 403,
+      createBody: { success: false, errors: [{ code: 10000, message: 'denied' }] },
+    });
+    const result = await run(['base-url', '--config', configFile(''), '--endpoint', stub.endpoint], CREDENTIALS);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('R2:Edit');
+    expect(result.stderr).toContain('Create bucket');
+    // 権限が無いまま読み直しても同じ 403 なので、作成で止める。
+    expect(stub.requests.map((request) => request.method)).toEqual(['GET', 'POST']);
+  });
+
+  it('作ったのにまだ 404 なら、作成 API の応答を添えて落ちる', async () => {
     const stub = await startStub({ managedStatus: 404 });
     const result = await run(['base-url', '--config', configFile(''), '--endpoint', stub.endpoint], CREDENTIALS);
 
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('konban-recipes');
-    expect(result.stderr).toContain('cloudflare-r2-setup.md');
+    expect(result.stderr).toContain('まだ見つかりません');
+    expect(result.stderr).toContain('作成 API の応答');
   });
 
   it('トークンが無ければ、何を入れればよいかを言って落ちる', async () => {

@@ -1,17 +1,18 @@
 # Cloudflare R2 の初期セットアップ
 
-レシピDB(`recipes-<版>.db` と `manifest.json`)の配信先を Cloudflare R2 にする。人がやるのは下の 3 手順で、シークレットが入った後のバケット作成は 4 つ目の節にまとめた。
+レシピDB(`recipes-<版>.db` と `manifest.json`)の配信先を Cloudflare R2 にする。人がやるのは下の 3 手順だけ。バケットの作成、公開 URL の有効化、オブジェクトのアップロードは CD(`scripts/recipes-cd.sh`)が行う。
 
-IaC と CD が共通で使う値は次のとおり。変えない。
+CD が共通で使う値は次のとおり。変えない。
 
 | 何 | 値 |
 | --- | --- |
 | バケット | `konban-recipes` |
+| バケットの場所 | `apac`(`locationHint`。最初の作成でしか指定できず、あとから変えられない) |
 | オブジェクトキー | `recipes-<版>.db`、`manifest.json`(`{version, dbUrl}`) |
-| 公開 URL | `https://pub-<ID>.r2.dev`(r2.dev サブドメイン) |
+| 公開 URL | `https://pub-<ID>.r2.dev`([r2.dev サブドメイン](https://developers.cloudflare.com/r2/buckets/public-buckets/)) |
 | GitHub Secrets | `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID` |
 
-`manifest.json` の形は `src/db/recipes/update.ts` が読む。公開 URL はバケットを作るまで分からないので、`src/config.ts` の `recipesManifestUrl` は最後の手順で入れる。
+`manifest.json` の形は `src/db/recipes/update.ts` が読む。公開 URL はバケットを作るまで分からないので、`src/config.ts` の `recipesManifestUrl` は最初の配信のあとに入れる。
 
 ## 1. Cloudflare アカウントを作り、R2 を有効にする
 
@@ -24,7 +25,7 @@ https://dash.cloudflare.com でアカウントを作る。ログインしたら 
 [API トークン](https://dash.cloudflare.com/profile/api-tokens/)を開き、**Create token > Start from scratch** で作る。
 
 - ポリシーは **Account** で、対象に自分のアカウントを入れる。
-- 権限は **Workers R2 Storage: Edit**。Edit は読み取りを含み、`infra/r2/` の Terraform はこれでバケットを作り、状態を読む。
+- 権限は **Workers R2 Storage: Edit**。Edit は読み取りを含み、バケットの作成、公開ドメインの有効化、オブジェクトの PUT をこれで行う。
 - 作成後に表示されるトークンを控える。表示はこの一度だけ。
 
 アカウント ID は [アカウント ID の確認先](https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/)の手順でコピーする(ダッシュボードの検索で `Copy account ID`、または **Workers & Pages** の **Account Details**)。
@@ -38,27 +39,24 @@ https://dash.cloudflare.com でアカウントを作る。ログインしたら 
 - `CLOUDFLARE_API_TOKEN`:手順 2 のトークン
 - `CLOUDFLARE_ACCOUNT_ID`:手順 2 のアカウント ID
 
-ここまでで、トークンとアカウント ID の準備は終わり。
+ここまでで、トークンとアカウント ID の準備は終わり。バケットは最初の配信でできる。
 
-## バケットの作成から先(シークレットが入った後の 1 回だけ)
+## バケットの作成から先は CD がやる
 
-バケットは `infra/r2/main.tf` に宣言してある。Terraform を選んだ理由はファイル先頭のコメントにある。シークレットを入れた人が、次のコマンドで 1 回だけ作る。状態ファイルは実行した人の手元に置き、リポジトリには入れない。
+バケットは配信スクリプトが作る。`scripts/recipes-cd.sh` は `node scripts/recipes-release.mjs base-url` を呼び、そこで次の順に進む。
 
-```sh
-export CLOUDFLARE_API_TOKEN=...         # 手順 2 のトークン
-export TF_VAR_cloudflare_account_id=... # 手順 2 のアカウント ID
+1. `GET .../r2/buckets/konban-recipes/domains/managed` を読む
+2. 404(バケットが無い)なら `POST .../r2/buckets` で `konban-recipes` を `locationHint: apac` 付きで作り、読み直す
+3. 公開が無効なら `PUT .../domains/managed` に `{"enabled": true}` を送って有効にする
+4. `build` が `recipes-<版>.db` と `manifest.json` を作り、`upload` が 2 つを PUT する
 
-terraform -chdir=infra/r2 init     # 初回は registry から provider を取る
-terraform -chdir=infra/r2 apply
-```
+バケットを宣言するファイル(IaC)は置かない。deploy の run ごとに適用の状態が残らず、2 回目の適用が同名バケットで失敗するため。バケットの実在は上の 2 が保証する。PR #88 の「人がマージ後にやること」にあったバケット作成の手順(旧 2)は、これで廃止した。
 
-認証情報がなくても `terraform -chdir=infra/r2 init && terraform -chdir=infra/r2 validate` は通る。バケットがまだ無い間は、この 2 つで宣言の正しさを確かめる。
+最初の配信は、Actions の **Atomaton Deploy** を `target=recipes-republish` で 1 回流す(`gh workflow run atomaton-deploy.yml -f target=recipes-republish` でも同じ)。シークレットを持つのは deploy のジョブだけなので、この実行がバケット作成からアップロードまでを一続きで行う。ログの notice に `https://pub-<ID>.r2.dev/manifest.json` が出るので、その URL を `src/config.ts` の `recipesManifestUrl` に入れる。空でなくなると、アプリは起動時に `manifest.json` を読み、`dbUrl` から `recipes-<版>.db` を取る(`src/db/recipes/update.ts`)。
 
-バケットができたら公開設定を有効にする。**R2 > konban-recipes > Settings > Public Development URL > Enable**([公開バケット](https://developers.cloudflare.com/r2/buckets/public-buckets/))。`https://pub-<ID>.r2.dev` が発行される。
+配信は `curl -s https://pub-<ID>.r2.dev/manifest.json` が `{"version":N,"dbUrl":"..."}` を返すことで確かめられる。
 
-その URL の末尾に `/manifest.json` を足したものを `src/config.ts` の `recipesManifestUrl` に入れる。空でなくなると、アプリは起動時に `manifest.json` を読み、`dbUrl` から `recipes-<版>.db` を取る(`src/db/recipes/update.ts`)。
-
-配信は `curl -s https://pub-<ID>.r2.dev/manifest.json` が `{"version":N,"dbUrl":"..."}` を返すことで確かめられる。オブジェクトを置くのは CD の仕事なので、最初のアップロードが済むまでは 404 になる。
+確かめられていないのは 2 つ。バケット作成の API がこのトークンの権限で通るか、既にあるバケットへの作成がどの形で返るか(409 とエラーコードを想定している)。作成が失敗したときは、スクリプトが状態コードと応答の body をログに出す。読み直しが通ればそのまま配信を続けるので、応答の形が想定と違っても初回は止まらない。場所は best-effort で、`apac` が保証されるわけではない。実際の値は作成の応答(`result.location`)にログとして出る。
 
 r2.dev はレート制限つきで、本番向けの URL ではない。固定費ゼロを優先して今はこれを使い、本番公開の段でカスタムドメインに差し替える。
 
