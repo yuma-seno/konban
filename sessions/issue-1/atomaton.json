@@ -2487,14 +2487,51 @@
       "role": "tool",
       "content": "{\"number\":98,\"url\":\"https://github.com/yuma-seno/konban/issues/98\",\"parent\":1}",
       "tool_call_id": "call_d36740a10632448395c411f3"
+    },
+    {
+      "role": "user",
+      "content": "/atomaton",
+      "atoma_metadata": {
+        "author": "yuma-seno",
+        "created_at": "2026-12-09T15:39:44Z",
+        "event_type": "issue_comment",
+        "id": 7556547551,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "The people you may call in your closing message: @yuma-seno. @yuma-seno is the one this work belongs to.\n\nA closing message calls at most one thing: one agent, as a line holding nothing but `/name`; or one of those people, as a single `@login`; or nobody, and the machinery tells the person this work belongs to. A mention of one of them is a call — write one only when you are handing the work to them. Two calls, an agent and a person or two of either, are refused: the message is posted with its mentions left as text, nothing in it is started, and the machinery makes the call itself."
+    },
+    {
+      "role": "assistant",
+      "content": "可能です。設定は必要ですが、難しいものではありません。回答と、着手のためのサブ Issue を出します。\n\n**何が可能か。** EAS Build は Android の AAB と iOS の実機ビルドの両方を CI から出せます(iOS は証明書を EAS 側で管理)。`eas submit` で Play Console と App Store Connect へのアップロードまでコマンド1発で行え、クローズドテスト(内部テストトラック / TestFlight)への配布もアップロード先のトラック指定で届きます。公開(リリースの承認)はストアコンソール側で人がやる、というあなたの認識どおりの運用になります。\n\n**必要な設定。** 3つです。\n\n1. `eas.json` に store 向けプロファイル(Android は AAB、iOS は store 配布)を足す — いまの `preview` は APK 用なのでそのまま残します\n2. ストア提出用の資格情報: Google はサービスアカウントの JSON、Apple は App Store Connect API キー。どちらも GitHub Secrets に入れてもらいます(名前は Issue 98 の実装時に EAS ドキュメントを確認して確定させます)\n3. ストアコンソール側の初回設定: Play Console でアプリを作る、App Store Connect でアプリを作る。これはあなたの手番で、順序と参照 URL をまとめた手順を PR に添えます\n\nシークレットが揃うまでの間、store 提出ジョブは静かに skip する形にします(毎回の merge push が赤くならないため)。",
+      "tool_calls": [
+        {
+          "id": "call_e68343edf8134bb6abe411fb",
+          "type": "function",
+          "function": {
+            "name": "launch_sub_agent",
+            "arguments": "{\"tasks\":[{\"agent\": \"engineer\", \"issue\": 98}]}"
+          }
+        }
+      ],
+      "reasoning_content": "The parent issue #1 has a pending sub-issue #98 I just created. Answer the person's question and dispatch #98 to engineer? The question first: \"不可能かな？あるいは何か設定が必要？\" — I should answer that directly, and dispatch #98. The dispatch call: launch_sub_agent with #98 → engineer. It's an engineer-ready leaf? It involves doc research (EAS submit credentials) — engineer can handle. Per policy, assign engineer only if leaf conditions hold: concrete outcome, acceptance criteria, constraints known, no material decisions. The secrets naming and credential passing need doc research but that's derivable means. I'd dispatch to engineer. Actually #98 also includes writing a manual for the person — fine.\n\nSo: answer the question in the report and call launch_sub_agent in same message.",
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"dispatched\":[\"#98→engineer\"],\"failed\":[],\"complete\":true,\"note\":\"Every sub-agent is running. This session ends here, and resumes when all sub-issues are closed.\"}",
+      "tool_call_id": "call_e68343edf8134bb6abe411fb"
     }
   ],
   "metadata": {
     "github_context": {
       "agent": "atomaton",
-      "event_count": 95,
+      "event_count": 96,
       "session_number": "1",
-      "snapshot_hash": "2131cef1f9493ab6699016c6ce77d5208123979223a3bedb195e0d2a7fb0582c",
+      "snapshot_hash": "e5c4a6c3680a208c4af73983e53fc335b7764ed75fef8945bee6603e1ec9c1ba",
       "type": "issue",
       "version": 1
     }
@@ -3191,6 +3228,21 @@
         }
       },
       "started": "2026-12-09T15:31:53Z"
+    },
+    {
+      "compactions": 0,
+      "ended": "2026-12-09T15:41:58Z",
+      "ended_because": "completed",
+      "iterations": 1,
+      "loop_recoveries": 0,
+      "messages": 242,
+      "seconds": 23,
+      "server_calls": {
+        "atomaton": {
+          "launch_sub_agent": 1
+        }
+      },
+      "started": "2026-12-09T15:41:35Z"
     }
   ]
 }
