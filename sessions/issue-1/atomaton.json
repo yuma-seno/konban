@@ -1773,7 +1773,7 @@
     },
     {
       "role": "user",
-      "content": "Atomaton: All sub-tasks completed (last: #94). Re-invoking the parent's agent for aggregation.",
+      "content": "Atomaton: All sub-tasks completed (last: #94). Re-invoking the parent's agent for aggregation.\n",
       "atoma_metadata": {
         "author": "github-actions[bot]",
         "created_at": "2026-12-09T07:33:57Z",
@@ -1805,14 +1805,77 @@
       "role": "tool",
       "content": "{\"number\":96,\"url\":\"https://github.com/yuma-seno/konban/pull/96\",\"base\":\"\",\"validation_dispatched\":true}",
       "tool_call_id": "call_eab532258b2a4360b59e1a6b"
+    },
+    {
+      "role": "user",
+      "content": "PR #96: EAS Build 導線の集約:eas.json(preview は APK)と app.json の identity\n**Linked Issue:** #1\n\n/reviewer\n\nPart of #1\n「コンバン」初期実装の第9弾です。EAS Build の導線(#94、PR #95)を main に届けます。これまで main に着地済み: 環境構築(#9)、献立生成エンジン(#13)、買い物リスト・レシピ52品(#24)、`app.db` データ層(#27)、リカバリー修正と差分更新(#32)、UI 実装(#56)、コンビニ逃げ道(#60)、テーマ確定(#77)、R2 配信(#88・#92)、配信先設定(#93)。\n\n## 含まれるもの\n\n- **`eas.json`**: 2 プロファイル。`preview` は Android を **APK**(`distribution: internal` + `buildType: apk`、ストアを通さず実機に直接インストールできる形式)、iOS はシミュレータ向け(署名不要)。`development` は開発クライアント入り APK / iOS シミュレータ。eas-cli 同梱の `@expo/eas-json` で両プロファイルの解決を確認済み\n- **`app.json`**: `android.package` と `ios.bundleIdentifier` を `com.yumaseno.konban` として追加(EAS ビルドに必須の identity)\n\n## 検証\n\nPR #95 の head で typecheck・lint・テストが通過。`eas init` / `eas build` はコマンドとして受理され、トークンが無い環境では `An Expo user account is required to proceed.` で止まるところまで確認済み。実ビルドは CI で `EXPO_TOKEN` を読める状態になってから初めて行われます。\n\n## この PR のマージ後にやること(人)\n\n1. **`config.yaml` に足す行**(governed path のためこちらでは編集できません。PR #95 本文の「`config.yaml` に足す行」の節の 6 行を `deploy.on_demand` に足してください): `android-preview` ジョブで `EXPO_TOKEN` を読み、`eas-cli init --non-interactive --force` → `eas-cli build --platform android --profile preview --non-interactive --wait` を実行します\n2. **ビルドの実行**: 設定をマージした後、`gh workflow run atomaton-deploy.yml -f target=android-preview` を流すと、成功すればログの最後に APK の URL が出ます。実機にインストールすれば 4 画面を触れます\n3. **ログで見る 2 点**(報告済みの注意): 初回の `eas init` が `Using default account ...` で別アカウントを選んだら `--account <name>` を足す。`db:recipes` のステップが `yaml` を見つけられず落ちたら、`yaml` を `devDependencies` から `dependencies` へ移す\n\n## 残る判断\n\n- `com.yumaseno.konban` は仮 identity。ストア提出後は変えられないので、変えるなら提出前に\n- `development` プロファイルは `expo-dev-client` 前提。実機の開発ビルドを始めるときに `npx expo install expo-dev-client` を 1 回\n- この PR 自体にシークレットの追加は不要です(`EXPO_TOKEN` 設定済み)\n---\n_Opened by [`atomaton`](https://github.com/yuma-seno/konban/actions/runs/48253076600)_\n",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-09T07:36:03Z",
+        "event_type": "pr_opened",
+        "id": "pr-96",
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "\nAtomaton: the pull request for this issue merged. Decide whether what merged satisfies what this issue asked for. Say which acceptance criteria are met and which are not; conclude the issue when they are met, and carry on with the work when they are not.",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-09T07:39:39Z",
+        "event_type": "issue_comment",
+        "id": 7543998756,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "PR #96 を `main` にマージしました。`main` に `eas.json` と `app.json` の identity が入ったので、`config.yaml` に `android-preview` の6行を足してもらえれば、`gh workflow run atomaton-deploy.yml -f target=android-preview` で APK の URL まで進めます。\n\n\n---\n_Tokens: 727549 total (720328 prompt + 7221 completion, 534517 of the prompt cached)_\n_run by [reviewer](https://github.com/yuma-seno/konban/actions/runs/48253557586) · [metrics](https://github.com/yuma-seno/konban/blob/atomaton-data/metrics/report.md)_",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-09T07:39:44Z",
+        "event_type": "pr_comment",
+        "id": 7544001017,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "```diff\ndiff --git a/README.md b/README.md\nindex 2c0f6f2..2aaebb5 100644\n--- a/README.md\n+++ b/README.md\n@@ -35,7 +35,7 @@ npm start\n ```\n \n 実機で見るときは Expo Go、ネイティブモジュールを足したあとは development build を\n-使います。EAS のビルド設定とストア提出はまだ入れていません。\n+使います。EAS のビルド設定は `eas.json` にあり、ストア提出はまだ入れていません。\n \n ## 主要コマンド\n \n@@ -52,6 +52,32 @@ npm start\n CI は `.github/atomaton/config.yaml` の `checks` が回します(`setup_commands` で\n `npm ci` と `npm run db:recipes` を先に実行)。\n \n+## 実機ビルド(EAS Build)\n+\n+`eas.json` に 2 つのプロファイルがあります。\n+\n+| プロファイル | 何が出るか |\n+| --- | --- |\n+| `development` | 開発クライアント入りの APK(dev server に繋いで触る) |\n+| `preview` | Android は APK(iOS はシミュレータ向け)。ストアを通さず実機に直接インストールできる |\n+\n+```sh\n+npx eas-cli@28 build --platform android --profile preview\n+```\n+\n+初回だけ `npx eas-cli@28 init` で EAS プロジェクトを作ります(`app.json` の\n+`extra.eas.projectId` に書かれます)。ビルドは EAS のサーバーで走り、最後に\n+インストールできる URL が出ます。CI から流す場合は `config.yaml` の\n+`deploy.on_demand` に `android-preview` を足します(`config.yaml` は人の手で変更する\n+governed path)。\n+\n+同梱レシピDB(`assets/db/recipes.db`)は生成物で `.gitignore` 済みのため、EAS には\n+アップロードされません。ビルドサーバーでは `npm run db:recipes` を\n+`eas-build-post-install` が実行して作ります(`package.json`)。\n+\n+`development` は `expo-dev-client` を前提にしています。まだ依存に入れていないので、\n+開発クライアントを使うときに `npx expo install expo-dev-client` を 1 回走らせてください。\n+\n ## レシピデータ\n \n レシピDBの正は `recipes/*.yaml`(1ファイル1レシピ)。手で書く SQL はない。\ndiff --git a/app.json b/app.json\nindex 7f3a21e..8054989 100644\n--- a/app.json\n+++ b/app.json\n@@ -10,8 +10,11 @@\n     \"userInterfaceStyle\": \"light\",\n     \"plugins\": [\"expo-router\", \"expo-sqlite\", \"expo-asset\"],\n     \"ios\": {\n-      \"supportsTablet\": true\n+      \"supportsTablet\": true,\n+      \"bundleIdentifier\": \"com.yumaseno.konban\"\n     },\n-    \"android\": {}\n+    \"android\": {\n+      \"package\": \"com.yumaseno.konban\"\n+    }\n   }\n }\ndiff --git a/eas.json b/eas.json\nnew file mode 100644\nindex 0000000..3c3a098\n--- /dev/null\n+++ b/eas.json\n@@ -0,0 +1,27 @@\n+{\n+  \"cli\": {\n+    \"version\": \">= 28.0.0\",\n+    \"appVersionSource\": \"local\"\n+  },\n+  \"build\": {\n+    \"development\": {\n+      \"developmentClient\": true,\n+      \"distribution\": \"internal\",\n+      \"android\": {\n+        \"buildType\": \"apk\"\n+      },\n+      \"ios\": {\n+        \"simulator\": true\n+      }\n+    },\n+    \"preview\": {\n+      \"distribution\": \"internal\",\n+      \"android\": {\n+        \"buildType\": \"apk\"\n+      },\n+      \"ios\": {\n+        \"simulator\": true\n+      }\n+    }\n+  }\n+}\ndiff --git a/eas.test.ts b/eas.test.ts\nnew file mode 100644\nindex 0000000..20fb381\n--- /dev/null\n+++ b/eas.test.ts\n@@ -0,0 +1,32 @@\n+import { readFileSync } from 'node:fs';\n+\n+import { describe, expect, it } from 'vitest';\n+\n+/**\n+ * `eas.json` は EAS Build の設定。値そのものではなく、ビルドが実機に届く形に\n+ * なっているかを見る。ここが崩れると、ビルドは通っても実機にインストールできない\n+ * ものが出る(preview がストア向けの AAB になり、iOS は署名の要る実機向けになる)。\n+ */\n+const eas = JSON.parse(readFileSync(new URL('./eas.json', import.meta.url), 'utf8'));\n+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));\n+\n+describe('eas.json', () => {\n+  it('development と preview の両方がある', () => {\n+    expect(Object.keys(eas.build)).toEqual(expect.arrayContaining(['development', 'preview']));\n+  });\n+\n+  it('preview の Android は APK(ストアを通さず実機にインストールできる)', () => {\n+    expect(eas.build.preview.distribution).toBe('internal');\n+    expect(eas.build.preview.android.buildType).toBe('apk');\n+  });\n+\n+  it('preview の iOS はシミュレータ向け(証明書が要らない)', () => {\n+    expect(eas.build.preview.ios.simulator).toBe(true);\n+  });\n+\n+  // 同梱レシピDBは生成物で .gitignore 済みのため、EAS にアップロードされない。\n+  // ビルドサーバーで作らないと、バンドルの時点で assets/db/recipes.db が無い。\n+  it('同梱レシピDBはビルドサーバーで作る', () => {\n+    expect(pkg.scripts['eas-build-post-install']).toBe('npm run db:recipes');\n+  });\n+});\ndiff --git a/package.json b/package.json\nindex 5792c97..56cd0fb 100644\n--- a/package.json\n+++ b/package.json\n@@ -15,6 +15,7 @@\n     \"pretest\": \"npm run db:recipes\",\n     \"preexport\": \"npm run db:recipes\",\n     \"export\": \"expo export\",\n+    \"eas-build-post-install\": \"npm run db:recipes\",\n     \"typecheck\": \"tsc --noEmit\",\n     \"lint\": \"eslint .\",\n     \"test\": \"vitest run\"\n```",
+      "atoma_metadata": {
+        "author": "github",
+        "created_at": "2026-12-09T07:40:00Z",
+        "event_type": "pr_diff",
+        "id": "pr-96-diff",
+        "layer": "github-context",
+        "sha": "5bff2e1d",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "The people you may call in your closing message: @yuma-seno. @yuma-seno is the one this work belongs to.\n\nA closing message calls at most one thing: one agent, as a line holding nothing but `/name`; or one of those people, as a single `@login`; or nobody, and the machinery tells the person this work belongs to. A mention of one of them is a call — write one only when you are handing the work to them. Two calls, an agent and a person or two of either, are refused: the message is posted with its mentions left as text, nothing in it is started, and the machinery makes the call itself."
+    },
+    {
+      "role": "assistant",
+      "content": "PR #96 のマージで、EAS Build の導線は設定ファイルまで揃いました。`main` には `eas.json`(preview の Android は APK、iOS はシミュレータ向け)、`app.json` の identity(`com.yumaseno.konban`)、ビルドサーバーで同梱レシピDBを作る `eas-build-post-install`、設定の崩れを落とすテスト 4 件が入っています。\n\n**残っているのはあなたの手番で、3 ステップです。**\n\n1. **`config.yaml` に 6 行を足す**: `.github/atomaton/config.yaml` はエージェントが編集できない governed path のため、[PR #95 本文](https://github.com/yuma-seno/konban/pull/95)の「`config.yaml` に足す行」の節にある `android-preview` ジョブ(`secrets: [EXPO_TOKEN]` で `eas-cli init` → `eas-cli build --platform android --profile preview`)を `deploy.on_demand` に足してマージしてください\n2. **ビルドを実行する**: `gh workflow run atomaton-deploy.yml -f target=android-preview`。成功すればログの最後に APK の URL が出ます。それを実機にインストールすれば、プロフィール・献立・申告・買い物リストの 4 画面を実際に触れます\n3. **ログで 2 点を確認**： 初回の `eas init` が `Using default account ...` で別アカウントを選んだら `--account <name>` を足す。`db:recipes` のステップが `yaml` を見つけられず落ちたら `yaml` を `devDependencies` から `dependencies` へ移す\n\nAPK の URL が出たら、このスレッドに貼ってもらえれば実ビルドの確認(インストール可能な形になっているか)をフォローアップとして拾います。\n\nなお `com.yumaseno.konban` は仮 identity です。ストア提出後は変えられないので、変えるなら提出前に決めてください。\n\n@yuma-seno",
+      "reasoning_content": "PR #96 merged. What remains for the person: add 6 lines to config.yaml (governed path), run the workflow, watch 2 things. Report to the person. Nothing left for me to do — the next step is theirs. End with @yuma-seno since the config.yaml edit and build run are theirs.",
+      "finish_reason": "stop",
+      "atoma_metadata": {
+        "github_comment_id": 7544039885,
+        "agent": "atomaton"
+      }
     }
   ],
   "metadata": {
     "github_context": {
       "agent": "atomaton",
-      "event_count": 85,
+      "event_count": 89,
       "session_number": "1",
-      "snapshot_hash": "42a0f679f76c4e24129e95e60a197629ba817a14d4e9792f7630d3dda6fbbd12",
+      "snapshot_hash": "937d294d6f73e8a686e0fd056b49d8e0abfafac1fbe2f98f7afedef76f633b85",
       "type": "issue",
       "version": 1
     }
@@ -2379,6 +2442,17 @@
         }
       },
       "started": "2026-12-09T07:35:34Z"
+    },
+    {
+      "compactions": 0,
+      "ended": "2026-12-09T07:41:19Z",
+      "ended_because": "completed",
+      "iterations": 1,
+      "loop_recoveries": 0,
+      "messages": 181,
+      "seconds": 15,
+      "server_calls": {},
+      "started": "2026-12-09T07:41:04Z"
     }
   ]
 }
