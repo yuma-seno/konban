@@ -10,8 +10,11 @@
     "userInterfaceStyle": "light",
     "plugins": ["expo-router", "expo-sqlite", "expo-asset"],
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.yumaseno.konban"
     },
-    "android": {}
+    "android": {
+      "package": "com.yumaseno.konban"
+    }
   }
 }
