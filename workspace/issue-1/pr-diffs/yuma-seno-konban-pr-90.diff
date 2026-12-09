@@ -1,0 +1,443 @@
+diff --git a/.gitignore b/.gitignore
+index cae6614..e8d0109 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -42,9 +42,3 @@ assets/db/*.db
+ 
+ # generated: the release bundle the recipes CD builds (config.yaml deploy.on_merge)
+ /build/
+-
+-# terraform: プロバイダの実体と状態ファイルはリポジトリに置かない。
+-# .terraform.lock.hcl はプロバイダの版を固定するのでコミットする。
+-.terraform/
+-*.tfstate
+-*.tfstate.*
+diff --git a/designs/cloudflare-r2-setup.md b/designs/cloudflare-r2-setup.md
+index b16d27e..f834350 100644
+--- a/designs/cloudflare-r2-setup.md
++++ b/designs/cloudflare-r2-setup.md
+@@ -1,17 +1,18 @@
+ # Cloudflare R2 の初期セットアップ
+ 
+-レシピDB(`recipes-<版>.db` と `manifest.json`)の配信先を Cloudflare R2 にする。人がやるのは下の 3 手順で、シークレットが入った後のバケット作成は 4 つ目の節にまとめた。
++レシピDB(`recipes-<版>.db` と `manifest.json`)の配信先を Cloudflare R2 にする。人がやるのは下の 3 手順だけ。バケットの作成、公開 URL の有効化、オブジェクトのアップロードは CD(`scripts/recipes-cd.sh`)が行う。
+ 
+-IaC と CD が共通で使う値は次のとおり。変えない。
++CD が共通で使う値は次のとおり。変えない。
+ 
+ | 何 | 値 |
+ | --- | --- |
+ | バケット | `konban-recipes` |
++| バケットの場所 | `apac`(`locationHint`。最初の作成でしか指定できず、あとから変えられない) |
+ | オブジェクトキー | `recipes-<版>.db`、`manifest.json`(`{version, dbUrl}`) |
+-| 公開 URL | `https://pub-<ID>.r2.dev`(r2.dev サブドメイン) |
++| 公開 URL | `https://pub-<ID>.r2.dev`([r2.dev サブドメイン](https://developers.cloudflare.com/r2/buckets/public-buckets/)) |
+ | GitHub Secrets | `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID` |
+ 
+-`manifest.json` の形は `src/db/recipes/update.ts` が読む。公開 URL はバケットを作るまで分からないので、`src/config.ts` の `recipesManifestUrl` は最後の手順で入れる。
++`manifest.json` の形は `src/db/recipes/update.ts` が読む。公開 URL はバケットを作るまで分からないので、`src/config.ts` の `recipesManifestUrl` は最初の配信のあとに入れる。
+ 
+ ## 1. Cloudflare アカウントを作り、R2 を有効にする
+ 
+@@ -24,7 +25,7 @@ https://dash.cloudflare.com でアカウントを作る。ログインしたら
+ [API トークン](https://dash.cloudflare.com/profile/api-tokens/)を開き、**Create token > Start from scratch** で作る。
+ 
+ - ポリシーは **Account** で、対象に自分のアカウントを入れる。
+-- 権限は **Workers R2 Storage: Edit**。Edit は読み取りを含み、`infra/r2/` の Terraform はこれでバケットを作り、状態を読む。
++- 権限は **Workers R2 Storage: Edit**。Edit は読み取りを含み、バケットの作成、公開ドメインの有効化、オブジェクトの PUT をこれで行う。
+ - 作成後に表示されるトークンを控える。表示はこの一度だけ。
+ 
+ アカウント ID は [アカウント ID の確認先](https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/)の手順でコピーする(ダッシュボードの検索で `Copy account ID`、または **Workers & Pages** の **Account Details**)。
+@@ -38,27 +39,24 @@ https://dash.cloudflare.com でアカウントを作る。ログインしたら
+ - `CLOUDFLARE_API_TOKEN`:手順 2 のトークン
+ - `CLOUDFLARE_ACCOUNT_ID`:手順 2 のアカウント ID
+ 
+-ここまでで、トークンとアカウント ID の準備は終わり。
++ここまでで、トークンとアカウント ID の準備は終わり。バケットは最初の配信でできる。
+ 
+-## バケットの作成から先(シークレットが入った後の 1 回だけ)
++## バケットの作成から先は CD がやる
+ 
+-バケットは `infra/r2/main.tf` に宣言してある。Terraform を選んだ理由はファイル先頭のコメントにある。シークレットを入れた人が、次のコマンドで 1 回だけ作る。状態ファイルは実行した人の手元に置き、リポジトリには入れない。
++バケットは配信スクリプトが作る。`scripts/recipes-cd.sh` は `node scripts/recipes-release.mjs base-url` を呼び、そこで次の順に進む。
+ 
+-```sh
+-export CLOUDFLARE_API_TOKEN=...         # 手順 2 のトークン
+-export TF_VAR_cloudflare_account_id=... # 手順 2 のアカウント ID
++1. `GET .../r2/buckets/konban-recipes/domains/managed` を読む
++2. 404(バケットが無い)なら `POST .../r2/buckets` で `konban-recipes` を `locationHint: apac` 付きで作り、読み直す
++3. 公開が無効なら `PUT .../domains/managed` に `{"enabled": true}` を送って有効にする
++4. `build` が `recipes-<版>.db` と `manifest.json` を作り、`upload` が 2 つを PUT する
+ 
+-terraform -chdir=infra/r2 init     # 初回は registry から provider を取る
+-terraform -chdir=infra/r2 apply
+-```
++バケットを宣言するファイル(IaC)は置かない。deploy の run ごとに適用の状態が残らず、2 回目の適用が同名バケットで失敗するため。バケットの実在は上の 2 が保証する。PR #88 の「人がマージ後にやること」にあったバケット作成の手順(旧 2)は、これで廃止した。
+ 
+-認証情報がなくても `terraform -chdir=infra/r2 init && terraform -chdir=infra/r2 validate` は通る。バケットがまだ無い間は、この 2 つで宣言の正しさを確かめる。
++最初の配信は、Actions の **Atomaton Deploy** を `target=recipes-republish` で 1 回流す(`gh workflow run atomaton-deploy.yml -f target=recipes-republish` でも同じ)。シークレットを持つのは deploy のジョブだけなので、この実行がバケット作成からアップロードまでを一続きで行う。ログの notice に `https://pub-<ID>.r2.dev/manifest.json` が出るので、その URL を `src/config.ts` の `recipesManifestUrl` に入れる。空でなくなると、アプリは起動時に `manifest.json` を読み、`dbUrl` から `recipes-<版>.db` を取る(`src/db/recipes/update.ts`)。
+ 
+-バケットができたら公開設定を有効にする。**R2 > konban-recipes > Settings > Public Development URL > Enable**([公開バケット](https://developers.cloudflare.com/r2/buckets/public-buckets/))。`https://pub-<ID>.r2.dev` が発行される。
++配信は `curl -s https://pub-<ID>.r2.dev/manifest.json` が `{"version":N,"dbUrl":"..."}` を返すことで確かめられる。
+ 
+-その URL の末尾に `/manifest.json` を足したものを `src/config.ts` の `recipesManifestUrl` に入れる。空でなくなると、アプリは起動時に `manifest.json` を読み、`dbUrl` から `recipes-<版>.db` を取る(`src/db/recipes/update.ts`)。
+-
+-配信は `curl -s https://pub-<ID>.r2.dev/manifest.json` が `{"version":N,"dbUrl":"..."}` を返すことで確かめられる。オブジェクトを置くのは CD の仕事なので、最初のアップロードが済むまでは 404 になる。
++確かめられていないのは 2 つ。バケット作成の API がこのトークンの権限で通るか、既にあるバケットへの作成がどの形で返るか(409 とエラーコードを想定している)。作成が失敗したときは、スクリプトが状態コードと応答の body をログに出す。読み直しが通ればそのまま配信を続けるので、応答の形が想定と違っても初回は止まらない。場所は best-effort で、`apac` が保証されるわけではない。実際の値は作成の応答(`result.location`)にログとして出る。
+ 
+ r2.dev はレート制限つきで、本番向けの URL ではない。固定費ゼロを優先して今はこれを使い、本番公開の段でカスタムドメインに差し替える。
+ 
+diff --git a/infra/r2/.terraform.lock.hcl b/infra/r2/.terraform.lock.hcl
+deleted file mode 100644
+index 5c0d6ac..0000000
+--- a/infra/r2/.terraform.lock.hcl
++++ /dev/null
+@@ -1,19 +0,0 @@
+-# This file is maintained automatically by "terraform init".
+-# Manual edits may be lost in future updates.
+-
+-provider "registry.terraform.io/cloudflare/cloudflare" {
+-  version     = "5.30.0"
+-  constraints = "~> 5.0"
+-  hashes = [
+-    "h1:NxMn7OFjTtzHfywm9ApG7ihXGUWTvHyYUlE7TfSDHbs=",
+-    "zh:12d72091aaa841671b1a9a5ef243ff444d8a4676e9bdaaca72e968db46030483",
+-    "zh:84755faf99bb35c55081f570d80abd737aa6ebdadc9ee98d509c7bf61b405a78",
+-    "zh:873edc434aca74b7ff6e8fa4176f11b0c7524c7aa33b3cc663d62de59c48bf75",
+-    "zh:8af607c0cde90416ef83a7fd4c03e4c651e6ce72abbd88af63b0047328808a70",
+-    "zh:b746bc5455cff876a5609ddfa79cb55c79fa2532fa7c3b073b7df1146716946e",
+-    "zh:e6396e475cb58c23f1069328251c73435cc61af3d592201024eb66bc54831e88",
+-    "zh:eb54bc62f198588d0b03c671395e03fdc6500b706b9b9f25b5a535e9c6c65941",
+-    "zh:f809ab383cca0a5f83072981c64208cbd7fa67e986a86ee02dd2c82333221e32",
+-    "zh:fbefd69e28768521d01ced3924f81fb86cfe8179375ab068bf5104ffc304d435",
+-  ]
+-}
+diff --git a/infra/r2/main.tf b/infra/r2/main.tf
+deleted file mode 100644
+index 5ef7aa6..0000000
+--- a/infra/r2/main.tf
++++ /dev/null
+@@ -1,47 +0,0 @@
+-# レシピ配信バケットの宣言。
+-#
+-# Terraform を選んだ理由:
+-# - `terraform init && terraform validate` が認証情報なしで通る。バケットはまだ存在
+-#   しない(トークンが無い)ので、作成前に「宣言が壊れていないか」を確かめる手段が要る。
+-# - Wrangler はバケットを宣言するリソースを持たない。`wrangler r2 bucket` は create /
+-#   info / delete / list の命令で、あるべき状態を書いて差分を取る形ではない。
+-#
+-# 公開設定(r2.dev)はここに置かない。バケットの属性ではなくダッシュボード側の操作で、
+-# 有効化すると発行される URL をコードに貼る必要があるため、人が行う手順として
+-# designs/cloudflare-r2-setup.md に書いてある。
+-#
+-# 状態ファイルはリポジトリに置かない(.gitignore 済み)。いまは apply した人の手元が
+-# 状態を持つ。共有の状態置き場が要るようになったら、そこへ移す。
+-
+-terraform {
+-  required_version = ">= 1.6"
+-
+-  required_providers {
+-    cloudflare = {
+-      source  = "cloudflare/cloudflare"
+-      version = "~> 5.0"
+-    }
+-  }
+-}
+-
+-provider "cloudflare" {
+-  # api_token は環境変数 CLOUDFLARE_API_TOKEN から読む。ここに書くと状態に残る。
+-}
+-
+-variable "cloudflare_account_id" {
+-  type        = string
+-  description = "バケットを持つ Cloudflare アカウントの ID。TF_VAR_cloudflare_account_id で渡す。"
+-
+-  validation {
+-    condition     = length(var.cloudflare_account_id) == 32
+-    error_message = "Cloudflare のアカウント ID は 32 桁の 16 進文字列。"
+-  }
+-}
+-
+-resource "cloudflare_r2_bucket" "recipes" {
+-  account_id = var.cloudflare_account_id
+-  name       = "konban-recipes"
+-
+-  # 端末は日本から取得する。location は作成時にしか効かないので、ここで決めておく。
+-  location = "apac"
+-}
+diff --git a/scripts/recipes-cd.sh b/scripts/recipes-cd.sh
+index 210fbda..1584118 100644
+--- a/scripts/recipes-cd.sh
++++ b/scripts/recipes-cd.sh
+@@ -39,8 +39,9 @@ else
+   node scripts/recipes-release.mjs check-version --previous-version-file "$previous_version"
+ fi
+ 
+-# 配信先はバケットの公開ドメイン(R2 の managed domain)を API から取る。`src/config.ts`
+-# の recipesManifestUrl が設定済みなら、そこから作った URL と一致するかまで見る。
++# 配信先はバケットの公開ドメイン(R2 の managed domain)を API から取る。バケットが
++# 無ければそこで作られる(初回の配信はここでバケットができる)。`src/config.ts` の
++# recipesManifestUrl が設定済みなら、そこから作った URL と一致するかまで見る。
+ # 未設定なら、入れるための URL をここで notice に出す。
+ base_url="$(node scripts/recipes-release.mjs base-url)"
+ 
+diff --git a/scripts/recipes-release.mjs b/scripts/recipes-release.mjs
+index a61a05a..59b8810 100644
+--- a/scripts/recipes-release.mjs
++++ b/scripts/recipes-release.mjs
+@@ -5,8 +5,9 @@
+ // 実アップロードの代わりに配信物の形(ファイルの存在・manifest のキー・dbUrl)を
+ // ここまでで確かめられる。
+ //
+-// 配信先(バケットの公開ドメイン)は `base-url` が Cloudflare API から取る。端末に
+-// 焼き込む `src/config.ts` の `recipesManifestUrl` は、CD からは書き換えられない
++// 配信先(バケットの公開ドメイン)は `base-url` が Cloudflare API から取る。バケットが
++// 無ければそこで作り、公開が無効なら有効にする(初回の配信はバケット作成から始まる)。
++// 端末に焼き込む `src/config.ts` の `recipesManifestUrl` は、CD からは書き換えられない
+ // (main は PR 経由の ruleset)ので、設定済みなら API のドメインと一致するかだけを見る。
+ //
+ // 版の正は src/db/recipes/version.ts。ただ「いま配るものの版」は生成された db の
+@@ -23,6 +24,10 @@ const builtDbPath = join(root, 'assets', 'db', 'recipes.db');
+ const configPath = join(root, 'src', 'config.ts');
+ const MANIFEST_NAME = 'manifest.json';
+ const DEFAULT_BUCKET = 'konban-recipes';
++// 端末は日本から取得する。location はバケットを最初に作るときしか効かず、消して同じ
++// 名前で作り直しても最初の場所が使われる(Cloudflare の API リファレンス)。作成の口は
++// CD が開けるので、ここで決めておく。違う場所で作ってしまうと、あとからは直せない。
++const BUCKET_LOCATION = 'apac';
+ const DEFAULT_ENDPOINT = 'https://api.cloudflare.com';
+ const DEFAULT_OUT = 'build/recipes-release';
+ 
+@@ -133,9 +138,6 @@ function domainProblem(status, bucket) {
+       `または手動で R2 > ${bucket} > Settings > Public Development URL を有効にしてください。`,
+     ].join('\n');
+   }
+-  if (status === 404) {
+-    return `バケット ${bucket} が見つかりません(HTTP 404)。designs/cloudflare-r2-setup.md の手順で作成してください。`;
+-  }
+   return `R2 の公開ドメインを取得できませんでした(HTTP ${status})。`;
+ }
+ 
+@@ -159,17 +161,72 @@ async function readManagedDomain(response, bucket) {
+ }
+ 
+ /**
+- * バケットの公開ドメイン(`https://pub-<ID>.r2.dev`)。公開が無効なら有効にしてから返す。
++ * バケットを作る。公開ドメインの読み出しが 404 のとき(バケットが無いとき)に呼ぶ。
++ *
++ * 「既にある」は失敗ではないので、ここでは成否を決めない。作ったあとに公開ドメインを
++ * 読み直し、それで判断する。既存バケットへの作成がどの形で返るか(409 とエラーコード、
++ * という想定)は実機で確かめられていないため、応答はそのままログに出す。判定を応答の
++ * 形に頼らせないのは、形が違っていても初回の配信が止まらないようにするため。
++ *
++ * 401/403 だけは待っても直らないので、権限の話をして落とす。
++ *
++ * 場所(`BUCKET_LOCATION`)はここでしか決められない。応答の `result.location` に実際の
++ * 値が出るので、body ごとログに残す。
++ */
++async function createBucket({ endpoint, token, accountId, bucket }) {
++  const url = `${endpoint}/client/v4/accounts/${encodeURIComponent(accountId)}/r2/buckets`;
++  const response = await fetch(url, {
++    method: 'POST',
++    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
++    body: JSON.stringify({ name: bucket, locationHint: BUCKET_LOCATION }),
++  });
++  const body = await response.text();
++
++  if (response.status === 401 || response.status === 403) {
++    fail(
++      [
++        `バケット ${bucket} を作れませんでした(HTTP ${response.status})。`,
++        'API トークンに R2 の編集(R2:Edit)権限が要ります。',
++        `ダッシュボードの R2 > Create bucket で ${bucket} を手で作ることもできます(そのあと、もう一度実行してください)。`,
++        body,
++      ].join('\n'),
++    );
++  }
++
++  const verb = response.ok ? '作成しました' : '作成を試みました';
++  console.error(`バケット ${bucket} が無かったので${verb}(HTTP ${response.status})。応答: ${body}`);
++  return { status: response.status, body };
++}
++
++/**
++ * バケットの公開ドメイン(`https://pub-<ID>.r2.dev`)。バケットが無ければ作り、公開が
++ * 無効なら有効にしてから返す。
+  *
+  * `GET .../r2/buckets/<bucket>/domains/managed` が `{domain, enabled}` を返し、
+- * 同じ URL への `PUT {enabled: true}` で有効にできる。
++ * 同じ URL への `PUT {enabled: true}` で有効にできる。初回の CD はバケットが無い状態
++ * から始まるので、404 のときは `POST .../r2/buckets` で作って読み直す。
+  */
+ async function managedDomain({ endpoint, bucket }) {
+   const { token, accountId } = credentials();
+   const url = `${endpoint}/client/v4/accounts/${encodeURIComponent(accountId)}/r2/buckets/${encodeURIComponent(bucket)}/domains/managed`;
+   const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+ 
+-  const current = await readManagedDomain(await fetch(url, { headers }), bucket);
++  let response = await fetch(url, { headers });
++  if (response.status === 404) {
++    const created = await createBucket({ endpoint, token, accountId, bucket });
++    response = await fetch(url, { headers });
++    if (response.status === 404) {
++      fail(
++        [
++          `バケット ${bucket} を作ろうとしましたが、まだ見つかりません(HTTP 404)。`,
++          `作成 API の応答: HTTP ${created.status} ${created.body}`,
++          '少し待ってからもう一度実行してください。',
++        ].join('\n'),
++      );
++    }
++  }
++
++  const current = await readManagedDomain(response, bucket);
+   if (current.enabled) {
+     return current.domain;
+   }
+diff --git a/src/db/recipes/release.test.ts b/src/db/recipes/release.test.ts
+index 66aaeb0..5abe703 100644
+--- a/src/db/recipes/release.test.ts
++++ b/src/db/recipes/release.test.ts
+@@ -30,6 +30,7 @@ const version = Number(
+ );
+ const MANIFEST_URL = 'https://pub-test.r2.dev/manifest.json';
+ const MANAGED_PATH = '/client/v4/accounts/test-account/r2/buckets/konban-recipes/domains/managed';
++const BUCKETS_PATH = '/client/v4/accounts/test-account/r2/buckets';
+ const CREDENTIALS = { CLOUDFLARE_API_TOKEN: 'test-token', CLOUDFLARE_ACCOUNT_ID: 'test-account' };
+ 
+ type RunResult = { status: number; stdout: string; stderr: string };
+@@ -92,26 +93,32 @@ type Recorded = {
+ type StubOptions = {
+   domain?: string;
+   enabled?: boolean;
+-  /** managed domain の GET/PUT をこの状態コードで失敗させる。 */
++  /** managed domain の GET/PUT をこの状態コードで失敗させる(バケットはある前提)。 */
+   managedStatus?: number;
+   /** オブジェクトの PUT の状態コード。 */
+   uploadStatus?: number;
++  /** バケットが無い状態から始める。作成(POST)が通れば以後は見えるようになる。 */
++  bucketMissing?: boolean;
++  /** バケット作成(POST)の状態コード。省略すると作れたことにする。 */
++  createStatus?: number;
++  /** バケット作成(POST)の応答。 */
++  createBody?: unknown;
+ };
+ 
+ type Stub = {
+   requests: Recorded[];
+   endpoint: string;
+-  /** スタブが持っている公開設定。PUT で有効になったかを見る。 */
+-  state: { enabled: boolean };
++  /** スタブが持っている状態。PUT で有効になったか、POST でバケットが生えたかを見る。 */
++  state: { enabled: boolean; bucketExists: boolean };
+ };
+ 
+ /**
+- * Cloudflare API の代役。バケットの公開ドメイン(GET/PUT)と、オブジェクトの PUT を
+- * 受ける。受け取ったリクエストを順に残す。
++ * Cloudflare API の代役。バケットの作成(POST)、公開ドメイン(GET/PUT)、
++ * オブジェクトの PUT を受ける。受け取ったリクエストを順に残す。
+  */
+ async function startStub(options: StubOptions = {}): Promise<Stub> {
+   const domain = options.domain ?? 'pub-test.r2.dev';
+-  const state = { enabled: options.enabled ?? true };
++  const state = { enabled: options.enabled ?? true, bucketExists: options.bucketMissing !== true };
+   const requests: Recorded[] = [];
+   const server = createServer((request, response) => {
+     const chunks: Buffer[] = [];
+@@ -131,7 +138,21 @@ async function startStub(options: StubOptions = {}): Promise<Stub> {
+         response.end(JSON.stringify(payload));
+       };
+ 
++      if (url === BUCKETS_PATH && request.method === 'POST') {
++        const status = options.createStatus ?? 200;
++        // 2xx は作れた、409 は既にあった。どちらも以後はバケットが見える。
++        if (status < 300 || status === 409) {
++          state.bucketExists = true;
++        }
++        send(status, options.createBody ?? { success: true, errors: [], result: { name: 'konban-recipes' } });
++        return;
++      }
++
+       if (url === MANAGED_PATH) {
++        if (!state.bucketExists) {
++          send(404, { success: false, errors: [{ code: 10006, message: 'The specified bucket does not exist' }] });
++          return;
++        }
+         if (options.managedStatus !== undefined) {
+           send(options.managedStatus, { success: false, errors: [{ code: 10000, message: 'denied' }] });
+           return;
+@@ -247,13 +268,71 @@ describe('recipes-release base-url', () => {
+     expect(result.stderr).toContain('Public Development URL');
+   });
+ 
+-  it('404 はバケットが無いと言う', async () => {
++  it('バケットが無ければ作ってから公開ドメインを読み直す', async () => {
++    const stub = await startStub({ bucketMissing: true });
++    const result = await run(['base-url', '--config', configFile(''), '--endpoint', stub.endpoint], CREDENTIALS);
++
++    expect(result.status, result.stderr).toBe(0);
++    expect(result.stdout.trim()).toBe('https://pub-test.r2.dev');
++    expect(stub.requests.map((request) => `${request.method} ${request.url}`)).toEqual([
++      `GET ${MANAGED_PATH}`,
++      `POST ${BUCKETS_PATH}`,
++      `GET ${MANAGED_PATH}`,
++    ]);
++    expect(stub.requests[1].authorization).toBe('Bearer test-token');
++    expect(JSON.parse(stub.requests[1].body.toString('utf8'))).toEqual({
++      name: 'konban-recipes',
++      // 場所は最初の作成でしか効かないので、作成のリクエストに載っていること自体を見る。
++      locationHint: 'apac',
++    });
++    expect(stub.state.bucketExists).toBe(true);
++  });
++
++  it('作成が「既にある」を返しても、読み直して通ればそのまま続ける', async () => {
++    // バケットは既にあるのに managed domain の GET が 404 を返した、という食い違い。
++    // 作成 API の応答の形は実機で未確認なので、判定は読み直しの側に置いてある。
++    const stub = await startStub({
++      bucketMissing: true,
++      createStatus: 409,
++      createBody: {
++        success: false,
++        errors: [{ code: 10004, message: 'The bucket you tried to create already exists' }],
++      },
++    });
++    const result = await run(['base-url', '--config', configFile(''), '--endpoint', stub.endpoint], CREDENTIALS);
++
++    expect(result.status, result.stderr).toBe(0);
++    expect(result.stdout.trim()).toBe('https://pub-test.r2.dev');
++    expect(stub.requests.map((request) => `${request.method} ${request.url}`)).toEqual([
++      `GET ${MANAGED_PATH}`,
++      `POST ${BUCKETS_PATH}`,
++      `GET ${MANAGED_PATH}`,
++    ]);
++  });
++
++  it('バケット作成が 403 なら、トークンの権限を名指しして落ちる', async () => {
++    const stub = await startStub({
++      bucketMissing: true,
++      createStatus: 403,
++      createBody: { success: false, errors: [{ code: 10000, message: 'denied' }] },
++    });
++    const result = await run(['base-url', '--config', configFile(''), '--endpoint', stub.endpoint], CREDENTIALS);
++
++    expect(result.status).toBe(1);
++    expect(result.stderr).toContain('R2:Edit');
++    expect(result.stderr).toContain('Create bucket');
++    // 権限が無いまま読み直しても同じ 403 なので、作成で止める。
++    expect(stub.requests.map((request) => request.method)).toEqual(['GET', 'POST']);
++  });
++
++  it('作ったのにまだ 404 なら、作成 API の応答を添えて落ちる', async () => {
+     const stub = await startStub({ managedStatus: 404 });
+     const result = await run(['base-url', '--config', configFile(''), '--endpoint', stub.endpoint], CREDENTIALS);
+ 
+     expect(result.status).toBe(1);
+     expect(result.stderr).toContain('konban-recipes');
+-    expect(result.stderr).toContain('cloudflare-r2-setup.md');
++    expect(result.stderr).toContain('まだ見つかりません');
++    expect(result.stderr).toContain('作成 API の応答');
+   });
+ 
+   it('トークンが無ければ、何を入れればよいかを言って落ちる', async () => {
