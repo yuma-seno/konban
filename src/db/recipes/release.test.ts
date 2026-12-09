@@ -280,7 +280,11 @@ describe('recipes-release base-url', () => {
       `GET ${MANAGED_PATH}`,
     ]);
     expect(stub.requests[1].authorization).toBe('Bearer test-token');
-    expect(JSON.parse(stub.requests[1].body.toString('utf8'))).toEqual({ name: 'konban-recipes' });
+    expect(JSON.parse(stub.requests[1].body.toString('utf8'))).toEqual({
+      name: 'konban-recipes',
+      // 場所は最初の作成でしか効かないので、作成のリクエストに載っていること自体を見る。
+      locationHint: 'apac',
+    });
     expect(stub.state.bucketExists).toBe(true);
   });
 

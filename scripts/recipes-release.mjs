@@ -24,6 +24,10 @@ const builtDbPath = join(root, 'assets', 'db', 'recipes.db');
 const configPath = join(root, 'src', 'config.ts');
 const MANIFEST_NAME = 'manifest.json';
 const DEFAULT_BUCKET = 'konban-recipes';
+// 端末は日本から取得する。location はバケットを最初に作るときしか効かず、消して同じ
+// 名前で作り直しても最初の場所が使われる(Cloudflare の API リファレンス)。作成の口は
+// CD が開けるので、ここで決めておく。違う場所で作ってしまうと、あとからは直せない。
+const BUCKET_LOCATION = 'apac';
 const DEFAULT_ENDPOINT = 'https://api.cloudflare.com';
 const DEFAULT_OUT = 'build/recipes-release';
 
@@ -165,13 +169,16 @@ async function readManagedDomain(response, bucket) {
  * 形に頼らせないのは、形が違っていても初回の配信が止まらないようにするため。
  *
  * 401/403 だけは待っても直らないので、権限の話をして落とす。
+ *
+ * 場所(`BUCKET_LOCATION`)はここでしか決められない。応答の `result.location` に実際の
+ * 値が出るので、body ごとログに残す。
  */
 async function createBucket({ endpoint, token, accountId, bucket }) {
   const url = `${endpoint}/client/v4/accounts/${encodeURIComponent(accountId)}/r2/buckets`;
   const response = await fetch(url, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: bucket }),
+    body: JSON.stringify({ name: bucket, locationHint: BUCKET_LOCATION }),
   });
   const body = await response.text();
 

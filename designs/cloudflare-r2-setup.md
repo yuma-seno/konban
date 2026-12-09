@@ -7,6 +7,7 @@ CD が共通で使う値は次のとおり。変えない。
 | 何 | 値 |
 | --- | --- |
 | バケット | `konban-recipes` |
+| バケットの場所 | `apac`(`locationHint`。最初の作成でしか指定できず、あとから変えられない) |
 | オブジェクトキー | `recipes-<版>.db`、`manifest.json`(`{version, dbUrl}`) |
 | 公開 URL | `https://pub-<ID>.r2.dev`([r2.dev サブドメイン](https://developers.cloudflare.com/r2/buckets/public-buckets/)) |
 | GitHub Secrets | `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID` |
@@ -45,7 +46,7 @@ https://dash.cloudflare.com でアカウントを作る。ログインしたら 
 バケットは配信スクリプトが作る。`scripts/recipes-cd.sh` は `node scripts/recipes-release.mjs base-url` を呼び、そこで次の順に進む。
 
 1. `GET .../r2/buckets/konban-recipes/domains/managed` を読む
-2. 404(バケットが無い)なら `POST .../r2/buckets` で `konban-recipes` を作り、読み直す
+2. 404(バケットが無い)なら `POST .../r2/buckets` で `konban-recipes` を `locationHint: apac` 付きで作り、読み直す
 3. 公開が無効なら `PUT .../domains/managed` に `{"enabled": true}` を送って有効にする
 4. `build` が `recipes-<版>.db` と `manifest.json` を作り、`upload` が 2 つを PUT する
 
@@ -55,7 +56,7 @@ https://dash.cloudflare.com でアカウントを作る。ログインしたら 
 
 配信は `curl -s https://pub-<ID>.r2.dev/manifest.json` が `{"version":N,"dbUrl":"..."}` を返すことで確かめられる。
 
-確かめられていないのは 2 つ。バケット作成の API がこのトークンの権限で通るか、既にあるバケットへの作成がどの形で返るか(409 とエラーコードを想定している)。作成が失敗したときは、スクリプトが状態コードと応答の body をログに出す。読み直しが通ればそのまま配信を続けるので、応答の形が想定と違っても初回は止まらない。
+確かめられていないのは 2 つ。バケット作成の API がこのトークンの権限で通るか、既にあるバケットへの作成がどの形で返るか(409 とエラーコードを想定している)。作成が失敗したときは、スクリプトが状態コードと応答の body をログに出す。読み直しが通ればそのまま配信を続けるので、応答の形が想定と違っても初回は止まらない。場所は best-effort で、`apac` が保証されるわけではない。実際の値は作成の応答(`result.location`)にログとして出る。
 
 r2.dev はレート制限つきで、本番向けの URL ではない。固定費ゼロを優先して今はこれを使い、本番公開の段でカスタムドメインに差し替える。
 
