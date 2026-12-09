@@ -106,9 +106,11 @@ deploy:
   # ストア提出の CD(EAS Build の production + EAS Submit)。main への push ごとに
   # 呼ばれるが、絞り込みは scripts/eas-store-cd.sh が行う: app.json の expo.version が
   # 上がったときだけ、Android の AAB と iOS の IPA を作って Play Console の内部テストと
-  # TestFlight に提出する。ストアのシークレットが揃うまでは何もせずに終わる。
+  # TestFlight に提出する。Google のサービスアカウントキーと Apple の ASC API キーは
+  # Expo 側に割り当てる(dashboard の Credentials、または eas credentials)ので、
+  # GitHub 側のシークレットは EXPO_TOKEN の 1 件だけ。
     - name: stores
-      secrets: [EXPO_TOKEN, GOOGLE_SERVICE_ACCOUNT_KEY, ASC_API_KEY_P8, ASC_API_KEY_ID, ASC_API_KEY_ISSUER_ID]
+      secrets: [EXPO_TOKEN]
       commands: ["bash scripts/eas-store-cd.sh"]
 
   # Ships when a matching tag is pushed. A literal tag, or a prefix and a `*`.
