@@ -9382,6 +9382,59 @@
     ]
   },
   {
+    "path": "sessions/issue-94/reviewer.json",
+    "agent": "reviewer",
+    "messages": 50,
+    "calls": 30,
+    "failed": 2,
+    "refused": 0,
+    "skills": [],
+    "reported": true,
+    "tools": {
+      "get_pr": 1,
+      "read": 13,
+      "glob": 3,
+      "get_issue_comments": 1,
+      "get_pr_reviews": 1,
+      "grep": 2,
+      "fetch": 6,
+      "check_merge_readiness": 1,
+      "get_check_runs": 1,
+      "merge_pr": 1
+    },
+    "acts": {},
+    "runs": [
+      {
+        "compactions": 0,
+        "ended": "2026-12-09T07:32:50Z",
+        "ended_because": "completed",
+        "iterations": 15,
+        "loop_recoveries": 0,
+        "messages": 50,
+        "seconds": 172,
+        "server_calls": {
+          "files_readonly": {
+            "glob": 3,
+            "grep": 2,
+            "read": 13
+          },
+          "github": {
+            "check_merge_readiness": 1,
+            "get_check_runs": 1,
+            "get_issue_comments": 1,
+            "get_pr": 1,
+            "get_pr_reviews": 1,
+            "merge_pr": 1
+          },
+          "web": {
+            "fetch": 6
+          }
+        },
+        "started": "2026-12-09T07:29:58Z"
+      }
+    ]
+  },
+  {
     "path": "sessions/pr-27/archive/reviewer-1.json",
     "agent": "reviewer",
     "messages": 163,
