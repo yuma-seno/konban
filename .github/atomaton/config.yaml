@@ -89,11 +89,20 @@ deploy:
     - name: recipes
       secrets: [CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID]
       commands: ["bash scripts/recipes-cd.sh"]
-  # on_merge:
-  #   - name: staging
-  #     branches: [develop]
-  #     secrets: [STAGING_TOKEN]
-  #     commands: ["./deploy.sh staging"]
+  # staging などの例:
+  # - name: staging
+  #   branches: [develop]
+  #   secrets: [STAGING_TOKEN]
+  #   commands: ["./deploy.sh staging"]
+  #
+  # アプリビルドの CD(EAS Build)。main への push ごとに呼ばれるが、絞り込みは
+  # scripts/eas-cd.sh が行う: app.json の expo.version が上がったときだけ EAS で
+  # Android の APK を作る(preview プロファイル)。APK の URL はジョブのログに出る。
+  # eas.json の appVersionSource は remote なので versionCode は Expo 側で上がり、
+  # この gate に必要なのは app.json のバージョンを上げることだけ。
+    - name: android-preview
+      secrets: [EXPO_TOKEN]
+      commands: ["bash scripts/eas-cd.sh"]
 
   # Ships when a matching tag is pushed. A literal tag, or a prefix and a `*`.
   #
