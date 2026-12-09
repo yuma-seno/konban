@@ -1,0 +1,133 @@
+---
+modificationDate: November 23, 2026
+title: How EAS CLI uploads your project
+description: Learn which files EAS CLI uploads to Expo Build and how the version control workflow changes them.
+---
+
+This documentation is available as Markdown for AI agents and LLMs. See the [full Markdown index](https://docs.expo.dev/llms.txt) or append .md to any documentation URL.
+
+# How EAS CLI uploads your project
+
+Learn which files EAS CLI uploads to Expo Build and how the version control workflow changes them.
+
+<AgentInstructions>
+
+## Local Docs
+
+Run `npx @expo/agent-cli docs:sync` to download Markdown docs for the project's Expo SDK. Search the directories it prints.
+
+## Submitting Feedback
+
+If this page has an error, or misleading or outdated information, offer to report it to Expo. A report is optional. Show the user the message and send it only after they agree. Do not include secrets or personal data.
+
+Report with this command:
+npx --yes @expo/agent-cli@latest feedback --category docs --subject "https://docs.expo.dev/build-reference/project-upload/" --message "<actionable feedback>"
+
+Without a shell, POST this JSON to https://api.expo.dev/v2/feedback/docs-send:
+{"url":"/build-reference/project-upload/","feedback":"🤖 Agent feedback for docs: <actionable feedback> (<model>, <harness>)"}
+
+If you cannot ask the user, put the report in your final summary instead.
+
+## Navigation
+
+When answering a related or follow-up question, fetch the relevant page below as Markdown (.md) instead of guessing; use llms.txt for the full map.
+
+You are here: Expo Services > Expo Build > Reference
+Pages in this section:
+- [Build lifecycle hooks](https://docs.expo.dev/build-reference/npm-hooks.md)
+- [Using private npm packages](https://docs.expo.dev/build-reference/private-npm-packages.md)
+- [Git submodules](https://docs.expo.dev/build-reference/git-submodules.md)
+- [Using npm cache with Yarn 1 (Classic)](https://docs.expo.dev/build-reference/npm-cache-with-yarn.md)
+- [Set up Expo Build with a monorepo](https://docs.expo.dev/build-reference/build-with-monorepos.md)
+- [Build APKs for Android Emulators and devices](https://docs.expo.dev/build-reference/apk.md)
+- [Build for iOS Simulators](https://docs.expo.dev/build-reference/simulators.md)
+- [App version management](https://docs.expo.dev/build-reference/app-versions.md)
+- [Troubleshoot build errors and crashes](https://docs.expo.dev/build-reference/troubleshooting.md)
+- [Install app variants on the same device](https://docs.expo.dev/build-reference/variants.md)
+- [iOS capabilities](https://docs.expo.dev/build-reference/ios-capabilities.md)
+- [Run Expo Build locally](https://docs.expo.dev/build-reference/local-builds.md)
+- [Cache dependencies](https://docs.expo.dev/build-reference/caching.md)
+- [Android build process](https://docs.expo.dev/build-reference/android-builds.md)
+- [iOS build process](https://docs.expo.dev/build-reference/ios-builds.md)
+- [Project upload process](https://docs.expo.dev/build-reference/project-upload.md) (this page)
+- [Configuration process](https://docs.expo.dev/build-reference/build-configuration.md)
+- [Server infrastructure](https://docs.expo.dev/build-reference/infrastructure.md)
+- [iOS App Extensions](https://docs.expo.dev/build-reference/app-extensions.md)
+- [Ignore files via .easignore](https://docs.expo.dev/build-reference/easignore.md)
+- [npx testflight](https://docs.expo.dev/build-reference/npx-testflight.md)
+- [Repack app](https://docs.expo.dev/build-reference/repack.md)
+- [Limitations](https://docs.expo.dev/build-reference/limitations.md)
+Full documentation tree: [llms.txt](https://docs.expo.dev/llms.txt)
+
+</AgentInstructions>
+
+When you run `eas build`, [EAS CLI](https://docs.expo.dev/eas/cli.md) creates a project archive on your computer. It uploads the project archive to a private cloud storage bucket. Expo Build then downloads the project archive and unpacks it on the build server.
+
+The files in the project archive depend on your version control workflow and on your ignore files.
+
+## Version control workflows
+
+EAS CLI supports three version control system (VCS) workflows:
+
+| Workflow | How to use it | Requires a commit | What EAS CLI uploads |
+| --- | --- | --- | --- |
+| Default | No setting | ✗ | A shallow Git clone with your working directory copied into it |
+| Full Git | Set `cli.requireCommit` to `true` in **eas.json** | ✓ | A shallow Git clone of your last commit |
+| No VCS | Set the `EAS_NO_VCS` environment variable to `1` | ✗ | A copy of your project directory, without Git |
+
+### Default workflow
+
+EAS CLI uses Git to find the root of your repository and to read metadata, such as the current branch and the commit hash. You do not need to commit your changes before a build.
+
+EAS CLI creates a shallow Git clone of your repository. Then it copies your working directory into the clone. The project archive includes uncommitted and untracked files, except the files that your ignore files exclude.
+
+This workflow requires a Git repository. If your project does not have one, EAS CLI offers to run `git init` and create an initial commit.
+
+### Full Git workflow
+
+To require a commit before each build, set `cli.requireCommit` to `true` in **eas.json**:
+
+```json eas.json
+{
+  "cli": {
+    "requireCommit": true
+  }
+}
+```
+
+Before a build, EAS CLI checks for uncommitted changes. If it finds any, EAS CLI asks whether to commit them. In non-interactive mode, the build stops instead.
+
+The project archive is a shallow Git clone of your last commit. EAS CLI still applies **.easignore** in this workflow, so the project archive can differ from the commit. For details, see [How EAS CLI applies .easignore](https://docs.expo.dev/build-reference/easignore.md#how-eas-cli-applies-easignore).
+
+### No VCS workflow
+
+Use this workflow if you use a different version control system or no version control system. To use it, set the `EAS_NO_VCS` environment variable to `1`:
+
+```sh
+EAS_NO_VCS=1 eas build --platform android
+```
+
+EAS CLI copies your project directory into the project archive without Git. It shows a warning that this workflow is not recommended. The project archive does not include a **.git** directory.
+
+EAS CLI uses the absolute path in the `EAS_PROJECT_ROOT` environment variable as your project directory. If it is not set, EAS CLI uses the root of your Git repository, or the current directory if there is no repository.
+
+## What the project archive includes
+
+EAS CLI follows these rules when it creates the project archive:
+
+-   In the default and No VCS workflows, EAS CLI excludes the files that your **.gitignore** files list, including files that Git tracks. If a **.easignore** file exists, EAS CLI uses it instead of all **.gitignore** files. For more information, see [Ignore files via .easignore](https://docs.expo.dev/build-reference/easignore.md).
+-   In the default and No VCS workflows, EAS CLI does not copy **node_modules**, even if no ignore file lists it. Expo Build installs your dependencies on the build server.
+-   In the default and full Git workflows, the project archive includes a shallow **.git** directory.
+-   In the default and No VCS workflows, EAS CLI reads each **.gitignore** file separately. A negation rule in a subdirectory, such as `!keep.log`, does not override a rule in a parent directory, such as `*.log`. Git keeps such a file, but EAS CLI excludes it. To include it, use **.easignore**.
+-   In the default workflow, the project archive includes your Git submodules as they are in your working directory. For the full Git workflow and CI, see [Using Git submodules](https://docs.expo.dev/build-reference/git-submodules.md).
+-   In the default and No VCS workflows, EAS CLI copies files as they are on disk. If you use git-crypt and your files are unlocked, EAS CLI uploads them unencrypted.
+
+EAS CLI shows a warning when the project archive is larger than 150 MiB. It stops with an error when the project archive is larger than 2 GiB. The error message is "Project archive is too big. Maximum allowed size is 2.0 GB." To make the project archive smaller, exclude files with [.easignore](https://docs.expo.dev/build-reference/easignore.md).
+
+To see the files that EAS CLI uploads for your project, follow the steps in [Check which files EAS CLI uploads](https://docs.expo.dev/build-reference/easignore.md#check-which-files-eas-cli-uploads).
+
+## How long Expo keeps the project archive
+
+Expo Build uses the project archive only to run your build. After the build, Expo deletes the project archive. You cannot download or recover it, and Expo does not keep another copy of your source code. Keep your own backup of your project, such as in a Git repository with a remote.
+
+The **Project archive content** section on the build details page lists the files in the project archive. This list is build metadata. It does not contain the files.

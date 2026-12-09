@@ -1,0 +1,197 @@
+---
+modificationDate: November 02, 2026
+title: App version management
+description: Learn about different version types and how to manage them remotely or locally.
+---
+
+This documentation is available as Markdown for AI agents and LLMs. See the [full Markdown index](https://docs.expo.dev/llms.txt) or append .md to any documentation URL.
+
+# App version management
+
+Learn about different version types and how to manage them remotely or locally.
+
+<AgentInstructions>
+
+## Local Docs
+
+Run `npx @expo/agent-cli docs:sync` to download Markdown docs for the project's Expo SDK. Search the directories it prints.
+
+## Submitting Feedback
+
+If this page has an error, or misleading or outdated information, offer to report it to Expo. A report is optional. Show the user the message and send it only after they agree. Do not include secrets or personal data.
+
+Report with this command:
+npx --yes @expo/agent-cli@latest feedback --category docs --subject "https://docs.expo.dev/build-reference/app-versions/" --message "<actionable feedback>"
+
+Without a shell, POST this JSON to https://api.expo.dev/v2/feedback/docs-send:
+{"url":"/build-reference/app-versions/","feedback":"🤖 Agent feedback for docs: <actionable feedback> (<model>, <harness>)"}
+
+If you cannot ask the user, put the report in your final summary instead.
+
+## Navigation
+
+When answering a related or follow-up question, fetch the relevant page below as Markdown (.md) instead of guessing; use llms.txt for the full map.
+
+You are here: Expo Services > Expo Build > Reference
+Pages in this section:
+- [Build lifecycle hooks](https://docs.expo.dev/build-reference/npm-hooks.md)
+- [Using private npm packages](https://docs.expo.dev/build-reference/private-npm-packages.md)
+- [Git submodules](https://docs.expo.dev/build-reference/git-submodules.md)
+- [Using npm cache with Yarn 1 (Classic)](https://docs.expo.dev/build-reference/npm-cache-with-yarn.md)
+- [Set up Expo Build with a monorepo](https://docs.expo.dev/build-reference/build-with-monorepos.md)
+- [Build APKs for Android Emulators and devices](https://docs.expo.dev/build-reference/apk.md)
+- [Build for iOS Simulators](https://docs.expo.dev/build-reference/simulators.md)
+- [App version management](https://docs.expo.dev/build-reference/app-versions.md) (this page)
+- [Troubleshoot build errors and crashes](https://docs.expo.dev/build-reference/troubleshooting.md)
+- [Install app variants on the same device](https://docs.expo.dev/build-reference/variants.md)
+- [iOS capabilities](https://docs.expo.dev/build-reference/ios-capabilities.md)
+- [Run Expo Build locally](https://docs.expo.dev/build-reference/local-builds.md)
+- [Cache dependencies](https://docs.expo.dev/build-reference/caching.md)
+- [Android build process](https://docs.expo.dev/build-reference/android-builds.md)
+- [iOS build process](https://docs.expo.dev/build-reference/ios-builds.md)
+- [Project upload process](https://docs.expo.dev/build-reference/project-upload.md)
+- [Configuration process](https://docs.expo.dev/build-reference/build-configuration.md)
+- [Server infrastructure](https://docs.expo.dev/build-reference/infrastructure.md)
+- [iOS App Extensions](https://docs.expo.dev/build-reference/app-extensions.md)
+- [Ignore files via .easignore](https://docs.expo.dev/build-reference/easignore.md)
+- [npx testflight](https://docs.expo.dev/build-reference/npx-testflight.md)
+- [Repack app](https://docs.expo.dev/build-reference/repack.md)
+- [Limitations](https://docs.expo.dev/build-reference/limitations.md)
+Full documentation tree: [llms.txt](https://docs.expo.dev/llms.txt)
+
+</AgentInstructions>
+
+Android and iOS each expose two values to identify the version of an app: the version visible in stores (user-facing version) and the version visible only to developers (developer-facing build version). This guide explains how you can manage those versions remotely or locally.
+
+[Automatic App Version Management](https://www.youtube.com/watch?v=Gk7RHDWsLsQ) — In this Expo feature focus video you'll learn about automatic app version management in Expo Build.
+
+## App versions
+
+In Expo projects, the following properties can be used to define app versions in the [app config](https://docs.expo.dev/workflow/configuration.md) file.
+
+| Property | Description |
+| --- | --- |
+| [`version`](https://docs.expo.dev/versions/latest/config/app.md#version) | The user-facing version visible in stores. On Android, it represents `versionName` name in **android/app/build.gradle**. On iOS, it represents `CFBundleShortVersionString` in **Info.plist**. |
+| [`android.versionCode`](https://docs.expo.dev/versions/latest/config/app.md#versioncode) | The developer-facing build version for Android. It represents `versionCode` in **android/app/build.gradle**. |
+| [`ios.buildNumber`](https://docs.expo.dev/versions/latest/config/app.md#buildnumber) | The developer-facing build version for iOS. It represents `CFBundleVersion` in **Info.plist**. |
+
+### Using app versions in your app
+
+To show the user-facing version inside your app, you can use [`Application.nativeApplicationVersion`](https://docs.expo.dev/versions/latest/sdk/application.md#applicationnativeapplicationversion) from the `expo-application` library.
+
+To show the developer-facing build version inside your app, you can use [`Application.nativeBuildVersion`](https://docs.expo.dev/versions/latest/sdk/application.md#applicationnativebuildversion) from the `expo-application` library.
+
+## Recommended workflow
+
+### User-facing version
+
+When you are doing a production release, the user-facing version should be explicitly set and updated by you. You can update the `version` property in app config when production build is submitted to the app stores. This also applies if your project uses `expo-updates` with an automatic runtime version policy. This marks the beginning of a new development cycle for a new version of your app. Learn more about [deployment patterns](https://docs.expo.dev/eas-update/deployment-patterns.md).
+
+### Developer-facing build version
+
+For developer-facing build version, you can set them to auto increment on every build. This will help you avoid making manual changes to the project every time you upload a new archive on Play Store testing channels or TestFlight. One common cause for app store rejections is submitting a build with a duplicate version number. It happens when a developer forgets to increment the developer-facing build version number before creating a new build.
+
+Expo Build can help manage developer-facing build versions automatically by incrementing these versions for you if you opt into using the [`remote` version source](https://docs.expo.dev/build-reference/app-versions.md#remote-version-source), which is the recommended behavior. Optionally, you can choose to use a `local` app version source, which means you control versions manually in their respective config files.
+
+## Remote version source
+
+> The `remote` version source is the recommended behavior from EAS CLI version `12.0.0`.
+
+Expo servers can store and manage your app's developer-facing build version (`android.versionCode` and `ios.buildNumber`) remotely. To enable it, you need to set `cli.appVersionSource` to `remote` in **eas.json**. Then, under the `production` build profile, you can set the `autoIncrement` property to `true`.
+
+```json eas.json
+{
+  "cli": {
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      ... 
+    },
+    "preview": {
+      ... 
+    },
+    "production": {
+      "autoIncrement": true
+    }
+  }
+  ... 
+}
+```
+
+The remote version is initialized with the value from the local project. For example, if you have `android.versionCode` set to `1` in app config, when you create a new build using the remote version source, it will auto increment to `2`. However, if you do not have build versions set in your app config, the remote version will initialize with `1` when the first build is created.
+
+When the `remote` version property is enabled inside **eas.json**, the build version values stored in app config are ignored and not updated when the version is incremented remotely. The remote version source values are set on the native project when running a build, which is considered the source of truth for these values. You can safely remove these values from your app config.
+
+### Syncing already defined versions to remote
+
+There are different scenarios where you already have versions set up for your project and want to increment from those versions when you create a new Expo Build. However, these existing versions might not be synced remotely with Expo Build. Some of these scenarios are:
+
+-   You have already published your app in the app stores and want to continue using the same version numbers.
+-   EAS CLI is not able to detect what version the app is on.
+-   For any other reason, you have versions explicitly set, such as inside your app config.
+
+In these scenarios, you can sync the current version to Expo Build using the EAS CLI using the following steps:
+
+-   In the terminal window, run the following command:
+    
+    ```sh
+    eas build:version:set
+    ```
+    
+-   Select the platform (Android or iOS) when prompted.
+    
+-   When prompted **Do you want to set app version source to remote now?**, select **yes**. This will set the `cli.appVersionSource` to `remote` in **eas.json**.
+    
+-   When prompted **What version would you like to initialize it with?**, enter the last version number that you have set in the app stores.
+    
+
+After these steps, the app versions will be synced to Expo Build remotely. You can now set `build.production.autoIncrement` to `true` in **eas.json**. When you create a new production build, the `versionCode` and `buildNumber` will be automatically incremented.
+
+### Syncing versions from remote to local
+
+To build your project locally in Android Studio or Xcode using the same version stored remotely on Expo servers, update your local project with the remote versions using the following command:
+
+```sh
+eas build:version:sync
+```
+
+### Limitations
+
+-   `eas build:version:sync` command on Android does not support [existing React Native projects](https://docs.expo.dev/bare/overview.md) with multiple flavors. However, the rest of the remote versioning functionality should work with all projects.
+-   `autoIncrement` does not support the `version` option.
+-   It's not supported if you are using Expo Update and runtime policy set to `"runtimeVersion": { "policy": "nativeVersion" }`. For similar behavior, use the `"appVersion"` policy instead.
+
+## Local version source
+
+You can configure your project so that the source of truth for project versions is the local project source code itself. To do this, set `cli.appVersionSource` to `local` in your **eas.json**.
+
+With this setup, Expo Build reads app version values and builds projects as they are. It doesn't write to the project. You can also enable auto incrementing versions locally by setting the `autoIncrement` option on a build profile.
+
+```json eas.json
+{
+  "cli": {
+    "appVersionSource": "local"
+  },
+  "build": {
+    "development": {
+      ... 
+    },
+    "preview": {
+      ... 
+    },
+    "production": {
+      "autoIncrement": true
+    }
+  }
+  ... 
+}
+```
+
+In the case of [existing React Native projects](https://docs.expo.dev/bare/overview.md), the values in native code take precedence. The libraries `expo-constants` and `expo-updates` read values from the app config file. If you rely on version values from a manifest, you should keep them in sync with native code. Keeping these values in sync is especially important if you are using Expo Update with the runtime policy set to `"runtimeVersion": { "policy": "nativeVersion" }`, because mismatched ver
+sions may result in the delivery of updates to the wrong version of an application. We recommend using [`expo-application`](https://docs.expo.dev/versions/latest/sdk/application.md#constants) to read the version instead of depending on values from app config.
+
+### Limitations
+
+-   With `autoIncrement`, you need to commit your changes on every build if you want the version change to persist. This can be difficult to coordinate when building on CI.
+-   For existing React Native projects with Gradle configuration that supports multiple flavors, EAS CLI is not able to read or modify the version, so `autoIncrement` option is not supported, and versions will not be listed in the build details page on [expo.dev](https://expo.dev).

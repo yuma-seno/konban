@@ -1,0 +1,146 @@
+---
+modificationDate: November 30, 2026
+title: Internal distribution
+description: Learn how Expo Build provides shareable URLs for your builds with your team for internal distribution.
+---
+
+This documentation is available as Markdown for AI agents and LLMs. See the [full Markdown index](https://docs.expo.dev/llms.txt) or append .md to any documentation URL.
+
+# Internal distribution
+
+Learn how Expo Build provides shareable URLs for your builds with your team for internal distribution.
+
+<AgentInstructions>
+
+## Local Docs
+
+Run `npx @expo/agent-cli docs:sync` to download Markdown docs for the project's Expo SDK. Search the directories it prints.
+
+## Submitting Feedback
+
+If this page has an error, or misleading or outdated information, offer to report it to Expo. A report is optional. Show the user the message and send it only after they agree. Do not include secrets or personal data.
+
+Report with this command:
+npx --yes @expo/agent-cli@latest feedback --category docs --subject "https://docs.expo.dev/build/internal-distribution/" --message "<actionable feedback>"
+
+Without a shell, POST this JSON to https://api.expo.dev/v2/feedback/docs-send:
+{"url":"/build/internal-distribution/","feedback":"🤖 Agent feedback for docs: <actionable feedback> (<model>, <harness>)"}
+
+If you cannot ask the user, put the report in your final summary instead.
+
+## Navigation
+
+When answering a related or follow-up question, fetch the relevant page below as Markdown (.md) instead of guessing; use llms.txt for the full map.
+
+You are here: Expo Services > Expo Build
+Pages in this section:
+- [Introduction](https://docs.expo.dev/build/introduction.md)
+- [Create your first build](https://docs.expo.dev/build/setup.md)
+- [Configure with eas.json](https://docs.expo.dev/build/eas-json.md)
+- [Internal distribution](https://docs.expo.dev/build/internal-distribution.md) (this page)
+- [Automate submissions](https://docs.expo.dev/build/automate-submissions.md)
+- [Using Expo Update](https://docs.expo.dev/build/updates.md)
+- [Trigger builds from CI](https://docs.expo.dev/build/building-on-ci.md)
+- [Trigger builds from GitHub App](https://docs.expo.dev/build/building-from-github.md)
+- [Expo Orbit](https://docs.expo.dev/build/orbit.md)
+Full documentation tree: [llms.txt](https://docs.expo.dev/llms.txt)
+
+</AgentInstructions>
+
+Setting up an internal distribution build only takes a few minutes with Expo Build and provides a streamlined way to share your app with your team and other testers for feedback. It does this by providing a URL that allows them to install the app directly to their device. If you are not sure yet if you want to use this approach and want to learn about all of the options available for distributing your app internally, refer to the [overview of distribution apps for review](https://docs.expo.dev/r
+eview/overview.md) guide.
+
+## Using internal distribution
+
+To configure a build profile for internal distribution, set `"distribution": "internal"` on it. When you set this configuration, it has the following effects on the build profile:
+
+-   **Android**: The default behavior for the `gradleCommand` will change to generate an APK instead of an AAB. If you have specified a custom `gradleCommand`, then make sure that it [produces an APK](https://docs.expo.dev/build-reference/apk.md#configuring-a-profile-to-build-apks), or it won't be directly installable on an Android device. Additionally, Expo Build will generate a new Android keystore for signing the APK, or it will use an existing one if the package name is the same as your [dev
+elopment build](https://docs.expo.dev/develop/development-builds/introduction.md).
+-   **iOS**: Builds using this profile will use either [ad hoc or enterprise provisioning](https://docs.expo.dev/build/internal-distribution.md#overview-of-distribution-mechanisms). When using ad hoc provisioning, Expo Build will generate a provisioning profile containing an allow-list of device UDIDs, and only those devices in the list at build time will be able to install it. You can add a device by running `eas device:create` and creating a new build.
+-   By default, internal distribution build URLs are available to anybody with the URL, and each is identified by a 32 character UUID. If you would like to require sign-in to an authorized Expo account to access these builds, you can disable the **Unauthenticated access to internal builds** option in your [project settings](https://expo.dev/accounts/%5Baccount%5D/projects/%5Bproject%5D/settings).
+
+See the tutorial on Internal distribution with Expo Build below for more information on how to configure, create, and install a build:
+
+[Create and share internal distribution build](https://docs.expo.dev/tutorial/eas/internal-distribution-builds.md) — Complete step-by-step guide to setting up and sharing internal distribution builds with Expo Build.
+
+### Automation on CI (optional)
+
+You can run internal distribution builds non-interactively in CI with the [`--non-interactive`](https://docs.expo.dev/eas/cli.md#eas-build) flag. [Learn more about triggering builds from CI](https://docs.expo.dev/build/building-on-ci.md).
+
+For iOS ad hoc builds, `eas build --non-interactive` reuses a valid provisioning profile without updating its device list. The build can succeed, but the app may not install on registered devices added after the profile was last updated.
+
+Pass `--refresh-ad-hoc-provisioning-profile` with `--non-interactive` to update the Expo-managed ad hoc provisioning profile on the Apple Developer Portal before the build.
+
+> `--refresh-ad-hoc-provisioning-profile` requires EAS CLI 19.1.0 or later.
+
+Expo Build authenticates with an App Store Connect API key. It reads devices registered on Expo servers for your Apple team. It registers any missing UDIDs on the portal. Then it refreshes the profile device list.
+
+When you use this flag, Expo Build selects all matching devices for the build target's Apple platform: iPhone and iPad for iOS, Mac for macOS.
+
+```sh
+eas build --platform ios --profile preview --non-interactive --refresh-ad-hoc-provisioning-profile
+```
+
+For [Expo Workflows](https://docs.expo.dev/eas/workflows/get-started.md), set `refresh_ad_hoc_provisioning_profile: true` in the build job's `params` with the same profile requirements. See the [build job parameters](https://docs.expo.dev/eas/workflows/pre-packaged-jobs.md#build).
+
+The profile must set [`"distribution": "internal"`](https://docs.expo.dev/eas/json.md#distribution) and use [credentials managed by Expo Services](https://docs.expo.dev/app-signing/app-credentials.md). You need at least one device from [`eas device:create`](https://docs.expo.dev/eas/cli.md#eas-device-create). You also need a team App Store Connect API key. Provide it in CI through [environment variables](https://docs.expo.dev/build/building-on-ci.md#optional-provide-an-asc-api-token-for-your-app
+le-team) (`EXPO_ASC_API_KEY_PATH`, `EXPO_ASC_KEY_ID`, and `EXPO_ASC_ISSUER_ID`). You can also use a key stored in Expo Services for submissions on the project. An [individual key](https://docs.expo.dev/submit/ios.md#choose-an-api-key-type) cannot update provisioning profiles.
+
+Otherwise, after registering a device with [`eas device:create`](https://docs.expo.dev/eas/cli.md#eas-device-create), run [`eas build`](https://docs.expo.dev/eas/cli.md#eas-build) interactively and sign in with your Apple account so Expo Build can update the ad hoc provisioning profile.
+
+### Managing devices
+
+With [Expo Workflows](https://docs.expo.dev/eas/workflows/get-started.md), you can pause a workflow until a tester enrolls an iOS device and a team member approves it using the [`apple-device-registration-request`](https://docs.expo.dev/eas/workflows/pre-packaged-jobs.md#apple-device-registration-request) job. Pair it with a `build` job that sets `refresh_ad_hoc_provisioning_profile: true` to include the new device in an internal distribution build.
+
+You can see any devices registered via `eas device:create` by running:
+
+```sh
+# List devices registered for ad hoc provisioning
+eas device:list
+```
+
+Devices registered with Expo for ad hoc provisioning will appear on your Apple Developer Portal after they are used to generate a provisioning profile for a new internal build with Expo Build or to [re-sign an existing build](https://docs.expo.dev/app-signing/app-credentials.md#re-signing-new-credentials) with `eas build:resign`.
+
+> **On new or recently renewed Apple Developer Program memberships, a newly registered device may not be immediately installable.** Registering a device with Expo does not register it with Apple. The device is added to your Apple Developer Portal only when it's first included in a provisioning profile, which happens when you create a new internal build or re-sign an existing one. For these memberships, Apple can take [up to 24–72 hours](https://developer.apple.com/help/account/reference/device-r
+egistration-updates/) to finish processing a newly registered device, and during that time the device can't be added to provisioning profiles. As a result, the first build or re-sign that includes a new device may fail. Wait for Apple to finish processing, then create a new build or re-sign again to produce an installable build that includes the device.
+
+#### Remove devices
+
+If a device is no longer in use, it can be removed from this list by running:
+
+```sh
+# Delete devices from your Expo account, optionally disable them on the Apple Developer Portal
+eas device:delete
+```
+
+This command will also prompt you to disable the device on the Apple Developer Portal. Disabled devices still count against [Apple's limit of 100 devices](https://developer.apple.com/support/account/#:~:text=Resetting%20your%20device%20list%20annually) for ad hoc distribution per app.
+
+#### Rename devices
+
+Devices added via the website URL/QR code will default to displaying their UDID when selecting them for an Expo Build. You can assign friendly names to your devices with the following command:
+
+```sh
+# Rename devices on Expo and the Apple Developer Portal
+eas device:rename
+```
+
+## Overview of distribution mechanisms
+
+The following are the different mechanisms for distributing your app to devices supported by internal distribution.
+
+#### Android: Build and distribute an APK
+
+To share your app to Android devices, you must build an APK (Android application package file) of your project. APKs can be installed directly to an Android device over USB, by downloading the file over the web or through an email or chat app, once the user accepts the security warning for installing an app that has not gone through Play Store review. AAB (Android app bundle) binaries of your app must be distributed through the Play Store.
+
+#### iOS: Ad Hoc distribution
+
+Apple offers [ad hoc provisioning profiles](https://help.apple.com/xcode/mac/current/#/dev7ccaf4d3c) to distribute your app to test devices once they have been registered to your Apple Developer account. This method requires a paid Apple Developer account and that account will only be able to use this method to distribute to at most 100 iPhones per year.
+
+You will need to know the UDID (Unique Device Identifier) of each device that will install your app, which may be challenging if you try to share with someone who is not a developer. Adding a new device will require a rebuild of your app or [re-signing the build with new credentials](https://docs.expo.dev/app-signing/app-credentials.md#re-signing-new-credentials).
+
+Setting up Ad Hoc certificates correctly can be intimidating if you haven't done it before and tedious even if you have. If you're using [Expo Build](https://docs.expo.dev/build/internal-distribution.md#using-internal-distribution), which is optimized for Expo and React Native projects, we'll handle the time-consuming parts of setting up Ad Hoc credentials for you.
+
+#### iOS: Enterprise distribution
+
+If your app is only intended for internal use by employees of a large organization and cannot be distributed through the App Store, you should use Enterprise distribution. Unlike with Ad Hoc Distribution, the number of devices that can install your app is unlimited, and you do not need to manage each device's UDID. Often these apps will be distributed to end users through a mobile device management (MDM) solution. Enterprise Distribution requires membership in the [Apple Developer Enterprise Pro
+gram](https://developer.apple.com/programs/enterprise/). Organizations joining the Enterprise Program must meet additional requirements beyond what is required for App Store distribution.

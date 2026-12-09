@@ -1,0 +1,72 @@
+##
+ [Build lifecycle hooks - Expo documentation](//duckduckgo.com/l/?uddg=https%3A%2F%2Fdocs.expo.dev%2Fbuild%2Dreference%2Fnpm%2Dhooks%2F&rut=b5f974bf5c67cc631dc826af388cdac68caad7ef9277356904df665405be752d)
+
+ [docs.expo.dev/build-reference/npm-hooks/](//duckduckgo.com/l/?uddg=https%3A%2F%2Fdocs.expo.dev%2Fbuild%2Dreference%2Fnpm%2Dhooks%2F&rut=b5f974bf5c67cc631dc826af388cdac68caad7ef9277356904df665405be752d)
+
+ [Learn how to use the Expo Build lifecycle hooks with npm to customize your build process.](//duckduckgo.com/l/?uddg=https%3A%2F%2Fdocs.expo.dev%2Fbuild%2Dreference%2Fnpm%2Dhooks%2F&rut=b5f974bf5c67cc631dc826af388cdac68caad7ef9277356904df665405be752d)
+
+##
+ [EAS Build Hooks | Sentry for Expo](//duckduckgo.com/l/?uddg=https%3A%2F%2Fdocs.sentry.io%2Fplatforms%2Freact%2Dnative%2Fguides%2Fexpo%2Fmanual%2Dsetup%2Fexpo%2Feas%2Dbuild%2Dhooks%2F&rut=1145d08f141364fb3ab49f963be291dd631583c14b93d5e9a70912c09ac75374)
+
+ [docs.sentry.io/platforms/react-native/guides/expo/manual-setup/expo/eas-build-hooks/](//duckduckgo.com/l/?uddg=https%3A%2F%2Fdocs.sentry.io%2Fplatforms%2Freact%2Dnative%2Fguides%2Fexpo%2Fmanual%2Dsetup%2Fexpo%2Feas%2Dbuild%2Dhooks%2F&rut=1145d08f141364fb3ab49f963be291dd631583c14b93d5e9a70912c09ac75374)
+
+ [EAS Build automatically runs package.json scripts with these names at the corresponding lifecycle events. See the Expo npm hooks documentation for more details. Set your DSN as an EAS secret or environment variable so it's available during builds:](//duckduckgo.com/l/?uddg=https%3A%2F%2Fdocs.sentry.io%2Fplatforms%2Freact%2Dnative%2Fguides%2Fexpo%2Fmanual%2Dsetup%2Fexpo%2Feas%2Dbuild%2Dhooks%2F&rut=1145d08f141364fb3ab49f963be291dd631583c14b93d5e9a70912c09ac75374)
+
+##
+ [Expo Build - Expo documentation](//duckduckgo.com/l/?uddg=https%3A%2F%2Fdocs.expo.dev%2Fbuild%2F&rut=bdc53e171ee2eec674d2979bb775b2b47fe0539d5cfef63c58bf40e05da6c725)
+
+ [docs.expo.dev/build/](//duckduckgo.com/l/?uddg=https%3A%2F%2Fdocs.expo.dev%2Fbuild%2F&rut=bdc53e171ee2eec674d2979bb775b2b47fe0539d5cfef63c58bf40e05da6c725)
+
+ [Expo Build is a hosted service that builds app binaries (also called standalone apps) for your Expo and React Native projects. Expo Build makes building your apps for distribution simple and easy to automate by providing defaults that work well for Expo and React Native projects out of the box, and by handling your app signing credentials for ...](//duckduckgo.com/l/?uddg=https%3A%2F%2Fdocs.expo.dev%2Fbuild%2F&rut=bdc53e171ee2eec674d2979bb775b2b47fe0539d5cfef63c58bf40e05da6c725)
+
+##
+ [Expo Services — Expo](//duckduckgo.com/l/?uddg=https%3A%2F%2Fexpo.dev%2Fservices&rut=e70569d769c5f2f143740b82d587f51d2c1a167c6969d9eb9ee88497dfa9b2eb)
+
+ [expo.dev/services](//duckduckgo.com/l/?uddg=https%3A%2F%2Fexpo.dev%2Fservices&rut=e70569d769c5f2f143740b82d587f51d2c1a167c6969d9eb9ee88497dfa9b2eb)
+
+ [Just use Expo With the right tools, your team can move faster. Expo's platform of tools and services cover everything you need to build, distribute, deploy, and scale great apps with world-class developer velocity.](//duckduckgo.com/l/?uddg=https%3A%2F%2Fexpo.dev%2Fservices&rut=e70569d769c5f2f143740b82d587f51d2c1a167c6969d9eb9ee88497dfa9b2eb)
+
+##
+ [How to Debug Expo EAS Builds - amarjanica.com](//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.amarjanica.com%2Fhow%2Dto%2Ddebug%2Deas%2Dcloud%2Dbuilds%2F&rut=d8519f6027a461036f9c8f215b88ba7e631ddfe29f77efb7ad10029c3b8820b9)
+
+ [www.amarjanica.com/how-to-debug-eas-cloud-builds/](//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.amarjanica.com%2Fhow%2Dto%2Ddebug%2Deas%2Dcloud%2Dbuilds%2F&rut=d8519f6027a461036f9c8f215b88ba7e631ddfe29f77efb7ad10029c3b8820b9)
+
+ [Learn how to debug Expo EAS Build with SSH using tmate and preinstall hooks. Step-by-step guide to diagnose issues in your cloud builds.](//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.amarjanica.com%2Fhow%2Dto%2Ddebug%2Deas%2Dcloud%2Dbuilds%2F&rut=d8519f6027a461036f9c8f215b88ba7e631ddfe29f77efb7ad10029c3b8820b9)
+
+##
+ [How to use apt-get in EAS build hooks · Issue #342 · expo/eas-cli](//duckduckgo.com/l/?uddg=https%3A%2F%2Fgithub.com%2Fexpo%2Feas%2Dcli%2Fissues%2F342&rut=1eef869a225855dd852174c4f7ae40708e5b5a434655d84c917048352d17d95a)
+
+ [github.com/expo/eas-cli/issues/342](//duckduckgo.com/l/?uddg=https%3A%2F%2Fgithub.com%2Fexpo%2Feas%2Dcli%2Fissues%2F342&rut=1eef869a225855dd852174c4f7ae40708e5b5a434655d84c917048352d17d95a)
+
+ [Do you have any advice for how to use the hooks for both platforms? I need to run an eas-build-post-install hook in my iOS and Android builds but if I put apt-get commands in the hook the iOS build will fail, and if I put brew commands in the hook the Android build will fail.](//duckduckgo.com/l/?uddg=https%3A%2F%2Fgithub.com%2Fexpo%2Feas%2Dcli%2Fissues%2F342&rut=1eef869a225855dd852174c4f7ae40708e5b5a434655d84c917048352d17d95a)
+
+##
+ [Recipe: build iOS with EAS - Exact Docs - exact.expo.dev](//duckduckgo.com/l/?uddg=https%3A%2F%2Fexact.expo.dev%2Frecipes%2Feas%2Dios&rut=6f674b23f5e72e5265f31f2f28180c537eb88a050e140c5303d5efdd1dd8e9d0)
+
+ [exact.expo.dev/recipes/eas-ios](//duckduckgo.com/l/?uddg=https%3A%2F%2Fexact.expo.dev%2Frecipes%2Feas%2Dios&rut=6f674b23f5e72e5265f31f2f28180c537eb88a050e140c5303d5efdd1dd8e9d0)
+
+ [After linking the EAS project, installing credentials and initializing its build counter, submit with bunx eas build --platform ios --profile exact --non-interactive. out.ipa is relative to the app directory; artifact.json reports its absolute path, production trust and signing identity. Build logs go to stderr.](//duckduckgo.com/l/?uddg=https%3A%2F%2Fexact.expo.dev%2Frecipes%2Feas%2Dios&rut=6f674b23f5e72e5265f31f2f28180c537eb88a050e140c5303d5efdd1dd8e9d0)
+
+##
+ [Post install hook failing on ios build · Issue #2707 · expo/eas-cli](//duckduckgo.com/l/?uddg=https%3A%2F%2Fgithub.com%2Fexpo%2Feas%2Dcli%2Fissues%2F2707&rut=92354d3853d2e02e2bfa26015c989d3d6fb2a9542568a208c677699f602415c3)
+
+ [github.com/expo/eas-cli/issues/2707](//duckduckgo.com/l/?uddg=https%3A%2F%2Fgithub.com%2Fexpo%2Feas%2Dcli%2Fissues%2F2707&rut=92354d3853d2e02e2bfa26015c989d3d6fb2a9542568a208c677699f602415c3)
+
+ [Running post install hook on eas pipeline fails on ios, it is trying to run openapi-generator-cli generate command which is supposed to make http request to my server (not sure weather this makes any change) , node version in nvm is v18.18. to match the one from the image It is passing on android build so really wierd issue Managed or bare? Bare](//duckduckgo.com/l/?uddg=https%3A%2F%2Fgithub.com%2Fexpo%2Feas%2Dcli%2Fissues%2F2707&rut=92354d3853d2e02e2bfa26015c989d3d6fb2a9542568a208c677699f6024
+15c3)
+
+##
+ [Build your Expo app |](//duckduckgo.com/l/?uddg=https%3A%2F%2Fdocs.applaunchk.it%2Fbuild%2Dand%2Ddeploy%2Fexpo&rut=5b3996ca8f8981e8cdf1d06171d5f18a4467518727343020d4d1c97313cf61c4)
+
+ [docs.applaunchk.it/build-and-deploy/expo](//duckduckgo.com/l/?uddg=https%3A%2F%2Fdocs.applaunchk.it%2Fbuild%2Dand%2Ddeploy%2Fexpo&rut=5b3996ca8f8981e8cdf1d06171d5f18a4467518727343020d4d1c97313cf61c4)
+
+ [Build your Expo app Learn how to create development builds for your expo project. If you are looking to create a development build locally, rather than remotely on EAS, you can create local builds with npm run ios or npm run android.](//duckduckgo.com/l/?uddg=https%3A%2F%2Fdocs.applaunchk.it%2Fbuild%2Dand%2Ddeploy%2Fexpo&rut=5b3996ca8f8981e8cdf1d06171d5f18a4467518727343020d4d1c97313cf61c4)
+
+##
+ [EAS Build lifecycle pre-install hook failing during eas build](//duckduckgo.com/l/?uddg=https%3A%2F%2Fstackoverflow.com%2Fquestions%2F77421820%2Feas%2Dbuild%2Dlifecycle%2Dpre%2Dinstall%2Dhook%2Dfailing%2Dduring%2Deas%2Dbuild&rut=505a55375aa6137ffb350f53d5983524189bc99d2d83961cd1a64139c66520f5)
+
+ [stackoverflow.com/questions/77421820/eas-build-lifecycle-pre-install-hook-failing-during-eas-build](//duckduckgo.com/l/?uddg=https%3A%2F%2Fstackoverflow.com%2Fquestions%2F77421820%2Feas%2Dbuild%2Dlifecycle%2Dpre%2Dinstall%2Dhook%2Dfailing%2Dduring%2Deas%2Dbuild&rut=505a55375aa6137ffb350f53d5983524189bc99d2d83961cd1a64139c66520f5)
+
+ [I'm trying to build and expo app via eas but it is failing with a "Permission denied" error on eas-build-pre-install hook. I have a script set up to install pnpm specifically for Android builds.](//duckduckgo.com/l/?uddg=https%3A%2F%2Fstackoverflow.com%2Fquestions%2F77421820%2Feas%2Dbuild%2Dlifecycle%2Dpre%2Dinstall%2Dhook%2Dfailing%2Dduring%2Deas%2Dbuild&rut=505a55375aa6137ffb350f53d5983524189bc99d2d83961cd1a64139c66520f5)
+
+ [Feedback](//duckduckgo.com/feedback.html)
