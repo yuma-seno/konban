@@ -52,7 +52,9 @@ https://dash.cloudflare.com でアカウントを作る。ログインしたら 
 
 バケットを宣言するファイル(IaC)は置かない。deploy の run ごとに適用の状態が残らず、2 回目の適用が同名バケットで失敗するため。バケットの実在は上の 2 が保証する。PR #88 の「人がマージ後にやること」にあったバケット作成の手順(旧 2)は、これで廃止した。
 
-最初の配信は、Actions の **Atomaton Deploy** を `target=recipes-republish` で 1 回流す(`gh workflow run atomaton-deploy.yml -f target=recipes-republish` でも同じ)。シークレットを持つのは deploy のジョブだけなので、この実行がバケット作成からアップロードまでを一続きで行う。ログの notice に `https://pub-<ID>.r2.dev/manifest.json` が出るので、その URL を `src/config.ts` の `recipesManifestUrl` に入れる。空でなくなると、アプリは起動時に `manifest.json` を読み、`dbUrl` から `recipes-<版>.db` を取る(`src/db/recipes/update.ts`)。
+`src/config.ts` の `recipesManifestUrl` が空のうちは、main へのマージの push そのものが初回の配信になる。`scripts/recipes-cd.sh` は配信先が未設定のとき、`recipes/` の変更と版の比較を見ずに配信する(その実行が配信先を決めるため)。シークレットを持つ deploy のジョブが、バケット作成 → 公開ドメインの有効化 → アップロードまでを一続きで行う。ログの notice に `https://pub-<ID>.r2.dev/manifest.json` が出るので、その URL を `src/config.ts` の `recipesManifestUrl` に入れる。空でなくなると、アプリは起動時に `manifest.json` を読み、`dbUrl` から `recipes-<版>.db` を取る(`src/db/recipes/update.ts`)。
+
+手動の `recipes-republish`(Actions > Atomaton Deploy > Run workflow、`gh workflow run atomaton-deploy.yml -f target=recipes-republish`)は、変更も版の比較も見ずにいまの版を上げ直す入口として残る。`recipesManifestUrl` が設定されたあとは、`recipes/` を変えない push では何も上がらない。
 
 配信は `curl -s https://pub-<ID>.r2.dev/manifest.json` が `{"version":N,"dbUrl":"..."}` を返すことで確かめられる。
 
