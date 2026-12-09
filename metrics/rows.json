@@ -9322,6 +9322,66 @@
     ]
   },
   {
+    "path": "sessions/issue-94/engineer.json",
+    "agent": "engineer",
+    "messages": 159,
+    "calls": 88,
+    "failed": 7,
+    "refused": 1,
+    "skills": [
+      "environment"
+    ],
+    "reported": false,
+    "tools": {
+      "bash": 66,
+      "read": 5,
+      "load_skill": 1,
+      "get_issue": 1,
+      "list_issues": 1,
+      "fetch": 3,
+      "write": 3,
+      "edit": 6,
+      "commit_and_push": 1,
+      "create_pr": 1
+    },
+    "acts": {
+      "other": 59,
+      "open": 2,
+      "edit": 5
+    },
+    "runs": [
+      {
+        "compactions": 0,
+        "ended": "2026-12-09T07:27:55Z",
+        "ended_because": "completed",
+        "iterations": 67,
+        "loop_recoveries": 0,
+        "messages": 159,
+        "seconds": 576,
+        "server_calls": {
+          "files": {
+            "edit": 6,
+            "read": 5,
+            "write": 3
+          },
+          "github": {
+            "commit_and_push": 1,
+            "create_pr": 1,
+            "get_issue": 1,
+            "list_issues": 1
+          },
+          "shell": {
+            "bash": 66
+          },
+          "web": {
+            "fetch": 3
+          }
+        },
+        "started": "2026-12-09T07:18:19Z"
+      }
+    ]
+  },
+  {
     "path": "sessions/pr-27/archive/reviewer-1.json",
     "agent": "reviewer",
     "messages": 163,
