@@ -11,18 +11,22 @@
 # (TestFlight)に届く。**公開はしない**——トラックの設定・テスターの招待・公開は
 # ストアコンソールで人が行う(README の「ストア提出」)。
 #
-# シークレットが揃っていないあいだは、notice を出して何もせずに終わる(exit 0)。
-# 毎回の merge push が赤くならないようにするため。揃っていれば、失敗はそのまま
+# EXPO_TOKEN が未設定のあいだは、notice を出して何もせずに終わる(exit 0)。
+# 毎回の merge push が赤くならないようにするため。あれば、失敗はそのまま
 # ジョブの失敗になる——提出できていないことを黙って隠さない。
 #
-# 資格情報の渡し方(どれも eas.json の submit.production が読む名前):
-#   GOOGLE_SERVICE_ACCOUNT_KEY      サービスアカウント JSON の中身 → ファイルに書いて
-#                                   $GOOGLE_SERVICE_ACCOUNT_KEY_PATH で渡す
-#   ASC_API_KEY_P8                  App Store Connect API キー(.p8)の中身 → 同じく
-#                                   $ASC_API_KEY_PATH で渡す
-#   ASC_API_KEY_ID / ASC_API_KEY_ISSUER_ID  eas.json が同じ名前で読む
-# eas.json 側でパスを環境変数から取る形は docs.expo.dev/eas/json の
-# serviceAccountKeyPath / ascApiKeyPath / ascApiKeyId / ascApiKeyIssuerId に書かれている。
+# 資格情報(Google のサービスアカウントキー、App Store Connect API キー、iOS の
+# 証明書・プロビジョニングプロファイル、Android のキーストア)はすべて Expo 側に
+# 置く。CI が受け取るのは EXPO_TOKEN だけで、eas.json の submit プロファイルは
+# 鍵のパスを 1 つも指さない(docs.expo.dev/submit/android: serviceAccountKeyPath を
+# 書かなければ、アプリに割り当てたキーを使う。ASC API キーも dashboard の
+# Credentials / `eas credentials` で Expo 側に割り当てる)。
+#
+# ただし iOS は、`--non-interactive` の提出に ascAppId が要る。値は App Store
+# Connect でアプリを作るまで決まらないうえ環境変数で差し替えられないので、
+# eas.json の submit.production.ios.ascAppId に人が入れる。入っていないと iOS の
+# 提出だけが eas-cli のメッセージ(Set ascAppId in the submit profile (eas.json)
+# or re-run this command in interactive mode.)で落ちる(README の「ストア提出」)。
 #
 # 前提: environment.setup_commands(npm ci と npm run db:recipes)が先に走っていること。
 # ビルド本体は EAS のサーバーで走り、依存はそちらで入れる(eas-build-post-install が
@@ -58,32 +62,11 @@ echo "::notice::アプリのバージョンが ${old} から ${new} に上がっ
 
 # ここまで gate。
 
-# シークレットの確認。1 つでも欠けていれば、何もせずに終わる(上の notice と同じ扱い)。
-missing=()
-for name in EXPO_TOKEN GOOGLE_SERVICE_ACCOUNT_KEY ASC_API_KEY_P8 ASC_API_KEY_ID ASC_API_KEY_ISSUER_ID; do
-  if [ -z "${!name:-}" ]; then
-    missing+=("$name")
-  fi
-done
-if [ "${#missing[@]}" -gt 0 ]; then
-  echo "::notice::ストア提出に要るシークレットが未設定(${missing[*]})のため、ビルドも提出も行いません。設定は README の「ストア提出」を見てください。"
+# トークンの確認。無ければ何もせずに終わる(上の notice と同じ扱い)。
+if [ -z "${EXPO_TOKEN:-}" ]; then
+  echo "::notice::ストア提出に要るシークレット(EXPO_TOKEN)が未設定のため、ビルドも提出も行いません。設定は README の「ストア提出」を見てください。"
   exit 0
 fi
-
-# 中身で受け取った鍵をファイルにする。EAS CLI が読むのはパスなので。
-key_dir="${RUNNER_TEMP:-/tmp}/eas-store-keys"
-mkdir -p "$key_dir"
-printf '%s\n' "$GOOGLE_SERVICE_ACCOUNT_KEY" > "$key_dir/google-service-account.json"
-printf '%s\n' "$ASC_API_KEY_P8" > "$key_dir/asc-api-key.p8"
-export GOOGLE_SERVICE_ACCOUNT_KEY_PATH="$key_dir/google-service-account.json"
-export ASC_API_KEY_PATH="$key_dir/asc-api-key.p8"
-
-# EAS が iOS の証明書・プロビジョニングプロファイルを作り直すとき、CI ではこの 3 つが
-# 要る(docs.expo.dev/build/building-on-ci の「Provide an ASC API token for your Apple
-# team」)。値はもう手元にあるので、同じ名前でも渡しておく。
-export EXPO_ASC_API_KEY_PATH="$ASC_API_KEY_PATH"
-export EXPO_ASC_KEY_ID="$ASC_API_KEY_ID"
-export EXPO_ASC_ISSUER_ID="$ASC_API_KEY_ISSUER_ID"
 
 # トークンの所有者をログに出す(どのアカウントでビルド・提出されるかの記録)。
 npx --yes eas-cli@28.2.0 whoami

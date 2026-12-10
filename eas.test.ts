@@ -33,21 +33,39 @@ describe('eas.json', () => {
     expect(eas.build.production.ios.simulator).toBe(false);
   });
 
-  it('提出の資格情報は環境変数から読む(鍵をコミットしない)', () => {
-    expect(eas.submit.production.android.serviceAccountKeyPath).toBe('$GOOGLE_SERVICE_ACCOUNT_KEY_PATH');
-    expect(eas.submit.production.ios.ascApiKeyPath).toBe('$ASC_API_KEY_PATH');
-    expect(eas.submit.production.ios.ascApiKeyId).toBe('$ASC_API_KEY_ID');
-    expect(eas.submit.production.ios.ascApiKeyIssuerId).toBe('$ASC_API_KEY_ISSUER_ID');
+  // ストアの資格情報(Google のサービスアカウントキー、App Store Connect API キー)は
+  // Expo 側に割り当ててある。eas.json がパスを持つと、CI では値の無い環境変数が空文字に
+  // なり、eas-json が解決の時点で落ちる(`"serviceAccountKeyPath" is not allowed to be
+  // empty`)。だからここには何も書かない。ios の ascAppId だけは人が入れる。
+  it('提出プロファイルは鍵のパスを持たず、トラックだけを持つ(キーは Expo 側)', () => {
+    expect(eas.submit.production.android).toEqual({ track: 'internal' });
+    for (const name of ['ascApiKeyPath', 'ascApiKeyId', 'ascApiKeyIssuerId']) {
+      expect(eas.submit.production.ios ?? {}).not.toHaveProperty(name);
+    }
   });
 
-  // eas.json が名前で読む環境変数を、提出スクリプトが用意しているか。ここがずれると
-  // 提出のときだけ落ちる(CI では誰も気づかない)。
-  it('eas.json が読む環境変数を scripts/eas-store-cd.sh が用意する', () => {
+  // 鍵の中身をコミットしないことの担保。`$VAR` を書けば CI では空文字にしかならず、
+  // 値を書けばそれがリポジトリに載る。どちらもしない、が今の前提。
+  it('eas.json は環境変数も鍵の中身も持たない', () => {
+    const raw = readFileSync(new URL('./eas.json', import.meta.url), 'utf8');
+    expect(raw).not.toMatch(/\$[A-Z_]+/);
+  });
+
+  // CI が受け取るストアのシークレットは EXPO_TOKEN だけ(config.yaml の `stores`)。鍵は
+  // Expo 側にあるので、スクリプトが鍵の名前で gate を閉じると、版を上げても提出が
+  // 走らないまま誰も気づかない。
+  it('提出スクリプトが扱うシークレットは EXPO_TOKEN だけ', () => {
     const script = readFileSync(new URL('./scripts/eas-store-cd.sh', import.meta.url), 'utf8');
-    for (const name of ['GOOGLE_SERVICE_ACCOUNT_KEY_PATH', 'ASC_API_KEY_PATH']) {
-      expect(script).toMatch(new RegExp(`^export ${name}=`, 'm'));
+    expect(script).toContain('EXPO_TOKEN');
+    for (const name of [
+      'GOOGLE_SERVICE_ACCOUNT_KEY',
+      'ASC_API_KEY_P8',
+      'ASC_API_KEY_ID',
+      'ASC_API_KEY_ISSUER_ID',
+      'EXPO_ASC_',
+    ]) {
+      expect(script).not.toContain(name);
     }
-    expect(script).toMatch(/^for name in .*\bASC_API_KEY_ID\b.*\bASC_API_KEY_ISSUER_ID\b/m);
   });
 
   // 同梱レシピDBは生成物で .gitignore 済みのため、EAS にアップロードされない。
