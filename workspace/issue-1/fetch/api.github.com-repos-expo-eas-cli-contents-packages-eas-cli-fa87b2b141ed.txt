@@ -1,0 +1,514 @@
+[
+  {
+    "name": "AppleTeamFormatting.ts",
+    "path": "packages/eas-cli/src/credentials/ios/actions/AppleTeamFormatting.ts",
+    "sha": "57b33860e86e2852db2b2033c04c4cae658339eb",
+    "size": 319,
+    "url": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/AppleTeamFormatting.ts?ref=main",
+    "html_url": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/AppleTeamFormatting.ts",
+    "git_url": "https://api.github.com/repos/expo/eas-cli/git/blobs/57b33860e86e2852db2b2033c04c4cae658339eb",
+    "download_url": "https://raw.githubusercontent.com/expo/eas-cli/main/packages/eas-cli/src/credentials/ios/actions/AppleTeamFormatting.ts",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/AppleTeamFormatting.ts?ref=main",
+      "git": "https://api.github.com/repos/expo/eas-cli/git/blobs/57b33860e86e2852db2b2033c04c4cae658339eb",
+      "html": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/AppleTeamFormatting.ts"
+    }
+  },
+  {
+    "name": "AppleTeamUtils.ts",
+    "path": "packages/eas-cli/src/credentials/ios/actions/AppleTeamUtils.ts",
+    "sha": "a5d725e678cd2dd127d3ee53fb0ea34a0456d5a9",
+    "size": 642,
+    "url": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/AppleTeamUtils.ts?ref=main",
+    "html_url": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/AppleTeamUtils.ts",
+    "git_url": "https://api.github.com/repos/expo/eas-cli/git/blobs/a5d725e678cd2dd127d3ee53fb0ea34a0456d5a9",
+    "download_url": "https://raw.githubusercontent.com/expo/eas-cli/main/packages/eas-cli/src/credentials/ios/actions/AppleTeamUtils.ts",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/AppleTeamUtils.ts?ref=main",
+      "git": "https://api.github.com/repos/expo/eas-cli/git/blobs/a5d725e678cd2dd127d3ee53fb0ea34a0456d5a9",
+      "html": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/AppleTeamUtils.ts"
+    }
+  },
+  {
+    "name": "AscApiKeyUtils.ts",
+    "path": "packages/eas-cli/src/credentials/ios/actions/AscApiKeyUtils.ts",
+    "sha": "0b14e1f71de57382793ac65e62ba592d97903a43",
+    "size": 14211,
+    "url": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/AscApiKeyUtils.ts?ref=main",
+    "html_url": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/AscApiKeyUtils.ts",
+    "git_url": "https://api.github.com/repos/expo/eas-cli/git/blobs/0b14e1f71de57382793ac65e62ba592d97903a43",
+    "download_url": "https://raw.githubusercontent.com/expo/eas-cli/main/packages/eas-cli/src/credentials/ios/actions/AscApiKeyUtils.ts",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/AscApiKeyUtils.ts?ref=main",
+      "git": "https://api.github.com/repos/expo/eas-cli/git/blobs/0b14e1f71de57382793ac65e62ba592d97903a43",
+      "html": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/AscApiKeyUtils.ts"
+    }
+  },
+  {
+    "name": "AssignAscApiKey.ts",
+    "path": "packages/eas-cli/src/credentials/ios/actions/AssignAscApiKey.ts",
+    "sha": "1787e3e721a042049c85516ad57b07b12ba33376",
+    "size": 1535,
+    "url": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/AssignAscApiKey.ts?ref=main",
+    "html_url": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/AssignAscApiKey.ts",
+    "git_url": "https://api.github.com/repos/expo/eas-cli/git/blobs/1787e3e721a042049c85516ad57b07b12ba33376",
+    "download_url": "https://raw.githubusercontent.com/expo/eas-cli/main/packages/eas-cli/src/credentials/ios/actions/AssignAscApiKey.ts",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/AssignAscApiKey.ts?ref=main",
+      "git": "https://api.github.com/repos/expo/eas-cli/git/blobs/1787e3e721a042049c85516ad57b07b12ba33376",
+      "html": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/AssignAscApiKey.ts"
+    }
+  },
+  {
+    "name": "AssignPushKey.ts",
+    "path": "packages/eas-cli/src/credentials/ios/actions/AssignPushKey.ts",
+    "sha": "803b47fa35b738ad6630ed4249f6bd739b883091",
+    "size": 1173,
+    "url": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/AssignPushKey.ts?ref=main",
+    "html_url": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/AssignPushKey.ts",
+    "git_url": "https://api.github.com/repos/expo/eas-cli/git/blobs/803b47fa35b738ad6630ed4249f6bd739b883091",
+    "download_url": "https://raw.githubusercontent.com/expo/eas-cli/main/packages/eas-cli/src/credentials/ios/actions/AssignPushKey.ts",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/AssignPushKey.ts?ref=main",
+      "git": "https://api.github.com/repos/expo/eas-cli/git/blobs/803b47fa35b738ad6630ed4249f6bd739b883091",
+      "html": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/AssignPushKey.ts"
+    }
+  },
+  {
+    "name": "BuildCredentialsUtils.ts",
+    "path": "packages/eas-cli/src/credentials/ios/actions/BuildCredentialsUtils.ts",
+    "sha": "ee4466ec11d4555e3fad82f230a032515eda72ee",
+    "size": 3768,
+    "url": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/BuildCredentialsUtils.ts?ref=main",
+    "html_url": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/BuildCredentialsUtils.ts",
+    "git_url": "https://api.github.com/repos/expo/eas-cli/git/blobs/ee4466ec11d4555e3fad82f230a032515eda72ee",
+    "download_url": "https://raw.githubusercontent.com/expo/eas-cli/main/packages/eas-cli/src/credentials/ios/actions/BuildCredentialsUtils.ts",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/BuildCredentialsUtils.ts?ref=main",
+      "git": "https://api.github.com/repos/expo/eas-cli/git/blobs/ee4466ec11d4555e3fad82f230a032515eda72ee",
+      "html": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/BuildCredentialsUtils.ts"
+    }
+  },
+  {
+    "name": "ConfigureProvisioningProfile.ts",
+    "path": "packages/eas-cli/src/credentials/ios/actions/ConfigureProvisioningProfile.ts",
+    "sha": "7f9b0f543d22acf345e1e0f13fce00ace2a4403a",
+    "size": 5143,
+    "url": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/ConfigureProvisioningProfile.ts?ref=main",
+    "html_url": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/ConfigureProvisioningProfile.ts",
+    "git_url": "https://api.github.com/repos/expo/eas-cli/git/blobs/7f9b0f543d22acf345e1e0f13fce00ace2a4403a",
+    "download_url": "https://raw.githubusercontent.com/expo/eas-cli/main/packages/eas-cli/src/credentials/ios/actions/ConfigureProvisioningProfile.ts",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/ConfigureProvisioningProfile.ts?ref=main",
+      "git": "https://api.github.com/repos/expo/eas-cli/git/blobs/7f9b0f543d22acf345e1e0f13fce00ace2a4403a",
+      "html": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/ConfigureProvisioningProfile.ts"
+    }
+  },
+  {
+    "name": "CreateAscApiKey.ts",
+    "path": "packages/eas-cli/src/credentials/ios/actions/CreateAscApiKey.ts",
+    "sha": "1afc6c67f8433fcf3fb9ec525ca66ad9eefb4b37",
+    "size": 774,
+    "url": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/CreateAscApiKey.ts?ref=main",
+    "html_url": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/CreateAscApiKey.ts",
+    "git_url": "https://api.github.com/repos/expo/eas-cli/git/blobs/1afc6c67f8433fcf3fb9ec525ca66ad9eefb4b37",
+    "download_url": "https://raw.githubusercontent.com/expo/eas-cli/main/packages/eas-cli/src/credentials/ios/actions/CreateAscApiKey.ts",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/CreateAscApiKey.ts?ref=main",
+      "git": "https://api.github.com/repos/expo/eas-cli/git/blobs/1afc6c67f8433fcf3fb9ec525ca66ad9eefb4b37",
+      "html": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/CreateAscApiKey.ts"
+    }
+  },
+  {
+    "name": "CreateDistributionCertificate.ts",
+    "path": "packages/eas-cli/src/credentials/ios/actions/CreateDistributionCertificate.ts",
+    "sha": "0d6837115ffd0f58e87a6479b75b017e1bfc93d3",
+    "size": 878,
+    "url": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/CreateDistributionCertificate.ts?ref=main",
+    "html_url": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/CreateDistributionCertificate.ts",
+    "git_url": "https://api.github.com/repos/expo/eas-cli/git/blobs/0d6837115ffd0f58e87a6479b75b017e1bfc93d3",
+    "download_url": "https://raw.githubusercontent.com/expo/eas-cli/main/packages/eas-cli/src/credentials/ios/actions/CreateDistributionCertificate.ts",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/CreateDistributionCertificate.ts?ref=main",
+      "git": "https://api.github.com/repos/expo/eas-cli/git/blobs/0d6837115ffd0f58e87a6479b75b017e1bfc93d3",
+      "html": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/CreateDistributionCertificate.ts"
+    }
+  },
+  {
+    "name": "CreateProvisioningProfile.ts",
+    "path": "packages/eas-cli/src/credentials/ios/actions/CreateProvisioningProfile.ts",
+    "sha": "22646210970c24b753e343f5d326a213a8f99fbd",
+    "size": 4771,
+    "url": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/CreateProvisioningProfile.ts?ref=main",
+    "html_url": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/CreateProvisioningProfile.ts",
+    "git_url": "https://api.github.com/repos/expo/eas-cli/git/blobs/22646210970c24b753e343f5d326a213a8f99fbd",
+    "download_url": "https://raw.githubusercontent.com/expo/eas-cli/main/packages/eas-cli/src/credentials/ios/actions/CreateProvisioningProfile.ts",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/CreateProvisioningProfile.ts?ref=main",
+      "git": "https://api.github.com/repos/expo/eas-cli/git/blobs/22646210970c24b753e343f5d326a213a8f99fbd",
+      "html": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/CreateProvisioningProfile.ts"
+    }
+  },
+  {
+    "name": "CreatePushKey.ts",
+    "path": "packages/eas-cli/src/credentials/ios/actions/CreatePushKey.ts",
+    "sha": "e5dad842773e533fb0f83116af72787aaf6888e9",
+    "size": 745,
+    "url": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/CreatePushKey.ts?ref=main",
+    "html_url": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/CreatePushKey.ts",
+    "git_url": "https://api.github.com/repos/expo/eas-cli/git/blobs/e5dad842773e533fb0f83116af72787aaf6888e9",
+    "download_url": "https://raw.githubusercontent.com/expo/eas-cli/main/packages/eas-cli/src/credentials/ios/actions/CreatePushKey.ts",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/CreatePushKey.ts?ref=main",
+      "git": "https://api.github.com/repos/expo/eas-cli/git/blobs/e5dad842773e533fb0f83116af72787aaf6888e9",
+      "html": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/CreatePushKey.ts"
+    }
+  },
+  {
+    "name": "DeviceUtils.ts",
+    "path": "packages/eas-cli/src/credentials/ios/actions/DeviceUtils.ts",
+    "sha": "3697709e792a419008764b7f6c6cc9b81db241bd",
+    "size": 2740,
+    "url": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/DeviceUtils.ts?ref=main",
+    "html_url": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/DeviceUtils.ts",
+    "git_url": "https://api.github.com/repos/expo/eas-cli/git/blobs/3697709e792a419008764b7f6c6cc9b81db241bd",
+    "download_url": "https://raw.githubusercontent.com/expo/eas-cli/main/packages/eas-cli/src/credentials/ios/actions/DeviceUtils.ts",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/DeviceUtils.ts?ref=main",
+      "git": "https://api.github.com/repos/expo/eas-cli/git/blobs/3697709e792a419008764b7f6c6cc9b81db241bd",
+      "html": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/DeviceUtils.ts"
+    }
+  },
+  {
+    "name": "DistributionCertificateUtils.ts",
+    "path": "packages/eas-cli/src/credentials/ios/actions/DistributionCertificateUtils.ts",
+    "sha": "fdf90e76cdd6e0adcb5f51e27fb5d2bf6b990773",
+    "size": 9905,
+    "url": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/DistributionCertificateUtils.ts?ref=main",
+    "html_url": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/DistributionCertificateUtils.ts",
+    "git_url": "https://api.github.com/repos/expo/eas-cli/git/blobs/fdf90e76cdd6e0adcb5f51e27fb5d2bf6b990773",
+    "download_url": "https://raw.githubusercontent.com/expo/eas-cli/main/packages/eas-cli/src/credentials/ios/actions/DistributionCertificateUtils.ts",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/DistributionCertificateUtils.ts?ref=main",
+      "git": "https://api.github.com/repos/expo/eas-cli/git/blobs/fdf90e76cdd6e0adcb5f51e27fb5d2bf6b990773",
+      "html": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/DistributionCertificateUtils.ts"
+    }
+  },
+  {
+    "name": "ProvisioningProfileUtils.ts",
+    "path": "packages/eas-cli/src/credentials/ios/actions/ProvisioningProfileUtils.ts",
+    "sha": "d0c697f3b02deff0523e1d3498fc4d7dfe56149d",
+    "size": 1470,
+    "url": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/ProvisioningProfileUtils.ts?ref=main",
+    "html_url": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/ProvisioningProfileUtils.ts",
+    "git_url": "https://api.github.com/repos/expo/eas-cli/git/blobs/d0c697f3b02deff0523e1d3498fc4d7dfe56149d",
+    "download_url": "https://raw.githubusercontent.com/expo/eas-cli/main/packages/eas-cli/src/credentials/ios/actions/ProvisioningProfileUtils.ts",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/ProvisioningProfileUtils.ts?ref=main",
+      "git": "https://api.github.com/repos/expo/eas-cli/git/blobs/d0c697f3b02deff0523e1d3498fc4d7dfe56149d",
+      "html": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/ProvisioningProfileUtils.ts"
+    }
+  },
+  {
+    "name": "PushKeyUtils.ts",
+    "path": "packages/eas-cli/src/credentials/ios/actions/PushKeyUtils.ts",
+    "sha": "96a589d8e21ddb0c7c2ed67472909b562ac06e14",
+    "size": 7386,
+    "url": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/PushKeyUtils.ts?ref=main",
+    "html_url": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/PushKeyUtils.ts",
+    "git_url": "https://api.github.com/repos/expo/eas-cli/git/blobs/96a589d8e21ddb0c7c2ed67472909b562ac06e14",
+    "download_url": "https://raw.githubusercontent.com/expo/eas-cli/main/packages/eas-cli/src/credentials/ios/actions/PushKeyUtils.ts",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/PushKeyUtils.ts?ref=main",
+      "git": "https://api.github.com/repos/expo/eas-cli/git/blobs/96a589d8e21ddb0c7c2ed67472909b562ac06e14",
+      "html": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/PushKeyUtils.ts"
+    }
+  },
+  {
+    "name": "RemoveAscApiKey.ts",
+    "path": "packages/eas-cli/src/credentials/ios/actions/RemoveAscApiKey.ts",
+    "sha": "91c8e7e6df41522d195445044390e4515a5da551",
+    "size": 1867,
+    "url": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/RemoveAscApiKey.ts?ref=main",
+    "html_url": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/RemoveAscApiKey.ts",
+    "git_url": "https://api.github.com/repos/expo/eas-cli/git/blobs/91c8e7e6df41522d195445044390e4515a5da551",
+    "download_url": "https://raw.githubusercontent.com/expo/eas-cli/main/packages/eas-cli/src/credentials/ios/actions/RemoveAscApiKey.ts",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/RemoveAscApiKey.ts?ref=main",
+      "git": "https://api.github.com/repos/expo/eas-cli/git/blobs/91c8e7e6df41522d195445044390e4515a5da551",
+      "html": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/RemoveAscApiKey.ts"
+    }
+  },
+  {
+    "name": "RemoveDistributionCertificate.ts",
+    "path": "packages/eas-cli/src/credentials/ios/actions/RemoveDistributionCertificate.ts",
+    "sha": "88d3060c5abfa90b68ef7a26c0f4778d7d14375a",
+    "size": 3953,
+    "url": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/RemoveDistributionCertificate.ts?ref=main",
+    "html_url": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/RemoveDistributionCertificate.ts",
+    "git_url": "https://api.github.com/repos/expo/eas-cli/git/blobs/88d3060c5abfa90b68ef7a26c0f4778d7d14375a",
+    "download_url": "https://raw.githubusercontent.com/expo/eas-cli/main/packages/eas-cli/src/credentials/ios/actions/RemoveDistributionCertificate.ts",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/RemoveDistributionCertificate.ts?ref=main",
+      "git": "https://api.github.com/repos/expo/eas-cli/git/blobs/88d3060c5abfa90b68ef7a26c0f4778d7d14375a",
+      "html": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/RemoveDistributionCertificate.ts"
+    }
+  },
+  {
+    "name": "RemoveProvisioningProfile.ts",
+    "path": "packages/eas-cli/src/credentials/ios/actions/RemoveProvisioningProfile.ts",
+    "sha": "77405db04737dd28557b48a50b811cfb0b9922fa",
+    "size": 1185,
+    "url": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/RemoveProvisioningProfile.ts?ref=main",
+    "html_url": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/RemoveProvisioningProfile.ts",
+    "git_url": "https://api.github.com/repos/expo/eas-cli/git/blobs/77405db04737dd28557b48a50b811cfb0b9922fa",
+    "download_url": "https://raw.githubusercontent.com/expo/eas-cli/main/packages/eas-cli/src/credentials/ios/actions/RemoveProvisioningProfile.ts",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/RemoveProvisioningProfile.ts?ref=main",
+      "git": "https://api.github.com/repos/expo/eas-cli/git/blobs/77405db04737dd28557b48a50b811cfb0b9922fa",
+      "html": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/RemoveProvisioningProfile.ts"
+    }
+  },
+  {
+    "name": "RemovePushKey.ts",
+    "path": "packages/eas-cli/src/credentials/ios/actions/RemovePushKey.ts",
+    "sha": "2eb596bbfd325bf7da327ae438d2724c53455e3f",
+    "size": 2087,
+    "url": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/RemovePushKey.ts?ref=main",
+    "html_url": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/RemovePushKey.ts",
+    "git_url": "https://api.github.com/repos/expo/eas-cli/git/blobs/2eb596bbfd325bf7da327ae438d2724c53455e3f",
+    "download_url": "https://raw.githubusercontent.com/expo/eas-cli/main/packages/eas-cli/src/credentials/ios/actions/RemovePushKey.ts",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/RemovePushKey.ts?ref=main",
+      "git": "https://api.github.com/repos/expo/eas-cli/git/blobs/2eb596bbfd325bf7da327ae438d2724c53455e3f",
+      "html": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/RemovePushKey.ts"
+    }
+  },
+  {
+    "name": "SetUpAdhocProvisioningProfile.ts",
+    "path": "packages/eas-cli/src/credentials/ios/actions/SetUpAdhocProvisioningProfile.ts",
+    "sha": "20c5ae4a42ba71e3f05465b9b2fb0523bcf200a6",
+    "size": 15863,
+    "url": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/SetUpAdhocProvisioningProfile.ts?ref=main",
+    "html_url": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/SetUpAdhocProvisioningProfile.ts",
+    "git_url": "https://api.github.com/repos/expo/eas-cli/git/blobs/20c5ae4a42ba71e3f05465b9b2fb0523bcf200a6",
+    "download_url": "https://raw.githubusercontent.com/expo/eas-cli/main/packages/eas-cli/src/credentials/ios/actions/SetUpAdhocProvisioningProfile.ts",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/SetUpAdhocProvisioningProfile.ts?ref=main",
+      "git": "https://api.github.com/repos/expo/eas-cli/git/blobs/20c5ae4a42ba71e3f05465b9b2fb0523bcf200a6",
+      "html": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/SetUpAdhocProvisioningProfile.ts"
+    }
+  },
+  {
+    "name": "SetUpAscApiKey.ts",
+    "path": "packages/eas-cli/src/credentials/ios/actions/SetUpAscApiKey.ts",
+    "sha": "bb6d7825519626c16a2f86fb5fd08b7e2c92e977",
+    "size": 5813,
+    "url": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/SetUpAscApiKey.ts?ref=main",
+    "html_url": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/SetUpAscApiKey.ts",
+    "git_url": "https://api.github.com/repos/expo/eas-cli/git/blobs/bb6d7825519626c16a2f86fb5fd08b7e2c92e977",
+    "download_url": "https://raw.githubusercontent.com/expo/eas-cli/main/packages/eas-cli/src/credentials/ios/actions/SetUpAscApiKey.ts",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/SetUpAscApiKey.ts?ref=main",
+      "git": "https://api.github.com/repos/expo/eas-cli/git/blobs/bb6d7825519626c16a2f86fb5fd08b7e2c92e977",
+      "html": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/SetUpAscApiKey.ts"
+    }
+  },
+  {
+    "name": "SetUpBuildCredentials.ts",
+    "path": "packages/eas-cli/src/credentials/ios/actions/SetUpBuildCredentials.ts",
+    "sha": "35b37c3942751ab4787f851d5e6838337ef52fdc",
+    "size": 3603,
+    "url": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/SetUpBuildCredentials.ts?ref=main",
+    "html_url": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/SetUpBuildCredentials.ts",
+    "git_url": "https://api.github.com/repos/expo/eas-cli/git/blobs/35b37c3942751ab4787f851d5e6838337ef52fdc",
+    "download_url": "https://raw.githubusercontent.com/expo/eas-cli/main/packages/eas-cli/src/credentials/ios/actions/SetUpBuildCredentials.ts",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/SetUpBuildCredentials.ts?ref=main",
+      "git": "https://api.github.com/repos/expo/eas-cli/git/blobs/35b37c3942751ab4787f851d5e6838337ef52fdc",
+      "html": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/SetUpBuildCredentials.ts"
+    }
+  },
+  {
+    "name": "SetUpBuildCredentialsFromCredentialsJson.ts",
+    "path": "packages/eas-cli/src/credentials/ios/actions/SetUpBuildCredentialsFromCredentialsJson.ts",
+    "sha": "6ac89015e516df49c42329192eaec9dfe06979d0",
+    "size": 2203,
+    "url": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/SetUpBuildCredentialsFromCredentialsJson.ts?ref=main",
+    "html_url": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/SetUpBuildCredentialsFromCredentialsJson.ts",
+    "git_url": "https://api.github.com/repos/expo/eas-cli/git/blobs/6ac89015e516df49c42329192eaec9dfe06979d0",
+    "download_url": "https://raw.githubusercontent.com/expo/eas-cli/main/packages/eas-cli/src/credentials/ios/actions/SetUpBuildCredentialsFromCredentialsJson.ts",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/SetUpBuildCredentialsFromCredentialsJson.ts?ref=main",
+      "git": "https://api.github.com/repos/expo/eas-cli/git/blobs/6ac89015e516df49c42329192eaec9dfe06979d0",
+      "html": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/SetUpBuildCredentialsFromCredentialsJson.ts"
+    }
+  },
+  {
+    "name": "SetUpDistributionCertificate.ts",
+    "path": "packages/eas-cli/src/credentials/ios/actions/SetUpDistributionCertificate.ts",
+    "sha": "45dd6cd8bc6d09095cd3557d7cfe68f970b0cca3",
+    "size": 7010,
+    "url": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/SetUpDistributionCertificate.ts?ref=main",
+    "html_url": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/SetUpDistributionCertificate.ts",
+    "git_url": "https://api.github.com/repos/expo/eas-cli/git/blobs/45dd6cd8bc6d09095cd3557d7cfe68f970b0cca3",
+    "download_url": "https://raw.githubusercontent.com/expo/eas-cli/main/packages/eas-cli/src/credentials/ios/actions/SetUpDistributionCertificate.ts",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/SetUpDistributionCertificate.ts?ref=main",
+      "git": "https://api.github.com/repos/expo/eas-cli/git/blobs/45dd6cd8bc6d09095cd3557d7cfe68f970b0cca3",
+      "html": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/SetUpDistributionCertificate.ts"
+    }
+  },
+  {
+    "name": "SetUpInternalProvisioningProfile.ts",
+    "path": "packages/eas-cli/src/credentials/ios/actions/SetUpInternalProvisioningProfile.ts",
+    "sha": "bd769e520e4a44d54fbd0951fcd6b5fed52aa089",
+    "size": 5381,
+    "url": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/SetUpInternalProvisioningProfile.ts?ref=main",
+    "html_url": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/SetUpInternalProvisioningProfile.ts",
+    "git_url": "https://api.github.com/repos/expo/eas-cli/git/blobs/bd769e520e4a44d54fbd0951fcd6b5fed52aa089",
+    "download_url": "https://raw.githubusercontent.com/expo/eas-cli/main/packages/eas-cli/src/credentials/ios/actions/SetUpInternalProvisioningProfile.ts",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/SetUpInternalProvisioningProfile.ts?ref=main",
+      "git": "https://api.github.com/repos/expo/eas-cli/git/blobs/bd769e520e4a44d54fbd0951fcd6b5fed52aa089",
+      "html": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/SetUpInternalProvisioningProfile.ts"
+    }
+  },
+  {
+    "name": "SetUpProvisioningProfile.ts",
+    "path": "packages/eas-cli/src/credentials/ios/actions/SetUpProvisioningProfile.ts",
+    "sha": "01ed9b24656cdc9b7cacb1bc5c5fa72998037c14",
+    "size": 8768,
+    "url": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/SetUpProvisioningProfile.ts?ref=main",
+    "html_url": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/SetUpProvisioningProfile.ts",
+    "git_url": "https://api.github.com/repos/expo/eas-cli/git/blobs/01ed9b24656cdc9b7cacb1bc5c5fa72998037c14",
+    "download_url": "https://raw.githubusercontent.com/expo/eas-cli/main/packages/eas-cli/src/credentials/ios/actions/SetUpProvisioningProfile.ts",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/SetUpProvisioningProfile.ts?ref=main",
+      "git": "https://api.github.com/repos/expo/eas-cli/git/blobs/01ed9b24656cdc9b7cacb1bc5c5fa72998037c14",
+      "html": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/SetUpProvisioningProfile.ts"
+    }
+  },
+  {
+    "name": "SetUpPushKey.ts",
+    "path": "packages/eas-cli/src/credentials/ios/actions/SetUpPushKey.ts",
+    "sha": "ace761232446c6610105c3eb604ff12e07b7b679",
+    "size": 3724,
+    "url": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/SetUpPushKey.ts?ref=main",
+    "html_url": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/SetUpPushKey.ts",
+    "git_url": "https://api.github.com/repos/expo/eas-cli/git/blobs/ace761232446c6610105c3eb604ff12e07b7b679",
+    "download_url": "https://raw.githubusercontent.com/expo/eas-cli/main/packages/eas-cli/src/credentials/ios/actions/SetUpPushKey.ts",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/SetUpPushKey.ts?ref=main",
+      "git": "https://api.github.com/repos/expo/eas-cli/git/blobs/ace761232446c6610105c3eb604ff12e07b7b679",
+      "html": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/SetUpPushKey.ts"
+    }
+  },
+  {
+    "name": "SetUpTargetBuildCredentials.ts",
+    "path": "packages/eas-cli/src/credentials/ios/actions/SetUpTargetBuildCredentials.ts",
+    "sha": "da6f32d74bf0c5e17aa6f14ec429a57c0b6d0614",
+    "size": 3097,
+    "url": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/SetUpTargetBuildCredentials.ts?ref=main",
+    "html_url": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/SetUpTargetBuildCredentials.ts",
+    "git_url": "https://api.github.com/repos/expo/eas-cli/git/blobs/da6f32d74bf0c5e17aa6f14ec429a57c0b6d0614",
+    "download_url": "https://raw.githubusercontent.com/expo/eas-cli/main/packages/eas-cli/src/credentials/ios/actions/SetUpTargetBuildCredentials.ts",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/SetUpTargetBuildCredentials.ts?ref=main",
+      "git": "https://api.github.com/repos/expo/eas-cli/git/blobs/da6f32d74bf0c5e17aa6f14ec429a57c0b6d0614",
+      "html": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/SetUpTargetBuildCredentials.ts"
+    }
+  },
+  {
+    "name": "SetUpTargetBuildCredentialsFromCredentialsJson.ts",
+    "path": "packages/eas-cli/src/credentials/ios/actions/SetUpTargetBuildCredentialsFromCredentialsJson.ts",
+    "sha": "7bb3a37570797d5ada4cfb8b781ff943b9456458",
+    "size": 6891,
+    "url": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/SetUpTargetBuildCredentialsFromCredentialsJson.ts?ref=main",
+    "html_url": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/SetUpTargetBuildCredentialsFromCredentialsJson.ts",
+    "git_url": "https://api.github.com/repos/expo/eas-cli/git/blobs/7bb3a37570797d5ada4cfb8b781ff943b9456458",
+    "download_url": "https://raw.githubusercontent.com/expo/eas-cli/main/packages/eas-cli/src/credentials/ios/actions/SetUpTargetBuildCredentialsFromCredentialsJson.ts",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/SetUpTargetBuildCredentialsFromCredentialsJson.ts?ref=main",
+      "git": "https://api.github.com/repos/expo/eas-cli/git/blobs/7bb3a37570797d5ada4cfb8b781ff943b9456458",
+      "html": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/SetUpTargetBuildCredentialsFromCredentialsJson.ts"
+    }
+  },
+  {
+    "name": "UpdateCredentialsJson.ts",
+    "path": "packages/eas-cli/src/credentials/ios/actions/UpdateCredentialsJson.ts",
+    "sha": "2ceec897f0df1e1e57165c42aed1f58ae7dc7c01",
+    "size": 787,
+    "url": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/UpdateCredentialsJson.ts?ref=main",
+    "html_url": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/UpdateCredentialsJson.ts",
+    "git_url": "https://api.github.com/repos/expo/eas-cli/git/blobs/2ceec897f0df1e1e57165c42aed1f58ae7dc7c01",
+    "download_url": "https://raw.githubusercontent.com/expo/eas-cli/main/packages/eas-cli/src/credentials/ios/actions/UpdateCredentialsJson.ts",
+    "type": "file",
+    "_links": {
+      "self": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/UpdateCredentialsJson.ts?ref=main",
+      "git": "https://api.github.com/repos/expo/eas-cli/git/blobs/2ceec897f0df1e1e57165c42aed1f58ae7dc7c01",
+      "html": "https://github.com/expo/eas-cli/blob/main/packages/eas-cli/src/credentials/ios/actions/UpdateCredentialsJson.ts"
+    }
+  },
+  {
+    "name": "__mocks__",
+    "path": "packages/eas-cli/src/credentials/ios/actions/__mocks__",
+    "sha": "b2075bcbe40c6c197b61bf6a340a3711a087ae0a",
+    "size": 0,
+    "url": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/__mocks__?ref=main",
+    "html_url": "https://github.com/expo/eas-cli/tree/main/packages/eas-cli/src/credentials/ios/actions/__mocks__",
+    "git_url": "https://api.github.com/repos/expo/eas-cli/git/trees/b2075bcbe40c6c197b61bf6a340a3711a087ae0a",
+    "download_url": null,
+    "type": "dir",
+    "_links": {
+      "self": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/__mocks__?ref=main",
+      "git": "https://api.github.com/repos/expo/eas-cli/git/trees/b2075bcbe40c6c197b61bf6a340a3711a087ae0a",
+      "html": "https://github.com/expo/eas-cli/tree/main/packages/eas-cli/src/credentials/ios/actions/__mocks__"
+    }
+  },
+  {
+    "name": "__tests__",
+    "path": "packages/eas-cli/src/credentials/ios/actions/__tests__",
+    "sha": "893729c48238efe187bda67ff75f14a420ce634e",
+    "size": 0,
+    "url": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/__tests__?ref=main",
+    "html_url": "https://github.com/expo/eas-cli/tree/main/packages/eas-cli/src/credentials/ios/actions/__tests__",
+    "git_url": "https://api.github.com/repos/expo/eas-cli/git/trees/893729c48238efe187bda67ff75f14a420ce634e",
+    "download_url": null,
+    "type": "dir",
+    "_links": {
+      "self": "https://api.github.com/repos/expo/eas-cli/contents/packages/eas-cli/src/credentials/ios/actions/__tests__?ref=main",
+      "git": "https://api.github.com/repos/expo/eas-cli/git/trees/893729c48238efe187bda67ff75f14a420ce634e",
+      "html": "https://github.com/expo/eas-cli/tree/main/packages/eas-cli/src/credentials/ios/actions/__tests__"
+    }
+  }
+]
