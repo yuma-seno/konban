@@ -102,12 +102,13 @@ describe('eas.json', () => {
  * 記録させて確かめる。gate の「提出済みか」の問い合わせも npx で答える。
  */
 const storeScript = fileURLToPath(new URL('./scripts/eas-store-cd.sh', import.meta.url));
+const previewScript = fileURLToPath(new URL('./scripts/eas-cd.sh', import.meta.url));
 /** 走らせたスクリプトの一時ディレクトリ(テストのたびに消す)。 */
 let scratch: string[] = [];
 
-// ストア提出スクリプトが platform ごとに何をするかを見る。eas-cli の資格情報解決は
-// ここでは動かせない(トークンも Expo 側の状態も無い)ので、シークレットとプラットフォーム
-// 指定の扱いだけを確かめる。
+/** チェックアウトの先端と、この run が配るコミット。run 48813336776 の実際の値。 */
+const HEAD_SHA = '60cd742aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+const DISPATCHED_SHA = '7538f29bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 
 type Scenario = {
   /** gate の問い合わせが答える build:list の JSON([] なら未提出)。 */
@@ -115,7 +116,81 @@ type Scenario = {
   /** プラットフォームごとの答え(指定があれば buildList より優先)。 */
   buildListAndroid?: string;
   buildListIos?: string;
+  /** --status finished を付けずに問い合わせたときに返す一覧(状態で絞っていない)。 */
+  rawBuildListIos?: string;
+  /** チェックアウトしたコミット(ジョブが始まった時点のブランチ先端)。 */
+  head?: string;
+  /** GITHUB_SHA。run が作られた時点のブランチ先端。 */
+  githubSha?: string;
+  /** dispatch された push の両端(ATOMATON_PUSH_BEFORE / ATOMATON_PUSH_AFTER)。 */
+  pushBefore?: string;
+  pushAfter?: string;
+  /** 「app.json が変わった」と答える 2 点。これ以外の範囲では変更なしを返す。 */
+  changedRange?: string;
+  /** 手元に無いコミットがある状態にする(rev-parse が失敗し、fetch で探す経路)。 */
+  missingCommits?: boolean;
 };
+
+function makeBin(dir: string, scenario: Scenario): string {
+  const bin = join(dir, 'bin');
+  mkdirSync(bin, { recursive: true });
+  const log = join(dir, 'calls.log');
+  // npx は受け取った引数を全部ログに残して成功したことにする。build:list には
+  // buildList の JSON を答える(gate の「提出済みか」の答え)。--status finished が
+  // 付いていれば finished の一覧(BUILD_LIST_*)を、付いていなければ状態で絞っていない
+  // 一覧(RAW_BUILD_LIST_*)を返す——本物の eas-cli が状態で絞るのをここで再現する。
+  // gate が --status finished を付け忘れると、errored / canceled の記録を「提出済み」
+  // と読むことになるので、その回帰は RAW の一覧がそれらを含むことで落ちる。
+  writeFileSync(
+    join(bin, 'npx'),
+    [
+      '#!/bin/sh',
+      `echo "npx $*" >> "${log}"`,
+      'case "$*" in',
+      '  *build:list*android*)',
+      '    case "$*" in',
+      '      *--status\\ finished*) cat "${BUILD_LIST_ANDROID:-/dev/null}" ;;',
+      '      *) cat "${RAW_BUILD_LIST_ANDROID:-/dev/null}" ;;',
+      '    esac ;;',
+      '  *build:list*ios*)',
+      '    case "$*" in',
+      '      *--status\\ finished*) cat "${BUILD_LIST_IOS:-/dev/null}" ;;',
+      '      *) cat "${RAW_BUILD_LIST_IOS:-/dev/null}" ;;',
+      '    esac ;;',
+      'esac',
+      'exit 0',
+    ].join('\n'),
+    { mode: 0o755 },
+  );
+  // git は deploy のジョブが見る形だけを答える。diff は「指定された 2 点」でだけ
+  // 変更ありを返す——これが、gate-range.sh が実際にどの 2 点を比べたかの証拠になる
+  // (eas-cd.sh と gate-range.sh の挙動テストで使う)。
+  const fixture = join(dir, 'fixture.previous.json');
+  writeFileSync(fixture, '{"expo":{"version":"0.0.1"}}');
+  const currentVersion = JSON.parse(
+    readFileSync(new URL('./app.json', import.meta.url), 'utf8'),
+  ).expo.version;
+  const head = scenario.head ?? HEAD_SHA;
+  writeFileSync(
+    join(bin, 'git'),
+    [
+      '#!/bin/sh',
+      `echo "git $*" >> "${log}"`,
+      'case "$1" in',
+      // rev-parse --verify: HEAD と、(存在するなら)渡されたリビジョン。missingCommits
+      // では HEAD 以外を「手元に無い」ことにして、fetch で探す経路を通す。
+      `  rev-parse) if [ "$2" = "HEAD" ]; then echo "${head}"; elif [ -n "\${MISSING_COMMITS:-}" ]; then exit 1; else echo "$2"; fi ;;`,
+      '  fetch) exit 0 ;;',
+      // 前のコミットの app.json は 0.0.1、配るコミットのものは実物と同じ版。どちらを
+      // 見せたかは、渡されたリビジョン(親か、push の始点か)で決める。
+      `  show) rev="\${2%%:*}"; if [ "$rev" != "\${rev%^}" ] || [ "$rev" = "\${FAKE_BEFORE:-}" ]; then cat "${fixture}"; else echo '{"expo":{"version":"${currentVersion}"}}'; fi ;;`,
+      `  diff) [ "$3 $4" = "${scenario.changedRange ?? 'HEAD^ HEAD'}" ] && echo app.json; exit 0 ;;`,
+      'esac',
+    ].join('\n'),
+    { mode: 0o755 },
+  );
+  return bin;
+}
 
 function runStoreCd(
   platform?: string,
@@ -124,51 +199,25 @@ function runStoreCd(
 ): { lines: string[]; out: string } {
   const dir = mkdtempSync(join(tmpdir(), 'eas-store-cd-'));
   scratch.push(dir);
-  const bin = join(dir, 'bin');
-  mkdirSync(bin, { recursive: true });
   const log = join(dir, 'calls.log');
   // gate が読む app.json はチェックアウトの実物を使う(スクリプトは cwd の app.json
   // から expo.version を取るので、ここは実行ディレクトリに置く)。
   copyFileSync(new URL('./app.json', import.meta.url), join(dir, 'app.json'));
-  // npx は受け取った引数を全部ログに残して成功したことにする。build:list には
-  // buildList の JSON を答える(gate の「提出済みか」の答え)。
-  writeFileSync(
-    join(bin, 'npx'),
-    [
-      '#!/bin/sh',
-      `echo "npx $*" >> "${log}"`,
-      'case "$*" in',
-      '  *build:list*android*) cat "${BUILD_LIST_ANDROID:-/dev/null}" ;;',
-      '  *build:list*ios*) cat "${BUILD_LIST_IOS:-/dev/null}" ;;',
-      'esac',
-      'exit 0',
-    ].join('\n'),
-    { mode: 0o755 },
-  );
-  // git は deploy のジョブが見る形だけを答える(store の gate は git を使わないが、
-  // gate-range.sh を source する eas-cd.sh のテストと共通のスタブ)。
-  writeFileSync(
-    join(bin, 'git'),
-    [
-      '#!/bin/sh',
-      `echo "git $*" >> "${log}"`,
-      'case "$1" in',
-      // rev-parse: HEAD はチェックアウトしたコミット、それ以外は自分自身。
-      '  rev-parse) echo "$2" ;;',
-      '  fetch) exit 0 ;;',
-      'esac',
-    ].join('\n'),
-    { mode: 0o755 },
-  );
+  const bin = makeBin(dir, scenario);
   if (scenario.buildList !== undefined) {
     writeFileSync(join(dir, 'buildlist.android.json'), scenario.buildList);
     writeFileSync(join(dir, 'buildlist.ios.json'), scenario.buildList);
+    writeFileSync(join(dir, 'raw.android.json'), scenario.buildList);
+    writeFileSync(join(dir, 'raw.ios.json'), scenario.buildList);
   }
   if (scenario.buildListAndroid !== undefined) {
     writeFileSync(join(dir, 'buildlist.android.json'), scenario.buildListAndroid);
   }
   if (scenario.buildListIos !== undefined) {
     writeFileSync(join(dir, 'buildlist.ios.json'), scenario.buildListIos);
+  }
+  if (scenario.rawBuildListIos !== undefined) {
+    writeFileSync(join(dir, 'raw.ios.json'), scenario.rawBuildListIos);
   }
   const out = execFileSync('bash', [storeScript], {
     cwd: dir,
@@ -179,6 +228,8 @@ function runStoreCd(
       EXPO_TOKEN: 'test-token',
       BUILD_LIST_ANDROID: join(dir, 'buildlist.android.json'),
       BUILD_LIST_IOS: join(dir, 'buildlist.ios.json'),
+      RAW_BUILD_LIST_ANDROID: join(dir, 'raw.android.json'),
+      RAW_BUILD_LIST_IOS: join(dir, 'raw.ios.json'),
       // CI の外で走らせる(残っている GITHUB_SHA は store の gate が使わない)。
       GITHUB_SHA: '',
       ATOMATON_PUSH_BEFORE: '',
@@ -188,6 +239,38 @@ function runStoreCd(
     },
   }).toString();
   // npx が 1 回も走らなかった場合(log が作られていない場合)は空配列。
+  return { lines: existsSync(log) ? readFileSync(log, 'utf8').split('\n') : [], out };
+}
+
+/**
+ * gate-range.sh(push の差分方式)の挙動。source するのは scripts/eas-cd.sh(preview
+ * の APK。ストアに出ないので「提出済みか」で判定できず、push 差分と版比較のまま)と
+ * scripts/recipes-cd.sh。run 48813336776 で stores-ios が実際に踏んだ取り違え——
+ * 先のジョブがビルドしている間に main が進み、後続のジョブの HEAD が配るコミットで
+ * なくなる——は、この 4 件が守っている回帰。
+ */
+function runPreviewCd(scenario: Scenario): { lines: string[]; out: string } {
+  const dir = mkdtempSync(join(tmpdir(), 'eas-cd-'));
+  scratch.push(dir);
+  const log = join(dir, 'calls.log');
+  copyFileSync(new URL('./app.json', import.meta.url), join(dir, 'app.json'));
+  const bin = makeBin(dir, scenario);
+  const out = execFileSync('bash', [previewScript], {
+    cwd: dir,
+    env: {
+      ...process.env,
+      PATH: `${bin}:${process.env.PATH ?? ''}`,
+      RUNNER_TEMP: dir,
+      // CI の外でも同じ条件で走らせる(GITHUB_SHA が残っていると、その run の
+      // コミットを gate が比べてしまう)。
+      GITHUB_SHA: scenario.githubSha ?? '',
+      ATOMATON_PUSH_BEFORE: scenario.pushBefore ?? '',
+      ATOMATON_PUSH_AFTER: scenario.pushAfter ?? '',
+      FAKE_BEFORE: scenario.pushBefore ?? '',
+      MISSING_COMMITS: scenario.missingCommits ? '1' : '',
+    },
+  }).toString();
+  // ビルドに進まなかった場合(log が作られていない場合)は空配列。
   return { lines: existsSync(log) ? readFileSync(log, 'utf8').split('\n') : [], out };
 }
 
@@ -294,6 +377,26 @@ describe('store の gate:提出済みかで判定する', () => {
     const buildList = lines.find((line) => line.includes('build:list'));
     expect(buildList).toContain('--distribution store');
     expect(buildList).toContain('--app-version');
+    // 成功したビルドだけを提出済みの根拠にする。errored / canceled の記録はビルドが
+    // EAS のサーバーで走っている間にジョブが取り消されても残るもので、それを
+    // 「提出済み」と読むと、その版は二度とビルドも提出もされない。
+    expect(buildList).toContain('--status finished');
+  });
+
+  it('gate は --status finished で問い合わせる(errored のビルドがある版は未提出として進む)', () => {
+    // スタブは本物の eas-cli と同じく状態で絞る: --status finished が付いていれば
+    // finished の一覧(iOS は提出済みのビルド無しの [] を渡す)を、付いていなければ
+    // errored の記録を含む生の一覧を返す。gate が --status finished を付け忘れると
+    // errored の記録が「提出済み」と読まれてビルドが飛ぶので、このテストは落ちる。
+    const { lines, out } = runStoreCd('ios', {}, {
+      buildListIos: '[]',
+      rawBuildListIos: '[{"id":"b1","status":"errored"},{"id":"b2","status":"canceled"}]',
+    });
+    expect(out).not.toContain('提出済みとしてスキップします');
+    expect(out).toContain('まだストアに提出されていない');
+    expect(easCommands(lines)).toEqual(['whoami', 'init', 'build:list ios', 'build ios', 'submit ios']);
+    const buildList = lines.find((line) => line.includes('build:list'));
+    expect(buildList).toContain('--status finished');
   });
 
   it('両プラットフォームを回すとき、提出済みの片方だけをスキップする', () => {
@@ -339,6 +442,72 @@ describe('gate の共有と gate-range.sh の欠陥修正', () => {
     const gateRange = readFileSync(new URL('./scripts/gate-range.sh', import.meta.url), 'utf8');
     expect(gateRange).toContain('git rev-parse --verify -q');
     expect(gateRange).not.toMatch(/git cat-file/);
+  });
+});
+
+/**
+ * gate-range.sh の挙動。scripts/eas-cd.sh(preview の APK)をハーネスで走らせて
+ * 確かめる。deploy のジョブは宣言順に 1 つずつ走り、チェックアウトは
+ * `ref: refs/heads/main` をジョブが始まった時点で解決する。だから先のジョブがビルド
+ * している間に main が進むと、後続のジョブの HEAD は配るコミットではなくなる
+ * (run 48813336776 で stores-ios が実際に踏んだ)。gate はそこを見てはいけない。
+ */
+describe('gate-range.sh が比べる 2 点(scripts/eas-cd.sh 経由)', () => {
+  const dispatchedRange = `${DISPATCHED_SHA}^ ${DISPATCHED_SHA}`;
+
+  it('チェックアウトが進んでいても、この run が配るコミット(GITHUB_SHA)で判定する', () => {
+    const { lines, out } = runPreviewCd({
+      head: HEAD_SHA,
+      githubSha: DISPATCHED_SHA,
+      changedRange: dispatchedRange,
+    });
+
+    // スタブは HEAD^ HEAD では「変更なし」を返す。ビルドまで進んだこと自体が、
+    // gate がチェックアウトではなく配るコミットを見た証拠になる。
+    expect(
+      lines.filter((line) => line.includes('build --platform')),
+    ).toContain('npx --yes eas-cli@28.2.0 build --platform android --profile preview --non-interactive --wait');
+    expect(lines).toContain(`git diff --name-only ${dispatchedRange} -- app.json`);
+    expect(lines.join('\n')).not.toContain('HEAD^ HEAD');
+    // 何を比べたのかはログに残す。
+    expect(out).toContain('配るコミットは 7538f29');
+    expect(out).toContain('60cd742');
+  });
+
+  it('HEAD がどこを指していても、比べる 2 点は変わらない', () => {
+    const rangeFor = (head: string): string =>
+      runPreviewCd({ head, githubSha: DISPATCHED_SHA, changedRange: dispatchedRange })
+        .lines.filter((line) => line.startsWith('git diff '))
+        .join('\n');
+
+    expect(rangeFor(HEAD_SHA)).toBe(rangeFor('0123456789abcdef0123456789abcdef01234567'));
+    expect(rangeFor(HEAD_SHA)).toContain('-- app.json');
+  });
+
+  it('dispatch された push が渡されていれば、そちらを使う(GITHUB_SHA より優先)', () => {
+    const { lines } = runPreviewCd({
+      head: HEAD_SHA,
+      githubSha: HEAD_SHA,
+      pushBefore: '1111111111111111111111111111111111111111',
+      pushAfter: '2222222222222222222222222222222222222222',
+      changedRange: '1111111111111111111111111111111111111111 2222222222222222222222222222222222222222',
+    });
+
+    expect(lines).toContain(
+      'git diff --name-only 1111111111111111111111111111111111111111 2222222222222222222222222222222222222222 -- app.json',
+    );
+  });
+
+  it('配るコミットがチェックアウトの履歴に無ければ、深くして探し、駄目なら理由を言って止まる', () => {
+    let thrown: { stdout?: unknown; stderr?: unknown } | undefined;
+    try {
+      runPreviewCd({ githubSha: DISPATCHED_SHA, changedRange: dispatchedRange, missingCommits: true });
+    } catch (error) {
+      thrown = error as { stdout?: unknown; stderr?: unknown };
+    }
+
+    expect(String(thrown?.stdout ?? '')).toContain('::warning::');
+    expect(String(thrown?.stderr ?? '')).toContain('比較の起点');
   });
 });
 

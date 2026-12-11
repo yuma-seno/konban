@@ -66,12 +66,18 @@ esac
 # 置けない)。
 #
 # 問い合わせ: `eas build:list --platform <p> --distribution store --app-version <版>
-# --json`。appVersion はユーザー向けの版(expo.version)で、distribution=store はストア
-# 提出のために作ったビルドだけに付く(preview の APK は internal なので引っかからない)。
+# --status finished --json`。appVersion はユーザー向けの版(expo.version)で、
+# distribution=store はストア提出のために作ったビルドだけに付く(preview の APK は
+# internal なので引っかからない)。--status finished が要る。ビルドは EAS のサーバーで
+# 走るので、ジョブがビルド中に取り消されても errored / canceled の記録が EAS 側に残る。
+# 状態で絞らないとその記録が「提出済み」と読まれ、その版は二度とビルドも提出もされない
+# ——push 差分方式が静かに飛ばしていたのと同じ形を、別の入口で作ってしまう。
+# 提出だけが落ちた版も、この問い合わせでは「ビルドが成功している」のでスキップされる。
+# 再提出はせず、app.json の expo.version を上げてもらう(notion と README に書いてある)。
 # 1 件でも見つかれば、この版はすでにストアに出ている。submit:list には版のフィルタが無い
 # (eas-cli 28.2.0 の submit:list の flags は platform・status・limit・offset のみ)ので、
 # ビルドの一覧のほうを見る。docs.expo.dev/eas/cli/ の `eas build:list`(--app-version、
-# --distribution)と docs.expo.dev/build-reference/app-versions/。
+# --distribution、--status)と docs.expo.dev/build-reference/app-versions/。
 
 version="$(node -e "console.log(JSON.parse(require('fs').readFileSync('app.json', 'utf8')).expo.version)")"
 
@@ -93,7 +99,7 @@ npx --yes eas-cli@28.2.0 init --non-interactive --force
 # 対象の各プラットフォームで、提出済みかを確かめてから作って提出する。
 for platform in "${platforms[@]}"; do
   submitted="$(npx --yes eas-cli@28.2.0 build:list \
-    --platform "$platform" --distribution store --app-version "$version" --json --non-interactive \
+    --platform "$platform" --distribution store --app-version "$version" --status finished --json --non-interactive \
     | node -e "
       let raw = '';
       process.stdin.on('data', (chunk) => { raw += chunk; });
@@ -109,7 +115,7 @@ for platform in "${platforms[@]}"; do
     ")"
 
   if [ "$submitted" = "yes" ]; then
-    echo "::notice::バージョン ${version} はすでにストアへ提出済み(${platform})のため、スキップします。提出し直すときは app.json の expo.version を上げてください。"
+    echo "::notice::バージョン ${version} はストア向けのビルドが成功していて(${platform})、提出済みとしてスキップします。提出し直すときは app.json の expo.version を上げてください(提出だけが落ちた版も、版を上げるまで再提出されません)。"
     continue
   fi
   echo "::notice::バージョン ${version} はまだストアに提出されていない(${platform})ので、ビルドと提出を行います。"

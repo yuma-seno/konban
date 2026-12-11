@@ -102,20 +102,26 @@ CD がやるのは「ビルドしてストアへアップロードする」と�
 提出先のアプリが無いと提出の段で落ちます。トラックの設定・テスターの招待・公開も
 同じく人の操作です。
 
-`stores-android` と `stores-ios` の gate は「この版がすでにストアに提出されているか」
-です(`scripts/eas-store-cd.sh`)。`eas build:list --platform <p> --distribution store
---app-version <版>` で、`app.json` の `expo.version` がすでにストア提出用のビルドと
-して存在するかを Expo 側に問い合わせ、提出済みなら notice を出してスキップします。
-push の差分で判定しないため、deploy の merge が詰まって後続の deploy が前の push の
-差分を見られなくても、版上げが静かに飛ぶことはありません。提出し直す(同じ版をもう
-一度上げる)ときは `app.json` の `expo.version` を上げてください。
+`stores-android` と `stores-ios` の gate は「この版のストア向けビルドがすでに成功して
+いるか」です(`scripts/eas-store-cd.sh`)。`eas build:list --platform <p> --distribution
+store --app-version <版> --status finished` で、`app.json` の `expo.version` が成功済み
+のストア提出用ビルドとして存在するかを Expo 側に問い合わせ、見つかれば notice を出して
+スキップします。`--status finished` が要る——ビルドは EAS のサーバーで走るので、ジョブ
+がビルド中に取り消されても errored / canceled の記録が残り、それを提出済みと読むとその
+版は二度とストアに出ません。push の差分で判定しないため、deploy の merge が詰まって
+後続の deploy が前の push の差分を見られなくても、版上げが静かに飛ぶことはありません。
+提出し直す(同じ版をもう一度上げる)ときは `app.json` の `expo.version` を上げて
+ください。**提出だけが落ちた版も、版を上げるまで再提出されません**(ビルドは成功して
+いるので、この gate はスキップする方向に判定します。落ちは Expo ダッシュボードの
+Submissions ページで見ます)。
 `eas.json` の `production.autoIncrement` が `true` なので、versionCode と buildNumber
 はビルドごとに Expo 側が自動で上げます(同じユーザー向け版の再ビルドが、ストアの
 versionCode 重複で弾かれません)。
 
 `eas submit` は `--no-wait` で呼びます: 提出の登録だけしてジョブは終わり、ビルドの
 処理とストア側の反映(Apple の処理は 10〜15 分)はジョブの外で進みます。提出が落ちた
-ときは Expo ダッシュボードの Submissions ページにログが出ます。
+ときは Expo ダッシュボードの Submissions ページにログが出ます(上のとおり、その版の
+再提出は版上げのときになるので、急ぐときは手元から `eas submit` を走らせる)。
 
 `android-preview` の APK はストアに出ないので「提出済みか」で判定できず、push の差分
 と版の比較のままです(`scripts/eas-cd.sh` が `scripts/gate-range.sh` を source する)。
