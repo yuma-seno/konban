@@ -24,11 +24,21 @@
 # ジョブの失敗になる——提出できていないことを黙って隠さない。
 #
 # 資格情報(Google のサービスアカウントキー、App Store Connect API キー、iOS の
-# 証明書・プロビジョニングプロファイル、Android のキーストア)はすべて Expo 側に
-# 置く。CI が受け取るのは EXPO_TOKEN だけで、eas.json の submit プロファイルは
+# 証明書・プロビジョニングプロファイル、Android のキーストア)は Expo 側に置く。
+# 割り当て済みの資格情報は eas-cli が再利用し、eas.json の submit プロファイルは
 # 鍵のパスを 1 つも指さない(docs.expo.dev/submit/android: serviceAccountKeyPath を
 # 書かなければ、アプリに割り当てたキーを使う。ASC API キーも dashboard の
 # Credentials / `eas credentials` で Expo 側に割り当てる)。
+#
+# ただし iOS は、配布証明書・プロビジョニングプロファイル・App ID(com.yumaseno.konban)
+# を eas-cli が作ろうとする段(Expo 側にまだ無いとき)で Apple の認証が要る。Expo 側
+# Credentials への割り当ては「作成済みの資格情報の再利用」に効くだけで、作成の段には
+# CI から ASC API キーが渡らないといけない(docs.expo.dev/build/building-on-ci の
+# 「Provide an ASC API token for your Apple team」)。non-interactive の CI では
+# eas-cli が EXPO_ASC_API_KEY_PATH / EXPO_ASC_KEY_ID / EXPO_ASC_ISSUER_ID の 3 つの
+# 環境変数からしか取らず、1 つでも欠けると USER モードになってプロンプトで例外になる。
+# issuer ID 付きのチームキーが要る(個別キーは拒否される)。Android はキーストアの
+# 作成に Apple 認証が不要なので、ASC 変数は渡さない。
 #
 # ただし iOS は、`--non-interactive` の提出に ascAppId が要る。値は App Store
 # Connect でアプリを作るまで決まらないうえ環境変数で差し替えられないので、
@@ -85,6 +95,40 @@ echo "::notice::アプリのバージョンが ${old} から ${new} に上がっ
 if [ -z "${EXPO_TOKEN:-}" ]; then
   echo "::notice::ストア提出に要るシークレット(EXPO_TOKEN)が未設定のため、ビルドも提出も行いません。設定は README の「ストア提出」を見てください。"
   exit 0
+fi
+
+# iOS を扱うときだけ、ASC API キーを環境変数で渡す。Expo 側 Credentials への割り当ては
+# 「作成済みの資格情報の再利用」で効くが、証明書・プロファイル・App ID の作成の段には
+# CI からの ASC API キー(issuer ID 付きのチームキー)が要る(docs.expo.dev/build/
+# building-on-ci の「Provide an ASC API token for your Apple team」)。Android は
+# キーストアの作成に Apple 認証が不要なので、ASC 変数は渡さない。
+# EXPO_APPLE_TEAM_ID / EXPO_APPLE_TEAM_TYPE も 2 つと同じ扱いで必須。ここでは export
+# しない——ジョブの環境変数としてそのまま eas-cli に渡る。eas-cli は ASC キーを読んだ
+# あと必ずチームを解決するので、2 つのどちらかが無いとプロンプトを出そうとして
+# (stdin が TTY でない CI では)即座に落ちる。※個人アカウントでも必ず要る。
+if [[ " ${platforms[*]} " == *" ios "* ]]; then
+  # 1 つでも欠けていれば、何もせずに終わる(上の notice と同じ扱い)。Android の
+  # ジョブには影響しない。
+  missing=()
+  for name in ASC_API_KEY_P8 ASC_API_KEY_ID ASC_API_KEY_ISSUER_ID EXPO_APPLE_TEAM_ID EXPO_APPLE_TEAM_TYPE; do
+    if [ -z "${!name:-}" ]; then
+      missing+=("$name")
+    fi
+  done
+  if [ "${#missing[@]}" -gt 0 ]; then
+    echo "::notice::iOS のビルドに要るシークレットが未設定(${missing[*]})のため、ビルドも提出も行いません。設定は README の「ストア提出」を見てください。"
+    exit 0
+  fi
+
+  # 中身で受け取った p8 をファイルにする。eas-cli が読むのはパスなので(#104 で外した
+  # 3 つの export と同じ形に戻す。外すと上の「作成の段」で USER モードになり、
+  # non-interactive のままでは例外で落ちる)。
+  key_dir="${RUNNER_TEMP:-/tmp}/eas-store-keys"
+  mkdir -p "$key_dir"
+  printf '%s\n' "$ASC_API_KEY_P8" > "$key_dir/asc-api-key.p8"
+  export EXPO_ASC_API_KEY_PATH="$key_dir/asc-api-key.p8"
+  export EXPO_ASC_KEY_ID="$ASC_API_KEY_ID"
+  export EXPO_ASC_ISSUER_ID="$ASC_API_KEY_ISSUER_ID"
 fi
 
 # トークンの所有者をログに出す(どのアカウントでビルド・提出されるかの記録)。

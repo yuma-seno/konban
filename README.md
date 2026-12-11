@@ -103,7 +103,9 @@ CD がやるのは「ビルドしてストアへアップロードする」と�
 
 ストアの資格情報(Google のサービスアカウントキー、App Store Connect API キー、iOS の
 証明書・プロビジョニングプロファイル、Android のキーストア)は **Expo 側**に置きます。
-GitHub Secrets に置くのは Expo のアクセストークン 1 つだけです。
+GitHub Secrets には Expo のアクセストークンと、iOS 用の ASC API キー 3 件を置きます
+(下の表。ASC キーは、Expo 側にまだ無い証明書・プロファイル・App ID を eas-cli が
+**作る**段で要ります)。
 
 ### 人がやること(この順で)
 
@@ -142,7 +144,9 @@ GitHub Secrets に置くのは Expo のアクセストークン 1 つだけで�
    npx eas-cli@28 build --platform ios --profile production
    ```
 
-7. リポジトリのシークレットに `EXPO_TOKEN` を入れる(下の表)。
+7. リポジトリのシークレットに `EXPO_TOKEN` と iOS 用の ASC API キー 3 件、Apple の
+   チームの 2 件(`EXPO_APPLE_TEAM_ID` / `EXPO_APPLE_TEAM_TYPE`)を入れる
+   (下の表。iOS のビルドが資格情報を作る段で Apple の認証が要るためです)。
 8. `app.json` の `expo.version` を上げて main に merge する。その merge push で
    `stores-android` と `stores-ios` が走り、AAB が Play Console の内部テストへ、
    IPA が TestFlight へ届く。
@@ -158,13 +162,31 @@ GitHub Secrets に置くのは Expo のアクセストークン 1 つだけで�
 | 名前 | 中身 |
 | --- | --- |
 | `EXPO_TOKEN` | Expo のアクセストークン([expo.dev/settings/access-tokens](https://expo.dev/settings/access-tokens)) |
+| `ASC_API_KEY_P8` | App Store Connect API キーの p8 ファイルの**中身**(ファイルそのものではなく、`.p8` の中身を貼る) |
+| `ASC_API_KEY_ID` | 同じキーの Key ID(App Store Connect → Users and Access → Integration → Keys) |
+| `ASC_API_KEY_ISSUER_ID` | 同じキーの Issuer ID。issuer ID 付きの**チームキー**が要ります(個別キーは eas-cli に拒否されます) |
+| `EXPO_APPLE_TEAM_ID` | Apple Team ID(10 桁。[developer.apple.com](https://developer.apple.com/account) の Membership details にあります)。iOS のビルドではチームが 1 つでも必須 |
+| `EXPO_APPLE_TEAM_TYPE` | Apple のチーム種別。個人アカウントなら `INDIVIDUAL`(`IN_HOUSE` / `COMPANY_OR_ORGANIZATION` / `INDIVIDUAL` のいずれか) |
 
 これが未設定のあいだは、ジョブは notice を出して何もせずに終わります(毎回の merge push を
-赤くしないため)。あれば、提出の失敗はそのままジョブの失敗になります。
+赤くしないため)。あれば、提出の失敗はそのままジョブの失敗になります。iOS の
+5 件(ASC の 3 件 + チームの 2 件)が欠けているときは stores-ios だけが notice を
+出して何もせずに終わり、stores-android(Android はキーストアの作成に Apple 認証が
+不要)には影響しません。
 
-`GOOGLE_SERVICE_ACCOUNT_KEY` / `ASC_API_KEY_P8` / `ASC_API_KEY_ID` / `ASC_API_KEY_ISSUER_ID`
-は GitHub Secrets には置きません。`eas.json` の submit プロファイルも鍵のパスを指さないので、
-CI で空のパスを読んで提出が落ちることもありません。
+ASC の 3 件は、Expo 側にまだ無い配布証明書・プロビジョニングプロファイル・App ID を
+eas-cli が作る段のために CI から環境変数(`EXPO_ASC_*`)で渡されます。Expo 側への割り当て
+(上の手順 5)は作成済みの資格情報の**再利用**に効くもので、作成の段はカバーしないため、
+両方があります(docs.expo.dev/build/building-on-ci の「Provide an ASC API token for your
+Apple team」)。`GOOGLE_SERVICE_ACCOUNT_KEY` は GitHub Secrets に置きません。
+`eas.json` の submit プロファイルも鍵のパスを指さないので、CI で空のパスを読んで
+提出が落ちることもありません。
+
+Apple のチームの 2 件(`EXPO_APPLE_TEAM_ID` / `EXPO_APPLE_TEAM_TYPE`)は、iOS のビルドでは
+チームが 1 つでも必須です。eas-cli は ASC キーを読んだあと必ずチームを解決するため、
+どちらかが無いと CI(stdin が TTY でない環境)では即座に落ちます。設定されていれば
+ジョブの環境変数としてそのまま eas-cli に渡ります(スクリプトでは明示の export を
+していません)。欠けているときは他の ASC の 3 件と同じく、notice を出して何もせずに終わります。
 
 ## レシピデータ
 
