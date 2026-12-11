@@ -190,8 +190,8 @@ describe('config.yaml のストア提出ジョブ', () => {
     expect(entries.map((entry) => entry.name)).toEqual([
       'recipes',
       'android-preview',
-      'stores-android',
       'stores-ios',
+      'stores-android',
     ]);
     for (const entry of entries.filter((entry) => entry.name.startsWith('stores-'))) {
       expect(entry.secrets).toEqual(['EXPO_TOKEN']);

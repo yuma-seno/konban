@@ -113,12 +113,12 @@ deploy:
   # 順に待つとジョブの実行時間上限(60分)に当たるため(EAS_STORE_PLATFORM が
   # 各ジョブに 1 つ渡る)。ジョブは宣言順に 1 つずつ走るので、片方が落ちればもう
   # 片方は始まらない。
-    - name: stores-android
-      secrets: [EXPO_TOKEN]
-      commands: ["EAS_STORE_PLATFORM=android bash scripts/eas-store-cd.sh"]
     - name: stores-ios
       secrets: [EXPO_TOKEN]
       commands: ["EAS_STORE_PLATFORM=ios bash scripts/eas-store-cd.sh"]
+    - name: stores-android
+      secrets: [EXPO_TOKEN]
+      commands: ["EAS_STORE_PLATFORM=android bash scripts/eas-store-cd.sh"]
 
   # Ships when a matching tag is pushed. A literal tag, or a prefix and a `*`.
   #
