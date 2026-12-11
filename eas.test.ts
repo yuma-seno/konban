@@ -222,8 +222,11 @@ describe('config.yaml のストア提出ジョブ', () => {
     expect(entries.map((entry) => entry.name)).toEqual([
       'recipes',
       'android-preview',
-      'stores-ios',
+      // Android を先に: 提出が通る可能性があるのは Android だけ(eas.json に
+      // ascAppId が入るまで iOS はどの道でも落ちる)。fail-fast で後続が止まる
+      // ので、落ちるものを前に置かない。
       'stores-android',
+      'stores-ios',
     ]);
     const byName = Object.fromEntries(entries.map((entry) => [entry.name, entry]));
     // 資格情報(ASC キー、証明書・プロファイル、サービスアカウントキー、キーストア)は
