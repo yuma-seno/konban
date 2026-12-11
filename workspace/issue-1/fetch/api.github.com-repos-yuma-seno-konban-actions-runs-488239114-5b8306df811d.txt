@@ -1,0 +1,486 @@
+{
+  "total_count": 6,
+  "jobs": [
+    {
+      "id": 150150448259,
+      "run_id": 48823911444,
+      "workflow_name": "Atomaton Deploy merge refs/heads/main",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuma-seno/konban/actions/runs/48823911444",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWGjXJc8AAAAi9aoEgw",
+      "head_sha": "60cd74278ef54f45f76333204dbb61c0a4331460",
+      "url": "https://api.github.com/repos/yuma-seno/konban/actions/jobs/150150448259",
+      "html_url": "https://github.com/yuma-seno/konban/actions/runs/48823911444/job/150150448259",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-12-11T17:06:33Z",
+      "started_at": "2026-12-11T17:06:35Z",
+      "completed_at": "2026-12-11T17:06:40Z",
+      "name": "plan-deploy",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-11T17:06:35Z",
+          "completed_at": "2026-12-11T17:06:36Z"
+        },
+        {
+          "name": "Checkout the default branch, which decides what may be deployed",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-11T17:06:36Z",
+          "completed_at": "2026-12-11T17:06:37Z"
+        },
+        {
+          "name": "Setup Bun",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-11T17:06:37Z",
+          "completed_at": "2026-12-11T17:06:37Z"
+        },
+        {
+          "name": "Read `deploy` and select what this run is for",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-11T17:06:37Z",
+          "completed_at": "2026-12-11T17:06:38Z"
+        },
+        {
+          "name": "Post Setup Bun",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-12-11T17:06:38Z",
+          "completed_at": "2026-12-11T17:06:38Z"
+        },
+        {
+          "name": "Post Checkout the default branch, which decides what may be deployed",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2026-12-11T17:06:38Z",
+          "completed_at": "2026-12-11T17:06:38Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-12-11T17:06:38Z",
+          "completed_at": "2026-12-11T17:06:38Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/yuma-seno/konban/check-runs/150150448259",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000034296,
+      "runner_name": "GitHub Actions 1000034296",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 150150524794,
+      "run_id": 48823911444,
+      "workflow_name": "Atomaton Deploy merge refs/heads/main",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuma-seno/konban/actions/runs/48823911444",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWGjXJc8AAAAi9asveg",
+      "head_sha": "60cd74278ef54f45f76333204dbb61c0a4331460",
+      "url": "https://api.github.com/repos/yuma-seno/konban/actions/jobs/150150524794",
+      "html_url": "https://github.com/yuma-seno/konban/actions/runs/48823911444/job/150150524794",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-12-11T17:06:40Z",
+      "started_at": "2026-12-11T17:08:06Z",
+      "completed_at": "2026-12-11T17:08:23Z",
+      "name": "deploy (stores-ios)",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-11T17:08:06Z",
+          "completed_at": "2026-12-11T17:08:07Z"
+        },
+        {
+          "name": "Checkout the tree this deployment ships",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-11T17:08:07Z",
+          "completed_at": "2026-12-11T17:08:08Z"
+        },
+        {
+          "name": "Setup Bun",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-11T17:08:08Z",
+          "completed_at": "2026-12-11T17:08:08Z"
+        },
+        {
+          "name": "Run configured environment setup",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-11T17:08:08Z",
+          "completed_at": "2026-12-11T17:08:18Z"
+        },
+        {
+          "name": "Run this deployment's commands",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-11T17:08:18Z",
+          "completed_at": "2026-12-11T17:08:21Z"
+        },
+        {
+          "name": "Post Setup Bun",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-12-11T17:08:21Z",
+          "completed_at": "2026-12-11T17:08:21Z"
+        },
+        {
+          "name": "Post Checkout the tree this deployment ships",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10,
+          "started_at": "2026-12-11T17:08:21Z",
+          "completed_at": "2026-12-11T17:08:21Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11,
+          "started_at": "2026-12-11T17:08:21Z",
+          "completed_at": "2026-12-11T17:08:21Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/yuma-seno/konban/check-runs/150150524794",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000034302,
+      "runner_name": "GitHub Actions 1000034302",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 150150524814,
+      "run_id": 48823911444,
+      "workflow_name": "Atomaton Deploy merge refs/heads/main",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuma-seno/konban/actions/runs/48823911444",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWGjXJc8AAAAi9asvjg",
+      "head_sha": "60cd74278ef54f45f76333204dbb61c0a4331460",
+      "url": "https://api.github.com/repos/yuma-seno/konban/actions/jobs/150150524814",
+      "html_url": "https://github.com/yuma-seno/konban/actions/runs/48823911444/job/150150524814",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-12-11T17:06:40Z",
+      "started_at": "2026-12-11T17:07:38Z",
+      "completed_at": "2026-12-11T17:08:04Z",
+      "name": "deploy (stores-android)",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-11T17:07:38Z",
+          "completed_at": "2026-12-11T17:07:39Z"
+        },
+        {
+          "name": "Checkout the tree this deployment ships",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-11T17:07:39Z",
+          "completed_at": "2026-12-11T17:07:40Z"
+        },
+        {
+          "name": "Setup Bun",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-11T17:07:40Z",
+          "completed_at": "2026-12-11T17:07:41Z"
+        },
+        {
+          "name": "Run configured environment setup",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-11T17:07:41Z",
+          "completed_at": "2026-12-11T17:07:59Z"
+        },
+        {
+          "name": "Run this deployment's commands",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-11T17:07:59Z",
+          "completed_at": "2026-12-11T17:08:02Z"
+        },
+        {
+          "name": "Post Setup Bun",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-12-11T17:08:02Z",
+          "completed_at": "2026-12-11T17:08:02Z"
+        },
+        {
+          "name": "Post Checkout the tree this deployment ships",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10,
+          "started_at": "2026-12-11T17:08:02Z",
+          "completed_at": "2026-12-11T17:08:02Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11,
+          "started_at": "2026-12-11T17:08:02Z",
+          "completed_at": "2026-12-11T17:08:02Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/yuma-seno/konban/check-runs/150150524814",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000034301,
+      "runner_name": "GitHub Actions 1000034301",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 150150524881,
+      "run_id": 48823911444,
+      "workflow_name": "Atomaton Deploy merge refs/heads/main",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuma-seno/konban/actions/runs/48823911444",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWGjXJc8AAAAi9asv0Q",
+      "head_sha": "60cd74278ef54f45f76333204dbb61c0a4331460",
+      "url": "https://api.github.com/repos/yuma-seno/konban/actions/jobs/150150524881",
+      "html_url": "https://github.com/yuma-seno/konban/actions/runs/48823911444/job/150150524881",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-12-11T17:06:40Z",
+      "started_at": "2026-12-11T17:07:18Z",
+      "completed_at": "2026-12-11T17:07:36Z",
+      "name": "deploy (android-preview)",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-11T17:07:18Z",
+          "completed_at": "2026-12-11T17:07:19Z"
+        },
+        {
+          "name": "Checkout the tree this deployment ships",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-11T17:07:19Z",
+          "completed_at": "2026-12-11T17:07:20Z"
+        },
+        {
+          "name": "Setup Bun",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-11T17:07:20Z",
+          "completed_at": "2026-12-11T17:07:22Z"
+        },
+        {
+          "name": "Run configured environment setup",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-11T17:07:22Z",
+          "completed_at": "2026-12-11T17:07:31Z"
+        },
+        {
+          "name": "Run this deployment's commands",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-11T17:07:31Z",
+          "completed_at": "2026-12-11T17:07:34Z"
+        },
+        {
+          "name": "Post Setup Bun",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-12-11T17:07:34Z",
+          "completed_at": "2026-12-11T17:07:34Z"
+        },
+        {
+          "name": "Post Checkout the tree this deployment ships",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10,
+          "started_at": "2026-12-11T17:07:34Z",
+          "completed_at": "2026-12-11T17:07:34Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11,
+          "started_at": "2026-12-11T17:07:34Z",
+          "completed_at": "2026-12-11T17:07:34Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/yuma-seno/konban/check-runs/150150524881",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000034300,
+      "runner_name": "GitHub Actions 1000034300",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 150150525012,
+      "run_id": 48823911444,
+      "workflow_name": "Atomaton Deploy merge refs/heads/main",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuma-seno/konban/actions/runs/48823911444",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWGjXJc8AAAAi9aswVA",
+      "head_sha": "60cd74278ef54f45f76333204dbb61c0a4331460",
+      "url": "https://api.github.com/repos/yuma-seno/konban/actions/jobs/150150525012",
+      "html_url": "https://github.com/yuma-seno/konban/actions/runs/48823911444/job/150150525012",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-12-11T17:06:40Z",
+      "started_at": "2026-12-11T17:06:42Z",
+      "completed_at": "2026-12-11T17:07:16Z",
+      "name": "deploy (recipes)",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-11T17:06:43Z",
+          "completed_at": "2026-12-11T17:06:44Z"
+        },
+        {
+          "name": "Checkout the tree this deployment ships",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-11T17:06:44Z",
+          "completed_at": "2026-12-11T17:06:47Z"
+        },
+        {
+          "name": "Setup Bun",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-11T17:06:47Z",
+          "completed_at": "2026-12-11T17:06:49Z"
+        },
+        {
+          "name": "Run configured environment setup",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-11T17:06:49Z",
+          "completed_at": "2026-12-11T17:07:09Z"
+        },
+        {
+          "name": "Run this deployment's commands",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-11T17:07:09Z",
+          "completed_at": "2026-12-11T17:07:13Z"
+        },
+        {
+          "name": "Post Setup Bun",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-12-11T17:07:13Z",
+          "completed_at": "2026-12-11T17:07:13Z"
+        },
+        {
+          "name": "Post Checkout the tree this deployment ships",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10,
+          "started_at": "2026-12-11T17:07:13Z",
+          "completed_at": "2026-12-11T17:07:13Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 11,
+          "started_at": "2026-12-11T17:07:13Z",
+          "completed_at": "2026-12-11T17:07:13Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/yuma-seno/konban/check-runs/150150525012",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000034297,
+      "runner_name": "GitHub Actions 1000034297",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 150151668811,
+      "run_id": 48823911444,
+      "workflow_name": "Atomaton Deploy merge refs/heads/main",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuma-seno/konban/actions/runs/48823911444",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWGjXJc8AAAAi9bykSw",
+      "head_sha": "60cd74278ef54f45f76333204dbb61c0a4331460",
+      "url": "https://api.github.com/repos/yuma-seno/konban/actions/jobs/150151668811",
+      "html_url": "https://github.com/yuma-seno/konban/actions/runs/48823911444/job/150151668811",
+      "status": "completed",
+      "conclusion": "skipped",
+      "created_at": "2026-12-11T17:08:23Z",
+      "started_at": "2026-12-11T17:08:23Z",
+      "completed_at": "2026-12-11T17:08:23Z",
+      "name": "dispatch-new-tags",
+      "steps": [
+
+      ],
+      "check_run_url": "https://api.github.com/repos/yuma-seno/konban/check-runs/150151668811",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": null,
+      "runner_name": null,
+      "runner_group_id": null,
+      "runner_group_name": null
+    }
+  ]
+}
