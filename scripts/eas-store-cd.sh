@@ -102,13 +102,15 @@ fi
 # CI からの ASC API キー(issuer ID 付きのチームキー)が要る(docs.expo.dev/build/
 # building-on-ci の「Provide an ASC API token for your Apple team」)。Android は
 # キーストアの作成に Apple 認証が不要なので、ASC 変数は渡さない。
-# EXPO_APPLE_TEAM_ID / EXPO_APPLE_TEAM_TYPE はここでは export しない——設定されて
-# いればジョブの環境変数としてそのまま eas-cli に渡る(README の「ストア提出」)。
+# EXPO_APPLE_TEAM_ID / EXPO_APPLE_TEAM_TYPE も 2 つと同じ扱いで必須。ここでは export
+# しない——ジョブの環境変数としてそのまま eas-cli に渡る。eas-cli は ASC キーを読んだ
+# あと必ずチームを解決するので、2 つのどちらかが無いとプロンプトを出そうとして
+# (stdin が TTY でない CI では)即座に落ちる。※個人アカウントでも必ず要る。
 if [[ " ${platforms[*]} " == *" ios "* ]]; then
   # 1 つでも欠けていれば、何もせずに終わる(上の notice と同じ扱い)。Android の
   # ジョブには影響しない。
   missing=()
-  for name in ASC_API_KEY_P8 ASC_API_KEY_ID ASC_API_KEY_ISSUER_ID; do
+  for name in ASC_API_KEY_P8 ASC_API_KEY_ID ASC_API_KEY_ISSUER_ID EXPO_APPLE_TEAM_ID EXPO_APPLE_TEAM_TYPE; do
     if [ -z "${!name:-}" ]; then
       missing+=("$name")
     fi

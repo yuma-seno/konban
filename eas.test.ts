@@ -245,12 +245,16 @@ describe('config.yaml のストア提出ジョブ', () => {
     ]);
     const byName = Object.fromEntries(entries.map((entry) => [entry.name, entry]));
     // iOS はビルド資格情報(証明書・プロファイル・App ID)の作成に ASC キーが要る。
+    // eas-cli は ASC キーを読んだあと必ずチームを解決するので、チームの 2 件
+    // (EXPO_APPLE_TEAM_ID / EXPO_APPLE_TEAM_TYPE)も無いと CI で即座に落ちる。
     // Android はキーストアの作成に Apple 認証が不要なので EXPO_TOKEN だけ。
     expect(byName['stores-ios'].secrets).toEqual([
       'EXPO_TOKEN',
       'ASC_API_KEY_P8',
       'ASC_API_KEY_ID',
       'ASC_API_KEY_ISSUER_ID',
+      'EXPO_APPLE_TEAM_ID',
+      'EXPO_APPLE_TEAM_TYPE',
     ]);
     expect(byName['stores-android'].secrets).toEqual(['EXPO_TOKEN']);
     for (const entry of entries.filter((entry) => entry.name.startsWith('stores-'))) {

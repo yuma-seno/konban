@@ -116,7 +116,7 @@ deploy:
   # 各ジョブに 1 つ渡る)。ジョブは宣言順に 1 つずつ走るので、片方が落ちればもう
   # 片方は始まらない。
     - name: stores-ios
-      secrets: [EXPO_TOKEN, ASC_API_KEY_P8, ASC_API_KEY_ID, ASC_API_KEY_ISSUER_ID]
+      secrets: [EXPO_TOKEN, ASC_API_KEY_P8, ASC_API_KEY_ID, ASC_API_KEY_ISSUER_ID, EXPO_APPLE_TEAM_ID, EXPO_APPLE_TEAM_TYPE]
       commands: ["EAS_STORE_PLATFORM=ios bash scripts/eas-store-cd.sh"]
     - name: stores-android
       secrets: [EXPO_TOKEN]
