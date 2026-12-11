@@ -106,17 +106,17 @@ deploy:
   # ストア提出の CD(EAS Build の production + EAS Submit)。main への push ごとに
   # 呼ばれるが、絞り込みは scripts/eas-store-cd.sh が行う: app.json の expo.version が
   # 上がったときだけ、EAS で作って提出する(stores-android は Play Console の内部
-  # テストへ、stores-ios は TestFlight へ)。ASC キーは iOS のビルド資格情報(証明書・
-  # プロファイル・App ID)の作成に必要で、Expo 側への割り当て(dashboard の
-  # Credentials、または eas credentials。作成済み資格情報の再利用)と両立する——
-  # stores-ios は EXPO_TOKEN に ASC キー 3 件を渡し、stores-android はキーストアの
-  # 作成に Apple 認証が不要なので EXPO_TOKEN の 1 件だけ。
+  # テストへ、stores-ios は TestFlight へ)。資格情報(ASC API キー、iOS の証明書・
+  # プロファイル、Google のサービスアカウントキー、キーストア)は Expo 側の割り当てを
+  # eas-cli が読むので、シークレットは EXPO_TOKEN の 1 件だけ。ASC キーを GitHub に
+  # 置いても `eas credentials` では取り出せず(ダウンロードできるのは証明書と
+  # プロファイル)、非対話でできることも変わらない。
   # ジョブをプラットフォームごとに分けてあるのは、1 つのジョブで両方を --wait で
   # 順に待つとジョブの実行時間上限(60分)に当たるため(EAS_STORE_PLATFORM が
   # 各ジョブに 1 つ渡る)。ジョブは宣言順に 1 つずつ走るので、片方が落ちればもう
   # 片方は始まらない。
     - name: stores-ios
-      secrets: [EXPO_TOKEN, ASC_API_KEY_P8, ASC_API_KEY_ID, ASC_API_KEY_ISSUER_ID, EXPO_APPLE_TEAM_ID, EXPO_APPLE_TEAM_TYPE]
+      secrets: [EXPO_TOKEN]
       commands: ["EAS_STORE_PLATFORM=ios bash scripts/eas-store-cd.sh"]
     - name: stores-android
       secrets: [EXPO_TOKEN]

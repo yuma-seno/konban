@@ -56,28 +56,25 @@ describe('eas.json', () => {
     expect(raw).not.toMatch(/\$[A-Z_]+/);
   });
 
-  // iOS は、証明書・プロファイル・App ID を eas-cli が作る段で Apple の認証が要る。
-  // Expo 側への割り当て(再利用)と両立させるため、スクリプトは ASC の 3 シークレットを
-  // 環境変数に export する(EXPO_ASC_)。鍵のパスを eas.json に書かない前提は不変。
-  // Google のサービスアカウントキーは今も GitHub 側に置かない(Android の提出は
-  // Expo 側に割り当てたキーで行う)。
-  it('提出スクリプトは EXPO_TOKEN に加えて ASC の 3 シークレットを export する', () => {
+  // ASC キーと Apple のチームは GitHub Secrets に置かない。eas-cli は非対話モードでも、
+  // EAS 上に割り当てた ASC キーを自分で読んで Apple の認証に使う
+  // (`AscApiKeyUtils.tryAuthenticateAppStoreWithEasAscApiKeyAsync`)。GitHub 側に
+  // `EXPO_ASC_*` を渡しても同じキーを二重に持つだけで、`eas credentials` でも取り出せない。
+  // Google のサービスアカウントキーも同じく Expo 側の割り当てを使う。
+  it('提出スクリプトが要るシークレットは EXPO_TOKEN だけ', () => {
     const script = readFileSync(new URL('./scripts/eas-store-cd.sh', import.meta.url), 'utf8');
     expect(script).toContain('EXPO_TOKEN');
     for (const name of [
       'ASC_API_KEY_P8',
       'ASC_API_KEY_ID',
       'ASC_API_KEY_ISSUER_ID',
+      'EXPO_APPLE_TEAM_ID',
+      'EXPO_APPLE_TEAM_TYPE',
       'EXPO_ASC_API_KEY_PATH',
-      'EXPO_ASC_KEY_ID',
-      'EXPO_ASC_ISSUER_ID',
+      'GOOGLE_SERVICE_ACCOUNT_KEY',
     ]) {
-      expect(script).toContain(name);
+      expect(script).not.toContain(name);
     }
-    expect(script).toContain('export EXPO_ASC_API_KEY_PATH=');
-    expect(script).toContain('export EXPO_ASC_KEY_ID=');
-    expect(script).toContain('export EXPO_ASC_ISSUER_ID=');
-    expect(script).not.toContain('GOOGLE_SERVICE_ACCOUNT_KEY');
   });
 
   // 同梱レシピDBは生成物で .gitignore 済みのため、EAS にアップロードされない。
@@ -99,16 +96,9 @@ describe('eas.json', () => {
 const storeScript = fileURLToPath(new URL('./scripts/eas-store-cd.sh', import.meta.url));
 let scratch: string | undefined;
 
-// iOS のビルド資格情報の作成に使う ASC キー 3 件と、チームの 2 件。値はスタブなので
-// 中身は任意。チームの 2 件も欠落チェックの対象なので、渡さないと iOS を含む
-// 実行が全部 notice で早期終了し、npx が 1 回も呼ばれない。
-const ascEnv = {
-  ASC_API_KEY_P8: 'p8-content',
-  ASC_API_KEY_ID: 'KEYID',
-  ASC_API_KEY_ISSUER_ID: 'ISSUER',
-  EXPO_APPLE_TEAM_ID: 'TEAMID12345',
-  EXPO_APPLE_TEAM_TYPE: 'INDIVIDUAL',
-};
+// ストア提出スクリプトが platform ごとに何をするかを見る。eas-cli の資格情報解決は
+// ここでは動かせない(トークンも Expo 側の状態も無い)ので、シークレットとプラットフォーム
+// 指定の扱いだけを確かめる。
 
 function runStoreCd(
   platform?: string,
@@ -172,7 +162,7 @@ describe('scripts/eas-store-cd.sh のプラットフォーム指定', () => {
   });
 
   it('EAS_STORE_PLATFORM が未設定なら従来どおり両方(Android のあとに iOS)', () => {
-    expect(easCommands(runStoreCd(undefined, ascEnv).lines)).toEqual([
+    expect(easCommands(runStoreCd().lines)).toEqual([
       'whoami',
       'init',
       'build android',
@@ -189,7 +179,7 @@ describe('scripts/eas-store-cd.sh のプラットフォーム指定', () => {
   });
 
   it('EAS_STORE_PLATFORM=ios は iOS のビルドと提出だけ', () => {
-    const commands = easCommands(runStoreCd('ios', ascEnv).lines);
+    const commands = easCommands(runStoreCd('ios').lines);
     expect(commands).toEqual(['whoami', 'init', 'build ios', 'submit ios']);
     expect(commands.join('\n')).not.toContain('android');
   });
@@ -198,35 +188,23 @@ describe('scripts/eas-store-cd.sh のプラットフォーム指定', () => {
     expect(() => runStoreCd('windows')).toThrow();
   });
 
-  // iOS のビルド資格情報(証明書・プロファイル・App ID)の作成の段に、CI からの
-  // ASC API キーが要る。揃っていれば p8 をファイルに書き、eas-cli に進む。
-  it('iOS で ASC キーが揃っていれば p8 をファイルに書き、eas-cli に進む', () => {
-    const { lines } = runStoreCd('ios', ascEnv);
-    expect(easCommands(lines)).toEqual(['whoami', 'init', 'build ios', 'submit ios']);
-    const p8 = readFileSync(join(scratch!, 'eas-store-keys', 'asc-api-key.p8'), 'utf8');
-    expect(p8).toBe('p8-content\n');
-  });
-
-  // 1 つでも欠けていると、USER モードのプロンプト例外になる前に notice で exit 0。
-  it('iOS で ASC キーが 1 つでも欠けていると notice を出して exit 0(eas-cli は 0 回)', () => {
-    const { lines, out } = runStoreCd('ios', {
-      ASC_API_KEY_P8: ascEnv.ASC_API_KEY_P8,
-      ASC_API_KEY_ID: ascEnv.ASC_API_KEY_ID,
-    });
-    expect(lines.filter((line) => line.includes('eas-cli'))).toEqual([]);
-    expect(out).toContain('::notice::');
-    expect(out).toContain('ASC_API_KEY_ISSUER_ID');
-  });
-
-  // Android のジョブは ASC キーが無くても従来どおり走る(キーストアの作成に
-  // Apple 認証が不要なため、ASC 変数は渡さない)。
-  it('Android は ASC キーが無くても従来どおり eas-cli に進む', () => {
-    expect(easCommands(runStoreCd('android').lines)).toEqual([
+  // iOS も Android と同じく EXPO_TOKEN だけで進む。Apple の認証は eas-cli が Expo 側の
+  // 割り当てから解決する。資格情報が無ければ、その時点で eas-cli が赤く落ちる
+  // (黙って飛ばさない)。
+  it('iOS は EXPO_TOKEN だけで eas-cli に進む(ASC のシークレットを要求しない)', () => {
+    expect(easCommands(runStoreCd('ios').lines)).toEqual([
       'whoami',
       'init',
-      'build android',
-      'submit android',
+      'build ios',
+      'submit ios',
     ]);
+  });
+
+  it('EXPO_TOKEN が無ければ notice を出して exit 0(eas-cli は 0 回)', () => {
+    const { lines, out } = runStoreCd('ios', { EXPO_TOKEN: '' });
+    expect(lines.filter((line) => line.includes('eas-cli'))).toEqual([]);
+    expect(out).toContain('::notice::');
+    expect(out).toContain('EXPO_TOKEN');
   });
 });
 
@@ -248,18 +226,9 @@ describe('config.yaml のストア提出ジョブ', () => {
       'stores-android',
     ]);
     const byName = Object.fromEntries(entries.map((entry) => [entry.name, entry]));
-    // iOS はビルド資格情報(証明書・プロファイル・App ID)の作成に ASC キーが要る。
-    // eas-cli は ASC キーを読んだあと必ずチームを解決するので、チームの 2 件
-    // (EXPO_APPLE_TEAM_ID / EXPO_APPLE_TEAM_TYPE)も無いと CI で即座に落ちる。
-    // Android はキーストアの作成に Apple 認証が不要なので EXPO_TOKEN だけ。
-    expect(byName['stores-ios'].secrets).toEqual([
-      'EXPO_TOKEN',
-      'ASC_API_KEY_P8',
-      'ASC_API_KEY_ID',
-      'ASC_API_KEY_ISSUER_ID',
-      'EXPO_APPLE_TEAM_ID',
-      'EXPO_APPLE_TEAM_TYPE',
-    ]);
+    // 資格情報(ASC キー、証明書・プロファイル、サービスアカウントキー、キーストア)は
+    // どちらも Expo 側の割り当てを eas-cli が読むので、シークレットは EXPO_TOKEN だけ。
+    expect(byName['stores-ios'].secrets).toEqual(['EXPO_TOKEN']);
     expect(byName['stores-android'].secrets).toEqual(['EXPO_TOKEN']);
     for (const entry of entries.filter((entry) => entry.name.startsWith('stores-'))) {
       expect(entry.commands).toEqual([
