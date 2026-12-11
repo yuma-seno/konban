@@ -99,11 +99,15 @@ describe('eas.json', () => {
 const storeScript = fileURLToPath(new URL('./scripts/eas-store-cd.sh', import.meta.url));
 let scratch: string | undefined;
 
-// iOS のビルド資格情報の作成に使う ASC キー 3 件。値はスタブなので中身は任意。
+// iOS のビルド資格情報の作成に使う ASC キー 3 件と、チームの 2 件。値はスタブなので
+// 中身は任意。チームの 2 件も欠落チェックの対象なので、渡さないと iOS を含む
+// 実行が全部 notice で早期終了し、npx が 1 回も呼ばれない。
 const ascEnv = {
   ASC_API_KEY_P8: 'p8-content',
   ASC_API_KEY_ID: 'KEYID',
   ASC_API_KEY_ISSUER_ID: 'ISSUER',
+  EXPO_APPLE_TEAM_ID: 'TEAMID12345',
+  EXPO_APPLE_TEAM_TYPE: 'INDIVIDUAL',
 };
 
 function runStoreCd(
