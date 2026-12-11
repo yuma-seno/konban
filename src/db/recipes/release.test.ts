@@ -446,6 +446,9 @@ describe('recipes-release upload', () => {
  * git の書き換えを受け付けないので、git だけを差し替える。差し替えた git が返すのは
  * deploy で本物が返すのと同じ形(変更されたパスの一覧と、前のコミットの version.ts)
  * だけなので、確かめているのは「どの条件で何をするか」であって git の挙動ではない。
+ *
+ * diff は「指定された 2 点」でだけ変更ありを返す(FAKE_CHANGED_RANGE)。gate がどの
+ * コミットを比べたかは、これで外から決められる。
  */
 function fakeGit(dir: string, changed: string, previousVersion: number): string {
   const bin = join(dir, 'bin');
@@ -456,9 +459,12 @@ function fakeGit(dir: string, changed: string, previousVersion: number): string 
     [
       '#!/bin/sh',
       'case "$1" in',
-      // 前のコミットはある(無ければ深くする経路に入る)。
-      '  rev-parse) exit 0 ;;',
-      '  diff) printf "%s" "$FAKE_CHANGED" ;;',
+      // rev-parse: HEAD はチェックアウトしたコミット、それ以外は自分自身。
+      '  rev-parse) if [ "$2" = "HEAD" ]; then echo "$FAKE_HEAD"; else echo "$2"; fi ;;',
+      // cat-file は「そのコミットが手元にあるか」。ここでは全部あることにする。
+      '  cat-file) exit 0 ;;',
+      '  fetch) exit 0 ;;',
+      '  diff) [ "$3 $4" = "$FAKE_CHANGED_RANGE" ] && printf "%s" "$FAKE_CHANGED"; exit 0 ;;',
       '  show) printf "export const RECIPES_DB_VERSION = %s;\\n" "$FAKE_PREVIOUS_VERSION" ;;',
       '  *) echo "unexpected git: $*" >&2; exit 1 ;;',
       'esac',
@@ -492,6 +498,13 @@ async function runCdIn(dir: string, args: string[] = [], env: Record<string, str
         // ここでは Cloudflare を叩かない(叩く経路はスタブを見るテストが持つ)。
         CLOUDFLARE_API_TOKEN: '',
         CLOUDFLARE_ACCOUNT_ID: '',
+        // gate の比較対象。CI の外でも同じ条件で走らせるため、run の環境変数は消す
+        // (GITHUB_SHA が残っていると、その run のコミットを比べてしまう)。
+        GITHUB_SHA: '',
+        ATOMATON_PUSH_BEFORE: '',
+        ATOMATON_PUSH_AFTER: '',
+        FAKE_HEAD: '60cd742aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        FAKE_CHANGED_RANGE: 'HEAD^ HEAD',
         ...env,
       },
     });
@@ -565,6 +578,31 @@ describe('recipes-cd.sh', () => {
 
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('版が上がっていません');
+  });
+
+  // deploy のジョブは宣言順に 1 つずつ走り、チェックアウトはジョブが始まった時点の
+  // ブランチ先端を取る。先のジョブがビルドしている間に main が進むと、後続のジョブの
+  // HEAD は配るコミットではなくなる(run 48813336776)。gate はそこを見てはいけない。
+  it('チェックアウトが進んでいても、この run が配るコミットで recipes/ の変更を見る', async () => {
+    const dir = cdWorkspace(MANIFEST_URL);
+    fakeGit(dir, 'recipes/carbonara.yaml', version - 1);
+    const after = '7538f29bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+
+    const result = await runCdIn(dir, [], {
+      FAKE_CHANGED: 'recipes/carbonara.yaml',
+      FAKE_PREVIOUS_VERSION: String(version - 1),
+      FAKE_MANIFEST_URL: MANIFEST_URL,
+      // スタブは HEAD^ HEAD では「変更なし」を返す。配る 2 点でだけ変更あり。
+      FAKE_CHANGED_RANGE: `${after}^ ${after}`,
+      FAKE_HEAD: '60cd742aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      GITHUB_SHA: after,
+    });
+
+    // gate は通る。資格情報が無いので、その先の配信先の解決で止まる。
+    expect(result.status).toBe(1);
+    expect(result.stdout).not.toContain('recipes/ に変更が無い');
+    expect(result.stdout).toContain('配るコミットは 7538f29');
+    expect(result.stderr).toContain('CLOUDFLARE_API_TOKEN');
   });
 
   it('シークレットが無ければ、配信先を取る時点で落ちる', async () => {

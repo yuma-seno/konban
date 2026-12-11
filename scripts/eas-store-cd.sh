@@ -64,22 +64,22 @@ esac
 # ここから gate。scripts/eas-cd.sh と同じ判定なので、片方だけ直すと APK とストア
 # 提出で「ビルドする版か」がずれる。両方そろえて直すこと。
 
-# バージョンの比較のために前のコミットが要る。deploy のチェックアウトは深さ 1 なので、
-# 1 つだけ深くする。履歴ごと clone しているときは何もしない。
-if ! git rev-parse --verify -q HEAD^ > /dev/null; then
-  git fetch --no-tags --deepen=1 origin
-fi
+# 比べる 2 点は scripts/gate-range.sh が決める(HEAD^ HEAD を直に見ない理由はあの
+# ファイルの先頭)。app.json はその 2 点から読む。
+. "$(dirname "$0")/gate-range.sh"
 
-changed="$(git diff --name-only HEAD^ HEAD -- app.json)"
+changed="$(git diff --name-only "$GATE_BEFORE" "$GATE_AFTER" -- app.json)"
 if [ -z "$changed" ]; then
   echo "::notice::app.json に変更が無いため、ストア提出は行いません。"
   exit 0
 fi
 
 previous="${RUNNER_TEMP:-/tmp}/app.previous.json"
-git show "HEAD^:app.json" > "$previous"
+current="${RUNNER_TEMP:-/tmp}/app.current.json"
+git show "$GATE_BEFORE:app.json" > "$previous"
+git show "$GATE_AFTER:app.json" > "$current"
 old="$(node -e "console.log(JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).expo.version)" "$previous")"
-new="$(node -e "console.log(require('./app.json').expo.version)")"
+new="$(node -e "console.log(JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).expo.version)" "$current")"
 if [ "$old" = "$new" ]; then
   echo "::notice::アプリのバージョンが変わっていない(${old})ため、ストア提出は行いません。"
   exit 0
