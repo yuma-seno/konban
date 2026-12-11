@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -56,21 +56,28 @@ describe('eas.json', () => {
     expect(raw).not.toMatch(/\$[A-Z_]+/);
   });
 
-  // CI が受け取るストアのシークレットは EXPO_TOKEN だけ(config.yaml の `stores`)。鍵は
-  // Expo 側にあるので、スクリプトが鍵の名前で gate を閉じると、版を上げても提出が
-  // 走らないまま誰も気づかない。
-  it('提出スクリプトが扱うシークレットは EXPO_TOKEN だけ', () => {
+  // iOS は、証明書・プロファイル・App ID を eas-cli が作る段で Apple の認証が要る。
+  // Expo 側への割り当て(再利用)と両立させるため、スクリプトは ASC の 3 シークレットを
+  // 環境変数に export する(EXPO_ASC_)。鍵のパスを eas.json に書かない前提は不変。
+  // Google のサービスアカウントキーは今も GitHub 側に置かない(Android の提出は
+  // Expo 側に割り当てたキーで行う)。
+  it('提出スクリプトは EXPO_TOKEN に加えて ASC の 3 シークレットを export する', () => {
     const script = readFileSync(new URL('./scripts/eas-store-cd.sh', import.meta.url), 'utf8');
     expect(script).toContain('EXPO_TOKEN');
     for (const name of [
-      'GOOGLE_SERVICE_ACCOUNT_KEY',
       'ASC_API_KEY_P8',
       'ASC_API_KEY_ID',
       'ASC_API_KEY_ISSUER_ID',
-      'EXPO_ASC_',
+      'EXPO_ASC_API_KEY_PATH',
+      'EXPO_ASC_KEY_ID',
+      'EXPO_ASC_ISSUER_ID',
     ]) {
-      expect(script).not.toContain(name);
+      expect(script).toContain(name);
     }
+    expect(script).toContain('export EXPO_ASC_API_KEY_PATH=');
+    expect(script).toContain('export EXPO_ASC_KEY_ID=');
+    expect(script).toContain('export EXPO_ASC_ISSUER_ID=');
+    expect(script).not.toContain('GOOGLE_SERVICE_ACCOUNT_KEY');
   });
 
   // 同梱レシピDBは生成物で .gitignore 済みのため、EAS にアップロードされない。
@@ -92,7 +99,17 @@ describe('eas.json', () => {
 const storeScript = fileURLToPath(new URL('./scripts/eas-store-cd.sh', import.meta.url));
 let scratch: string | undefined;
 
-function runStoreCd(platform?: string): string[] {
+// iOS のビルド資格情報の作成に使う ASC キー 3 件。値はスタブなので中身は任意。
+const ascEnv = {
+  ASC_API_KEY_P8: 'p8-content',
+  ASC_API_KEY_ID: 'KEYID',
+  ASC_API_KEY_ISSUER_ID: 'ISSUER',
+};
+
+function runStoreCd(
+  platform?: string,
+  extraEnv: Record<string, string> = {},
+): { lines: string[]; out: string } {
   const dir = mkdtempSync(join(tmpdir(), 'eas-store-cd-'));
   scratch = dir;
   const bin = join(dir, 'bin');
@@ -119,7 +136,7 @@ function runStoreCd(platform?: string): string[] {
     ].join('\n'),
     { mode: 0o755 },
   );
-  execFileSync('bash', [storeScript], {
+  const out = execFileSync('bash', [storeScript], {
     cwd: dir,
     env: {
       ...process.env,
@@ -127,9 +144,11 @@ function runStoreCd(platform?: string): string[] {
       RUNNER_TEMP: dir,
       EXPO_TOKEN: 'test-token',
       ...(platform ? { EAS_STORE_PLATFORM: platform } : {}),
+      ...extraEnv,
     },
-  });
-  return readFileSync(log, 'utf8').split('\n');
+  }).toString();
+  // npx が 1 回も走らなかった場合(log が作られていない場合)は空配列。
+  return { lines: existsSync(log) ? readFileSync(log, 'utf8').split('\n') : [], out };
 }
 
 // eas-cli の呼び出しだけを抜き出して「サブコマンド --platform X」の形にする。
@@ -149,7 +168,7 @@ describe('scripts/eas-store-cd.sh のプラットフォーム指定', () => {
   });
 
   it('EAS_STORE_PLATFORM が未設定なら従来どおり両方(Android のあとに iOS)', () => {
-    expect(easCommands(runStoreCd())).toEqual([
+    expect(easCommands(runStoreCd(undefined, ascEnv).lines)).toEqual([
       'whoami',
       'init',
       'build android',
@@ -160,19 +179,50 @@ describe('scripts/eas-store-cd.sh のプラットフォーム指定', () => {
   });
 
   it('EAS_STORE_PLATFORM=android は Android のビルドと提出だけ', () => {
-    const commands = easCommands(runStoreCd('android'));
+    const commands = easCommands(runStoreCd('android').lines);
     expect(commands).toEqual(['whoami', 'init', 'build android', 'submit android']);
     expect(commands.join('\n')).not.toContain('ios');
   });
 
   it('EAS_STORE_PLATFORM=ios は iOS のビルドと提出だけ', () => {
-    const commands = easCommands(runStoreCd('ios'));
+    const commands = easCommands(runStoreCd('ios', ascEnv).lines);
     expect(commands).toEqual(['whoami', 'init', 'build ios', 'submit ios']);
     expect(commands.join('\n')).not.toContain('android');
   });
 
   it('EAS_STORE_PLATFORM に android/ios 以外を渡すと失敗する', () => {
     expect(() => runStoreCd('windows')).toThrow();
+  });
+
+  // iOS のビルド資格情報(証明書・プロファイル・App ID)の作成の段に、CI からの
+  // ASC API キーが要る。揃っていれば p8 をファイルに書き、eas-cli に進む。
+  it('iOS で ASC キーが揃っていれば p8 をファイルに書き、eas-cli に進む', () => {
+    const { lines } = runStoreCd('ios', ascEnv);
+    expect(easCommands(lines)).toEqual(['whoami', 'init', 'build ios', 'submit ios']);
+    const p8 = readFileSync(join(scratch!, 'eas-store-keys', 'asc-api-key.p8'), 'utf8');
+    expect(p8).toBe('p8-content\n');
+  });
+
+  // 1 つでも欠けていると、USER モードのプロンプト例外になる前に notice で exit 0。
+  it('iOS で ASC キーが 1 つでも欠けていると notice を出して exit 0(eas-cli は 0 回)', () => {
+    const { lines, out } = runStoreCd('ios', {
+      ASC_API_KEY_P8: ascEnv.ASC_API_KEY_P8,
+      ASC_API_KEY_ID: ascEnv.ASC_API_KEY_ID,
+    });
+    expect(lines.filter((line) => line.includes('eas-cli'))).toEqual([]);
+    expect(out).toContain('::notice::');
+    expect(out).toContain('ASC_API_KEY_ISSUER_ID');
+  });
+
+  // Android のジョブは ASC キーが無くても従来どおり走る(キーストアの作成に
+  // Apple 認証が不要なため、ASC 変数は渡さない)。
+  it('Android は ASC キーが無くても従来どおり eas-cli に進む', () => {
+    expect(easCommands(runStoreCd('android').lines)).toEqual([
+      'whoami',
+      'init',
+      'build android',
+      'submit android',
+    ]);
   });
 });
 
@@ -193,8 +243,17 @@ describe('config.yaml のストア提出ジョブ', () => {
       'stores-ios',
       'stores-android',
     ]);
+    const byName = Object.fromEntries(entries.map((entry) => [entry.name, entry]));
+    // iOS はビルド資格情報(証明書・プロファイル・App ID)の作成に ASC キーが要る。
+    // Android はキーストアの作成に Apple 認証が不要なので EXPO_TOKEN だけ。
+    expect(byName['stores-ios'].secrets).toEqual([
+      'EXPO_TOKEN',
+      'ASC_API_KEY_P8',
+      'ASC_API_KEY_ID',
+      'ASC_API_KEY_ISSUER_ID',
+    ]);
+    expect(byName['stores-android'].secrets).toEqual(['EXPO_TOKEN']);
     for (const entry of entries.filter((entry) => entry.name.startsWith('stores-'))) {
-      expect(entry.secrets).toEqual(['EXPO_TOKEN']);
       expect(entry.commands).toEqual([
         `EAS_STORE_PLATFORM=${entry.name.slice('stores-'.length)} bash scripts/eas-store-cd.sh`,
       ]);
