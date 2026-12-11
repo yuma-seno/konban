@@ -19,22 +19,24 @@
 # (eas-build-post-install が db:recipes を実行する)。
 set -euo pipefail
 
-# 下の確認(バージョンの比較)のために前のコミットが要る。deploy のチェックアウトは
-# 深さ 1 なので、1 つだけ深くする。履歴ごと clone しているときは何もしない。
-if ! git rev-parse --verify -q HEAD^ > /dev/null; then
-  git fetch --no-tags --deepen=1 origin
-fi
+# 比べる 2 点は scripts/gate-range.sh が決める。HEAD^ HEAD を直に見ないのは、deploy の
+# ジョブのチェックアウトが「ジョブが始まった時点」のブランチ先端を取るため(理由と
+# 優先順はあのファイルの先頭)。app.json はその 2 点から読む——チェックアウトが進んだ
+# ときに、別のコミットの版を比べないため。
+. "$(dirname "$0")/gate-range.sh"
 
-changed="$(git diff --name-only HEAD^ HEAD -- app.json)"
+changed="$(git diff --name-only "$GATE_BEFORE" "$GATE_AFTER" -- app.json)"
 if [ -z "$changed" ]; then
   echo "::notice::app.json に変更が無いため、ビルドは行いません。"
   exit 0
 fi
 
 previous="${RUNNER_TEMP:-/tmp}/app.previous.json"
-git show "HEAD^:app.json" > "$previous"
+current="${RUNNER_TEMP:-/tmp}/app.current.json"
+git show "$GATE_BEFORE:app.json" > "$previous"
+git show "$GATE_AFTER:app.json" > "$current"
 old="$(node -e "console.log(JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).expo.version)" "$previous")"
-new="$(node -e "console.log(require('./app.json').expo.version)")"
+new="$(node -e "console.log(JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).expo.version)" "$current")"
 if [ "$old" = "$new" ]; then
   echo "::notice::アプリのバージョンが変わっていない(${old})ため、ビルドは行いません。"
   exit 0

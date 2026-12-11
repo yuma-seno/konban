@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -94,18 +94,38 @@ describe('eas.json', () => {
  * 一時ディレクトリにコピーする。
  */
 const storeScript = fileURLToPath(new URL('./scripts/eas-store-cd.sh', import.meta.url));
-let scratch: string | undefined;
+/** 走らせたスクリプトの一時ディレクトリ(テストのたびに消す)。 */
+let scratch: string[] = [];
 
 // ストア提出スクリプトが platform ごとに何をするかを見る。eas-cli の資格情報解決は
 // ここでは動かせない(トークンも Expo 側の状態も無い)ので、シークレットとプラットフォーム
 // 指定の扱いだけを確かめる。
 
+/** チェックアウトの先端と、この run が配るコミット。run 48813336776 の実際の値。 */
+const HEAD_SHA = '60cd742aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+const DISPATCHED_SHA = '7538f29bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+
+type Scenario = {
+  /** チェックアウトしたコミット(ジョブが始まった時点のブランチ先端)。 */
+  head?: string;
+  /** GITHUB_SHA。run が作られた時点のブランチ先端。 */
+  githubSha?: string;
+  /** dispatch された push の両端(ATOMATON_PUSH_BEFORE / ATOMATON_PUSH_AFTER)。 */
+  pushBefore?: string;
+  pushAfter?: string;
+  /** 「app.json が変わった」と答える 2 点。これ以外の範囲では変更なしを返す。 */
+  changedRange?: string;
+  /** 手元に無いコミットがある状態にする(cat-file が失敗し、fetch で探す経路)。 */
+  missingCommits?: boolean;
+};
+
 function runStoreCd(
   platform?: string,
   extraEnv: Record<string, string> = {},
+  scenario: Scenario = {},
 ): { lines: string[]; out: string } {
   const dir = mkdtempSync(join(tmpdir(), 'eas-store-cd-'));
-  scratch = dir;
+  scratch.push(dir);
   const bin = join(dir, 'bin');
   mkdirSync(bin, { recursive: true });
   const log = join(dir, 'calls.log');
@@ -113,19 +133,29 @@ function runStoreCd(
   // 空にしてから stub が読むことになるので、fixture は別の名前にする。
   const fixture = join(dir, 'fixture.previous.json');
   writeFileSync(fixture, '{"expo":{"version":"0.0.1"}}');
-  copyFileSync(new URL('./app.json', import.meta.url), join(dir, 'app.json'));
+  const currentVersion = JSON.parse(
+    readFileSync(new URL('./app.json', import.meta.url), 'utf8'),
+  ).expo.version;
+  const head = scenario.head ?? HEAD_SHA;
   // npx は受け取った引数を全部ログに残して成功したことにする。
   writeFileSync(join(bin, 'npx'), `#!/bin/sh\necho "npx $*" >> "${log}"\n`, { mode: 0o755 });
-  // git は「履歴がある・app.json が変わった・前の app.json は 0.0.1」を答えるだけ。
+  // git は deploy のジョブが見る形だけを答える。diff は「指定された 2 点」でだけ
+  // 変更ありを返す——これが、gate が実際にどの 2 点を比べたかの証拠になる。
   writeFileSync(
     join(bin, 'git'),
     [
       '#!/bin/sh',
       `echo "git $*" >> "${log}"`,
       'case "$1" in',
-      '  rev-parse) exit 0 ;;',
-      '  diff) echo app.json ;;',
-      `  show) cat "${fixture}" ;;`,
+      // rev-parse: HEAD はチェックアウトしたコミット、それ以外は自分自身。
+      '  rev-parse) if [ "$2" = "HEAD" ]; then echo "' + head + '"; else echo "$2"; fi ;;',
+      // cat-file は「そのコミットが手元にあるか」。既定では全部ある。
+      '  cat-file) exit ' + (scenario.missingCommits ? '1' : '0') + ' ;;',
+      '  fetch) exit 0 ;;',
+      // 前のコミットの app.json は 0.0.1、配るコミットのものは実物と同じ版。どちらを
+      // 見せたかは、渡されたリビジョン(親か、push の始点か)で決める。
+      `  show) rev="\${2%%:*}"; if [ "$rev" != "\${rev%^}" ] || [ "$rev" = "\${FAKE_BEFORE:-}" ]; then cat "${fixture}"; else echo '{"expo":{"version":"${currentVersion}"}}'; fi ;;`,
+      `  diff) [ "$3 $4" = "${scenario.changedRange ?? 'HEAD^ HEAD'}" ] && echo app.json; exit 0 ;;`,
       'esac',
     ].join('\n'),
     { mode: 0o755 },
@@ -137,6 +167,12 @@ function runStoreCd(
       PATH: `${bin}:${process.env.PATH ?? ''}`,
       RUNNER_TEMP: dir,
       EXPO_TOKEN: 'test-token',
+      // CI の外でも同じ条件で走らせる(GITHUB_SHA が残っていると、その run の
+      // コミットを gate が比べてしまう)。
+      GITHUB_SHA: scenario.githubSha ?? '',
+      ATOMATON_PUSH_BEFORE: scenario.pushBefore ?? '',
+      ATOMATON_PUSH_AFTER: scenario.pushAfter ?? '',
+      FAKE_BEFORE: scenario.pushBefore ?? '',
       ...(platform ? { EAS_STORE_PLATFORM: platform } : {}),
       ...extraEnv,
     },
@@ -157,8 +193,8 @@ function easCommands(lines: string[]): string[] {
 
 describe('scripts/eas-store-cd.sh のプラットフォーム指定', () => {
   afterEach(() => {
-    if (scratch) rmSync(scratch, { recursive: true, force: true });
-    scratch = undefined;
+    for (const dir of scratch) rmSync(dir, { recursive: true, force: true });
+    scratch = [];
   });
 
   it('EAS_STORE_PLATFORM が未設定なら従来どおり両方(Android のあとに iOS)', () => {
@@ -205,6 +241,82 @@ describe('scripts/eas-store-cd.sh のプラットフォーム指定', () => {
     expect(lines.filter((line) => line.includes('eas-cli'))).toEqual([]);
     expect(out).toContain('::notice::');
     expect(out).toContain('EXPO_TOKEN');
+  });
+});
+
+/**
+ * gate が「ビルドする版か」を判定する 2 点。
+ *
+ * deploy のジョブは宣言順に 1 つずつ走り、チェックアウトは `ref: refs/heads/main` を
+ * ジョブが始まった時点で解決する。だから先のジョブがビルドしている間に main が進むと、
+ * 後続のジョブの HEAD は配るコミットではなくなる(run 48813336776 で stores-ios が
+ * 実際に踏んだ)。gate はそこを見てはいけない。
+ */
+describe('gate が比べる 2 点', () => {
+  const dispatchedRange = `${DISPATCHED_SHA}^ ${DISPATCHED_SHA}`;
+
+  it('チェックアウトが進んでいても、この run が配るコミット(GITHUB_SHA)で判定する', () => {
+    const { lines, out } = runStoreCd('ios', {}, {
+      head: HEAD_SHA,
+      githubSha: DISPATCHED_SHA,
+      changedRange: dispatchedRange,
+    });
+
+    // スタブは HEAD^ HEAD では「変更なし」を返す。ビルドまで進んだこと自体が、
+    // gate がチェックアウトではなく配るコミットを見た証拠になる。
+    expect(easCommands(lines)).toEqual(['whoami', 'init', 'build ios', 'submit ios']);
+    expect(lines).toContain(`git diff --name-only ${dispatchedRange} -- app.json`);
+    expect(lines.join('\n')).not.toContain('HEAD^ HEAD');
+    // 何を比べたのかはログに残す。
+    expect(out).toContain('配るコミットは 7538f29');
+    expect(out).toContain('60cd742');
+  });
+
+  it('HEAD がどこを指していても、比べる 2 点は変わらない', () => {
+    const rangeFor = (head: string): string =>
+      runStoreCd('ios', {}, { head, githubSha: DISPATCHED_SHA, changedRange: dispatchedRange })
+        .lines.filter((line) => line.startsWith('git diff '))
+        .join('\n');
+
+    expect(rangeFor(HEAD_SHA)).toBe(rangeFor('0123456789abcdef0123456789abcdef01234567'));
+    expect(rangeFor(HEAD_SHA)).toContain('-- app.json');
+  });
+
+  it('dispatch された push が渡されていれば、そちらを使う(GITHUB_SHA より優先)', () => {
+    const { lines } = runStoreCd('ios', {}, {
+      head: HEAD_SHA,
+      githubSha: HEAD_SHA,
+      pushBefore: '1111111111111111111111111111111111111111',
+      pushAfter: '2222222222222222222222222222222222222222',
+      changedRange: '1111111111111111111111111111111111111111 2222222222222222222222222222222222222222',
+    });
+
+    expect(easCommands(lines)).toEqual(['whoami', 'init', 'build ios', 'submit ios']);
+    expect(lines).toContain(
+      'git diff --name-only 1111111111111111111111111111111111111111 2222222222222222222222222222222222222222 -- app.json',
+    );
+  });
+
+  it('配るコミットがチェックアウトの履歴に無ければ、深くして探し、駄目なら理由を言って止まる', () => {
+    let thrown: { stdout?: unknown; stderr?: unknown } | undefined;
+    try {
+      runStoreCd('ios', {}, { githubSha: DISPATCHED_SHA, changedRange: dispatchedRange, missingCommits: true });
+    } catch (error) {
+      thrown = error as { stdout?: unknown; stderr?: unknown };
+    }
+
+    expect(String(thrown?.stdout ?? '')).toContain('::warning::');
+    expect(String(thrown?.stderr ?? '')).toContain('比較の起点');
+  });
+
+  // 片方だけ直すと、APK とストア提出で「ビルドする版か」がずれる。3 つの CD スクリプトが
+  // 同じ判定を共有していることを機械的に確かめる。
+  it('3 つの CD スクリプトは gate の比較対象を scripts/gate-range.sh に任せる', () => {
+    for (const path of ['./scripts/eas-cd.sh', './scripts/eas-store-cd.sh', './scripts/recipes-cd.sh']) {
+      const script = readFileSync(new URL(path, import.meta.url), 'utf8');
+      expect(script, path).toContain('gate-range.sh');
+      expect(script, path).not.toContain('diff --name-only HEAD^ HEAD');
+    }
   });
 });
 

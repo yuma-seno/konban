@@ -35,22 +35,20 @@ fi
 if [ -n "$skip_gate" ]; then
   echo "::notice::$skip_gate"
 else
-  # deploy のチェックアウトは深さ 1 で、前のコミットが無い。版と差分を比べるために
-  # 1 つだけ深くする。履歴ごと clone しているときは何もしない。
-  if ! git rev-parse --verify -q HEAD^ > /dev/null; then
-    git fetch --no-tags --deepen=1 origin
-  fi
+  # 比べる 2 点は scripts/gate-range.sh が決める(HEAD^ HEAD を直に見ない理由はあの
+  # ファイルの先頭)。
+  . "$(dirname "$0")/gate-range.sh"
 
-  # 前のコミットとの差分で絞る。代入を分けてあるのは、git が失敗したときに
+  # その 2 点の差分で絞る。代入を分けてあるのは、git が失敗したときに
   # 「変更なし」と区別なく飛ばさず、そのまま失敗させるため。
-  changed="$(git diff --name-only HEAD^ HEAD -- recipes)"
+  changed="$(git diff --name-only "$GATE_BEFORE" "$GATE_AFTER" -- recipes)"
   if [ -z "$changed" ]; then
     echo "::notice::recipes/ に変更が無いため、配信は行いません。"
     exit 0
   fi
 
   previous_version="${RUNNER_TEMP:-/tmp}/recipes-version.previous.ts"
-  git show "HEAD^:src/db/recipes/version.ts" > "$previous_version"
+  git show "$GATE_BEFORE:src/db/recipes/version.ts" > "$previous_version"
   node scripts/recipes-release.mjs check-version --previous-version-file "$previous_version"
 fi
 
