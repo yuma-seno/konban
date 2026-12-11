@@ -78,7 +78,7 @@ push で自動的に走ります(`scripts/eas-cd.sh` と `scripts/eas-store-cd.s
 | --- | --- |
 | `android-preview` | EAS で Android の APK を作る。実機へ素早く入れるための入口 |
 | `stores-android` | EAS で Android の AAB を作り、`eas submit` で Play Console へ上げる。`EXPO_TOKEN` が未設定のあいだは何もせずに終わる |
-| `stores-ios` | EAS で iOS の IPA を作り、`eas submit` で TestFlight へ上げる。`EXPO_TOKEN` が未設定のあいだは何もせずに終わる |
+| `stores-ios` | EAS で iOS の IPA を作り、`eas submit` で TestFlight へ上げる。資格情報は Expo 側の割り当てを使う。`EXPO_TOKEN` が未設定のあいだは何もせずに終わる |
 
 `stores-android` と `stores-ios` を分けてあるのは、1 つのジョブで両プラットフォームを
 順に待つとジョブの実行時間上限(60分)に当たるためです。
@@ -103,9 +103,12 @@ CD がやるのは「ビルドしてストアへアップロードする」と�
 
 ストアの資格情報(Google のサービスアカウントキー、App Store Connect API キー、iOS の
 証明書・プロビジョニングプロファイル、Android のキーストア)は **Expo 側**に置きます。
-GitHub Secrets には Expo のアクセストークンと、iOS 用の ASC API キー 3 件を置きます
-(下の表。ASC キーは、Expo 側にまだ無い証明書・プロファイル・App ID を eas-cli が
-**作る**段で要ります)。
+GitHub Secrets に置くのは Expo のアクセストークン(`EXPO_TOKEN`)だけです。eas-cli は、
+Expo 側に割り当てた ASC API キーを自分で読んで Apple の認証に使うので
+(`AscApiKeyUtils.tryAuthenticateAppStoreWithEasAscApiKeyAsync`。キーの中身は GraphQL
+から、チーム ID はキーに紐づく AppleTeam から取ります)、CI に ASC キーやチーム ID を
+渡す必要はありません。**ASC キーは `eas credentials` でも取り出せません**
+(ダウンロードできるのは証明書とプロファイルだけです)。
 
 ### 人がやること(この順で)
 
@@ -135,18 +138,25 @@ GitHub Secrets には Expo のアクセストークンと、iOS 用の ASC API �
    App Store Connect: Manage your API Key → 「Set up your project to use an API Key for
    Expo Submit」。ダッシュボードの Credentials → iOS からも同じ)。割り当て済みなら
    この手順は飛ばす。
-6. 一度ローカルで `production` ビルドを両プラットフォームで走らせる。キーストアと
-   配布証明書・プロビジョニングプロファイルが EAS 側に作られ、CI の非対話ビルドが
-   これを使う([docs.expo.dev/build/building-on-ci](https://docs.expo.dev/build/building-on-ci/))。
+6. **iOS の資格情報を 1 回だけ作る。** Expo 側にまだ無い配布証明書を非対話で作ることは
+   eas-cli がしません(CI の `--non-interactive` では、証明書が無い時点で
+   `MissingCredentialsNonInteractiveError` で止まります)。人が 1 回だけ Apple ID で
+   ログインして作ります。App ID(`com.yumaseno.konban`)もここで Apple 側に登録されます。
 
    ```sh
-   npx eas-cli@28 build --platform android --profile production
-   npx eas-cli@28 build --platform ios --profile production
+   npx eas-cli@28 credentials --platform ios   # iOS → Build Credentials → production
+   npx eas-cli@28 build --platform ios --profile production   # 動作確認を兼ねる
    ```
 
-7. リポジトリのシークレットに `EXPO_TOKEN` と iOS 用の ASC API キー 3 件、Apple の
-   チームの 2 件(`EXPO_APPLE_TEAM_ID` / `EXPO_APPLE_TEAM_TYPE`)を入れる
-   (下の表。iOS のビルドが資格情報を作る段で Apple の認証が要るためです)。
+   Android のキーストアも同じ理由で 1 回だけ要ります
+   (`npx eas-cli@28 build --platform android --profile production`)。以降の CI は、
+   ここでできた資格情報を Expo 側から取って使います
+   ([docs.expo.dev/build/building-on-ci](https://docs.expo.dev/build/building-on-ci/)の
+   「Provide an ASC API token for your Apple team」は、資格情報の**修復**が要るときの
+   話で、CI から新しく作ることはできません)。
+
+7. リポジトリのシークレットに `EXPO_TOKEN` を入れる(下の表)。ASC キーと Apple の
+   チームの値は要りません。
 8. `app.json` の `expo.version` を上げて main に merge する。その merge push で
    `stores-android` と `stores-ios` が走り、AAB が Play Console の内部テストへ、
    IPA が TestFlight へ届く。
@@ -162,31 +172,21 @@ GitHub Secrets には Expo のアクセストークンと、iOS 用の ASC API �
 | 名前 | 中身 |
 | --- | --- |
 | `EXPO_TOKEN` | Expo のアクセストークン([expo.dev/settings/access-tokens](https://expo.dev/settings/access-tokens)) |
-| `ASC_API_KEY_P8` | App Store Connect API キーの p8 ファイルの**中身**(ファイルそのものではなく、`.p8` の中身を貼る) |
-| `ASC_API_KEY_ID` | 同じキーの Key ID(App Store Connect → Users and Access → Integration → Keys) |
-| `ASC_API_KEY_ISSUER_ID` | 同じキーの Issuer ID。issuer ID 付きの**チームキー**が要ります(個別キーは eas-cli に拒否されます) |
-| `EXPO_APPLE_TEAM_ID` | Apple Team ID(10 桁。[developer.apple.com](https://developer.apple.com/account) の Membership details にあります)。iOS のビルドではチームが 1 つでも必須 |
-| `EXPO_APPLE_TEAM_TYPE` | Apple のチーム種別。個人アカウントなら `INDIVIDUAL`(`IN_HOUSE` / `COMPANY_OR_ORGANIZATION` / `INDIVIDUAL` のいずれか) |
 
 これが未設定のあいだは、ジョブは notice を出して何もせずに終わります(毎回の merge push を
-赤くしないため)。あれば、提出の失敗はそのままジョブの失敗になります。iOS の
-5 件(ASC の 3 件 + チームの 2 件)が欠けているときは stores-ios だけが notice を
-出して何もせずに終わり、stores-android(Android はキーストアの作成に Apple 認証が
-不要)には影響しません。
+赤くしないため)。あれば、失敗はそのままジョブの失敗になります。
 
-ASC の 3 件は、Expo 側にまだ無い配布証明書・プロビジョニングプロファイル・App ID を
-eas-cli が作る段のために CI から環境変数(`EXPO_ASC_*`)で渡されます。Expo 側への割り当て
-(上の手順 5)は作成済みの資格情報の**再利用**に効くもので、作成の段はカバーしないため、
-両方があります(docs.expo.dev/build/building-on-ci の「Provide an ASC API token for your
-Apple team」)。`GOOGLE_SERVICE_ACCOUNT_KEY` は GitHub Secrets に置きません。
-`eas.json` の submit プロファイルも鍵のパスを指さないので、CI で空のパスを読んで
-提出が落ちることもありません。
+ASC API キー・Apple のチーム ID・チーム種別は GitHub Secrets に置きません。eas-cli が
+Expo 側の割り当てから自分で読むためです(上と `scripts/eas-store-cd.sh` のコメント)。
+`GOOGLE_SERVICE_ACCOUNT_KEY` も同じ理由で置きません。`eas.json` の submit プロファイルも
+鍵のパスを指さないので、CI で空のパスを読んで提出が落ちることもありません。
 
-Apple のチームの 2 件(`EXPO_APPLE_TEAM_ID` / `EXPO_APPLE_TEAM_TYPE`)は、iOS のビルドでは
-チームが 1 つでも必須です。eas-cli は ASC キーを読んだあと必ずチームを解決するため、
-どちらかが無いと CI(stdin が TTY でない環境)では即座に落ちます。設定されていれば
-ジョブの環境変数としてそのまま eas-cli に渡ります(スクリプトでは明示の export を
-していません)。欠けているときは他の ASC の 3 件と同じく、notice を出して何もせずに終わります。
+`eas credentials` の「Credentials.json: Upload/Download」で降ってくるのは、配布証明書と
+プロビジョニングプロファイルだけです。ASC API キーを取り出す操作は eas-cli にありません
+(ダウンロードの対象にも入っていません)。eas-cli は Expo の GraphQL からキーの中身を
+読んで使いますが、それはコマンドとして外に出る口ではありません。ASC キーが要るのは
+Expo 側の資格情報を**修復**するときだけで、そのときは CI ではなく人の端末で
+`EXPO_ASC_*` を渡して 1 回走らせます。
 
 ## レシピデータ
 
