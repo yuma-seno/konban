@@ -1,23 +1,19 @@
 #!/usr/bin/env bash
-# アプリのストア提出 CD(EAS Build の production + EAS Submit)。
+# ストア提出の CD(EAS Build + EAS Submit)。
 #
 # `.github/atomaton/config.yaml` の `deploy.on_merge` から、main への push ごとに
-# 呼ばれる。プラットフォームごとにジョブが分かれていて(stores-android と
-# stores-ios)、それぞれが EAS_STORE_PLATFORM で 1 つのプラットフォームだけを
-# ビルドして提出する。1 つのジョブで両方を --wait で順に待つとジョブの実行時間
-# 上限(60分)に当たる——Android のビルド待ちで時間を使い切り、iOS に着手する
-# 前に打ち切られた(run 48588539859)。EAS_STORE_PLATFORM が未設定のときは従来
-# どおり両方(android ios)を順に回す。gate(版比較)と EXPO_TOKEN の確認は
-# ジョブごとに重複して走るが、どちらも単一ジョブ内の判定なので問題ない。
+# 呼ばれる。deploy には「変更されたパスで絞る」書き方が無いので、絞り込みはここで
+# 行う(recipes-cd.sh と同じ形)。
 #
-# deploy には「変更されたパスで絞る」書き方が無いので、絞り込みはここで行う
-# (scripts/eas-cd.sh と scripts/recipes-cd.sh と同じ形)。
+# 流れ: app.json の expo.version がすでにストアに提出済みかを EAS に問い合わせる →
+# 提出済みならスキップ → EAS プロジェクトにリンク → 各プラットフォームで AAB / IPA を
+# 作り(--wait で完了まで待つ)、`eas submit --no-wait` でストアへ登録する。
 #
-# 流れ: gate(scripts/eas-cd.sh と同じ。app.json の差分 + expo.version の比較)を
-# 通ったら、Android は AAB、iOS はストア向け IPA を EAS で作り、そのまま提出する。
-# Android は Play Console の内部テストのトラック、iOS は App Store Connect
-# (TestFlight)に届く。**公開はしない**——トラックの設定・テスターの招待・公開は
-# ストアコンソールで人が行う(README の「ストア提出」)。
+# 版の管理: eas.json の cli.appVersionSource は remote。versionCode と buildNumber は
+# production.autoIncrement で Expo 側がビルドごとに上げるので、同じ expo.version で
+# もう一度ビルドしても、ストアの versionCode 重複で弾かれない。ユーザー向けの版
+# (expo.version)だけは、リリースのつもりで app.json を直す人が上げる——それが
+# このスクリプトの gate。
 #
 # EXPO_TOKEN が未設定のあいだは、notice を出して何もせずに終わる(exit 0)。
 # 毎回の merge push が赤くならないようにするため。あれば、失敗はそのまま
@@ -61,52 +57,73 @@ case "${EAS_STORE_PLATFORM:-}" in
     ;;
 esac
 
-# ここから gate。scripts/eas-cd.sh と同じ判定なので、片方だけ直すと APK とストア
-# 提出で「ビルドする版か」がずれる。両方そろえて直すこと。
+# ここから gate。eas-cd.sh(preview の APK)とは判定が違う。APK はストアに出ないので
+# 「提出済みか」で判定できず、あちらは push の差分と版の比較のまま(scripts/gate-range.sh)。
+# こちらは「この版がすでにストアに提出されているか」で判定する。merge が詰まって後続の
+# deploy が push の差分を見られないとき(PR #120 の取り消し後の #121 のように)、差分方式
+# は版上げを静かに飛ばす。提出済みかは Expo 側の状態で、リポジトリに state ファイルを
+# 置く必要がない(main は PR 経由の ruleset で CD がコミットして戻せないため、そもそも
+# 置けない)。
+#
+# 問い合わせ: `eas build:list --platform <p> --distribution store --app-version <版>
+# --status finished --json`。appVersion はユーザー向けの版(expo.version)で、
+# distribution=store はストア提出のために作ったビルドだけに付く(preview の APK は
+# internal なので引っかからない)。--status finished が要る。ビルドは EAS のサーバーで
+# 走るので、ジョブがビルド中に取り消されても errored / canceled の記録が EAS 側に残る。
+# 状態で絞らないとその記録が「提出済み」と読まれ、その版は二度とビルドも提出もされない
+# ——push 差分方式が静かに飛ばしていたのと同じ形を、別の入口で作ってしまう。
+# 提出だけが落ちた版も、この問い合わせでは「ビルドが成功している」のでスキップされる。
+# 再提出はせず、app.json の expo.version を上げてもらう(notion と README に書いてある)。
+# 1 件でも見つかれば、この版はすでにストアに出ている。submit:list には版のフィルタが無い
+# (eas-cli 28.2.0 の submit:list の flags は platform・status・limit・offset のみ)ので、
+# ビルドの一覧のほうを見る。docs.expo.dev/eas/cli/ の `eas build:list`(--app-version、
+# --distribution、--status)と docs.expo.dev/build-reference/app-versions/。
 
-# 比べる 2 点は scripts/gate-range.sh が決める(HEAD^ HEAD を直に見ない理由はあの
-# ファイルの先頭)。app.json はその 2 点から読む。
-. "$(dirname "$0")/gate-range.sh"
+version="$(node -e "console.log(JSON.parse(require('fs').readFileSync('app.json', 'utf8')).expo.version)")"
 
-changed="$(git diff --name-only "$GATE_BEFORE" "$GATE_AFTER" -- app.json)"
-if [ -z "$changed" ]; then
-  echo "::notice::app.json に変更が無いため、ストア提出は行いません。"
-  exit 0
-fi
-
-previous="${RUNNER_TEMP:-/tmp}/app.previous.json"
-current="${RUNNER_TEMP:-/tmp}/app.current.json"
-git show "$GATE_BEFORE:app.json" > "$previous"
-git show "$GATE_AFTER:app.json" > "$current"
-old="$(node -e "console.log(JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).expo.version)" "$previous")"
-new="$(node -e "console.log(JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).expo.version)" "$current")"
-if [ "$old" = "$new" ]; then
-  echo "::notice::アプリのバージョンが変わっていない(${old})ため、ストア提出は行いません。"
-  exit 0
-fi
-echo "::notice::アプリのバージョンが ${old} から ${new} に上がったので、ストア提出を行います。"
-
-# ここまで gate。
-
-# トークンの確認。無ければ何もせずに終わる(上の notice と同じ扱い)。
+# トークンの確認。無ければ何もせずに終わる(下の notice と同じ扱い)。提出済みかの
+# 問い合わせにもトークンが要るので、gate の前に置く。
 if [ -z "${EXPO_TOKEN:-}" ]; then
   echo "::notice::ストア提出に要るシークレット(EXPO_TOKEN)が未設定のため、ビルドも提出も行いません。設定は README の「ストア提出」を見てください。"
   exit 0
 fi
-
-# iOS の ASC キーもここには置かない。EAS の割り当てを eas-cli が自分で読む(上のコメント)。
 
 # トークンの所有者をログに出す(どのアカウントでビルド・提出されるかの記録)。
 npx --yes eas-cli@28.2.0 whoami
 
 # projectId は app.json にコミットしていない(eas init が書くものを、deploy の
 # チェックアウトは持ち帰れない)。同じ slug のプロジェクトがあればそれにリンクする。
+# 提出済みかの問い合わせにもプロジェクトのリンクが要るので、gate の判定の前に init する。
 npx --yes eas-cli@28.2.0 init --non-interactive --force
 
-# 対象の各プラットフォームで、作ってから提出する。--wait でビルドの完了まで待ってから
-# --latest で提出する(--latest が選ぶのは「そのプラットフォームで最新の
-# distribution=store のビルド」なので、preview の APK は候補に入らない)。
+# 対象の各プラットフォームで、提出済みかを確かめてから作って提出する。
 for platform in "${platforms[@]}"; do
+  submitted="$(npx --yes eas-cli@28.2.0 build:list \
+    --platform "$platform" --distribution store --app-version "$version" --status finished --json --non-interactive \
+    | node -e "
+      let raw = '';
+      process.stdin.on('data', (chunk) => { raw += chunk; });
+      process.stdin.on('end', () => {
+        // --json でも CLI の警告が stdout に混ざることがあるので、JSON の開始点を探す。
+        // build:list の答えは配列なので [ を、(外部コマンドが object を返す場合に
+        // 備えて) 無ければ { を探す。
+        const start = raw.indexOf('[') >= 0 ? raw.indexOf('[') : raw.indexOf('{');
+        if (start < 0) { console.log('no'); return; }
+        try { console.log(JSON.parse(raw.slice(start)).length > 0 ? 'yes' : 'no'); }
+        catch { console.log('no'); }
+      });
+    ")"
+
+  if [ "$submitted" = "yes" ]; then
+    echo "::notice::バージョン ${version} はストア向けのビルドが成功していて(${platform})、提出済みとしてスキップします。提出し直すときは app.json の expo.version を上げてください(提出だけが落ちた版も、版を上げるまで再提出されません)。"
+    continue
+  fi
+  echo "::notice::バージョン ${version} はまだストアに提出されていない(${platform})ので、ビルドと提出を行います。"
+
+  # --wait でビルドの完了まで待つ。提出自体は --no-wait で登録だけして終わる——
+  # ビルドの処理とストア側の反映はストア側で進み、ジョブが待つべきものではない。
+  # versionCode と buildNumber は eas.json の production.autoIncrement で Expo 側が
+  # 自動で上げるので、同じ expo.version の再提出が重複で弾かれない。
   npx --yes eas-cli@28.2.0 build --platform "$platform" --profile production --non-interactive --wait
-  npx --yes eas-cli@28.2.0 submit --platform "$platform" --profile production --latest --non-interactive
+  npx --yes eas-cli@28.2.0 submit --platform "$platform" --profile production --latest --non-interactive --no-wait
 done

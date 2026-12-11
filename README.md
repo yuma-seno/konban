@@ -71,8 +71,9 @@ npx eas-cli@28 build --platform android --profile preview
 初回だけ `npx eas-cli@28 init` で EAS プロジェクトを作ります。ビルドは EAS の
 サーバーで走り、最後にインストールできる URL が出ます。CI からは、`config.yaml` の
 `deploy.on_merge` にある 3 つのジョブが、`app.json` の `expo.version` を上げた
-push で自動的に走ります(`scripts/eas-cd.sh` と `scripts/eas-store-cd.sh` が版の
-比較をして絞り込みます)。手動で `config.yaml` を編集する必要はありません。
+push で自動的に走ります(`scripts/eas-cd.sh` は push の差分と版の比較、
+`scripts/eas-store-cd.sh` は「すでにストアに提出済みの版か」で絞り込みます)。
+手動で `config.yaml` を編集する必要はありません。
 
 | ジョブ | 何をするか |
 | --- | --- |
@@ -100,6 +101,30 @@ CD がやるのは「ビルドしてストアへアップロードする」と�
 アプリ作成は EAS がやりません。** 人が Play Console と App Store Connect で作り、
 提出先のアプリが無いと提出の段で落ちます。トラックの設定・テスターの招待・公開も
 同じく人の操作です。
+
+`stores-android` と `stores-ios` の gate は「この版のストア向けビルドがすでに成功して
+いるか」です(`scripts/eas-store-cd.sh`)。`eas build:list --platform <p> --distribution
+store --app-version <版> --status finished` で、`app.json` の `expo.version` が成功済み
+のストア提出用ビルドとして存在するかを Expo 側に問い合わせ、見つかれば notice を出して
+スキップします。`--status finished` が要る——ビルドは EAS のサーバーで走るので、ジョブ
+がビルド中に取り消されても errored / canceled の記録が残り、それを提出済みと読むとその
+版は二度とストアに出ません。push の差分で判定しないため、deploy の merge が詰まって
+後続の deploy が前の push の差分を見られなくても、版上げが静かに飛ぶことはありません。
+提出し直す(同じ版をもう一度上げる)ときは `app.json` の `expo.version` を上げて
+ください。**提出だけが落ちた版も、版を上げるまで再提出されません**(ビルドは成功して
+いるので、この gate はスキップする方向に判定します。落ちは Expo ダッシュボードの
+Submissions ページで見ます)。
+`eas.json` の `production.autoIncrement` が `true` なので、versionCode と buildNumber
+はビルドごとに Expo 側が自動で上げます(同じユーザー向け版の再ビルドが、ストアの
+versionCode 重複で弾かれません)。
+
+`eas submit` は `--no-wait` で呼びます: 提出の登録だけしてジョブは終わり、ビルドの
+処理とストア側の反映(Apple の処理は 10〜15 分)はジョブの外で進みます。提出が落ちた
+ときは Expo ダッシュボードの Submissions ページにログが出ます(上のとおり、その版の
+再提出は版上げのときになるので、急ぐときは手元から `eas submit` を走らせる)。
+
+`android-preview` の APK はストアに出ないので「提出済みか」で判定できず、push の差分
+と版の比較のままです(`scripts/eas-cd.sh` が `scripts/gate-range.sh` を source する)。
 
 ストアの資格情報(Google のサービスアカウントキー、App Store Connect API キー、iOS の
 証明書・プロビジョニングプロファイル、Android のキーストア)は **Expo 側**に置きます。
@@ -159,7 +184,9 @@ Expo 側に割り当てた ASC API キーを自分で読んで Apple の認証�
    チームの値は要りません。
 8. `app.json` の `expo.version` を上げて main に merge する。その merge push で
    `stores-android` と `stores-ios` が走り、AAB が Play Console の内部テストへ、
-   IPA が TestFlight へ届く。
+   IPA が TestFlight へ届く。提出の登録は `--no-wait` で行われるので、ジョブが緑に
+   なってもストア側の処理が続いている(Apple は 10〜15 分。Expo ダッシュボードの
+   Submissions ページで結果を見る)。
 9. ストア側でテストする。
    - Play Console: 内部テストにテスターを招待する
      ([クローズドテスト](https://support.google.com/googleplay/android-developer/answer/9845334))。

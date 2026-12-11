@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# deploy の gate が比べる 2 点を GATE_BEFORE / GATE_AFTER に入れる。3 つの CD スクリプト
-# (scripts/eas-cd.sh・scripts/eas-store-cd.sh・scripts/recipes-cd.sh)が source する。
+# deploy の gate が比べる 2 点を GATE_BEFORE / GATE_AFTER に入れる。source するのは
+# scripts/eas-cd.sh と scripts/recipes-cd.sh。scripts/eas-store-cd.sh は gate を
+# 「すでにストアに提出済みの版か」に変えたため、push の差分を見ない(あのファイルの
+# 「ここから gate」のコメント)。
 #
 # ## なぜ HEAD^ HEAD ではいけないか
 #
@@ -53,7 +55,10 @@ _DEPLOY_GATE_DEEPEN_MAX=50
 _deploy_gate_fetch() {
   local target="$1"
   local deepened=0
-  while ! git cat-file -e "${target}^{commit}" > /dev/null 2>&1; do
+  # rev-parse で確かめる。cat-file -e に "X^{commit}" を渡すと、X が存在しないときに
+  # ^ が「X の親」として解決されて祖父母を見てしまう(X^ と同じ形になる)ので、
+  # リビジョンの存在確認は rev-parse --verify -q で行う。
+  while ! git rev-parse --verify -q "$target" > /dev/null 2>&1; do
     if [ "$deepened" -ge "$_DEPLOY_GATE_DEEPEN_MAX" ]; then
       return 1
     fi
