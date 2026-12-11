@@ -105,13 +105,20 @@ deploy:
       commands: ["bash scripts/eas-cd.sh"]
   # ストア提出の CD(EAS Build の production + EAS Submit)。main への push ごとに
   # 呼ばれるが、絞り込みは scripts/eas-store-cd.sh が行う: app.json の expo.version が
-  # 上がったときだけ、Android の AAB と iOS の IPA を作って Play Console の内部テストと
-  # TestFlight に提出する。Google のサービスアカウントキーと Apple の ASC API キーは
-  # Expo 側に割り当てる(dashboard の Credentials、または eas credentials)ので、
-  # GitHub 側のシークレットは EXPO_TOKEN の 1 件だけ。
-    - name: stores
+  # 上がったときだけ、EAS で作って提出する(stores-android は Play Console の内部
+  # テストへ、stores-ios は TestFlight へ)。Google のサービスアカウントキーと Apple の
+  # ASC API キーは Expo 側に割り当てる(dashboard の Credentials、または eas credentials)
+  # ので、GitHub 側のシークレットは EXPO_TOKEN の 1 件だけ。
+  # ジョブをプラットフォームごとに分けてあるのは、1 つのジョブで両方を --wait で
+  # 順に待つとジョブの実行時間上限(60分)に当たるため(EAS_STORE_PLATFORM が
+  # 各ジョブに 1 つ渡る)。ジョブは宣言順に 1 つずつ走るので、片方が落ちればもう
+  # 片方は始まらない。
+    - name: stores-android
       secrets: [EXPO_TOKEN]
-      commands: ["bash scripts/eas-store-cd.sh"]
+      commands: ["EAS_STORE_PLATFORM=android bash scripts/eas-store-cd.sh"]
+    - name: stores-ios
+      secrets: [EXPO_TOKEN]
+      commands: ["EAS_STORE_PLATFORM=ios bash scripts/eas-store-cd.sh"]
 
   # Ships when a matching tag is pushed. A literal tag, or a prefix and a `*`.
   #
