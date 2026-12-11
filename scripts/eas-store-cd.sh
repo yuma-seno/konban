@@ -2,8 +2,16 @@
 # アプリのストア提出 CD(EAS Build の production + EAS Submit)。
 #
 # `.github/atomaton/config.yaml` の `deploy.on_merge` から、main への push ごとに
-# 呼ばれる。deploy には「変更されたパスで絞る」書き方が無いので、絞り込みはここで
-# 行う(scripts/eas-cd.sh と scripts/recipes-cd.sh と同じ形)。
+# 呼ばれる。プラットフォームごとにジョブが分かれていて(stores-android と
+# stores-ios)、それぞれが EAS_STORE_PLATFORM で 1 つのプラットフォームだけを
+# ビルドして提出する。1 つのジョブで両方を --wait で順に待つとジョブの実行時間
+# 上限(60分)に当たる——Android のビルド待ちで時間を使い切り、iOS に着手する
+# 前に打ち切られた(run 48588539859)。EAS_STORE_PLATFORM が未設定のときは従来
+# どおり両方(android ios)を順に回す。gate(版比較)と EXPO_TOKEN の確認は
+# ジョブごとに重複して走るが、どちらも単一ジョブ内の判定なので問題ない。
+#
+# deploy には「変更されたパスで絞る」書き方が無いので、絞り込みはここで行う
+# (scripts/eas-cd.sh と scripts/recipes-cd.sh と同じ形)。
 #
 # 流れ: gate(scripts/eas-cd.sh と同じ。app.json の差分 + expo.version の比較)を
 # 通ったら、Android は AAB、iOS はストア向け IPA を EAS で作り、そのまま提出する。
@@ -34,6 +42,17 @@
 # キーストアは EAS 側に置かれている前提(初回の `eas build` を人がローカルで 1 回
 # 走らせて作る。README の「ストア提出」)。
 set -euo pipefail
+
+# 対象プラットフォーム。CI の各ジョブは 1 つだけ渡す(stores-android は android、
+# stores-ios は ios)。未設定なら従来どおり両方を順に回す。
+case "${EAS_STORE_PLATFORM:-}" in
+  "") platforms=(android ios) ;;
+  android | ios) platforms=("$EAS_STORE_PLATFORM") ;;
+  *)
+    echo "::error::EAS_STORE_PLATFORM は android か ios の 1 つを指定してください(未設定なら両方)。指定された値: ${EAS_STORE_PLATFORM}" >&2
+    exit 1
+    ;;
+esac
 
 # ここから gate。scripts/eas-cd.sh と同じ判定なので、片方だけ直すと APK とストア
 # 提出で「ビルドする版か」がずれる。両方そろえて直すこと。
@@ -75,10 +94,10 @@ npx --yes eas-cli@28.2.0 whoami
 # チェックアウトは持ち帰れない)。同じ slug のプロジェクトがあればそれにリンクする。
 npx --yes eas-cli@28.2.0 init --non-interactive --force
 
-# 各プラットフォームで、作ってから提出する。--wait でビルドの完了まで待ってから
+# 対象の各プラットフォームで、作ってから提出する。--wait でビルドの完了まで待ってから
 # --latest で提出する(--latest が選ぶのは「そのプラットフォームで最新の
 # distribution=store のビルド」なので、preview の APK は候補に入らない)。
-for platform in android ios; do
+for platform in "${platforms[@]}"; do
   npx --yes eas-cli@28.2.0 build --platform "$platform" --profile production --non-interactive --wait
   npx --yes eas-cli@28.2.0 submit --platform "$platform" --profile production --latest --non-interactive
 done

@@ -70,14 +70,18 @@ npx eas-cli@28 build --platform android --profile preview
 
 初回だけ `npx eas-cli@28 init` で EAS プロジェクトを作ります。ビルドは EAS の
 サーバーで走り、最後にインストールできる URL が出ます。CI からは、`config.yaml` の
-`deploy.on_merge` にある 2 つのジョブが、`app.json` の `expo.version` を上げた
+`deploy.on_merge` にある 3 つのジョブが、`app.json` の `expo.version` を上げた
 push で自動的に走ります(`scripts/eas-cd.sh` と `scripts/eas-store-cd.sh` が版の
 比較をして絞り込みます)。手動で `config.yaml` を編集する必要はありません。
 
 | ジョブ | 何をするか |
 | --- | --- |
 | `android-preview` | EAS で Android の APK を作る。実機へ素早く入れるための入口 |
-| `stores` | EAS で Android の AAB と iOS の IPA を作り、`eas submit` でストアへ上げる。`EXPO_TOKEN` が未設定のあいだは何もせずに終わる |
+| `stores-android` | EAS で Android の AAB を作り、`eas submit` で Play Console へ上げる。`EXPO_TOKEN` が未設定のあいだは何もせずに終わる |
+| `stores-ios` | EAS で iOS の IPA を作り、`eas submit` で TestFlight へ上げる。`EXPO_TOKEN` が未設定のあいだは何もせずに終わる |
+
+`stores-android` と `stores-ios` を分けてあるのは、1 つのジョブで両プラットフォームを
+順に待つとジョブの実行時間上限(60分)に当たるためです。
 
 同梱レシピDB(`assets/db/recipes.db`)は生成物で `.gitignore` 済みのため、EAS には
 アップロードされません。ビルドサーバーでは `npm run db:recipes` を
@@ -140,7 +144,8 @@ GitHub Secrets に置くのは Expo のアクセストークン 1 つだけで�
 
 7. リポジトリのシークレットに `EXPO_TOKEN` を入れる(下の表)。
 8. `app.json` の `expo.version` を上げて main に merge する。その merge push で
-   `stores` が走り、AAB が Play Console の内部テストへ、IPA が TestFlight へ届く。
+   `stores-android` と `stores-ios` が走り、AAB が Play Console の内部テストへ、
+   IPA が TestFlight へ届く。
 9. ストア側でテストする。
    - Play Console: 内部テストにテスターを招待する
      ([クローズドテスト](https://support.google.com/googleplay/android-developer/answer/9845334))。
