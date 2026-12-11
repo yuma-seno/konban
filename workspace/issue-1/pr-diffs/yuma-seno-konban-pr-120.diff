@@ -1,0 +1,28 @@
+diff --git a/app.json b/app.json
+index 6795583..1df8fd7 100644
+--- a/app.json
++++ b/app.json
+@@ -2,13 +2,20 @@
+   "expo": {
+     "name": "コンバン",
+     "slug": "konban",
+-    "version": "0.1.5",
++    "version": "0.1.6",
+     "scheme": "konban",
+     "icon": "./assets/icon.png",
+     "orientation": "portrait",
+-    "platforms": ["ios", "android"],
++    "platforms": [
++      "ios",
++      "android"
++    ],
+     "userInterfaceStyle": "light",
+-    "plugins": ["expo-router", "expo-sqlite", "expo-asset"],
++    "plugins": [
++      "expo-router",
++      "expo-sqlite",
++      "expo-asset"
++    ],
+     "ios": {
+       "supportsTablet": true,
+       "bundleIdentifier": "com.yumaseno.konban"
