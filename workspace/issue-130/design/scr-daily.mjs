@@ -1,4 +1,4 @@
-import { C, T, TL, R, CIRC, P, LINE, icon, card, pill, chip, avatar, ring, bar, toggle, mealArt, mascot } from './kit.mjs';
+import { C, T, TL, R, CIRC, P, LINE, icon, card, pill, chip, avatar, ring, bar, toggle, mealArt, bowl, mochi } from './kit.mjs';
 
 function nav(title, right) {
   return (
@@ -19,18 +19,22 @@ export function home() {
     T(24, 80, '12月12日 金曜日', { s: 11, f: C.muted }),
     T(24, 114, 'こんばんは', { s: 24, w: 600 }),
     avatar(326, 66, 40, 'せ'),
-    // 強調カードはマスコット。情報は1行だけ。
-    R(24, 136, 342, 184, { rx: 22, f: C.accent }),
-    CIRC(348, 306, 66, { f: C.surface, op: 0.05 }),
-    mascot(50, 160, 110, { bowl: C.surface }),
-    T(186, 208, '今夜のごはん、', { s: 16, w: 600, f: C.surface }),
-    T(186, 234, '決めてあるよ。', { s: 16, w: 600, f: C.surface }),
+    // 強調カードはマスコット。椀から飛び出して、カードの中を跳ね回る。
+    R(24, 136, 342, 196, { rx: 22, f: C.accent }),
+    CIRC(348, 322, 64, { f: C.surface, op: 0.05 }),
+    `<path d="M171 286Q198 196 250 224T306 286" fill="none" stroke="${C.surface}" stroke-opacity="0.35" stroke-width="1.4" stroke-dasharray="3 5" stroke-linecap="round"/>`,
+    bowl(171, 322, 118),
+    mochi(171, 288, 14, { sx: 1.22, sy: 0.8 }),
+    `<g opacity="0.3">${mochi(306, 288, 14, { sx: 1.22, sy: 0.8 })}</g>`,
+    mochi(248, 226, 17, { arms: 'up', mood: 'open' }),
+    T(44, 178, '今夜のごはん、', { s: 15, w: 600, f: C.surface }),
+    T(44, 202, '決めてあるよ。', { s: 15, w: 600, f: C.surface }),
     // 3食
-    T(24, 348, '今日の3食', { s: 12, w: 600, f: C.muted }),
-    T(366, 348, '献立を見る ›', { s: 11, f: C.accent, a: 'end' }),
+    T(24, 360, '今日の3食', { s: 12, w: 600, f: C.muted }),
+    T(366, 360, '献立を見る ›', { s: 11, f: C.accent, a: 'end' }),
     meals
       .map(([kind, type, name], i) => {
-        const y = 360 + i * 74;
+        const y = 372 + i * 74;
         return (
           card(24, y, 342, 66, { rx: 14 }) +
           mealArt(kind, 34, y + 11, 44) +
@@ -41,11 +45,11 @@ export function home() {
       })
       .join(''),
     // 申告の入口（2経路のシートへ）
-    card(24, 592, 342, 84, { rx: 16 }),
-    icon('pencil', 42, 621, 22, { f: C.accent, sw: 1.7 }),
-    T(76, 628, '食べたものを記録', { s: 13.5, w: 600 }),
-    T(76, 652, '献立と違うとき ・ 追加で食べたとき', { s: 9.8, f: C.muted }),
-    icon('chevR', 344, 624, 16, { f: C.faint }),
+    card(24, 604, 342, 84, { rx: 16 }),
+    icon('pencil', 42, 633, 22, { f: C.accent, sw: 1.7 }),
+    T(76, 640, '食べたものを記録', { s: 13.5, w: 600 }),
+    T(76, 664, '献立と違うとき ・ 追加で食べたとき', { s: 9.8, f: C.muted }),
+    icon('chevR', 344, 636, 16, { f: C.faint }),
   ].join('');
 }
 

@@ -1,11 +1,10 @@
-import { C, T, TL, R, CIRC, P, LINE, icon, card, pill, chip, avatar, ring, bar, toggle, mealArt } from './kit.mjs';
+import { C, T, TL, R, CIRC, P, LINE, icon, card, pill, chip, avatar, ring, bar, toggle, mealArt, appIcon } from './kit.mjs';
 
 /* 01 ようこそ */
 export function welcome() {
   return [
-    // マーク（椀と月）
-    CIRC(195, 232, 36, { f: C.amber }),
-    P('M138 258H252A57 58 0 0 1 138 258Z', { f: C.accent }),
+    // アプリアイコン（実装済みの assets/icon.png と同じ形）
+    appIcon(139, 176, 112),
     T(195, 392, 'コンバン', { s: 32, w: 700, a: 'middle', ls: 2 }),
     T(195, 424, '献立も、買い物も、栄養から。', { s: 13, f: C.muted, a: 'middle' }),
     T(195, 500, '作って、食べるだけ。', { s: 15, w: 500, a: 'middle' }),

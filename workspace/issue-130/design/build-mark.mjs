@@ -1,41 +1,46 @@
-import { C, T, R, CIRC, mascot, logo, render } from './kit.mjs';
+import { C, T, R, CIRC, appIcon, bowl, mochi, render } from './kit.mjs';
 
 const BG = '#EDEAE0';
 
 {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="860" height="740" viewBox="0 0 860 740">
-<rect width="860" height="740" fill="${BG}"/>
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="860" height="820" viewBox="0 0 860 820">
+<rect width="860" height="820" fill="${BG}"/>
 ${T(30, 40, '11', { s: 11, w: 600, f: C.faint, ls: 1 })}
-${T(30, 68, 'マークとマスコット', { s: 22, w: 600 })}
-${T(30, 92, 'ロゴは現行のまま。色も変えていません。マスコットは、ホームのカードの中だけで動きます。', { s: 11.5, f: C.muted })}
+${T(30, 68, 'ロゴとマスコット', { s: 22, w: 600 })}
+${T(30, 92, 'ロゴは実装済みの assets/icon.png のまま。色も形も変えていません。マスコットは、その椀から飛び出す月です。', { s: 11.5, f: C.muted })}
 ${T(30, 140, 'ロゴ', { s: 11, w: 600, f: C.muted })}
-${logo(96, 212, 96)}
-${logo(250, 212, 48)}
-${logo(340, 212, 24)}
-${T(60, 290, '96px', { s: 9, f: C.faint })}
-${T(232, 290, '48px', { s: 9, f: C.faint })}
-${T(322, 290, '24px', { s: 9, f: C.faint })}
-${T(380, 290, '椀と月。24px でも潰れない。', { s: 9, f: C.muted })}
+${appIcon(40, 160, 96)}
+${appIcon(190, 184, 48)}
+${appIcon(258, 196, 24)}
+${T(40, 292, '96px', { s: 9, f: C.faint })}
+${T(182, 292, '48px', { s: 9, f: C.faint })}
+${T(250, 292, '24px', { s: 9, f: C.faint })}
+${T(300, 292, 'アプリのアイコンと同じ。緑は #1F4D42、椀は #F3F1E9、月は #E2B271。', { s: 9, f: C.muted })}
 ${T(30, 340, 'マスコット「つきのこ」', { s: 11, w: 600, f: C.muted })}
-${mascot(60, 360, 96, { pose: 'idle' })}
-${mascot(220, 360, 96, { pose: 'blink' })}
-${mascot(380, 360, 96, { pose: 'cheer' })}
-${T(60, 486, 'ふつう', { s: 9, f: C.faint })}
-${T(220, 486, 'まばたき', { s: 9, f: C.faint })}
-${T(380, 486, 'よろこぶ', { s: 9, f: C.faint })}
-${T(30, 536, 'カードの上では', { s: 11, w: 600, f: C.muted })}
-${R(30, 552, 360, 164, { rx: 22, f: C.accent })}
-${CIRC(350, 700, 60, { f: C.surface, op: 0.05 })}
-${mascot(66, 566, 110, { pose: 'idle', bowl: C.surface })}
-${T(196, 622, 'こんばんは。', { s: 15, w: 600, f: C.surface })}
-${T(196, 650, '今夜のごはん、', { s: 15, w: 600, f: C.surface })}
-${T(196, 674, '決めてあるよ。', { s: 15, w: 600, f: C.surface })}
-${R(420, 552, 410, 164, { rx: 16, f: C.surface, st: C.border })}
-${T(438, 580, '動きと置き場所', { s: 10.5, w: 600, f: C.muted })}
-${T(438, 608, '2秒周期で、ゆっくり12px上下。まばたきは4秒に1回。', { s: 9.5, f: C.text })}
-${T(438, 632, '話すときだけ「よろこぶ」の顔になる。', { s: 9.5, f: C.text })}
-${T(438, 656, '置くのはホームのカードの中だけ。文字は下に1行、20文字まで。', { s: 9.5, f: C.text })}
-${T(438, 680, '96〜140px で使う。48px でも顔は残る。', { s: 9.5, f: C.text })}
+${mochi(70, 400, 26, { sx: 1.3, sy: 0.72 })}
+${mochi(170, 396, 24, { sx: 0.86, sy: 1.2 })}
+${mochi(270, 392, 26, { arms: 'up', mood: 'open' })}
+${bowl(410, 430, 84)}
+${mochi(410, 396, 15)}
+${T(52, 462, 'つぶれる', { s: 9, f: C.faint })}
+${T(152, 462, 'のびる', { s: 9, f: C.faint })}
+${T(250, 462, 'とぶ', { s: 9, f: C.faint })}
+${T(392, 462, '椀のなか', { s: 9, f: C.faint })}
+${T(30, 506, '動き', { s: 11, w: 600, f: C.muted })}
+${R(30, 522, 800, 196, { rx: 18, f: C.accent })}
+<path d="M200 664Q280 566 400 594T620 652" fill="none" stroke="#FFFFFF" stroke-opacity="0.4" stroke-width="1.6" stroke-dasharray="3 6" stroke-linecap="round"/>
+${bowl(200, 700, 150)}
+${mochi(200, 664, 15, { sx: 1.24, sy: 0.78 })}
+${mochi(280, 606, 15, { sx: 0.86, sy: 1.18 })}
+${mochi(400, 594, 20, { arms: 'up', mood: 'open' })}
+${mochi(520, 624, 15, { sx: 0.86, sy: 1.18 })}
+${mochi(620, 656, 15, { sx: 1.24, sy: 0.78 })}
+${T(700, 560, '4.8秒で一回り', { s: 10.5, w: 600, f: C.surface })}
+${T(700, 584, '着地でつぶれ、', { s: 9.5, f: C.surface })}
+${T(700, 602, '空中でのびる。', { s: 9.5, f: C.surface })}
+${T(700, 632, '椀は動かない。', { s: 9.5, f: C.surface })}
+${T(30, 754, 'ホームのカードの中だけ。文字は右上に1行、声だけを置きます。', { s: 9.5, f: C.text })}
+${T(30, 778, '大きさは96〜140px。24px では使いません。', { s: 9.5, f: C.text })}
 </svg>`;
-  render(svg, '11-mark-mascot', 860);
+  render(svg, '11-icon-mascot', 860);
 }

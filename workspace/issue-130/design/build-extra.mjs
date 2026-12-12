@@ -1,4 +1,4 @@
-import { C, T, TL, R, CIRC, P, LINE, icon, card, pill, chip, toggle, bar, ring, mealArt, phone, board, render } from './kit.mjs';
+import { C, T, TL, R, CIRC, P, LINE, icon, card, pill, chip, toggle, bar, ring, mealArt, phone, board, render, appIcon } from './kit.mjs';
 import { nutritionMonth, monthResult } from './scr-nutrition.mjs';
 
 const BG = '#EDEAE0';
@@ -145,14 +145,11 @@ ${swatches}
 ${T(30, 322, '文字', { s: 11, w: 600, f: C.muted })}
 ${typeOut}
 ${T(560, 322, 'マーク', { s: 11, w: 600, f: C.muted })}
-${CIRC(590, 380, 26, { f: C.amber })}
-${P('M562 392H618A28 28 0 0 1 562 392Z', { f: C.accent })}
-${CIRC(674, 392, 13, { f: C.amber })}
-${P('M660 398H688A14 14 0 0 1 660 398Z', { f: C.accent })}
-${CIRC(736, 398, 6.5, { f: C.amber })}
-${P('M729 401.5H743A7 7 0 0 1 729 401.5Z', { f: C.accent })}
-${T(560, 440, '48 / 24 / 12 px', { s: 9, f: C.faint })}
-${T(560, 458, '椀と月。24px でも潰れない。', { s: 9, f: C.muted })}
+${appIcon(560, 350, 96)}
+${appIcon(680, 398, 48)}
+${appIcon(748, 422, 24)}
+${T(560, 470, '96 / 48 / 24 px', { s: 9, f: C.faint })}
+${T(560, 490, '実装済みのアイコンをそのまま。', { s: 9, f: C.muted })}
 ${T(30, 600, '部品', { s: 11, w: 600, f: C.muted })}
 ${R(30, 620, 160, 46, { rx: 15, f: C.accent })}
 ${T(110, 648, 'この内容で保存', { s: 11.5, w: 600, f: C.surface, a: 'middle' })}

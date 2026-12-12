@@ -310,10 +310,51 @@ export function mascot(x, y, size, { pose = 'idle', bowl = C.accent } = {}) {
   return `<g transform="translate(${x} ${y}) scale(${s})">${inner}</g>`;
 }
 
-export function logo(cx, cy, size) {
-  const s = size / 96;
+export const ICON = { bg: '#1F4D42', cream: '#F3F1E9', amber: '#E2B271' };
+
+/* 実装済みのアプリアイコン（assets/icon.png）をそのまま起こしたもの */
+export function appIcon(x, y, size, { radius = size * 0.225 } = {}) {
+  const s = size / 1024;
+  const id = `ic${Math.round(x)}_${Math.round(y)}_${Math.round(size)}`;
   return (
-    `<circle cx="${cx}" cy="${cy - 18 * s}" r="${27 * s}" fill="${C.amber}"/>` +
-    `<path d="M${cx - 45 * s} ${cy + 18 * s}H${cx + 45 * s}A${45 * s} ${46 * s} 0 0 1 ${cx - 45 * s} ${cy + 18 * s}Z" fill="${C.accent}"/>`
+    `<g transform="translate(${x} ${y}) scale(${s})">` +
+    `<defs><clipPath id="${id}"><rect width="1024" height="1024" rx="${radius / s}"/></clipPath></defs>` +
+    `<g clip-path="url(#${id})">` +
+    `<rect width="1024" height="1024" fill="${ICON.bg}"/>` +
+    `<circle cx="511.5" cy="432" r="208" fill="${ICON.amber}"/>` +
+    `<path d="M144 433H879C876 505 870 560 849 620C832 665 807 700 772 740C748 765 700 790 650 799H372C322 790 274 765 251 740C216 700 191 665 174 620C152 560 146 505 144 433Z" fill="${ICON.cream}"/>` +
+    `</g></g>`
+  );
+}
+
+/* アイコンと同じ椀。マスコットの置き場所に使う */
+export function bowl(cx, bottomY, width) {
+  const s = width / 735;
+  return `<g transform="translate(${cx - 511.5 * s} ${bottomY - 799 * s}) scale(${s})">` +
+    `<path d="M144 433H879C876 505 870 560 849 620C832 665 807 700 772 740C748 765 700 790 650 799H372C322 790 274 765 251 740C216 700 191 665 174 620C152 560 146 505 144 433Z" fill="${ICON.cream}"/>` +
+    `</g>`;
+}
+
+/* マスコット。椀から飛び出す月 */
+export function mochi(cx, cy, r, { sx = 1, sy = 1, arms = 'down', mood = 'smile' } = {}) {
+  const ink = ICON.bg;
+  const armSet =
+    arms === 'up'
+      ? `<path d="M${-r * 0.94} ${-r * 0.02}l${-r * 0.36} ${-r * 0.3}M${r * 0.94} ${-r * 0.02}l${r * 0.36} ${-r * 0.3}" stroke="${ICON.amber}" stroke-width="${r * 0.17}" stroke-linecap="round"/>`
+      : arms === 'out'
+        ? `<path d="M${-r * 0.92} ${r * 0.05}h${-r * 0.34}M${r * 0.92} ${r * 0.05}h${r * 0.34}" stroke="${ICON.amber}" stroke-width="${r * 0.16}" stroke-linecap="round"/>`
+        : '';
+  const face =
+    `<circle cx="${-r * 0.33}" cy="${-r * 0.1}" r="${r * 0.1}" fill="${ink}"/>` +
+    `<circle cx="${r * 0.33}" cy="${-r * 0.1}" r="${r * 0.1}" fill="${ink}"/>` +
+    (mood === 'open'
+      ? `<ellipse cx="0" cy="${r * 0.28}" rx="${r * 0.14}" ry="${r * 0.17}" fill="${ink}"/>`
+      : `<path d="M${-r * 0.17} ${r * 0.2}c${r * 0.11} ${r * 0.12} ${r * 0.23} ${r * 0.12} ${r * 0.34} 0" stroke="${ink}" stroke-width="${r * 0.09}" fill="none" stroke-linecap="round"/>`);
+  return (
+    `<g transform="translate(${cx} ${cy}) scale(${sx} ${sy})">` +
+    armSet +
+    `<ellipse cx="0" cy="0" rx="${r}" ry="${r * 0.96}" fill="${ICON.amber}"/>` +
+    face +
+    `</g>`
   );
 }
