@@ -1,0 +1,10 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+const require = createRequire('/home/runner/work/_temp/node_modules/');
+const { Resvg } = require('@resvg/resvg-js');
+const FONT_DIR='/home/runner/work/_temp/node_modules/@expo-google-fonts/noto-sans-jp';
+const fonts=['400Regular','500Medium','600SemiBold','700Bold'].map(d=>`${FONT_DIR}/${d}/NotoSansJP_${d}.ttf`);
+const svg=readFileSync('out/11-mark-sizes.svg','utf8');
+const img=new Resvg(svg,{fitTo:{mode:'width',value:800},font:{fontFiles:fonts,loadSystemFonts:true,defaultFontFamily:'Noto Sans JP'}}).render();
+writeFileSync('out/11-mark-sizes.png',img.asPng());
+console.log(img.width,img.height);
