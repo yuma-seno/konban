@@ -1,4 +1,5 @@
-import { C, T, TL, R, CIRC, P, LINE, icon, card, pill, chip, avatar, ring, bar, toggle, mealArt, bowl, mochi } from './kit.mjs';
+import { C, T, TL, R, CIRC, P, LINE, icon, card, pill, chip, avatar, ring, bar, toggle, mealArt } from './kit.mjs';
+import { frameFit, sceneById } from './mascot.mjs';
 
 function nav(title, right) {
   return (
@@ -19,16 +20,9 @@ export function home() {
     T(24, 80, '12月12日 金曜日', { s: 11, f: C.muted }),
     T(24, 114, 'こんばんは', { s: 24, w: 600 }),
     avatar(326, 66, 40, 'せ'),
-    // 強調カードはマスコット。椀から飛び出して、カードの中を跳ね回る。
+    // トップカードはマスコットの動きだけ。文字は置かない。
     R(24, 136, 342, 196, { rx: 22, f: C.accent }),
-    CIRC(348, 322, 64, { f: C.surface, op: 0.05 }),
-    `<path d="M171 286Q198 196 250 224T306 286" fill="none" stroke="${C.surface}" stroke-opacity="0.35" stroke-width="1.4" stroke-dasharray="3 5" stroke-linecap="round"/>`,
-    bowl(171, 322, 118),
-    mochi(171, 288, 14, { sx: 1.22, sy: 0.8 }),
-    `<g opacity="0.3">${mochi(306, 288, 14, { sx: 1.22, sy: 0.8 })}</g>`,
-    mochi(248, 226, 17, { arms: 'up', mood: 'open' }),
-    T(44, 178, '今夜のごはん、', { s: 15, w: 600, f: C.surface }),
-    T(44, 202, '決めてあるよ。', { s: 15, w: 600, f: C.surface }),
+    frameFit(sceneById('laugh'), 0.22, 24, 136, 342, 196),
     // 3食
     T(24, 360, '今日の3食', { s: 12, w: 600, f: C.muted }),
     T(366, 360, '献立を見る ›', { s: 11, f: C.accent, a: 'end' }),

@@ -1,13 +1,23 @@
-import { C, T, R, CIRC, appIcon, bowl, mochi, render } from './kit.mjs';
+import { C, T, appIcon, render } from './kit.mjs';
+import { charSvg, frame, sceneById, CARD } from './mascot.mjs';
 
 const BG = '#EDEAE0';
+const poses = [
+  ['smile', 'down', 'いつも'],
+  ['laugh', 'up', 'わらう'],
+  ['closed', 'down', 'めをとじる'],
+  ['wide', 'out', 'おどろく'],
+];
+const W = 860, H = 772;
+const shotW = 240, shotH = 165;
+const shots = [sceneById('peek'), sceneById('laugh'), sceneById('flip')];
+const shotPoster = [0.5, 0.22, 0.63];
 
-{
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="860" height="820" viewBox="0 0 860 820">
-<rect width="860" height="820" fill="${BG}"/>
+const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+<rect width="${W}" height="${H}" fill="${BG}"/>
 ${T(30, 40, '11', { s: 11, w: 600, f: C.faint, ls: 1 })}
 ${T(30, 68, 'ロゴとマスコット', { s: 22, w: 600 })}
-${T(30, 92, 'ロゴは実装済みの assets/icon.png のまま。色も形も変えていません。マスコットは、その椀から飛び出す月です。', { s: 11.5, f: C.muted })}
+${T(30, 92, 'ロゴは実装済みの assets/icon.png のまま。マスコットは、その椀から出てくる月です。', { s: 11.5, f: C.muted })}
 ${T(30, 140, 'ロゴ', { s: 11, w: 600, f: C.muted })}
 ${appIcon(40, 160, 96)}
 ${appIcon(190, 184, 48)}
@@ -15,32 +25,27 @@ ${appIcon(258, 196, 24)}
 ${T(40, 292, '96px', { s: 9, f: C.faint })}
 ${T(182, 292, '48px', { s: 9, f: C.faint })}
 ${T(250, 292, '24px', { s: 9, f: C.faint })}
-${T(300, 292, 'アプリのアイコンと同じ。緑は #1F4D42、椀は #F3F1E9、月は #E2B271。', { s: 9, f: C.muted })}
-${T(30, 340, 'マスコット「つきのこ」', { s: 11, w: 600, f: C.muted })}
-${mochi(70, 400, 26, { sx: 1.3, sy: 0.72 })}
-${mochi(170, 396, 24, { sx: 0.86, sy: 1.2 })}
-${mochi(270, 392, 26, { arms: 'up', mood: 'open' })}
-${bowl(410, 430, 84)}
-${mochi(410, 396, 15)}
-${T(52, 462, 'つぶれる', { s: 9, f: C.faint })}
-${T(152, 462, 'のびる', { s: 9, f: C.faint })}
-${T(250, 462, 'とぶ', { s: 9, f: C.faint })}
-${T(392, 462, '椀のなか', { s: 9, f: C.faint })}
-${T(30, 506, '動き', { s: 11, w: 600, f: C.muted })}
-${R(30, 522, 800, 196, { rx: 18, f: C.accent })}
-<path d="M200 664Q280 566 400 594T620 652" fill="none" stroke="#FFFFFF" stroke-opacity="0.4" stroke-width="1.6" stroke-dasharray="3 6" stroke-linecap="round"/>
-${bowl(200, 700, 150)}
-${mochi(200, 664, 15, { sx: 1.24, sy: 0.78 })}
-${mochi(280, 606, 15, { sx: 0.86, sy: 1.18 })}
-${mochi(400, 594, 20, { arms: 'up', mood: 'open' })}
-${mochi(520, 624, 15, { sx: 0.86, sy: 1.18 })}
-${mochi(620, 656, 15, { sx: 1.24, sy: 0.78 })}
-${T(700, 560, '4.8秒で一回り', { s: 10.5, w: 600, f: C.surface })}
-${T(700, 584, '着地でつぶれ、', { s: 9.5, f: C.surface })}
-${T(700, 602, '空中でのびる。', { s: 9.5, f: C.surface })}
-${T(700, 632, '椀は動かない。', { s: 9.5, f: C.surface })}
-${T(30, 754, 'ホームのカードの中だけ。文字は右上に1行、声だけを置きます。', { s: 9.5, f: C.text })}
-${T(30, 778, '大きさは96〜140px。24px では使いません。', { s: 9.5, f: C.text })}
+${T(300, 292, '緑 #1F4D42、椀 #F3F1E9、月 #E2B271。色はアイコンから取っています。', { s: 9, f: C.muted })}
+${T(30, 340, 'マスコット「つきのこ」の表情', { s: 11, w: 600, f: C.muted })}
+${poses
+  .map(([face, arms, label], i) => {
+    const x = 70 + i * 150;
+    return (
+      `<g transform="translate(${x} 402) scale(1.15)">${charSvg(34, face, arms)}</g>` +
+      T(x - 26, 470, label, { s: 9, f: C.faint })
+    );
+  })
+  .join('')}
+${T(30, 512, '動き', { s: 11, w: 600, f: C.muted })}
+${shots
+  .map((s, i) => {
+    const x = 30 + i * 262, y = 528;
+    return (
+      `<g transform="translate(${x} ${y})"><g transform="scale(${shotW / 320})"><rect width="320" height="220" rx="26" fill="${CARD}"/>${frame(s, shotPoster[i])}</g></g>` +
+      T(x, y + shotH + 22, `${s.no} ${s.title}`, { s: 10.5, w: 600 })
+    );
+  })
+  .join('')}
+${T(30, 742, '全部で10種。動くSVGは 12-mascot-anim.svg に。ホームのトップカードは、この動きだけを置いて文字を出しません。', { s: 9.5, f: C.muted })}
 </svg>`;
-  render(svg, '11-icon-mascot', 860);
-}
+render(svg, '11-icon-mascot', W);
