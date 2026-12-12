@@ -34,12 +34,12 @@ export function savedPlans() {
             st: current ? C.accent : C.shade,
             fg: current ? C.surface : C.muted,
           }) +
-          T(56, y + 80, `保存 ${when}`, { s: 9, f: C.faint }) +
+          T(56, y + 80, `同期 ${when}`, { s: 9, f: C.faint }) +
           T(352, y + 80, '開く ›', { s: 10.5, f: C.accent, a: 'end' })
         );
       })
       .join(''),
-    T(24, 632, '献立と買い物リストのチェックは、ひとつのバックアップに含まれます。', {
+    T(24, 632, '献立と買い物リストのチェックは、同じ1つのファイルに入ります。', {
       s: 9.5,
       f: C.faint,
     }),
