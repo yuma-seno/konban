@@ -21277,25 +21277,25 @@
   {
     "path": "sessions/issue-130/designer.json",
     "agent": "designer",
-    "messages": 83,
-    "calls": 40,
-    "failed": 2,
+    "messages": 151,
+    "calls": 70,
+    "failed": 3,
     "refused": 0,
     "skills": [
       "japanese"
     ],
     "reported": true,
     "tools": {
-      "read": 15,
-      "bash": 19,
-      "write": 1,
-      "publish_draft": 1,
+      "read": 29,
+      "bash": 33,
+      "write": 2,
+      "publish_draft": 2,
       "load_skill": 1,
       "get_issue_comments": 3
     },
     "acts": {
-      "edit": 3,
-      "other": 16
+      "edit": 7,
+      "other": 26
     },
     "runs": [
       {
@@ -21382,6 +21382,28 @@
           }
         },
         "started": "2026-12-12T18:34:28Z"
+      },
+      {
+        "compactions": 0,
+        "ended": "2026-12-12T19:14:05Z",
+        "ended_because": "completed",
+        "iterations": 31,
+        "loop_recoveries": 0,
+        "messages": 151,
+        "seconds": 228,
+        "server_calls": {
+          "attachments": {
+            "publish_draft": 1
+          },
+          "files": {
+            "read": 14,
+            "write": 1
+          },
+          "shell": {
+            "bash": 14
+          }
+        },
+        "started": "2026-12-12T19:10:17Z"
       }
     ]
   },
