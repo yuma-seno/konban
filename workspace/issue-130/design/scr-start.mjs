@@ -18,38 +18,34 @@ export function welcome() {
   ].join('');
 }
 
-/* 02 はじめの設定 */
+/* 02 はじめの設定 1/2 — 目標 */
 export function setup() {
-  const field = (y, label, value) =>
-    T(40, y, label, { s: 10.5, f: C.muted }) + T(352, y, value, { s: 13, w: 600, a: 'end' });
+  const goals = [
+    ['痩せたい', '少しずつ体重を落とす', '1,650 kcal めやす', false],
+    ['健康でいたい', 'いまの体をたもつ', '1,900 kcal めやす', true],
+    ['体を鍛えたい', 'たんぱく質を多めに', '2,200 kcal めやす', false],
+  ];
   return [
-    T(24, 80, 'はじめに', { s: 11, f: C.muted }),
-    T(24, 120, 'からだのことを、少しだけ', { s: 22, w: 600 }),
+    T(24, 80, 'はじめに ・ 1/2', { s: 11, f: C.muted }),
+    T(24, 120, '何を目指しますか', { s: 22, w: 600 }),
     T(24, 146, '献立と栄養の計算に使います。あとから変えられます。', { s: 10.2, f: C.muted }),
-    // 性別・生まれ年
-    card(24, 174, 342, 122, { rx: 16 }),
-    T(40, 206, '性別', { s: 10.5, f: C.muted }),
-    chip(96, 192, '男性', { s: 10, h: 26, w: 54 }),
-    chip(156, 192, '女性', { s: 10, h: 26, w: 54, f: C.accent, fg: C.surface }),
-    LINE(40, 230, 352, 230, { st: C.line }),
-    field(262, '生まれ年', '1993年'),
-    // 身長・体重・活動量
-    card(24, 312, 342, 132, { rx: 16 }),
-    field(344, '身長', '165 cm'),
-    LINE(40, 362, 352, 362, { st: C.line }),
-    field(392, '体重', '58 kg'),
-    T(40, 424, '活動量', { s: 10.5, f: C.muted }),
-    chip(96, 410, '低い', { s: 9.5, h: 26, w: 48 }),
-    chip(150, 410, 'ふつう', { s: 9.5, h: 26, w: 60, f: C.accent, fg: C.surface }),
-    chip(216, 410, '高い', { s: 9.5, h: 26, w: 48 }),
-    // 計算された目安（画面には出さない、のではなく、ここで一度だけ見せる）
-    R(24, 470, 342, 122, { rx: 16, f: C.accentSoft }),
-    T(40, 500, '1日の目安', { s: 10.5, w: 600, f: C.muted }),
-    T(40, 536, '1,900 kcal', { s: 30, w: 700, f: C.number }),
-    T(40, 560, '献立はこの目安から自動で組みます。', { s: 9.8, f: C.text }),
-    T(40, 578, '数字を意識する必要はありません。', { s: 9.8, f: C.muted }),
-    R(24, 618, 342, 54, { rx: 16, f: C.accent }),
-    T(195, 651, 'はじめる', { s: 15, w: 600, f: C.surface, a: 'middle' }),
-    T(24, 716, 'あとから「設定」で変えられます。', { s: 10, f: C.muted }),
+    ...goals.map(([title, sub, kcal, on], i) => {
+      const y = 176 + i * 112;
+      const radio = on
+        ? CIRC(330, y + 48, 11, { f: C.accent }) +
+          icon('check', 323, y + 41, 14, { f: C.surface, sw: 2.4 })
+        : CIRC(330, y + 48, 11, { f: 'none', st: C.border, sw: 1.4 });
+      return (
+        R(24, y, 342, 96, { rx: 16, f: on ? C.accentSoft : C.surface, st: on ? C.accent : C.border, sw: on ? 1.6 : 1 }) +
+        T(44, y + 34, title, { s: 15.5, w: 600, f: on ? C.number : C.text }) +
+        T(44, y + 58, sub, { s: 10.5, f: on ? C.text : C.muted }) +
+        T(44, y + 80, kcal, { s: 9.5, f: C.faint }) +
+        radio
+      );
+    }),
+    R(24, 532, 342, 54, { rx: 16, f: C.accent }),
+    T(195, 565, '次へ', { s: 15, w: 600, f: C.surface, a: 'middle' }),
+    T(195, 616, '次に、からだのことを聞きます。', { s: 10, f: C.muted, a: 'middle' }),
+    T(195, 640, '年齢・性別・身長・体重・活動量の5つです。', { s: 10, f: C.muted, a: 'middle' }),
   ].join('');
 }

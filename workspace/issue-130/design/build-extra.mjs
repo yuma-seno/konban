@@ -1,55 +1,20 @@
-import { C, T, TL, R, CIRC, P, LINE, icon, card, pill, chip, toggle, bar, ring, mealArt, phone, render } from './kit.mjs';
-import { savedPlans } from './scr-saved.mjs';
+import { C, T, TL, R, CIRC, P, LINE, icon, card, pill, chip, toggle, bar, ring, mealArt, phone, board, render } from './kit.mjs';
+import { nutritionMonth, monthResult } from './scr-nutrition.mjs';
 
 const BG = '#EDEAE0';
 
-/* ---------- 09 保存した献立 + データの持ち方 ---------- */
-function behaviorPanel() {
-  const x = 440;
-  const w = 390;
-  const steps = [
-    ['記録すると、その場で組み直す', '夕食が変われば、買い物も変わる'],
-    ['買い物が済んだ分は、そのまま使う', '買った食材を無駄にしない'],
-    ['まえの献立は、履歴に残る', '開けば、いつでも戻せる'],
-  ];
-  return [
-    T(x, 190, '献立は、自動で。', { s: 16, w: 600 }),
-    TL(x, 216, ['組み直すのはアプリの仕事です。', '画面には、いまの献立だけを出します。'], {
-      s: 10,
-      lh: 17,
-      f: C.muted,
-    }),
-    ...steps.map(([title, sub], i) => {
-      const y = 256 + i * 104;
-      return (
-        R(x, y, w, 88, { rx: 16, f: C.surface, st: C.border }) +
-        CIRC(x + 28, y + 28, 11, { f: C.accentSoft }) +
-        T(x + 28, y + 32, String(i + 1), { s: 10, w: 600, f: C.accent, a: 'middle' }) +
-        T(x + 50, y + 34, title, { s: 11.5, w: 600 }) +
-        T(x + 50, y + 58, sub, { s: 9.5, f: C.muted })
-      );
-    }),
-    T(x, 588, '組み直すタイミングと単位は、実装で決めます。', { s: 9, f: C.faint }),
-    T(x, 610, '画面には「何日分」という区切りを出しません。', { s: 9, f: C.faint }),
-    // 余白に置く小さな約束
-    R(x, 646, w, 96, { rx: 16, f: C.accentSoft }),
-    T(x + 16, 676, '見せるのは、結果だけ', { s: 11.5, w: 600, f: C.number }),
-    T(x + 16, 700, 'いつ、どの単位で組み直したかは、', { s: 9.5, f: C.text }),
-    T(x + 16, 718, 'ユーザーが意識する必要はありません。', { s: 9.5, f: C.text }),
-  ].join('');
-}
-
-{
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="860" height="1046" viewBox="0 0 860 1046">
-<rect width="860" height="1046" fill="${BG}"/>
-${T(30, 40, '09 / 10', { s: 11, w: 600, f: C.faint, ls: 1 })}
-${T(30, 68, '献立の履歴 ・ 自動で組み直す', { s: 22, w: 600 })}
-${T(30, 92, '「何日分」という区切りは画面に出さない。記録に合わせて、その場で組み直す。', { s: 11.5, f: C.muted })}
-${phone({ x: 30, y: 150, label: '⑮ 献立の履歴', sub: 'まえの献立は残り、いつでも開ける。', body: savedPlans(), id: 's' })}
-${behaviorPanel()}
-</svg>`;
-  render(svg, '09-history-auto', 860);
-}
+/* ---------- 09 月の栄養 + リザルト ---------- */
+render(
+  board({
+    index: '09 / 10',
+    title: '月の栄養 ・ 月末のリザルト',
+    sub: '日ごとではなく、31日分の合計で見る。月末に結果を出し、翌月には繰り越さない。',
+    left: { label: '⑯ 月の栄養', sub: '日数分の目標を合計して、並べる。', body: nutritionMonth() },
+    right: { label: '⑰ 12月のリザルト', sub: '1月1日に、栄養の今月タブから開く。', body: monthResult() },
+  }),
+  '09-month-result',
+  860,
+);
 
 /* ---------- 01 画面フロー ---------- */
 const LANE = [120, 330, 540, 750];
@@ -83,9 +48,9 @@ function tag(x, y, s) {
 {
   const boxes = [
     flowBox(LANE[0], 160, 1, 'ようこそ', 'Googleで続ける', 'new'),
-    flowBox(LANE[0], 252, 2, 'はじめの設定', 'からだのこと', 'new'),
+    flowBox(LANE[0], 252, 2, 'はじめの設定', '目標と からだのこと', 'new'),
     flowBox(LANE[1], 160, 8, '栄養', '今日 / 今週 / 今月', 'new'),
-    flowBox(LANE[1], 344, 4, '今日', '今夜のメイン', 'core'),
+    flowBox(LANE[1], 344, 4, '今日', '使うものと3食', 'core'),
     flowBox(LANE[1], 436, 5, '月間カレンダー', '長押しで範囲', 'new'),
     flowBox(LANE[1], 528, 6, '1日詳細', '記録の結果', 'new'),
     flowBox(LANE[1], 620, 7, '申告', '違う / 追加', 'new'),
@@ -95,7 +60,6 @@ function tag(x, y, s) {
     flowBox(LANE[3], 160, 13, 'プロフィール', '家族・好み', 'new'),
     flowBox(LANE[3], 252, 14, 'からだのこと', '目安を直す', 'new'),
     flowBox(LANE[3], 344, 3, '設定・アカウント', 'Google・削除', 'new'),
-    flowBox(LANE[3], 436, 15, '献立の履歴', '履歴から開く', 'new'),
   ].join('');
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="860" height="920" viewBox="0 0 860 920">
@@ -119,6 +83,7 @@ ${arrow(`M${LANE[1] + 70} 344 V300 H500 V192 H660`)}
 ${arrow(`M${LANE[3]} 342 V318`)}
 ${boxes}
 ${tag(508, 210, 'アバター')}
+${tag(424, 168, '月末にリザルト')}
 ${tag(664, 522, 'カレンダーの見出しから')}
 ${R(30, 800, 14, 14, { rx: 4, f: C.accentSoft, st: C.accentLine })}
 ${T(52, 812, '今回の設計（新規・再設計）', { s: 10, f: C.muted })}
@@ -214,13 +179,14 @@ ${mealArt('lunch', 82, 810, 44)}
 ${mealArt('dinner', 134, 810, 44)}
 ${mealArt('snack', 186, 810, 44)}
 ${['今日', '献立', '買い物', '設定'].map((l, i) => icon(['home', 'calendar', 'bag', 'person'][i], 260 + i * 46, 818, 22, { f: C.muted, sw: 1.8 }) + T(271 + i * 46, 860, l, { s: 8.5, f: C.faint, a: 'middle' })).join('')}
-${R(30, 872, 800, 168, { rx: 16, f: C.surface, st: C.border })}
-${T(46, 898, 'ルール', { s: 11, w: 600, f: C.muted })}
-${T(46, 922, '赤・点数・連続記録は使わない ／ 数値は number 色だけ ／ 目安は「食事摂取基準 2025」', { s: 9.5, f: C.text })}
-${T(46, 945, '角丸は 16 / 12 / full ／ 余白は 4 の倍数 ／ 警告は琥珀で、失敗の赤にしない', { s: 9.5, f: C.text })}
-${T(46, 968, '数字は大きく、説明は小さく。1画面に主ボタンは1つ。', { s: 9.5, f: C.text })}
-${T(46, 991, 'メイン度：レシピに数値を持たせ、各食でいちばん高い1品を画面に出す。', { s: 9.5, f: C.text })}
-${T(46, 1014, '買い物の量：マージン率で丸める。味を決める調味料は ±5%、重要でない食材は ±50%。', { s: 9.5, f: C.text })}
+${R(30, 872, 800, 156, { rx: 16, f: C.surface, st: C.border })}
+${T(46, 896, 'ルール', { s: 11, w: 600, f: C.muted })}
+${T(46, 918, '赤・点数・連続記録は使わない ／ 数値は number 色だけ ／ 目安は「食事摂取基準 2025」', { s: 9.5, f: C.text })}
+${T(46, 938, '角丸は 16 / 12 / full ／ 余白は 4 の倍数 ／ 警告は琥珀で、失敗の赤にしない', { s: 9.5, f: C.text })}
+${T(46, 958, '数字は大きく、説明は小さく。1画面に主ボタンは1つ。', { s: 9.5, f: C.text })}
+${T(46, 978, 'メイン度：レシピに数値を持たせ、各食でいちばん高い1品を画面に出す。', { s: 9.5, f: C.text })}
+${T(46, 998, 'マージン率：味を決める調味料は ±5%、重要度の低い食材は ±50%。買い足させない。', { s: 9.5, f: C.text })}
+${T(46, 1018, '月は合計で見る。月末にリザルトを出し、翌月に繰り越さない。', { s: 9.5, f: C.text })}
 </svg>`;
   render(svg, '10-system', 860);
 }

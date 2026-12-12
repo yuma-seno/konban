@@ -6,6 +6,6 @@ const svg = board({
   title: 'はじめる ・ アカウント',
   sub: 'Google アカウントで続けるだけ。パスワードも、復元の操作もありません。',
   left: { label: '① ようこそ', sub: '主ボタンは「Googleで続ける」の1つだけ。', body: welcome() },
-  right: { label: '② はじめの設定', sub: '聞くのは、からだのことだけ。目安はアプリが計算する。', body: setup() },
+  right: { label: '② はじめの設定 1/2', sub: 'まず、何を目指すかを聞く。目安はアプリが計算する。', body: setup() },
 });
 render(svg, '02-start', 860);
