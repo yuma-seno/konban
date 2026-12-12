@@ -6,7 +6,7 @@
     },
     {
       "role": "user",
-      "content": "Issue #127: iOSの輸出コンプライアンスをapp.jsonで申告する\n\n/atomaton\niOSのビルドで「app.jsonにios.infoPlist.ITSAppUsesNonExemptEncryptionがない」と出ていて、TestFlightで配る前にApp Store Connectで毎回暗号化の申告を答える必要があります。\nアプリは標準の暗号化（HTTPS）しか使っていないはずなので、app.jsonにITSAppUsesNonExemptEncryption: falseを入れてください。独自の暗号化を使っている所があれば、入れる前に教えてください。",
+      "content": "Issue #127: iOSの輸出コンプライアンスをapp.jsonで申告する\n**Labels:** atomaton/in-progress\n\n/atomaton\niOSのビルドで「app.jsonにios.infoPlist.ITSAppUsesNonExemptEncryptionがない」と出ていて、TestFlightで配る前にApp Store Connectで毎回暗号化の申告を答える必要があります。\nアプリは標準の暗号化（HTTPS）しか使っていないはずなので、app.jsonにITSAppUsesNonExemptEncryption: falseを入れてください。独自の暗号化を使っている所があれば、入れる前に教えてください。",
       "atoma_metadata": {
         "author": "yuma-seno",
         "created_at": "2026-12-12T09:36:58Z",
@@ -171,27 +171,105 @@
           }
         }
       ],
-      "reasoning_content": "Interesting — reviewer \"\" should hand to a person but refused. This is small and mechanical; per policy I could just do it myself, but the PR is already needed. Retry — maybe the tool refuses because it checks reviewer name? It says pass one of those as reviewer or \"\" to hand to a person — but \"\" was refused. Odd. Try again? Or use a delegate? Perhaps dispatch to reviewer isn't right. Let me retry with \"\" — the error suggests it doesn't accept \"\". Maybe the intended flow is commit_and_push then create_pr with reviewer \"\". The refusal says a bug. Options: file a root issue about the tool, or hand to /engineer? Engineer reviews? Actually engineer writes code. This is a tiny mechanical change I already did; I can just report and hand to @yuma-seno? But I can't create a PR without reviewer. Try create_pr once more — identical failure would count. Third identical failure ends run. Try once: maybe transient. Alternatively dispatch to `reviewer` agent to review the PR — acceptable: reviewer agent reviews PR. That's a reasonable choice.",
-      "finish_reason": "tool_calls",
       "atoma_metadata": {
-        "github_comment_id": 7649289223,
-        "agent": "atomaton"
-      }
+        "agent": "atomaton",
+        "github_comment_id": 7649289223
+      },
+      "reasoning_content": "Interesting — reviewer \"\" should hand to a person but refused. This is small and mechanical; per policy I could just do it myself, but the PR is already needed. Retry — maybe the tool refuses because it checks reviewer name? It says pass one of those as reviewer or \"\" to hand to a person — but \"\" was refused. Odd. Try again? Or use a delegate? Perhaps dispatch to reviewer isn't right. Let me retry with \"\" — the error suggests it doesn't accept \"\". Maybe the intended flow is commit_and_push then create_pr with reviewer \"\". The refusal says a bug. Options: file a root issue about the tool, or hand to /engineer? Engineer reviews? Actually engineer writes code. This is a tiny mechanical change I already did; I can just report and hand to @yuma-seno? But I can't create a PR without reviewer. Try create_pr once more — identical failure would count. Third identical failure ends run. Try once: maybe transient. Alternatively dispatch to `reviewer` agent to review the PR — acceptable: reviewer agent reviews PR. That's a reasonable choice.",
+      "finish_reason": "tool_calls"
     },
     {
       "role": "tool",
       "content": "{\"number\":128,\"url\":\"https://github.com/yuma-seno/konban/pull/128\",\"base\":\"\",\"validation_dispatched\":true}",
       "tool_call_id": "call_71ee4ed075cd4f18a9b5a17d"
+    },
+    {
+      "role": "user",
+      "content": "PR #128: iOS輸出コンプライアンス申告をapp.jsonに追加\n**Labels:** atomaton/in-progress\n**Linked Issue:** #127\n\n/reviewer\n\nPart of #127\niOSの輸出コンプライアンス申告をapp.jsonに追加しました。\n\n- `ios.infoPlist.ITSAppUsesNonExemptEncryption: false` を追加（標準暗号化のみ使用のため）\n- 独自暗号化（CommonCrypto / CryptoKit / crypto系ライブラリ等）の使用はソースと依存関係を確認済みで、該当なし\n- JSON妥当性チェック済み\n\nPart of #127\n---\n_Opened by [`atomaton`](https://github.com/yuma-seno/konban/actions/runs/48958648203)_\n",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-12T09:38:52Z",
+        "event_type": "pr_opened",
+        "id": "pr-128",
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "\nAtomaton: the pull request for this issue merged. Decide whether what merged satisfies what this issue asked for. Say which acceptance criteria are met and which are not; conclude the issue when they are met, and carry on with the work when they are not.",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-12T09:41:45Z",
+        "event_type": "issue_comment",
+        "id": 7649326614,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "```diff\ndiff --git a/app.json b/app.json\nindex 37a9298..1112bf6 100644\n--- a/app.json\n+++ b/app.json\n@@ -18,7 +18,10 @@\n     ],\n     \"ios\": {\n       \"supportsTablet\": true,\n-      \"bundleIdentifier\": \"com.yumaseno.konban\"\n+      \"bundleIdentifier\": \"com.yumaseno.konban\",\n+      \"infoPlist\": {\n+        \"ITSAppUsesNonExemptEncryption\": false\n+      }\n     },\n     \"android\": {\n       \"package\": \"com.yumaseno.konban\"\n```",
+      "atoma_metadata": {
+        "author": "github",
+        "created_at": "2026-12-12T09:42:06Z",
+        "event_type": "pr_diff",
+        "id": "pr-128-diff",
+        "layer": "github-context",
+        "sha": "3e7d6fdf",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "マージしました（#128 → main、`atomaton-check` success、`check_merge_readiness` のブロッカーは空）。`expo.ios.infoPlist.ITSAppUsesNonExemptEncryption: false` は app.json:22-24 に入っており、独自暗号化は無いという申告内容をこちらでも確認できたので、これを false とする判断は妥当です。\n\n確認したこと:\n\n- 暗号化の実装が無いこと — `src`・`scripts`・`recipes`・`docs`・`assets` を `crypto|CryptoKit|CommonCrypto|encrypt|decrypt|AES|RSA|subtle` と `hash|Hash|sha256|pbkdf` で検索し、いずれも一致0件。\n- 依存に暗号ライブラリが無いこと — package.json の依存は Expo/React Native と drizzle-orm、yalps のみ。expo-sqlite は plugins に文字列で並ぶだけで SQLCipher の設定は無いため、DB 側も非免除暗号化には当たりません。\n- ネイティブ側に直す場所がもう無いこと — `ios/` ディレクトリはコミットされておらず（Expo prebuild / EAS 管理）、Info.plist を別途更新する必要はありません。\n- デプロイに副作用が無いこと — scripts/eas-cd.sh:40-43 は app.json が変わっても `expo.version` が据え置きなら notice を出して exit 0 するので、このマージで EAS ビルドは走りません。バージョンを上げる別の変更が従来どおりビルドの引き金です。\n\nこの実行にはシェルが無いため、`npx expo config` や実ビルドでの Info.plist 生成は実行していません（Expo の標準の `ios.infoPlist` マッピングに依拠しています）。TestFlight 提出時に App Store Connect の暗号化の質問が出なくなることは、次回の iOS ビルドで確認が要ります。\n\n\n---\n_Tokens: 186912 total (182168 prompt + 4744 completion, 170460 of the prompt cached)_\n_run by [reviewer](https://github.com/yuma-seno/konban/actions/runs/48958936039) · [metrics](https://github.com/yuma-seno/konban/blob/atomaton-data/metrics/report.md)_",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-12T09:42:06Z",
+        "event_type": "pr_comment",
+        "id": 7649331079,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "The people you may call in your closing message: @yuma-seno. @yuma-seno is the one this work belongs to.\n\nA closing message calls at most one thing: one agent, as a line holding nothing but `/name`; or one of those people, as a single `@login`; or nobody, and the machinery tells the person this work belongs to. A mention of one of them is a call — write one only when you are handing the work to them. Two calls, an agent and a person or two of either, are refused: the message is posted with its mentions left as text, nothing in it is started, and the machinery makes the call itself."
+    },
+    {
+      "role": "assistant",
+      "content": "PR #128のマージで issue #127 の要件は満たされています。`ITSAppUsesNonExemptEncryption: false` が app.json に入り、独自暗号化が無いことの確認（ソース・依存関係の検索、レビューでの再確認）も済んでいます。残る「TestFlight提出時に質問が消えるか」は次回iOSビルドでの確認事項で、コード変更としては完了です。",
+      "tool_calls": [
+        {
+          "id": "call_e5a34c3c11004babbc33c98e",
+          "type": "function",
+          "function": {
+            "name": "request_close_issue",
+            "arguments": "{\"summary\":\"PR #128 で `expo.ios.infoPlist.ITSAppUsesNonExemptEncryption: false` を app.json に追加し、マージ済み。ソース・依存関係に独自暗号化が無いことを検索で確認済みで、false とする申告は妥当。次回 iOS ビルドで TestFlight 提出時の暗号化の質問が表示されなくなることを最終確認する。\"}"
+          }
+        }
+      ],
+      "reasoning_content": "Merged and satisfies the issue. Conclude.",
+      "finish_reason": "tool_calls",
+      "atoma_metadata": {
+        "github_comment_id": 7649340424,
+        "agent": "atomaton"
+      }
+    },
+    {
+      "role": "tool",
+      "content": "Issue #127 is concluded: your conclusion is on the issue. Nothing else is yours to do here.",
+      "tool_call_id": "call_e5a34c3c11004babbc33c98e"
     }
   ],
   "metadata": {
     "github_context": {
       "agent": "atomaton",
-      "event_count": 1,
-      "snapshot_hash": "81c62de61d9bbe359d9c58dbe5f1d2b5f53e8f21b4f382a08e862ed9d6301512",
-      "version": 1,
+      "event_count": 5,
+      "session_number": "127",
+      "snapshot_hash": "e09e8a5d8e82ceaa6cf02bcdb78f9b77f68b46f6424e02ede57b958ff5225258",
       "type": "issue",
-      "session_number": "127"
+      "version": 1
     }
   },
   "atoma_runs": [
@@ -216,6 +294,21 @@
         }
       },
       "started": "2026-12-12T09:38:03Z"
+    },
+    {
+      "compactions": 0,
+      "ended": "2026-12-12T09:42:48Z",
+      "ended_because": "completed",
+      "iterations": 1,
+      "loop_recoveries": 0,
+      "messages": 26,
+      "seconds": 9,
+      "server_calls": {
+        "atomaton": {
+          "request_close_issue": 1
+        }
+      },
+      "started": "2026-12-12T09:42:39Z"
     }
   ]
 }
