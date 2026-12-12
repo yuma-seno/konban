@@ -155,7 +155,7 @@ export function nutritionWeek() {
     T(352, 678, '+40 kcal', { s: 10.5, f: C.number, a: 'end' }),
     bar(40, 694, 306, 0.52, { h: 6, color: C.accentSoft }),
     LINE(193, 690, 193, 704, { st: C.accentLine, sw: 1.4 }),
-    T(40, 720, '今日の分は、明日以降で調整します。', { s: 9.5, f: C.muted }),
+    T(40, 720, '記録した分は、これからの献立に反映します。', { s: 9.5, f: C.muted }),
     T(24, 766, 'ビタミン・ミネラルは、データ拡充後に追加します。', { s: 9, f: C.faint }),
   ].join('');
 }

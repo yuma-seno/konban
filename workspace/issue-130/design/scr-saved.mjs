@@ -8,40 +8,39 @@ function nav(title, right) {
   );
 }
 
-/* 15 保存した献立 */
+/* 15 献立の履歴 */
 export function savedPlans() {
   const plans = [
-    ['12月12日 〜 1月8日', '28日分 ・ 1,820 kcal/日', '表示中', true, '今日 21:32'],
-    ['11月14日 〜 12月11日', '28日分 ・ 1,780 kcal/日', '完了', false, '12月11日'],
-    ['10月17日 〜 11月13日', '28日分 ・ 1,760 kcal/日', '完了', false, '11月13日'],
-    ['9月19日 〜 10月16日', '28日分 ・ 1,790 kcal/日', '完了', false, '10月16日'],
+    ['いまの献立', '鮭の塩焼き、鶏むねの照り焼き ほか', '今日 21:32', true],
+    ['12月9日の献立', '豚の生姜焼き、鯖の味噌煮 ほか', '12月9日 21:05', false],
+    ['12月2日の献立', '鶏の照り焼き、鮭の塩焼き ほか', '12月2日 20:48', false],
+    ['11月25日の献立', '麻婆豆腐、鮭の塩焼き ほか', '11月25日 20:12', false],
   ];
   return [
-    nav('保存した献立', T(366, 86, '新しく組む', { s: 10.5, f: C.accent, a: 'end' })),
-    T(24, 114, '組み直すたびに、前の献立はここに残ります。', { s: 10.5, f: C.muted }),
+    nav('献立の履歴'),
+    T(24, 114, '組み直すたびに、まえの献立が残ります。', { s: 10.5, f: C.muted }),
     plans
-      .map(([period, sub, status, current, when], i) => {
+      .map(([title, dishes, when, current], i) => {
         const y = 140 + i * 112;
         return (
           card(24, y, 342, 100, { rx: 16, st: current ? C.accent : C.border, sw: current ? 1.4 : 1 }) +
-          R(40, y + 20, 3, 36, { rx: 1.5, f: current ? C.accent : C.accentLine }) +
-          T(56, y + 32, period, { s: 14.5, w: 600 }) +
-          T(56, y + 54, sub, { s: 10.5, f: C.muted }) +
-          pill(current ? 284 : 284, y + 16, 62, 22, status, {
-            selected: current,
-            s: 9,
-            f: current ? C.accent : C.shade,
-            st: current ? C.accent : C.shade,
-            fg: current ? C.surface : C.muted,
-          }) +
-          T(56, y + 80, `同期 ${when}`, { s: 9, f: C.faint }) +
+          R(40, y + 22, 3, 36, { rx: 1.5, f: current ? C.accent : C.accentLine }) +
+          T(56, y + 32, title, { s: 14.5, w: 600 }) +
+          T(56, y + 54, dishes, { s: 9.5, f: C.muted }) +
+          (current
+            ? pill(284, y + 16, 62, 22, '表示中', {
+                selected: true,
+                s: 9,
+                f: C.accent,
+                st: C.accent,
+                fg: C.surface,
+              })
+            : '') +
+          T(56, y + 80, when, { s: 9, f: C.faint }) +
           T(352, y + 80, '開く ›', { s: 10.5, f: C.accent, a: 'end' })
         );
       })
       .join(''),
-    T(24, 632, '献立と買い物リストのチェックは、同じ1つのファイルに入ります。', {
-      s: 9.5,
-      f: C.faint,
-    }),
+    T(24, 630, '開くと、その献立に戻せます。', { s: 10, f: C.muted }),
   ].join('');
 }

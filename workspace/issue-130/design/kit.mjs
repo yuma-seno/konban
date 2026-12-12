@@ -178,10 +178,9 @@ export function mealArt(kind, x, y, size) {
       `<circle cx="24" cy="21" r="5" fill="${C.amber}"/>` +
       `<path d="M24 12v4" stroke="${C.accentLine}" stroke-width="1.6" stroke-linecap="round"/>`,
     lunch:
-      `<circle cx="24" cy="25" r="14" fill="${C.surface}" stroke="${C.accent}" stroke-width="1.8"/>` +
-      `<circle cx="19" cy="23" r="4.2" fill="${C.amber}"/>` +
-      `<circle cx="28" cy="21" r="3.6" fill="${C.accentLine}"/>` +
-      `<path d="M21 30c2 1.4 5 1.4 7 0" stroke="${C.accent}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`,
+      `<path d="M12 33h24" stroke="${C.accentLine}" stroke-width="1.6" stroke-linecap="round"/>` +
+      `<path d="M24 11l10 18H14z" fill="${C.surface}" stroke="${C.accent}" stroke-width="1.8" stroke-linejoin="round"/>` +
+      `<rect x="19" y="22" width="10" height="7" rx="1.5" fill="${C.accentLine}"/>`,
     dinner:
       `<path d="M10 25h28a14 14 0 0 1-28 0z" fill="${C.accentSoft}" stroke="${C.accent}" stroke-width="1.8"/>` +
       `<path d="M16 21c4-3 8-3 12 0-4 3-8 3-12 0z" fill="${C.amber}"/>` +

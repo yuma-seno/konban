@@ -4,55 +4,38 @@ import { savedPlans } from './scr-saved.mjs';
 const BG = '#EDEAE0';
 
 /* ---------- 09 保存した献立 + データの持ち方 ---------- */
-function dataPanel() {
+function behaviorPanel() {
   const x = 440;
   const w = 390;
+  const steps = [
+    ['記録すると、その場で組み直す', '夕食が変われば、買い物も変わる'],
+    ['買い物が済んだ分は、そのまま使う', '買った食材を無駄にしない'],
+    ['まえの献立は、履歴に残る', '開けば、いつでも戻せる'],
+  ];
   return [
-    T(x, 190, 'データの持ち方', { s: 16, w: 600 }),
-    TL(x, 216, ['Google アカウントで続けると、データはあなたの', 'ドライブのアプリ専用フォルダに1つだけ入ります。'], {
+    T(x, 190, '献立は、自動で。', { s: 16, w: 600 }),
+    TL(x, 216, ['組み直すのはアプリの仕事です。', '画面には、いまの献立だけを出します。'], {
       s: 10,
       lh: 17,
       f: C.muted,
     }),
-    // Google アカウント
-    R(x, 256, w, 84, { rx: 16, f: C.surface, st: C.border }),
-    T(x + 18, 292, 'G', { s: 22, w: 700, f: '#4285F4' }),
-    T(x + 50, 284, 'Google アカウント', { s: 12.5, w: 600 }),
-    T(x + 50, 306, 'せの@gmail.com', { s: 9.5, f: C.muted }),
-    T(x + 50, 324, 'このアカウントで続ける', { s: 9, f: C.accent }),
-    // 矢印
-    LINE(x + 40, 344, x + 40, 376, { st: '#A7AFA9', sw: 1.4 }),
-    P(`M${x + 40} 380 l-4 -7 h8 z`, { f: '#A7AFA9' }),
-    T(x + 54, 364, 'drive.appdata スコープ', { s: 9, f: C.muted }),
-    // Google ドライブ
-    R(x, 384, w, 158, { rx: 16, f: C.accentSoft, st: C.accentLine }),
-    T(x + 16, 412, 'Google ドライブ', { s: 10.5, w: 600, f: C.accent }),
-    T(x + 16, 440, 'アプリ専用フォルダ', { s: 15, w: 600, f: C.number }),
-    chip(x + 16, 456, '家族のプロフィール', { s: 9, h: 22, w: 116, f: C.surface, fg: C.accent }),
-    chip(x + 138, 456, '保存した献立', { s: 9, h: 22, w: 92, f: C.surface, fg: C.accent }),
-    chip(x + 16, 486, '買い物', { s: 9, h: 22, w: 52, f: C.surface, fg: C.accent }),
-    chip(x + 74, 486, 'パントリー', { s: 9, h: 22, w: 70, f: C.surface, fg: C.accent }),
-    chip(x + 150, 486, 'からだのこと', { s: 9, h: 22, w: 88, f: C.surface, fg: C.accent }),
-    T(x + 16, 528, '1つのファイル。ほかのアプリからは見えません。', { s: 9, f: C.muted }),
-    // 矢印
-    LINE(x + 40, 546, x + 40, 578, { st: '#A7AFA9', sw: 1.4 }),
-    P(`M${x + 40} 582 l-4 -7 h8 z`, { f: '#A7AFA9' }),
-    T(x + 54, 566, '変更のたびに上書き', { s: 9, f: C.muted }),
-    // リアルタイム
-    R(x, 586, w, 100, { rx: 16, f: C.surface, st: C.border }),
-    T(x + 16, 616, '保存という操作はありません', { s: 12.5, w: 600 }),
-    T(x + 16, 640, '献立を変えた瞬間に、1ファイルを書きます。', { s: 9.5, f: C.text }),
-    T(x + 16, 658, 'オフラインのときは端末に書き、つながったら送ります。', { s: 9, f: C.muted }),
-    T(x + 16, 674, '端末を変えても、同じアカウントで続けるだけ。', { s: 9, f: C.accent }),
-    // ルール
-    R(x, 700, w, 196, { rx: 16, f: C.noticeSoft }),
-    T(x + 16, 730, 'ユーザーごとの行を持つDBは作りません', { s: 12.5, w: 600, f: C.notice }),
-    T(x + 16, 758, '・アカウント = Google アカウント1つ + 1ファイル', { s: 9.5, f: C.notice }),
-    T(x + 16, 782, '・家族は、1ファイルの中の項目', { s: 9.5, f: C.notice }),
-    T(x + 16, 806, '・削除は、ファイルごと消す', { s: 9.5, f: C.notice }),
-    T(x + 16, 830, '・復元の操作はない（同じアカウントで続ける）', { s: 9.5, f: C.notice }),
-    T(x + 16, 862, 'パスワードも、バックアップという概念も持ちません。', { s: 9, f: C.muted }),
-    T(x, 930, '※ 保存先は Google ドライブの appDataFolder。要求するのは drive.appdata だけ。', { s: 8.5, f: C.faint }),
+    ...steps.map(([title, sub], i) => {
+      const y = 256 + i * 104;
+      return (
+        R(x, y, w, 88, { rx: 16, f: C.surface, st: C.border }) +
+        CIRC(x + 28, y + 28, 11, { f: C.accentSoft }) +
+        T(x + 28, y + 32, String(i + 1), { s: 10, w: 600, f: C.accent, a: 'middle' }) +
+        T(x + 50, y + 34, title, { s: 11.5, w: 600 }) +
+        T(x + 50, y + 58, sub, { s: 9.5, f: C.muted })
+      );
+    }),
+    T(x, 588, '組み直すタイミングと単位は、実装で決めます。', { s: 9, f: C.faint }),
+    T(x, 610, '画面には「何日分」という区切りを出しません。', { s: 9, f: C.faint }),
+    // 余白に置く小さな約束
+    R(x, 646, w, 96, { rx: 16, f: C.accentSoft }),
+    T(x + 16, 676, '見せるのは、結果だけ', { s: 11.5, w: 600, f: C.number }),
+    T(x + 16, 700, 'いつ、どの単位で組み直したかは、', { s: 9.5, f: C.text }),
+    T(x + 16, 718, 'ユーザーが意識する必要はありません。', { s: 9.5, f: C.text }),
   ].join('');
 }
 
@@ -60,12 +43,12 @@ function dataPanel() {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="860" height="1046" viewBox="0 0 860 1046">
 <rect width="860" height="1046" fill="${BG}"/>
 ${T(30, 40, '09 / 10', { s: 11, w: 600, f: C.faint, ls: 1 })}
-${T(30, 68, '保存した献立 ・ データの持ち方', { s: 22, w: 600 })}
-${T(30, 92, 'データは Google ドライブのアプリ専用フォルダに1つ。バックアップではなく、そのまま保存。', { s: 11.5, f: C.muted })}
-${phone({ x: 30, y: 150, label: '⑮ 保存した献立', sub: '前の献立も、買い物のチェックも残る。', body: savedPlans(), id: 's' })}
-${dataPanel()}
+${T(30, 68, '献立の履歴 ・ 自動で組み直す', { s: 22, w: 600 })}
+${T(30, 92, '「何日分」という区切りは画面に出さない。記録に合わせて、その場で組み直す。', { s: 11.5, f: C.muted })}
+${phone({ x: 30, y: 150, label: '⑮ 献立の履歴', sub: 'まえの献立は残り、いつでも開ける。', body: savedPlans(), id: 's' })}
+${behaviorPanel()}
 </svg>`;
-  render(svg, '09-saved-data', 860);
+  render(svg, '09-history-auto', 860);
 }
 
 /* ---------- 01 画面フロー ---------- */
@@ -102,17 +85,17 @@ function tag(x, y, s) {
     flowBox(LANE[0], 160, 1, 'ようこそ', 'Googleで続ける', 'new'),
     flowBox(LANE[0], 252, 2, 'はじめの設定', 'からだのこと', 'new'),
     flowBox(LANE[1], 160, 8, '栄養', '今日 / 今週 / 今月', 'new'),
-    flowBox(LANE[1], 344, 4, '今日', '残りと3食', 'core'),
+    flowBox(LANE[1], 344, 4, '今日', '今夜のメイン', 'core'),
     flowBox(LANE[1], 436, 5, '月間カレンダー', '長押しで範囲', 'new'),
     flowBox(LANE[1], 528, 6, '1日詳細', '記録の結果', 'new'),
     flowBox(LANE[1], 620, 7, '申告', '違う / 追加', 'new'),
     flowBox(LANE[2], 344, 10, '買い物リスト', '売り場ごと・切れそう', 'new'),
     flowBox(LANE[2], 436, 11, '範囲を選ぶ', '長押しで伸ばす', 'new'),
-    flowBox(LANE[2], 528, 12, '家にあるもの', '残量は推定', 'new'),
+    flowBox(LANE[2], 528, 12, '家にあるもの', '残量と期限', 'new'),
     flowBox(LANE[3], 160, 13, 'プロフィール', '家族・好み', 'new'),
     flowBox(LANE[3], 252, 14, 'からだのこと', '目安を直す', 'new'),
     flowBox(LANE[3], 344, 3, '設定・アカウント', 'Google・削除', 'new'),
-    flowBox(LANE[3], 436, 15, '保存した献立', '履歴から開く', 'new'),
+    flowBox(LANE[3], 436, 15, '献立の履歴', '履歴から開く', 'new'),
   ].join('');
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="860" height="920" viewBox="0 0 860 920">
@@ -135,7 +118,6 @@ ${arrow(`M${LANE[2]} 500 V526`)}
 ${arrow(`M${LANE[1] + 70} 344 V300 H500 V192 H660`)}
 ${arrow(`M${LANE[3]} 342 V318`)}
 ${boxes}
-${tag(LANE[1] + 12, 452, '長押し')}
 ${tag(508, 210, 'アバター')}
 ${tag(664, 522, 'カレンダーの見出しから')}
 ${R(30, 800, 14, 14, { rx: 4, f: C.accentSoft, st: C.accentLine })}
@@ -146,7 +128,7 @@ ${R(420, 800, 14, 14, { rx: 4, f: C.accent })}
 ${T(442, 812, 'いまの中心（今日）', { s: 10, f: C.muted })}
 ${T(30, 856, '下タブ（今日 / 献立 / 買い物 / 設定）は、どの画面からでも1タップ。', { s: 10, f: C.muted })}
 ${T(30, 876, '申告・範囲選択は、画面を積まずにシートで閉じる。', { s: 10, f: C.muted })}
-${T(30, 896, '申告は「献立と違う」「追加で食べた」の2つだけ。記録は未来の日だけを組み直す。', { s: 10, f: C.muted })}
+${T(30, 896, '申告は「献立と違う」「追加で食べた」の2つだけ。記録すると、その場で献立を組み直す。', { s: 10, f: C.muted })}
 </svg>`;
   render(svg, '01-flow', 860);
 }
@@ -176,7 +158,7 @@ ${T(30, 896, '申告は「献立と違う」「追加で食べた」の2つだ�
     .join('');
 
   const type = [
-    ['1,780 kcal', 28, 700, C.number, 'display 28 / 700'],
+    ['鮭の塩焼き', 28, 700, C.text, 'display 28 / 700'],
     ['今日の献立', 22, 600, C.text, 'heading 22 / 600'],
     ['12月12日(金)', 17, 600, C.text, 'title 17 / 600'],
     ['記録はいりません。', 14, 400, C.text, 'body 14 / 400'],
@@ -184,7 +166,7 @@ ${T(30, 896, '申告は「献立と違う」「追加で食べた」の2つだ�
   ];
   let typeOut = '';
   type.forEach(([sample, size, weight, color, label], i) => {
-    const y = 344 + i * 40;
+    const y = 368 + i * 40;
     typeOut += T(30, y, sample, { s: size, w: weight, f: color }) + T(300, y, label, { s: 8.5, f: C.faint });
   });
 
@@ -222,21 +204,23 @@ ${toggle(240, 700, false)}
 ${T(300, 684, 'リングと帯', { s: 9, f: C.faint })}
 ${ring(330, 716, 22, 0.94, { sw: 6 })}
 ${T(330, 721, '94%', { s: 9.5, w: 600, f: C.number, a: 'middle' })}
-${bar(374, 706, 140, 0.87, { h: 6 })}
-${T(374, 726, 'P 96 / 110 g', { s: 9, f: C.muted })}
-${bar(374, 736, 140, 0.5, { h: 6, color: C.accentSoft })}
-${T(374, 756, 'あと 120 kcal', { s: 9, f: C.muted })}
+${bar(374, 700, 150, 0.87, { h: 6 })}
+${T(374, 722, 'P 96 / 110 g', { s: 9, f: C.muted })}
+${bar(374, 744, 150, 0.5, { h: 6, color: C.accentSoft })}
+${T(374, 766, 'あと 120 kcal', { s: 9, f: C.muted })}
 ${T(30, 800, '料理は抽象の皿で表す（写真は使わない）', { s: 9, f: C.faint })}
 ${mealArt('breakfast', 30, 810, 44)}
 ${mealArt('lunch', 82, 810, 44)}
 ${mealArt('dinner', 134, 810, 44)}
 ${mealArt('snack', 186, 810, 44)}
 ${['今日', '献立', '買い物', '設定'].map((l, i) => icon(['home', 'calendar', 'bag', 'person'][i], 260 + i * 46, 818, 22, { f: C.muted, sw: 1.8 }) + T(271 + i * 46, 860, l, { s: 8.5, f: C.faint, a: 'middle' })).join('')}
-${R(30, 890, 800, 120, { rx: 16, f: C.surface, st: C.border })}
-${T(46, 918, 'ルール', { s: 11, w: 600, f: C.muted })}
-${T(46, 944, '赤・点数・連続記録は使わない ／ 数値は number 色だけ ／ 目安は「食事摂取基準 2025」', { s: 9.5, f: C.text })}
-${T(46, 966, '角丸は 16 / 12 / full ／ 余白は 4 の倍数 ／ 警告は琥珀で、失敗の赤にしない', { s: 9.5, f: C.text })}
-${T(46, 988, '数字は大きく、説明は小さく。1画面に主ボタンは1つ。', { s: 9.5, f: C.text })}
+${R(30, 872, 800, 168, { rx: 16, f: C.surface, st: C.border })}
+${T(46, 898, 'ルール', { s: 11, w: 600, f: C.muted })}
+${T(46, 922, '赤・点数・連続記録は使わない ／ 数値は number 色だけ ／ 目安は「食事摂取基準 2025」', { s: 9.5, f: C.text })}
+${T(46, 945, '角丸は 16 / 12 / full ／ 余白は 4 の倍数 ／ 警告は琥珀で、失敗の赤にしない', { s: 9.5, f: C.text })}
+${T(46, 968, '数字は大きく、説明は小さく。1画面に主ボタンは1つ。', { s: 9.5, f: C.text })}
+${T(46, 991, 'メイン度：レシピに数値を持たせ、各食でいちばん高い1品を画面に出す。', { s: 9.5, f: C.text })}
+${T(46, 1014, '買い物の量：マージン率で丸める。味を決める調味料は ±5%、重要でない食材は ±50%。', { s: 9.5, f: C.text })}
 </svg>`;
   render(svg, '10-system', 860);
 }

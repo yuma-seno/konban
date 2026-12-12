@@ -31,7 +31,7 @@ export function shopping() {
     R(24, 186, 342, 36, { rx: 12, f: C.noticeSoft }),
     CIRC(42, 204, 4, { f: C.amber }),
     T(56, 209, 'しょうゆが、そろそろ切れます', { s: 11, w: 500, f: C.notice }),
-    T(340, 209, 'あと1回分 ›', { s: 9.5, f: C.notice, a: 'end' }),
+    T(340, 209, '残り 18% ›', { s: 9.5, f: C.notice, a: 'end' }),
     // 家にあるもの
     T(24, 246, '家にあるものは省く', { s: 12.5, w: 500 }),
     toggle(322, 236, true),
@@ -118,49 +118,51 @@ export function rangeSelect() {
 
 /* 12 パントリー */
 export function pantry() {
-  const staples = [
-    ['醤油', '残り 60 mL'],
-    ['みりん', '残り 120 mL'],
-    ['料理酒', '残り 200 mL'],
-    ['砂糖', '残り 300 g'],
-    ['塩', '残り 150 g'],
-    ['こしょう', '残り 20 g'],
+  const sections = [
+    ['野菜', 160, [
+      ['キャベツ', '残り 1/2個', '12/14', true],
+      ['にんじん', '残り 2本', '12/17'],
+      ['玉ねぎ', '残り 3個', '12/18'],
+    ]],
+    ['肉・魚', 316, [
+      ['鶏むね肉', '残り 200 g', '12/14', true],
+      ['鮭', '残り 1切れ', '12/15'],
+    ]],
+    ['乳製品・卵', 434, [
+      ['牛乳', '残り 200 mL', '12/13', true],
+      ['卵', '残り 4個', '12/19'],
+    ]],
+    ['調味料', 552, [
+      ['しょうゆ', '残り 18%', '2026/3'],
+      ['みりん', '残り 60%', '2026/5'],
+      ['塩', '残り 40%', '2027/1'],
+    ]],
   ];
-  const stock = [
-    ['卵', '残り 4個'],
-    ['牛乳', '残り 200 mL'],
-    ['ツナ缶', '残り 2缶'],
-    ['冷凍ごはん', '残り 3膳'],
-  ];
-  const row = (y, name, rest) =>
-    T(40, y + 4, name, { s: 12.5 }) + T(340, y + 4, rest, { s: 10, f: C.muted, a: 'end' });
+  const row = (y, name, rest, expiry, near) =>
+    T(40, y + 15, name, { s: 12.5 }) +
+    (near ? CIRC(33, y + 26, 2.5, { f: C.notice }) : '') +
+    T(40, y + 29, `${expiry} まで`, { s: 9, f: near ? C.notice : C.faint }) +
+    T(340, y + 20, rest, { s: 10.5, f: C.muted, a: 'end' });
+
   return [
     nav('家にあるもの', T(366, 86, '編集', { s: 10.5, f: C.accent, a: 'end' })),
-    T(24, 114, 'ここに入れたものは、買い物リストから外れます。', { s: 10.2, f: C.muted }),
-    T(24, 134, '残りは、レシピの使用量からの見積もりです。', { s: 9.5, f: C.faint }),
-    T(24, 164, '調味料', { s: 11, w: 600, f: C.muted }),
-    card(24, 172, 342, 252, { rx: 14 }),
-    staples
-      .map(([name, rest], i) => {
-        const y = 193 + i * 42;
-        return (i > 0 ? LINE(40, y - 21, 340, y - 21, { st: C.line }) : '') + row(y, name, rest);
-      })
-      .join(''),
-    T(24, 440, '常備品', { s: 11, w: 600, f: C.muted }),
-    card(24, 448, 342, 168, { rx: 14 }),
-    stock
-      .map(([name, rest], i) => {
-        const y = 469 + i * 42;
-        return (i > 0 ? LINE(40, y - 21, 340, y - 21, { st: C.line }) : '') + row(y, name, rest);
-      })
-      .join(''),
-    R(24, 632, 342, 44, { rx: 12, f: C.surface, st: C.border, sw: 1 }),
-    T(195, 660, '+ 食材を追加', { s: 11.5, f: C.accent, a: 'middle' }),
-    TL(24, 704, ['残量は目安です。ずれることがあります。', '少なくなったものは、買い物リストに1行だけ出ます。'], {
-      s: 9.5,
-      lh: 16,
-      f: C.muted,
+    T(24, 114, '期限が近いものから、献立に入ります。', { s: 10.2, f: C.muted }),
+    T(24, 134, '残りは推定。少なくなった調味料は、買い物リストに出ます。', { s: 9.2, f: C.faint }),
+    ...sections.map(([label, cardY, rows]) => {
+      const list = rows
+        .map(([name, rest, expiry, near], i) => {
+          const y = cardY + 24 + i * 38;
+          return (i > 0 ? LINE(40, y - 3, 340, y - 3, { st: C.line }) : '') + row(y, name, rest, expiry, near);
+        })
+        .join('');
+      const h = rows.length * 38 + 28;
+      return (
+        card(24, cardY, 342, h, { rx: 14 }) +
+        T(40, cardY + 16, label, { s: 10, w: 600, f: C.muted }) +
+        list
+      );
     }),
-    T(24, 748, 'アラートや通知は出しません。', { s: 9.5, f: C.faint }),
+    R(24, 710, 342, 44, { rx: 12, f: C.surface, st: C.border, sw: 1 }),
+    T(195, 738, '+ 食材を追加', { s: 11.5, f: C.accent, a: 'middle' }),
   ].join('');
 }
