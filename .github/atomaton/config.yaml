@@ -104,8 +104,8 @@ deploy:
       secrets: [EXPO_TOKEN]
       commands: ["bash scripts/eas-cd.sh"]
   # ストア提出の CD(EAS Build の production + EAS Submit)。main への push ごとに
-  # 呼ばれるが、絞り込みは scripts/eas-store-cd.sh が行う: app.json の expo.version が
-  # 上がったときだけ、EAS で作って提出する(stores-android は Play Console の内部
+  # 呼ばれるが、絞り込みは scripts/eas-store-cd.sh が行う: まだストアに提出して
+  # いない版のときだけ、EAS で作って提出する(stores-android は Play Console の内部
   # テストへ、stores-ios は TestFlight へ)。資格情報(ASC API キー、iOS の証明書・
   # プロファイル、Google のサービスアカウントキー、キーストア)は Expo 側の割り当てを
   # eas-cli が読むので、シークレットは EXPO_TOKEN の 1 件だけ。ASC キーを GitHub に
