@@ -21134,6 +21134,47 @@
     "runs": []
   },
   {
+    "path": "sessions/issue-130/atomaton.json",
+    "agent": "atomaton",
+    "messages": 12,
+    "calls": 2,
+    "failed": 0,
+    "refused": 0,
+    "skills": [
+      "japanese",
+      "visual-design"
+    ],
+    "reported": true,
+    "tools": {
+      "load_skill": 2
+    },
+    "acts": {},
+    "runs": [
+      {
+        "compactions": 0,
+        "ended": "2026-12-12T18:08:28Z",
+        "ended_because": "completed",
+        "iterations": 3,
+        "loop_recoveries": 0,
+        "messages": 10,
+        "seconds": 46,
+        "server_calls": {},
+        "started": "2026-12-12T18:07:42Z"
+      },
+      {
+        "compactions": 0,
+        "ended": "2026-12-12T18:08:37Z",
+        "ended_because": "completed",
+        "iterations": 1,
+        "loop_recoveries": 0,
+        "messages": 12,
+        "seconds": 8,
+        "server_calls": {},
+        "started": "2026-12-12T18:08:29Z"
+      }
+    ]
+  },
+  {
     "path": "sessions/issue-130/designer.json",
     "agent": "designer",
     "messages": 33,
