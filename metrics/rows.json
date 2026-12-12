@@ -21121,6 +21121,81 @@
     ]
   },
   {
+    "path": "sessions/issue-130/archive/designer-1.json",
+    "agent": "designer",
+    "messages": 2,
+    "calls": 0,
+    "failed": 0,
+    "refused": 0,
+    "skills": [],
+    "reported": false,
+    "tools": {},
+    "acts": {},
+    "runs": []
+  },
+  {
+    "path": "sessions/issue-130/designer.json",
+    "agent": "designer",
+    "messages": 33,
+    "calls": 15,
+    "failed": 0,
+    "refused": 0,
+    "skills": [
+      "japanese"
+    ],
+    "reported": true,
+    "tools": {
+      "bash": 8,
+      "read": 3,
+      "render": 1,
+      "load_skill": 1,
+      "publish_draft": 2
+    },
+    "acts": {
+      "other": 3,
+      "edit": 5
+    },
+    "runs": [
+      {
+        "compactions": 1,
+        "ended": "2026-12-12T17:47:53Z",
+        "ended_because": "completed",
+        "iterations": 91,
+        "loop_recoveries": 0,
+        "messages": 33,
+        "seconds": 824,
+        "server_calls": {
+          "attachments": {
+            "publish_draft": 2
+          },
+          "files": {
+            "edit": 3,
+            "list": 4,
+            "read": 41,
+            "write": 9
+          },
+          "github": {
+            "get_issue": 3,
+            "get_issue_comments": 1
+          },
+          "search": {
+            "search_issues": 2
+          },
+          "shell": {
+            "bash": 40
+          },
+          "svg_render": {
+            "render": 1
+          },
+          "web": {
+            "fetch": 2
+          }
+        },
+        "started": "2026-12-12T17:34:09Z"
+      }
+    ]
+  },
+  {
     "path": "sessions/issue-14/atomaton.json",
     "agent": "atomaton",
     "messages": 55,
