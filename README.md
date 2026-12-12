@@ -79,7 +79,7 @@ push で自動的に走ります(`scripts/eas-cd.sh` は push の差分と版の
 | --- | --- |
 | `android-preview` | EAS で Android の APK を作る。実機へ素早く入れるための入口 |
 | `stores-android` | EAS で Android の AAB を作り、`eas submit` で Play Console へ上げる。`EXPO_TOKEN` が未設定のあいだは何もせずに終わる |
-| `stores-ios` | EAS で iOS の IPA を作り、`eas submit` で TestFlight へ上げる。資格情報は Expo 側の割り当てを使う。`EXPO_TOKEN` が未設定のあいだは何もせずに終わる |
+| `stores-ios` | EAS で iOS の IPA を作り、`eas submit` で TestFlight へ上げる。資格情報は Expo 側の割り当てを使う。`EXPO_TOKEN` が未設定のあいだは何もせずに終わる。`EXPO_APPLE_TEAM_ID` は ASC キーに Apple チームが紐づいていないときだけ要る(下の「シークレット」) |
 
 `stores-android` と `stores-ios` を分けてあるのは、1 つのジョブで両プラットフォームを
 順に待つとジョブの実行時間上限(60分)に当たるためです。
@@ -128,12 +128,19 @@ versionCode 重複で弾かれません)。
 
 ストアの資格情報(Google のサービスアカウントキー、App Store Connect API キー、iOS の
 証明書・プロビジョニングプロファイル、Android のキーストア)は **Expo 側**に置きます。
-GitHub Secrets に置くのは Expo のアクセストークン(`EXPO_TOKEN`)だけです。eas-cli は、
+GitHub Secrets に置くのは Expo のアクセストークン(`EXPO_TOKEN`)と、iOS の Apple の
+チーム ID(`EXPO_APPLE_TEAM_ID`)だけです。eas-cli は、
 Expo 側に割り当てた ASC API キーを自分で読んで Apple の認証に使うので
 (`AscApiKeyUtils.tryAuthenticateAppStoreWithEasAscApiKeyAsync`。キーの中身は GraphQL
-から、チーム ID はキーに紐づく AppleTeam から取ります)、CI に ASC キーやチーム ID を
+から、チーム ID はキーに紐づく AppleTeam から取ります)、CI に ASC キーを
 渡す必要はありません。**ASC キーは `eas credentials` でも取り出せません**
 (ダウンロードできるのは証明書とプロファイルだけです)。
+
+`EXPO_APPLE_TEAM_ID` だけは例外です。ASC キーに Apple チームが紐づいていないと、
+eas-cli はチーム ID をキーから取れずに「Apple Team ID:」を問い合わせ、非対話の CI では
+入力が無いのでビルドが落ちます(expo.dev のダッシュボードからキーを上げたときは、
+チームキーに作り直してもチームが付かないことがありました)。この値があれば問い合わせ
+ません。条件は下の「シークレット」に書いてあります。
 
 ### 人がやること(この順で)
 
@@ -180,8 +187,9 @@ Expo 側に割り当てた ASC API キーを自分で読んで Apple の認証�
    「Provide an ASC API token for your Apple team」は、資格情報の**修復**が要るときの
    話で、CI から新しく作ることはできません)。
 
-7. リポジトリのシークレットに `EXPO_TOKEN` を入れる(下の表)。ASC キーと Apple の
-   チームの値は要りません。
+7. リポジトリのシークレットに `EXPO_TOKEN` を入れる(下の表)。ASC キーは要りません。
+   iOS の提出が「Apple Team ID:」の入力待ちで落ちるときだけ、Apple Developer の
+   Team ID を `EXPO_APPLE_TEAM_ID` としても入れる。
 8. `app.json` の `expo.version` を上げて main に merge する。その merge push で
    `stores-android` と `stores-ios` が走り、AAB が Play Console の内部テストへ、
    IPA が TestFlight へ届く。提出の登録は `--no-wait` で行われるので、ジョブが緑に
@@ -199,14 +207,28 @@ Expo 側に割り当てた ASC API キーを自分で読んで Apple の認証�
 | 名前 | 中身 |
 | --- | --- |
 | `EXPO_TOKEN` | Expo のアクセストークン([expo.dev/settings/access-tokens](https://expo.dev/settings/access-tokens)) |
+| `EXPO_APPLE_TEAM_ID` | iOS の提出で使う Apple のチーム ID(10 文字。[developer.apple.com/account](https://developer.apple.com/account) の Membership details)。**ASC キーが Issuer ID ありのチームキーで、かつキーに Apple チームが紐づいていないときだけ**要る。`stores-ios` にだけ渡す |
 
-これが未設定のあいだは、ジョブは notice を出して何もせずに終わります(毎回の merge push を
-赤くしないため)。あれば、失敗はそのままジョブの失敗になります。
+`EXPO_TOKEN` が未設定のあいだは、ジョブは notice を出して何もせずに終わります(毎回の
+merge push を赤くしないため)。あれば、失敗はそのままジョブの失敗になります。
+`EXPO_APPLE_TEAM_ID` は未設定でもジョブを止めません(キーにチームが紐づいていれば不要な
+ため)。未設定のときは notice を出し、設定されていればその値でビルドと提出を行うことを
+ログに残します。
 
-ASC API キー・Apple のチーム ID・チーム種別は GitHub Secrets に置きません。eas-cli が
+ASC API キー(中身・Key ID・Issuer ID)は GitHub Secrets に置きません。eas-cli が
 Expo 側の割り当てから自分で読むためです(上と `scripts/eas-store-cd.sh` のコメント)。
 `GOOGLE_SERVICE_ACCOUNT_KEY` も同じ理由で置きません。`eas.json` の submit プロファイルも
 鍵のパスを指さないので、CI で空のパスを読んで提出が落ちることもありません。
+
+Apple の **Team ID** だけは例外で `EXPO_APPLE_TEAM_ID` として渡します。これはキーの
+中身ではなく、eas-cli が非対話でキーから解決できないときに問い合わせに代えて読む値です
+(28.2.0 の `resolveAppleTeamAsync`: `options.teamId` → `EXPO_APPLE_TEAM_ID` →
+「Apple Team ID:」の問い合わせ、の順)。**効くのは Issuer ID ありのチームキーで認証する
+経路だけ**です。個人キー(Issuer ID なし)は eas-cli が Apple の認証自体を飛ばすので
+(「has no Issuer ID (individual key). Skipping authentication with Apple.」)、この値では
+変わりません。チーム種別(`EXPO_APPLE_TEAM_TYPE`)は要りません——配布方法から
+`COMPANY_OR_ORGANIZATION` が決まります(`SetUpProvisioningProfile` の
+`getDerivedTeamTypeForAuthentication`)。
 
 `eas credentials` の「Credentials.json: Upload/Download」で降ってくるのは、配布証明書と
 プロビジョニングプロファイルだけです。ASC API キーを取り出す操作は eas-cli にありません

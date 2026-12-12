@@ -2,7 +2,7 @@
   "expo": {
     "name": "コンバン",
     "slug": "konban",
-    "version": "0.1.6",
+    "version": "0.1.7",
     "scheme": "konban",
     "icon": "./assets/icon.png",
     "orientation": "portrait",

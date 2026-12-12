@@ -108,9 +108,13 @@ deploy:
   # いない版のときだけ、EAS で作って提出する(stores-android は Play Console の内部
   # テストへ、stores-ios は TestFlight へ)。資格情報(ASC API キー、iOS の証明書・
   # プロファイル、Google のサービスアカウントキー、キーストア)は Expo 側の割り当てを
-  # eas-cli が読むので、シークレットは EXPO_TOKEN の 1 件だけ。ASC キーを GitHub に
-  # 置いても `eas credentials` では取り出せず(ダウンロードできるのは証明書と
-  # プロファイル)、非対話でできることも変わらない。
+  # eas-cli が読むので、シークレットは EXPO_TOKEN と、iOS の EXPO_APPLE_TEAM_ID だけ。
+  # EXPO_APPLE_TEAM_ID が要るのは、Expo 側の ASC キーが Issuer ID ありのチームキーで、
+  # かつキーに Apple チームが紐づいていないとき(eas-cli は teamId をキーから取れないと
+  # 「Apple Team ID:」を問い合わせ、非対話の CI ではそこで止まる)。個人キー
+  # (Issuer ID なし)は eas-cli が Apple の認証自体を飛ばすので、この値では変わらない。
+  # ASC キーを GitHub に置いても `eas credentials` では取り出せず(ダウンロードできるのは
+  # 証明書とプロファイル)、非対話でできることも変わらない。
   # ジョブをプラットフォームごとに分けてあるのは、1 つのジョブで両方を --wait で
   # 順に待つとジョブの実行時間上限(60分)に当たるため(EAS_STORE_PLATFORM が
   # 各ジョブに 1 つ渡る)。ジョブは宣言順に 1 つずつ走るので、片方が落ちればもう
@@ -120,8 +124,13 @@ deploy:
     - name: stores-android
       secrets: [EXPO_TOKEN]
       commands: ["EAS_STORE_PLATFORM=android bash scripts/eas-store-cd.sh"]
+    # iOS だけ EXPO_APPLE_TEAM_ID を渡す。eas-cli は ASC キーに Apple チームが
+    # 紐づいていないと「Apple Team ID:」を問い合わせ、非対話の CI ではそこに
+    # 入力が無いので止まる(ビルドの SetUpProvisioningProfile →
+    # tryAuthenticateAppStoreWithEasAscApiKeyAsync → authenticateWithApiKeyAsync →
+    # resolveAppleTeamAsync)。値は Apple Developer の Team ID(10 文字)。
     - name: stores-ios
-      secrets: [EXPO_TOKEN]
+      secrets: [EXPO_TOKEN, EXPO_APPLE_TEAM_ID]
       commands: ["EAS_STORE_PLATFORM=ios bash scripts/eas-store-cd.sh"]
 
   # Ships when a matching tag is pushed. A literal tag, or a prefix and a `*`.

@@ -28,6 +28,19 @@
 # に同じキーを置いても二重に持つだけで、`eas credentials` では取り出せない
 # (ダウンロードできるのは証明書とプロファイルだけ)。
 #
+# 例外が 1 つ: EXPO_APPLE_TEAM_ID。キーに Apple チームが紐づいていないと、eas-cli の
+# authenticateWithApiKeyAsync が resolveAppleTeamAsync を通り、チーム ID を
+# options.teamId → EXPO_APPLE_TEAM_ID → 問い合わせ の順に解決する(28.2.0 の
+# build/credentials/ios/appstore/resolveCredentials.js の
+# getAppleTeamIdFromEnvironmentOrOptionsAsync)。CI では入力が無いので、問い合わせに
+# 進むと prompts.promptAsync が "Input is required, but stdin is not readable." を投げて
+# ビルドが落ちる。この値があれば問い合わせない。効くのは Issuer ID ありのチームキーで
+# 認証する経路だけで、個人キー(Issuer ID なし)は eas-cli が認証自体を飛ばす
+# (「has no Issuer ID (individual key). Skipping authentication with Apple.」)。
+# チーム種別の環境変数は要らない——配布方法から
+# COMPANY_OR_ORGANIZATION が決まる(SetUpProvisioningProfile.getDerivedTeamTypeForAuthentication)。
+# キーにチームが紐づいていればこの値は不要なので、未設定でもここでは止めない(下の notice)。
+#
 # ただし、Expo 側にまだ無い配布証明書を非対話で作ることは eas-cli がしない
 # (SetUpDistributionCertificate.runNonInteractiveAsync が、無ければ落ちる)。初回の
 # 資格情報(証明書・プロファイル・App ID)の作成だけは人が 1 回行う(README の
@@ -87,6 +100,20 @@ if [ -z "${EXPO_TOKEN:-}" ]; then
   echo "::notice::ストア提出に要るシークレット(EXPO_TOKEN)が未設定のため、ビルドも提出も行いません。設定は README の「ストア提出」を見てください。"
   exit 0
 fi
+
+# iOS を含むジョブでは、Apple チーム ID の解決に何が使われるかをログに残す。
+# 未設定でもここでは止めない: ASC キーに Apple チームが紐づいていれば値は要らず、
+# チームが付いているかどうかはこの環境からは分からない(止めると、正しく設定された
+# リポジトリの提出まで飛ばしてしまう)。
+case " ${platforms[*]} " in
+  *" ios "*)
+    if [ -n "${EXPO_APPLE_TEAM_ID:-}" ]; then
+      echo "::notice::iOS のビルドと提出は Apple Team ID ${EXPO_APPLE_TEAM_ID} で行います(EXPO_APPLE_TEAM_ID)。"
+    else
+      echo "::notice::EXPO_APPLE_TEAM_ID が未設定です。Expo 側の ASC キー(Issuer ID ありのチームキー)に Apple チームが紐づいていれば不要です。ビルドが「Apple Team ID:」の入力待ちで落ちる場合は、このシークレットに Apple Developer の Team ID を設定してください。"
+    fi
+    ;;
+esac
 
 # トークンの所有者をログに出す(どのアカウントでビルド・提出されるかの記録)。
 npx --yes eas-cli@28.2.0 whoami
