@@ -8,14 +8,11 @@
 <text x="30" y="322" font-family="Noto Sans JP" font-size="11" font-weight="600" fill="#55625B">文字</text>
 <text x="30" y="368" font-family="Noto Sans JP" font-size="28" font-weight="700" fill="#1F2A26">鮭の塩焼き</text><text x="300" y="368" font-family="Noto Sans JP" font-size="8.5" font-weight="400" fill="#646F68">display 28 / 700</text><text x="30" y="408" font-family="Noto Sans JP" font-size="22" font-weight="600" fill="#1F2A26">今日の献立</text><text x="300" y="408" font-family="Noto Sans JP" font-size="8.5" font-weight="400" fill="#646F68">heading 22 / 600</text><text x="30" y="448" font-family="Noto Sans JP" font-size="17" font-weight="600" fill="#1F2A26">12月12日(金)</text><text x="300" y="448" font-family="Noto Sans JP" font-size="8.5" font-weight="400" fill="#646F68">title 17 / 600</text><text x="30" y="488" font-family="Noto Sans JP" font-size="14" font-weight="400" fill="#1F2A26">近いもので大丈夫。</text><text x="300" y="488" font-family="Noto Sans JP" font-size="8.5" font-weight="400" fill="#646F68">body 14 / 400</text><text x="30" y="528" font-family="Noto Sans JP" font-size="11" font-weight="400" fill="#55625B">目安 1,900 kcal</text><text x="300" y="528" font-family="Noto Sans JP" font-size="8.5" font-weight="400" fill="#646F68">caption 11 / 400</text>
 <text x="560" y="322" font-family="Noto Sans JP" font-size="11" font-weight="600" fill="#55625B">マーク</text>
-<circle cx="590" cy="380" r="26" fill="#E2A35C"/>
-<path d="M562 392H618A28 28 0 0 1 562 392Z" fill="#2E6B5C"/>
-<circle cx="674" cy="392" r="13" fill="#E2A35C"/>
-<path d="M660 398H688A14 14 0 0 1 660 398Z" fill="#2E6B5C"/>
-<circle cx="736" cy="398" r="6.5" fill="#E2A35C"/>
-<path d="M729 401.5H743A7 7 0 0 1 729 401.5Z" fill="#2E6B5C"/>
-<text x="560" y="440" font-family="Noto Sans JP" font-size="9" font-weight="400" fill="#646F68">48 / 24 / 12 px</text>
-<text x="560" y="458" font-family="Noto Sans JP" font-size="9" font-weight="400" fill="#55625B">椀と月。24px でも潰れない。</text>
+<g transform="translate(560 350) scale(0.09375)"><defs><clipPath id="ic560_350_96"><rect width="1024" height="1024" rx="230.4"/></clipPath></defs><g clip-path="url(#ic560_350_96)"><rect width="1024" height="1024" fill="#1F4D42"/><circle cx="511.5" cy="432" r="208" fill="#E2B271"/><path d="M144 433H879C876 505 870 560 849 620C832 665 807 700 772 740C748 765 700 790 650 799H372C322 790 274 765 251 740C216 700 191 665 174 620C152 560 146 505 144 433Z" fill="#F3F1E9"/></g></g>
+<g transform="translate(680 398) scale(0.046875)"><defs><clipPath id="ic680_398_48"><rect width="1024" height="1024" rx="230.4"/></clipPath></defs><g clip-path="url(#ic680_398_48)"><rect width="1024" height="1024" fill="#1F4D42"/><circle cx="511.5" cy="432" r="208" fill="#E2B271"/><path d="M144 433H879C876 505 870 560 849 620C832 665 807 700 772 740C748 765 700 790 650 799H372C322 790 274 765 251 740C216 700 191 665 174 620C152 560 146 505 144 433Z" fill="#F3F1E9"/></g></g>
+<g transform="translate(748 422) scale(0.0234375)"><defs><clipPath id="ic748_422_24"><rect width="1024" height="1024" rx="230.4"/></clipPath></defs><g clip-path="url(#ic748_422_24)"><rect width="1024" height="1024" fill="#1F4D42"/><circle cx="511.5" cy="432" r="208" fill="#E2B271"/><path d="M144 433H879C876 505 870 560 849 620C832 665 807 700 772 740C748 765 700 790 650 799H372C322 790 274 765 251 740C216 700 191 665 174 620C152 560 146 505 144 433Z" fill="#F3F1E9"/></g></g>
+<text x="560" y="470" font-family="Noto Sans JP" font-size="9" font-weight="400" fill="#646F68">96 / 48 / 24 px</text>
+<text x="560" y="490" font-family="Noto Sans JP" font-size="9" font-weight="400" fill="#55625B">実装済みのアイコンをそのまま。</text>
 <text x="30" y="600" font-family="Noto Sans JP" font-size="11" font-weight="600" fill="#55625B">部品</text>
 <rect x="30" y="620" width="160" height="46" rx="15" fill="#2E6B5C"/>
 <text x="110" y="648" font-family="Noto Sans JP" font-size="11.5" font-weight="600" fill="#FBFAF4" text-anchor="middle">この内容で保存</text>
