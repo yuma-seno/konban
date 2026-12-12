@@ -1,4 +1,4 @@
-import { C, T, TL, R, CIRC, P, LINE, icon, card, pill, chip, avatar, ring, bar, toggle, mealArt } from './kit.mjs';
+import { C, T, TL, R, CIRC, P, LINE, icon, card, pill, chip, avatar, ring, bar, toggle, mealArt, mascot } from './kit.mjs';
 
 function nav(title, right) {
   return (
@@ -19,21 +19,18 @@ export function home() {
     T(24, 80, '12月12日 金曜日', { s: 11, f: C.muted }),
     T(24, 114, 'こんばんは', { s: 24, w: 600 }),
     avatar(326, 66, 40, 'せ'),
-    // 強調カードは「今日中に使うもの」。3食の行と重ならない情報を置く。
-    R(24, 136, 342, 180, { rx: 22, f: C.accent }),
-    CIRC(336, 300, 74, { f: C.surface, op: 0.05 }),
-    T(44, 172, '今日中に使うもの', { s: 11, w: 500, f: C.surface, op: 0.75 }),
-    T(44, 224, '牛乳とキャベツ', { s: 26, w: 700, f: C.surface }),
-    T(44, 254, '期限が近いので、今日の献立に入れています。', { s: 10.5, f: C.surface, op: 0.78 }),
-    R(44, 276, 220, 1, { f: C.surface, op: 0.18 }),
-    T(44, 298, '牛乳 12/13 まで ・ キャベツ 12/14 まで', { s: 9.8, f: C.surface, op: 0.72 }),
-    T(346, 298, '›', { s: 13, f: C.surface, op: 0.6, a: 'end' }),
+    // 強調カードはマスコット。情報は1行だけ。
+    R(24, 136, 342, 184, { rx: 22, f: C.accent }),
+    CIRC(348, 306, 66, { f: C.surface, op: 0.05 }),
+    mascot(50, 160, 110, { bowl: C.surface }),
+    T(186, 208, '今夜のごはん、', { s: 16, w: 600, f: C.surface }),
+    T(186, 234, '決めてあるよ。', { s: 16, w: 600, f: C.surface }),
     // 3食
-    T(24, 344, '今日の3食', { s: 12, w: 600, f: C.muted }),
-    T(366, 344, '献立を見る ›', { s: 11, f: C.accent, a: 'end' }),
+    T(24, 348, '今日の3食', { s: 12, w: 600, f: C.muted }),
+    T(366, 348, '献立を見る ›', { s: 11, f: C.accent, a: 'end' }),
     meals
       .map(([kind, type, name], i) => {
-        const y = 356 + i * 74;
+        const y = 360 + i * 74;
         return (
           card(24, y, 342, 66, { rx: 14 }) +
           mealArt(kind, 34, y + 11, 44) +
@@ -44,12 +41,11 @@ export function home() {
       })
       .join(''),
     // 申告の入口（2経路のシートへ）
-    card(24, 588, 342, 84, { rx: 16 }),
-    icon('pencil', 42, 617, 22, { f: C.accent, sw: 1.7 }),
-    T(76, 624, '食べたものを記録', { s: 13.5, w: 600 }),
-    T(76, 648, '献立と違うとき ・ 追加で食べたとき', { s: 9.8, f: C.muted }),
-    icon('chevR', 344, 620, 16, { f: C.faint }),
-    T(24, 704, '献立は、からだと好みから自動で組みます。', { s: 10, f: C.muted }),
+    card(24, 592, 342, 84, { rx: 16 }),
+    icon('pencil', 42, 621, 22, { f: C.accent, sw: 1.7 }),
+    T(76, 628, '食べたものを記録', { s: 13.5, w: 600 }),
+    T(76, 652, '献立と違うとき ・ 追加で食べたとき', { s: 9.8, f: C.muted }),
+    icon('chevR', 344, 624, 16, { f: C.faint }),
   ].join('');
 }
 
@@ -117,12 +113,12 @@ export function calendar() {
     chip(244, 496, '夜 鮭', { w: 62, h: 24, s: 9.5 }),
     T(352, 464, '開く ›', { s: 11.5, f: C.accent, a: 'end' }),
     // 長押しの案内
-    TL(24, 596, ['日付を長押しすると、期間を選んで', '買い物リストにできます。'], {
+    TL(24, 596, ['長押しで、買い物の範囲を', '選べます。'], {
       s: 10.5,
       lh: 16,
       f: C.muted,
     }),
-    T(24, 660, '琥珀の日は、申告があった日です。', { s: 9, f: C.faint }),
+    T(24, 660, '琥珀は、申告した日。', { s: 9, f: C.faint }),
   ].join('');
 }
 
@@ -156,7 +152,6 @@ export function day() {
         );
       })
       .join(''),
-    T(24, 648, '記録した分は、これからの献立に反映します。', { s: 10, f: C.muted }),
     T(195, 700, 'この日の買い物を見る ›', { s: 12, f: C.accent, a: 'middle' }),
   ].join('');
 }
@@ -190,7 +185,7 @@ export function declareSheet() {
     T(74, 509, 'ラーメン', { s: 13 }),
     T(338, 509, '×', { s: 12, f: C.faint, a: 'end' }),
     // 常時置く一文
-    T(32, 552, '近いもので大丈夫。概算でも、健康は保てます。', { s: 10.5, f: C.muted }),
+    T(32, 552, '近いもので大丈夫。だいたいで足ります。', { s: 10.5, f: C.muted }),
     // 検索結果
     card(32, 566, 326, 128, { rx: 14 }),
     [

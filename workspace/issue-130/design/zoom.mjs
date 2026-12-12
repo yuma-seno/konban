@@ -1,4 +1,7 @@
-import { phone, render } from './kit.mjs';
-import { passkeySheet } from './scr-start.mjs';
-const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844">${phone({x:0,y:0,label:'',sub:'',body:passkeySheet(),id:'z'})}</svg>`;
-render(svg, 'zoom-passkey', 780);
+import { render } from './kit.mjs';
+import { shopping } from './scr-shopping.mjs';
+const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="390" height="760" viewBox="0 0 390 760">
+<rect width="390" height="760" fill="#FBFAF4"/>
+<g transform="translate(0 -280)">${shopping()}</g>
+</svg>`;
+render(svg, 'zoom-shop', 780);

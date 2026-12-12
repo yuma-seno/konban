@@ -54,7 +54,7 @@ export function shopping() {
     listRow(667, '牛乳', '200 g'),
     // 調味料（畳んだ行）
     R(24, 700, 342, 42, { rx: 12, f: C.accentSoft }),
-    T(40, 726, '調味料 6品を省略中', { s: 11, w: 500, f: C.accent }),
+    T(40, 726, '調味料 6品は、たたんであります', { s: 11, w: 500, f: C.accent }),
     T(352, 726, '表示', { s: 10.5, f: C.accent, a: 'end' }),
   ].join('');
 }
@@ -112,7 +112,7 @@ export function rangeSelect() {
     R(32, 648, 326, 52, { rx: 16, f: C.accent }),
     T(195, 680, 'この範囲でリストを作る', { s: 15, w: 600, f: C.surface, a: 'middle' }),
     T(195, 730, '日付を選び直す', { s: 11.5, f: C.muted, a: 'middle' }),
-    T(195, 764, '日付をタップすると、その日だけを選べます', { s: 9, f: C.faint, a: 'middle' }),
+    T(195, 764, 'タップで、その日だけ。', { s: 9, f: C.faint, a: 'middle' }),
   ].join('');
 }
 

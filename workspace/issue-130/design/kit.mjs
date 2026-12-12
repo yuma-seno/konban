@@ -282,3 +282,38 @@ export function render(svg, name, width) {
   writeFileSync(`/tmp/atomaton-workspace/design/out/${name}.png`, img.asPng());
   console.log(`${name}: ${img.width}x${img.height} ${img.asPng().length}b`);
 }
+
+/* ---------- マスコット「つきのこ」 ---------- */
+export function mascot(x, y, size, { pose = 'idle', bowl = C.accent } = {}) {
+  const s = size / 48;
+  const ink = C.number;
+  const eye =
+    pose === 'blink'
+      ? `<path d="M19 21.4h3.2M26 21.4h3.2" stroke="${ink}" stroke-width="1.6" stroke-linecap="round"/>`
+      : `<circle cx="20.6" cy="21" r="1.5" fill="${ink}"/><circle cx="27.4" cy="21" r="1.5" fill="${ink}"/>`;
+  const mouth =
+    pose === 'cheer'
+      ? `<ellipse cx="24" cy="26" rx="2.1" ry="2.5" fill="${ink}"/>`
+      : `<path d="M21.8 25.4c1.3 1.3 3.1 1.3 4.4 0" stroke="${ink}" stroke-width="1.4" fill="none" stroke-linecap="round"/>`;
+  const arms =
+    pose === 'cheer'
+      ? `<path d="M9.6 30.4c-2.6-1.4-4-3.8-4-6.4" stroke="${bowl}" stroke-width="2.4" stroke-linecap="round" fill="none"/>` +
+        `<path d="M38.4 30.4c2.6-1.4 4-3.8 4-6.4" stroke="${bowl}" stroke-width="2.4" stroke-linecap="round" fill="none"/>`
+      : '';
+  const inner =
+    `<ellipse cx="24" cy="45.4" rx="11" ry="2" fill="${ink}" opacity="0.10"/>` +
+    arms +
+    `<circle cx="24" cy="22" r="10.5" fill="${C.amber}"/>` +
+    eye +
+    mouth +
+    `<path d="M8 29H40A16 15.2 0 0 1 8 29Z" fill="${bowl}"/>`;
+  return `<g transform="translate(${x} ${y}) scale(${s})">${inner}</g>`;
+}
+
+export function logo(cx, cy, size) {
+  const s = size / 96;
+  return (
+    `<circle cx="${cx}" cy="${cy - 18 * s}" r="${27 * s}" fill="${C.amber}"/>` +
+    `<path d="M${cx - 45 * s} ${cy + 18 * s}H${cx + 45 * s}A${45 * s} ${46 * s} 0 0 1 ${cx - 45 * s} ${cy + 18 * s}Z" fill="${C.accent}"/>`
+  );
+}

@@ -140,7 +140,6 @@ export function nutritionWeek() {
     T(352, 190, '目標 1,900', { s: 9.5, f: C.muted, a: 'end' }),
     LINE(40, ty, 352, ty, { st: C.accentLine, sw: 1.2, dash: '4 4' }),
     bars,
-    T(40, 338, '1日ずつではなく、7日で見ています。', { s: 9.5, f: C.muted }),
     // 充足率
     T(24, 390, '充足率', { s: 11.5, w: 600, f: C.muted }),
     rows
@@ -156,13 +155,11 @@ export function nutritionWeek() {
       })
       .join(''),
     // 期間の帳尻
-    card(24, 652, 342, 84, { rx: 16 }),
-    T(40, 678, '期間の帳尻', { s: 11, w: 600, f: C.muted }),
+    card(24, 652, 342, 68, { rx: 16 }),
+    T(40, 678, '7日の合計', { s: 11, w: 600, f: C.muted }),
     T(352, 678, '+40 kcal', { s: 10.5, f: C.number, a: 'end' }),
     bar(40, 694, 306, 0.52, { h: 6, color: C.accentSoft }),
     LINE(193, 690, 193, 704, { st: C.accentLine, sw: 1.4 }),
-    T(40, 720, '記録した分は、これからの献立に反映します。', { s: 9.5, f: C.muted }),
-    T(24, 766, 'ビタミン・ミネラルも、7日の合計で見ます。', { s: 9, f: C.faint }),
   ].join('');
 }
 
@@ -192,24 +189,22 @@ export function nutritionMonth() {
     T(40, 274, 'このペースなら、月末に 93%', { s: 10, w: 600, f: C.accent }),
     T(24, 318, '栄養素ごと', { s: 11.5, w: 600, f: C.muted }),
     ...rows.map(([name, label, frac, salt], i) => {
-      const y = 346 + i * 40;
+      const y = 348 + i * 44;
       return (
         T(24, y, name, { s: 10.5, f: C.text }) +
         T(366, y, label, { s: 10, f: C.muted, a: 'end' }) +
         bar(24, y + 8, 342, frac, { h: 6, color: salt ? C.notice : C.accent })
       );
     }),
-    T(24, 552, '日ごとではなく、月の合計で見ます。', { s: 9.5, f: C.muted }),
-    T(24, 596, '少なめのもの', { s: 11.5, w: 600, f: C.muted }),
+    T(24, 576, '少なめのもの', { s: 11.5, w: 600, f: C.muted }),
     ...short.map(([name, label, frac], i) => {
-      const y = 624 + i * 40;
+      const y = 606 + i * 44;
       return (
         T(24, y, name, { s: 10.5, f: C.text }) +
         T(366, y, label, { s: 10, w: 600, f: C.text, a: 'end' }) +
         bar(24, y + 8, 342, frac, { h: 6, color: C.amber })
       );
     }),
-    T(24, 772, '足りない分は、翌月に繰り越しません。', { s: 9.5, f: C.faint }),
   ].join('');
 }
 
@@ -225,27 +220,25 @@ export function monthResult() {
   ];
   return [
     nav('12月のリザルト'),
-    R(24, 104, 342, 148, { rx: 20, f: C.accent }),
-    CIRC(340, 118, 70, { f: C.surface, op: 0.05 }),
-    T(44, 136, '12月、31日分の', { s: 10.5, f: C.surface, op: 0.75 }),
-    T(44, 200, '97%', { s: 46, w: 700, f: C.surface }),
-    T(44, 226, '目標に対して、しっかり整いました。', { s: 10.5, f: C.surface, op: 0.8 }),
-    T(44, 246, '12月1日 〜 12月31日', { s: 9, f: C.surface, op: 0.6 }),
+    R(24, 104, 342, 176, { rx: 20, f: C.accent }),
+    CIRC(342, 120, 78, { f: C.surface, op: 0.05 }),
+    T(44, 140, '12月、31日分の', { s: 10.5, f: C.surface, op: 0.75 }),
+    T(44, 214, '97%', { s: 46, w: 700, f: C.surface }),
+    T(44, 254, '12月1日 〜 12月31日', { s: 9, f: C.surface, op: 0.6 }),
     ...items.map(([name, val], i) => {
       const x = i % 2 === 0 ? 24 : 198;
-      const y = 292 + Math.floor(i / 2) * 56;
+      const y = 320 + Math.floor(i / 2) * 58;
       return (
         T(x, y, name, { s: 9.5, f: C.muted }) +
         T(x + 162, y, val, { s: 15, w: 600, f: C.number, a: 'end' })
       );
     }),
-    card(24, 468, 342, 116, { rx: 16 }),
-    T(40, 496, '足りなかったのは', { s: 9.5, f: C.muted }),
-    T(40, 522, 'ビタミンD と 鉄。', { s: 14, w: 600 }),
-    T(40, 546, '1月は、魚とほうれん草を多めに入れました。', { s: 9.8, f: C.text }),
-    T(40, 568, '1月の献立は、もう組み終わっています。', { s: 9.2, f: C.faint }),
-    R(24, 612, 342, 54, { rx: 16, f: C.accent }),
-    T(195, 645, '1月へ', { s: 15, w: 600, f: C.surface, a: 'middle' }),
-    T(24, 700, '数字は繰り越しません。1月は1月で見ます。', { s: 9.5, f: C.faint }),
+    card(24, 500, 342, 140, { rx: 16 }),
+    T(40, 530, '足りなかったのは', { s: 9.5, f: C.muted }),
+    T(40, 558, 'ビタミンD と 鉄。', { s: 14, w: 600 }),
+    T(40, 584, '1月は、魚とほうれん草を多めに入れました。', { s: 9.8, f: C.text }),
+    T(40, 608, '1月の献立は、もうできています。', { s: 9.2, f: C.faint }),
+    R(24, 700, 342, 54, { rx: 16, f: C.accent }),
+    T(195, 733, '1月へ', { s: 15, w: 600, f: C.surface, a: 'middle' }),
   ].join('');
 }
