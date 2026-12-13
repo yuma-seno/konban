@@ -24799,18 +24799,22 @@
   {
     "path": "sessions/issue-152/atomaton.json",
     "agent": "atomaton",
-    "messages": 8,
-    "calls": 1,
-    "failed": 0,
-    "refused": 0,
+    "messages": 31,
+    "calls": 7,
+    "failed": 2,
+    "refused": 1,
     "skills": [
       "japanese"
     ],
     "reported": true,
     "tools": {
-      "load_skill": 1
+      "load_skill": 1,
+      "bash": 5,
+      "read": 1
     },
-    "acts": {},
+    "acts": {
+      "other": 5
+    },
     "runs": [
       {
         "compactions": 0,
@@ -24822,6 +24826,24 @@
         "seconds": 26,
         "server_calls": {},
         "started": "2026-12-13T04:03:34Z"
+      },
+      {
+        "compactions": 0,
+        "ended": "2026-12-13T04:52:34Z",
+        "ended_because": "completed",
+        "iterations": 7,
+        "loop_recoveries": 0,
+        "messages": 31,
+        "seconds": 34,
+        "server_calls": {
+          "files": {
+            "read": 1
+          },
+          "shell": {
+            "bash": 5
+          }
+        },
+        "started": "2026-12-13T04:52:00Z"
       }
     ]
   },
