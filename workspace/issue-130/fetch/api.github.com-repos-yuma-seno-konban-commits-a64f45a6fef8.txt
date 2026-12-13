@@ -1,0 +1,228 @@
+[
+  {
+    "sha": "547cac015421e7821e8eed4ae9a702766bf83bca",
+    "node_id": "C_kwDOWGjXJdoAKDU0N2NhYzAxNTQyMWU3ODIxZThlZWQ0YWU5YTcwMjc2NmJmODNiY2E",
+    "commit": {
+      "author": {
+        "name": "atomaton-engineer",
+        "email": "atomaton-engineer@users.noreply.github.com",
+        "date": "2026-12-13T02:50:35Z"
+      },
+      "committer": {
+        "name": "atomaton-engineer",
+        "email": "atomaton-engineer@users.noreply.github.com",
+        "date": "2026-12-13T02:50:35Z"
+      },
+      "message": "親ブランチの今日のホーム・タブと、1日詳細の買い物リンクを突き合わせる (#134)\n\n`package.json` は `screens`(親)・`screenshots`(親)・`screenshots:shopping`(こちら)の\n3本を残し、devDependencies は両側の和集合(esbuild を落とさない)。lockfile は\n`npm install` で作り直した。\n\n`src/app/index.tsx` は親の今日のホームをそのまま採る。買い物はタブから入るので、\nこちらが足していた導線は要らない。設定タブの行き先は家族の一覧(`/profiles`)に\n変え、そこから1人ずつ目標を編集する。`src/app/shopping.tsx` はこちらの実装に、\n1日詳細から `from` で渡ってくる日付を足した(その日だけの範囲で開く)。\n\nMerge base branch 'atomaton/issue-130' (6516e9826ce7) into 'atomaton/issue-134'"
+,
+      "tree": {
+        "sha": "f9b1d106137950a8060a5493d2d8f127de3eee68",
+        "url": "https://api.github.com/repos/yuma-seno/konban/git/trees/f9b1d106137950a8060a5493d2d8f127de3eee68"
+      },
+      "url": "https://api.github.com/repos/yuma-seno/konban/git/commits/547cac015421e7821e8eed4ae9a702766bf83bca",
+      "comment_count": 0,
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "signature": null,
+        "payload": null,
+        "verified_at": null
+      }
+    },
+    "url": "https://api.github.com/repos/yuma-seno/konban/commits/547cac015421e7821e8eed4ae9a702766bf83bca",
+    "html_url": "https://github.com/yuma-seno/konban/commit/547cac015421e7821e8eed4ae9a702766bf83bca",
+    "comments_url": "https://api.github.com/repos/yuma-seno/konban/commits/547cac015421e7821e8eed4ae9a702766bf83bca/comments",
+    "author": null,
+    "committer": null,
+    "parents": [
+      {
+        "sha": "c0381d85505d2284e82712e86396b7efc3dd57b3",
+        "url": "https://api.github.com/repos/yuma-seno/konban/commits/c0381d85505d2284e82712e86396b7efc3dd57b3",
+        "html_url": "https://github.com/yuma-seno/konban/commit/c0381d85505d2284e82712e86396b7efc3dd57b3"
+      },
+      {
+        "sha": "6516e9826ce77a6c7482e020e2d60f43280d9c28",
+        "url": "https://api.github.com/repos/yuma-seno/konban/commits/6516e9826ce77a6c7482e020e2d60f43280d9c28",
+        "html_url": "https://github.com/yuma-seno/konban/commit/6516e9826ce77a6c7482e020e2d60f43280d9c28"
+      }
+    ]
+  },
+  {
+    "sha": "c0381d85505d2284e82712e86396b7efc3dd57b3",
+    "node_id": "C_kwDOWGjXJdoAKGMwMzgxZDg1NTA1ZDIyODRlODI3MTJlODYzOTZiN2VmYzNkZDU3YjM",
+    "commit": {
+      "author": {
+        "name": "atomaton-engineer",
+        "email": "atomaton-engineer@users.noreply.github.com",
+        "date": "2026-12-13T02:44:05Z"
+      },
+      "committer": {
+        "name": "atomaton-engineer",
+        "email": "atomaton-engineer@users.noreply.github.com",
+        "date": "2026-12-13T02:44:05Z"
+      },
+      "message": "買い物リストを表示中のプロフィールで作り、撮影の script 名を戻す (#134)\n\n`npm run screenshots` を消していた。親ブランチ(#135)の名前なので戻し、こちらは\n`screenshots:shopping` に分ける。あわせて #135 の撮影が使う esbuild を\ndevDependencies に足した(どの版にも宣言が無く、`npm run screenshots` が\n`node_modules/.bin/esbuild` を見つけられずに落ちていた)。\n\n買い物リストが、`planId` 無しのときに全プロフィールの献立から新しいものを選んでいた。\n`/profiles` で切り替えた相手ではなく先頭の人の献立でリストを作ってしまい、献立画面\n(表示中の1人を見る)と食い違う。表示中のプロフィールの最新の献立を読む。",
+      "tree": {
+        "sha": "ca1e580c30cf4d021fb10f8ad73da4d0be1ad542",
+        "url": "https://api.github.com/repos/yuma-seno/konban/git/trees/ca1e580c30cf4d021fb10f8ad73da4d0be1ad542"
+      },
+      "url": "https://api.github.com/repos/yuma-seno/konban/git/commits/c0381d85505d2284e82712e86396b7efc3dd57b3",
+      "comment_count": 0,
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "signature": null,
+        "payload": null,
+        "verified_at": null
+      }
+    },
+    "url": "https://api.github.com/repos/yuma-seno/konban/commits/c0381d85505d2284e82712e86396b7efc3dd57b3",
+    "html_url": "https://github.com/yuma-seno/konban/commit/c0381d85505d2284e82712e86396b7efc3dd57b3",
+    "comments_url": "https://api.github.com/repos/yuma-seno/konban/commits/c0381d85505d2284e82712e86396b7efc3dd57b3/comments",
+    "author": null,
+    "committer": null,
+    "parents": [
+      {
+        "sha": "bd1df994eef41953934d97ba18881b90c8371512",
+        "url": "https://api.github.com/repos/yuma-seno/konban/commits/bd1df994eef41953934d97ba18881b90c8371512",
+        "html_url": "https://github.com/yuma-seno/konban/commit/bd1df994eef41953934d97ba18881b90c8371512"
+      }
+    ]
+  },
+  {
+    "sha": "6516e9826ce77a6c7482e020e2d60f43280d9c28",
+    "node_id": "C_kwDOWGjXJdoAKDY1MTZlOTgyNmNlNzdhNmM3NDgyZTAyMGUyZDYwZjQzMjgwZDljMjg",
+    "commit": {
+      "author": {
+        "name": "github-actions[bot]",
+        "email": "41898282+github-actions[bot]@users.noreply.github.com",
+        "date": "2026-12-13T02:39:01Z"
+      },
+      "committer": {
+        "name": "GitHub",
+        "email": "noreply@github.com",
+        "date": "2026-12-13T02:39:01Z"
+      },
+      "message": "Merge pull request #142 from yuma-seno/atomaton/issue-133\n\n今日・月間・1日詳細・申告シートの4画面を作る",
+      "tree": {
+        "sha": "a69011177a3f63d449190e4a21619114884130ea",
+        "url": "https://api.github.com/repos/yuma-seno/konban/git/trees/a69011177a3f63d449190e4a21619114884130ea"
+      },
+      "url": "https://api.github.com/repos/yuma-seno/konban/git/commits/6516e9826ce77a6c7482e020e2d60f43280d9c28",
+      "comment_count": 0,
+      "verification": {
+        "verified": true,
+        "reason": "valid",
+        "signature": "-----BEGIN PGP SIGNATURE-----\n\nwsFcBAABCAAQBQJrHgVFCRC1aQ7uu5UhlAAAcsEQAJ4FLu1tmFfvPOxPDZ0JrPQL\nihcXcf9SLSIS+uw0y5v7/U94WfwYbQ7r52dfO30gy+/BdCgATU//GCGmwt82rX0o\nPaCGY5Sb2Z4JvVQc3ZXsREIxTQMa6ifi0JLq0rpDgSDLlpDB8qeJK1cjiZYHSHjf\nUkv/hkVjTTFx+L3bl0rqRsAKgqbhtsQ4UpggKfSQ6unYiSIq6T0lTJY5Pl8PEmG6\ntsHN1yNVb10/aS5gv5uIUyf82Pje2+Au1NALCGeJYoOVSxQGHkCt2pzqtntQLc9x\nDqNpqv+dlJJw4AFJ6s9Q6y2vxuLOgrAiVTG0KYI8QZO8GHbnz2VmJ0GGAhpx+6o6\n4EYNAhLEvvMHqRM0IdMhCnobNeRiqGgv0hxPKhmV61AZjhjtu
+PuowtNMWYHb6YYs\nHJYacFvtEoiquU8MGuoz9YwZIsUa3wlHkx++EgIbtkELZ8MiLqx/lrMbBETIqKbN\npBv9MX/f5ZtbbZ7h1RFHzc8YvYC2UwV8IH3QR+ETaQZaRxECVAksZzlMAMDqFkXM\nJ9wiMF6erKobJPMuAJHfAdBkQ1JE0kn3/95FvlK3K7DQjiubWK+4HKkada+PE4jf\ntgklAGByyRCzqA7fxnaCWUtks1X0cCzDoVEGbQLcpupyNKO7FjFonnCwV2cNe9/V\n8jy2fVcbt9Qu1H3Ge4e4\n=0lBA\n-----END PGP SIGNATURE-----\n",
+        "payload": "tree a69011177a3f63d449190e4a21619114884130ea\nparent d54992ab36695303b03c912bb9a209a95f452a70\nparent 9edfa9c324de27b3169e5c8ba0076c3e46f55bd2\nauthor github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com> 1797129541 +0000\ncommitter GitHub <noreply@github.com> 1797129541 +0000\n\nMerge pull request #142 from yuma-seno/atomaton/issue-133\n\n今日・月間・1日詳細・申告シートの4画面を作る",
+        "verified_at": "2026-12-13T02:39:02Z"
+      }
+    },
+    "url": "https://api.github.com/repos/yuma-seno/konban/commits/6516e9826ce77a6c7482e020e2d60f43280d9c28",
+    "html_url": "https://github.com/yuma-seno/konban/commit/6516e9826ce77a6c7482e020e2d60f43280d9c28",
+    "comments_url": "https://api.github.com/repos/yuma-seno/konban/commits/6516e9826ce77a6c7482e020e2d60f43280d9c28/comments",
+    "author": {
+      "login": "github-actions[bot]",
+      "id": 41898282,
+      "node_id": "MDM6Qm90NDE4OTgyODI=",
+      "avatar_url": "https://avatars.githubusercontent.com/in/15368?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/github-actions%5Bbot%5D",
+      "html_url": "https://github.com/apps/github-actions",
+      "followers_url": "https://api.github.com/users/github-actions%5Bbot%5D/followers",
+      "following_url": "https://api.github.com/users/github-actions%5Bbot%5D/following{/other_user}",
+      "gists_url": "https://api.github.com/users/github-actions%5Bbot%5D/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/github-actions%5Bbot%5D/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/github-actions%5Bbot%5D/subscriptions",
+      "organizations_url": "https://api.github.com/users/github-actions%5Bbot%5D/orgs",
+      "repos_url": "https://api.github.com/users/github-actions%5Bbot%5D/repos",
+      "events_url": "https://api.github.com/users/github-actions%5Bbot%5D/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/github-actions%5Bbot%5D/received_events",
+      "type": "Bot",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "committer": {
+      "login": "web-flow",
+      "id": 19864447,
+      "node_id": "MDQ6VXNlcjE5ODY0NDQ3",
+      "avatar_url": "https://avatars.githubusercontent.com/u/19864447?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/web-flow",
+      "html_url": "https://github.com/web-flow",
+      "followers_url": "https://api.github.com/users/web-flow/followers",
+      "following_url": "https://api.github.com/users/web-flow/following{/other_user}",
+      "gists_url": "https://api.github.com/users/web-flow/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/web-flow/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/web-flow/subscriptions",
+      "organizations_url": "https://api.github.com/users/web-flow/orgs",
+      "repos_url": "https://api.github.com/users/web-flow/repos",
+      "events_url": "https://api.github.com/users/web-flow/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/web-flow/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "parents": [
+      {
+        "sha": "d54992ab36695303b03c912bb9a209a95f452a70",
+        "url": "https://api.github.com/repos/yuma-seno/konban/commits/d54992ab36695303b03c912bb9a209a95f452a70",
+        "html_url": "https://github.com/yuma-seno/konban/commit/d54992ab36695303b03c912bb9a209a95f452a70"
+      },
+      {
+        "sha": "9edfa9c324de27b3169e5c8ba0076c3e46f55bd2",
+        "url": "https://api.github.com/repos/yuma-seno/konban/commits/9edfa9c324de27b3169e5c8ba0076c3e46f55bd2",
+        "html_url": "https://github.com/yuma-seno/konban/commit/9edfa9c324de27b3169e5c8ba0076c3e46f55bd2"
+      }
+    ]
+  },
+  {
+    "sha": "9edfa9c324de27b3169e5c8ba0076c3e46f55bd2",
+    "node_id": "C_kwDOWGjXJdoAKDllZGZhOWMzMjRkZTI3YjMxNjllNWM4YmEwMDc2YzNlNDZmNTViZDI",
+    "commit": {
+      "author": {
+        "name": "atomaton-engineer",
+        "email": "atomaton-engineer@users.noreply.github.com",
+        "date": "2026-12-13T02:34:39Z"
+      },
+      "committer": {
+        "name": "atomaton-engineer",
+        "email": "atomaton-engineer@users.noreply.github.com",
+        "date": "2026-12-13T02:34:39Z"
+      },
+      "message": "親ブランチの栄養画面(#135)を取り込む\n\n衝突の解き方:\n\n- `src/app/index.tsx` はこの PR の新しいホーム(④)を採る。相手側が足した\n  `justSaved` は、こちらでも `saved` を受けて帯を出す形で残っている。\n  相手側が足した `/nutrition` への導線は、ホームではなく月間の\n  `今月の栄養 ›` に移した(designs/130 の ⑤ がそこに置いている)。\n- `scripts/screenshots.mjs` は相手側(#135 の栄養画面を撮る道具)を採り、\n  こちらの撮影スクリプトは `scripts/screens.mjs` に改名した。描き方は同じなので、\n  どちらかのファイルの頭に、いずれ1本に寄せることを書いた。\n- `package.json` は両側の足し算を残した(`screens` と `screenshots`、\n  `--disable-warning` 付きの db スクリプト、devDependencies の和)。\n\n
+Merge base branch 'atomaton/issue-130' (d54992ab3669) into 'atomaton/issue-133'",
+      "tree": {
+        "sha": "a69011177a3f63d449190e4a21619114884130ea",
+        "url": "https://api.github.com/repos/yuma-seno/konban/git/trees/a69011177a3f63d449190e4a21619114884130ea"
+      },
+      "url": "https://api.github.com/repos/yuma-seno/konban/git/commits/9edfa9c324de27b3169e5c8ba0076c3e46f55bd2",
+      "comment_count": 0,
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "signature": null,
+        "payload": null,
+        "verified_at": null
+      }
+    },
+    "url": "https://api.github.com/repos/yuma-seno/konban/commits/9edfa9c324de27b3169e5c8ba0076c3e46f55bd2",
+    "html_url": "https://github.com/yuma-seno/konban/commit/9edfa9c324de27b3169e5c8ba0076c3e46f55bd2",
+    "comments_url": "https://api.github.com/repos/yuma-seno/konban/commits/9edfa9c324de27b3169e5c8ba0076c3e46f55bd2/comments",
+    "author": null,
+    "committer": null,
+    "parents": [
+      {
+        "sha": "81844a5a5ad8e28e70403936d22452aec5b02320",
+        "url": "https://api.github.com/repos/yuma-seno/konban/commits/81844a5a5ad8e28e70403936d22452aec5b02320",
+        "html_url": "https://github.com/yuma-seno/konban/commit/81844a5a5ad8e28e70403936d22452aec5b02320"
+      },
+      {
+        "sha": "d54992ab36695303b03c912bb9a209a95f452a70",
+        "url": "https://api.github.com/repos/yuma-seno/konban/commits/d54992ab36695303b03c912bb9a209a95f452a70",
+        "html_url": "https://github.com/yuma-seno/konban/commit/d54992ab36695303b03c912bb9a209a95f452a70"
+      }
+    ]
+  }
+]
