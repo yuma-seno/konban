@@ -7,28 +7,32 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { MonthResultScreen, Notice } from '../nutrition/screens';
+import { MissingBodyNotice, MonthResultScreen, Notice } from '../nutrition/screens';
+import { nutritionInput, todayDate } from '../nutrition/view';
 import { usePlanView } from '../plan/usePlanView';
 import { colors } from '../theme';
-import { inputOf, todayDate } from './nutrition';
 
 export default function MonthResultRoute() {
   const date = useLocalSearchParams<{ date?: string }>().date ?? todayDate();
   const view = usePlanView();
+  const input = view.kind === 'ready' ? nutritionInput(view.data) : null;
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       {view.kind === 'loading' && <Notice text="集計しています" busy />}
       {view.kind === 'failed' && <Notice text={view.message} />}
       {view.kind === 'no-profile' && <Notice text="からだのことを入れると、リザルトが出ます。" />}
-      {view.kind === 'ready' && (
-        <MonthResultScreen
-          input={inputOf(view.data)}
-          date={date}
-          onBack={() => router.back()}
-          onGoHome={() => router.replace('/')}
-        />
-      )}
+      {view.kind === 'ready' &&
+        (input === null ? (
+          <MissingBodyNotice onChangeTargets={() => router.push('/profile')} />
+        ) : (
+          <MonthResultScreen
+            input={input}
+            date={date}
+            onBack={() => router.back()}
+            onGoHome={() => router.replace('/')}
+          />
+        ))}
     </SafeAreaView>
   );
 }

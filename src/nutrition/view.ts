@@ -37,7 +37,7 @@ import {
   type Micronutrient,
   type NutrientAmounts,
 } from './nutrients';
-import type { ReferenceIntakes } from './reference';
+import { fiberTargetG, referenceIntakes, type ReferenceIntakes } from './reference';
 
 /** 画面が使う入力。プロフィールとレシピの束から1回だけ組み立てる。 */
 export interface NutritionInput {
@@ -50,6 +50,38 @@ export interface NutritionInput {
   /** 食塩相当量の目標量(g/日)。「未満」の上限。 */
   saltG: number;
   reference: ReferenceIntakes;
+}
+
+/**
+ * 保存済みプロフィールと献立から、栄養画面の入力を組み立てる。
+ *
+ * 年齢と性別が無いと基準値を引けないので `null` を返す。既定値(female / 30歳)で
+ * 埋めると、その人の基準値ではない数字を事実として出すことになる。呼ぶ側は
+ * 「からだのことを入れる」を出して、数字を出さない。
+ */
+export function nutritionInput(data: {
+  profile: { sex: 'male' | 'female' | null; age: number | null; targets: NutritionTargets };
+  plan: StoredPlan;
+  recipes: ReadonlyMap<string, EngineRecipe>;
+}): NutritionInput | null {
+  const { sex, age } = data.profile;
+  if (sex === null || age === null) return null;
+  const reference = referenceIntakes(sex, age);
+  return {
+    plan: data.plan,
+    recipes: data.recipes,
+    targets: data.profile.targets,
+    fiberG: fiberTargetG(sex, age),
+    saltG: reference.salt.amount,
+    reference,
+  };
+}
+
+/** 端末の「今日」。UTC ずれを避けるため、ローカルの年月日を組み立てる。 */
+export function todayDate(now = new Date()): string {
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${now.getFullYear()}-${month}-${day}`;
 }
 
 /** 画面に並べる1行。 */

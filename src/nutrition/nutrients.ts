@@ -5,7 +5,10 @@
  * (`src/solver/types.ts` の `NUTRIENTS`)。ここで扱うのは、その上に重ねる
  * ビタミン8・ミネラル13の「充足率で見る」ための栄養素で、献立の計算には使わない。
  *
- * レシピごとの値は `recipes/*.yaml` の `nutrients` に持つ(食塩は既存の `saltG`)。
+ * レシピごとの値は、レシピの食材を食品群の代表値(`src/nutrition/composition.ts`)に
+ * 当てて `scripts/build-recipes-db.mjs` が積み上げ、`recipes.db` の
+ * `recipes.nutrients`(JSON)に入る。`recipes/*.yaml` には書かない — 食材を直した
+ * ときに栄養だけ古いまま残るのを避けるため。食塩は既存の `saltG` が正。
  * 食塩だけ別枠なのは、量(g)で見せ、赤ではなく琥珀と数字で扱うと決まっている
  * (#130 のデザイン 05)ため、他のミネラルと表示の作りが違うから。
  */
@@ -127,9 +130,9 @@ export function sumAmounts(list: readonly NutrientAmounts[]): NutrientAmounts {
 }
 
 /**
- * レシピの `nutrients` に無い栄養素を 0 で埋める。
+ * レシピの `nutrients`(JSON)に無い栄養素を 0 で埋める。
  *
- * YAML は書かなかった項目を持たないので、型の上では全項目が要る `NutrientAmounts`
+ * JSON は書かなかった項目を持たないので、型の上では全項目が要る `NutrientAmounts`
  * に寄せるときにここを通す。0 は「その食品に含まれない」ではなく「値を持たない」
  * だが、画面は充足率で見るので、欠測は不足側に倒れる(過大に見せない)。
  */

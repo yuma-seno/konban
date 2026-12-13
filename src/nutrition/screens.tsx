@@ -327,11 +327,16 @@ function Bar({ ratio, tone = 'accent' }: { ratio: number; tone?: 'accent' | 'amb
 }
 
 /**
- * エネルギーの円。SVG を使わず、90度の円弧を半分ずつ回して描く。
+ * エネルギーの円。SVG を使わず、円周を等分した目盛りで描く。
  *
- * 右半分に 0〜50%、左半分に 50〜100% を割り当てる。クリップした半分の中で
- * 円弧を回すので、`overflow: hidden` が効く View であることが前提。
+ * 塗る目盛りの数 = `round(ratio × 目盛り数)` なので、弧の長さは比率に比例する
+ * (0%で0個、50%で半分、100%で全部)。角度を計算して1本の弧を回す作りは、
+ * クリップした半円の中で回すことになって回転角と見える長さが比例しない。
+ *
+ * 目盛りは少し重ねてあるので、120個並べると継ぎ目の無いリングに見える。
  */
+const RING_SEGMENTS = 120;
+
 function Ring({
   ratio,
   size,
@@ -343,46 +348,49 @@ function Ring({
   thickness: number;
   children: ReactNode;
 }) {
-  const value = Math.min(1, Math.max(0, ratio));
-  const arc = (rotate: number) => (
-    <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        borderWidth: thickness,
-        borderColor: 'transparent',
-        borderTopColor: colors.accent,
-        borderRightColor: colors.accent,
-        transform: [{ rotate: `${rotate}deg` }],
-      }}
-    />
-  );
+  const filled = Math.round(Math.min(1, Math.max(0, ratio)) * RING_SEGMENTS);
+  // 1目盛りぶんの弧の長さに少し足して、目盛りの間を埋める。
+  const segmentWidth = (Math.PI * (size - thickness)) / RING_SEGMENTS + 1;
 
   return (
     <View style={{ width: size, height: size }}>
-      <View
-        style={{
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-          borderWidth: thickness,
-          borderColor: colors.surface,
-          backgroundColor: colors.surface,
-        }}
-      />
-      <View style={[styles.ringHalf, { width: size / 2, height: size, left: size / 2 }]}>
-        <View style={{ marginLeft: -size / 2, width: size, height: size }}>
-          {arc(Math.min(value, 0.5) * 360)}
+      {Array.from({ length: RING_SEGMENTS }, (_, index) => (
+        <View
+          key={index}
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            left: 0,
+            top: 0,
+            width: size,
+            height: size,
+            alignItems: 'center',
+            transform: [{ rotate: `${(index / RING_SEGMENTS) * 360}deg` }],
+          }}
+        >
+          <View
+            style={{
+              width: segmentWidth,
+              height: thickness,
+              borderRadius: thickness / 2,
+              backgroundColor: index < filled ? colors.accent : colors.accentSoft,
+            }}
+          />
         </View>
-      </View>
-      {value > 0.5 && (
-        <View style={[styles.ringHalf, { width: size / 2, height: size, left: 0 }]}>
-          <View style={{ width: size, height: size }}>{arc(180 + (value - 0.5) * 360)}</View>
-        </View>
-      )}
+      ))}
       <View style={[styles.ringCenter, { width: size, height: size }]}>{children}</View>
     </View>
+  );
+}
+
+/** 年齢・性別が未入力のときの案内。基準値を作れないので、数字を出さない。 */
+export function MissingBodyNotice({ onChangeTargets }: { onChangeTargets: () => void }) {
+  return (
+    <Notice text="ビタミン・ミネラルの充足率は、年齢と性別で基準値が変わります。">
+      <Pressable accessibilityRole="button" onPress={onChangeTargets} style={styles.primaryButton}>
+        <Text style={styles.primaryButtonLabel}>からだのことを入れる</Text>
+      </Pressable>
+    </Notice>
   );
 }
 
@@ -492,7 +500,6 @@ const styles = StyleSheet.create({
   },
   tabLabelSelected: { color: colors.text, fontWeight: typography.weight.semibold },
   ringWrap: { alignItems: 'center', marginTop: spacing.xl },
-  ringHalf: { position: 'absolute', top: 0, overflow: 'hidden' },
   ringCenter: { position: 'absolute', top: 0, alignItems: 'center', justifyContent: 'center' },
   ringNumber: {
     fontSize: typography.size.display,

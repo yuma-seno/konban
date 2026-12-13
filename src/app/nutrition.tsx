@@ -7,10 +7,11 @@
  */
 import { router } from 'expo-router';
 import { useState } from 'react';
+import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { fiberTargetG, referenceIntakes } from '../nutrition/reference';
 import {
+  MissingBodyNotice,
   Notice,
   NutritionHeader,
   NutritionScreen,
@@ -18,10 +19,9 @@ import {
   captionOf,
   type Tab,
 } from '../nutrition/screens';
-import type { NutritionInput } from '../nutrition/view';
-import { usePlanView, type PlanScreenData } from '../plan/usePlanView';
-import { colors, spacing } from '../theme';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { nutritionInput, todayDate } from '../nutrition/view';
+import { usePlanView } from '../plan/usePlanView';
+import { colors } from '../theme';
 
 export default function NutritionRoute() {
   const view = usePlanView();
@@ -29,6 +29,7 @@ export default function NutritionRoute() {
   const today = todayDate();
 
   const openTargets = () => router.push('/profile');
+  const input = view.kind === 'ready' ? nutritionInput(view.data) : null;
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
@@ -38,12 +39,12 @@ export default function NutritionRoute() {
       {view.kind === 'failed' && <Notice text={view.message} />}
       {view.kind === 'no-profile' && <Notice text="からだのことを入れると、栄養が出ます。" />}
       {view.kind === 'ready' &&
-        (view.data.profile.sex === null || view.data.profile.age === null ? (
-          <MissingBody onChangeTargets={openTargets} />
+        (input === null ? (
+          <MissingBodyNotice onChangeTargets={openTargets} />
         ) : (
           <NutritionScreen
             tab={tab}
-            input={inputOf(view.data)}
+            input={input}
             today={today}
             caption={captionOf(view.data.profile)}
             onOpenMonthResult={() =>
@@ -55,47 +56,6 @@ export default function NutritionRoute() {
   );
 }
 
-/** 画面が使う入力を、読み込んだデータから作る。 */
-export function inputOf(data: PlanScreenData): NutritionInput {
-  const sex = data.profile.sex ?? 'female';
-  const age = data.profile.age ?? 30;
-  const reference = referenceIntakes(sex, age);
-  return {
-    plan: data.plan,
-    recipes: data.recipes,
-    targets: data.profile.targets,
-    fiberG: fiberTargetG(sex, age),
-    saltG: reference.salt.amount,
-    reference,
-  };
-}
-
-/** 端末の「今日」。UTC ずれを避けるため、ローカルの年月日を組み立てる。 */
-export function todayDate(): string {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${now.getFullYear()}-${month}-${day}`;
-}
-
-function MissingBody({ onChangeTargets }: { onChangeTargets: () => void }) {
-  return (
-    <Notice text="ビタミン・ミネラルの充足率は、年齢と性別で基準値が変わります。">
-      <Pressable accessibilityRole="button" onPress={onChangeTargets} style={styles.button}>
-        <Text style={styles.buttonLabel}>からだのことを入れる</Text>
-      </Pressable>
-    </Notice>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  button: {
-    marginTop: spacing.md,
-    paddingVertical: spacing.md,
-    borderRadius: spacing.md,
-    backgroundColor: colors.accent,
-    alignItems: 'center',
-  },
-  buttonLabel: { color: colors.surface },
 });

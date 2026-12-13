@@ -53,7 +53,9 @@ export default function ProfileScreen() {
   const [profileId, setProfileId] = useState<number | null>(null);
   const [name, setName] = useState('');
   const [mode, setMode] = useState<Mode>('beginner');
-  const [sex, setSex] = useState<Sex>('male');
+  // 未選択は null のまま保存する。既定を male にすると、選んでいない性別が
+  // 事実として保存され、栄養の基準値がその人のものでなくなる(#135)。
+  const [sex, setSex] = useState<Sex | null>(null);
   const [age, setAge] = useState('');
   const [weight, setWeight] = useState('60');
   const [activity, setActivity] = useState<Activity>('normal');
@@ -85,7 +87,7 @@ export default function ProfileScreen() {
           fatG: String(existing.targets.fatG),
           carbsG: String(existing.targets.carbsG),
         });
-        setSex(existing.sex ?? 'male');
+        setSex(existing.sex);
         setAge(existing.age === null ? '' : String(existing.age));
         setAvoidTags(existing.avoidTags);
         setMaxPrepMin(existing.maxPrepMin === null ? '' : String(existing.maxPrepMin));
@@ -106,7 +108,9 @@ export default function ProfileScreen() {
 
   const weightKg = parsePositive(weight);
   const estimated =
-    mode === 'beginner' && weightKg !== null ? estimateTargets({ sex, weightKg, activity }) : null;
+    mode === 'beginner' && sex !== null && weightKg !== null
+      ? estimateTargets({ sex, weightKg, activity })
+      : null;
   // レシピDBのタグに、自分で足したタグを足して並べる(選択中のものは全部出す)。
   const shownTags = [...tagOptions, ...avoidTags.filter((tag) => !tagOptions.includes(tag))];
 
@@ -114,6 +118,11 @@ export default function ProfileScreen() {
     const trimmedName = name.trim();
     if (trimmedName === '') {
       setNotice('名前を入れてください。');
+      return;
+    }
+
+    if (mode === 'beginner' && sex === null) {
+      setNotice('性別を選ぶと、目安を計算できます。');
       return;
     }
 
@@ -150,7 +159,7 @@ export default function ProfileScreen() {
         name: trimmedName,
         targets,
         avoidTags,
-        sex,
+        ...(sex === null ? {} : { sex }),
         ...(ageYears === undefined ? {} : { age: ageYears }),
         ...(limited === undefined ? {} : { maxPrepMin: limited }),
       };
@@ -338,7 +347,8 @@ function Choice<T extends string>({
 }: {
   label: string;
   options: readonly { value: T; label: string }[];
-  value: T;
+  /** 未選択を許すため null も受ける(選ばれていない選択肢はどれも強調しない)。 */
+  value: T | null;
   onChange: (value: T) => void;
 }) {
   return (

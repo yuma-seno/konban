@@ -7,6 +7,8 @@ import { fiberTargetG, referenceIntakes } from './reference';
 import {
   monthResultView,
   monthView,
+  nutritionInput,
+  todayDate,
   todayView,
   weekRange,
   weekView,
@@ -76,6 +78,30 @@ function input(options: { declaredDays?: number[] } = {}): NutritionInput {
     reference: referenceIntakes('female', 34),
   };
 }
+
+describe('nutritionInput', () => {
+  const profile = { sex: 'female' as const, age: 34, targets: TARGETS };
+
+  it('年齢と性別がそろっていれば、基準値を引いた入力を返す', () => {
+    const built = nutritionInput({ profile, plan: plan(3), recipes: RECIPES });
+
+    expect(built).not.toBeNull();
+    expect(built?.reference.iron.amount).toBe(10.5);
+    expect(built?.saltG).toBe(6.5);
+    expect(built?.fiberG).toBe(fiberTargetG('female', 34));
+  });
+
+  it('性別か年齢が無ければ null(既定値で基準値を偽らない)', () => {
+    expect(nutritionInput({ profile: { ...profile, sex: null }, plan: plan(3), recipes: RECIPES })).toBeNull();
+    expect(nutritionInput({ profile: { ...profile, age: null }, plan: plan(3), recipes: RECIPES })).toBeNull();
+  });
+});
+
+describe('todayDate', () => {
+  it('端末の年月日を YYYY-MM-DD で返す(UTC に寄せない)', () => {
+    expect(todayDate(new Date(2025, 11, 12, 23, 30))).toBe('2025-12-12');
+  });
+});
 
 describe('todayView', () => {
   it('その日の3食を合計し、目標との差を残りとして出す', () => {

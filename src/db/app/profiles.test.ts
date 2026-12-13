@@ -52,6 +52,17 @@ describe('profiles', () => {
     expect(await loadProfile(db, id)).toMatchObject({ sex: 'male', age: 35 });
   });
 
+  it('性別を渡さなければ null のまま。あとから入れた値で上書きされない(#135)', async () => {
+    const { db } = await openTestAppDb();
+    const id = await saveProfile(db, { name: 'ゆうま', targets: TARGETS });
+
+    expect(await loadProfile(db, id)).toMatchObject({ sex: null, age: null });
+
+    // 画面から性別を選ばずに保存し直しても、既定値で埋まらない。
+    await updateProfile(db, id, { name: 'ゆうま', targets: TARGETS, age: 34 });
+    expect(await loadProfile(db, id)).toMatchObject({ sex: null, age: 34 });
+  });
+
   it('1件ずつ読み出せる。無い id は null', async () => {
     const { db } = await openTestAppDb();
     const id = await saveProfile(db, { name: 'ゆうま', targets: TARGETS, avoidTags: ['えび'] });
