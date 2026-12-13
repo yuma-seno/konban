@@ -72,6 +72,25 @@ export const appMigrations: readonly Migration[] = [
       CREATE UNIQUE INDEX meal_slots_position ON meal_slots (plan_id, date, meal_type);
     `,
   },
+  {
+    // 家にあるもの(パントリー)。買うたびに行が増え、レシピで使うたびに残量が減る。
+    // 買ったときの量を別に持つのは、残量を割合で出すため(調味料の20%判定)。
+    version: 3,
+    sql: `
+      ALTER TABLE profiles ADD COLUMN active INTEGER NOT NULL DEFAULT 0;
+      UPDATE profiles SET active = 1 WHERE id = (SELECT MIN(id) FROM profiles);
+
+      CREATE TABLE pantry_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        quantity REAL NOT NULL,
+        purchased REAL NOT NULL,
+        unit TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+    `,
+  },
 ];
 
 /**

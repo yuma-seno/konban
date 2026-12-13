@@ -76,6 +76,7 @@ describe('migrateAppDb', () => {
     // AUTOINCREMENT を使うと SQLite 自身が sqlite_sequence を作る。
     expect(tableNames(db).filter((name) => !name.startsWith('sqlite_'))).toEqual([
       'meal_slots',
+      'pantry_items',
       'plans',
       'profiles',
     ]);

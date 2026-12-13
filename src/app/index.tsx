@@ -70,7 +70,7 @@ function NavLinks() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="プロフィールを編集する"
-        onPress={() => router.push('/profile')}
+        onPress={() => router.push('/profiles')}
         style={({ pressed }) => [styles.nav, pressed && styles.pressed]}
       >
         <Text style={styles.navText}>プロフィール</Text>

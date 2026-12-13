@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
@@ -43,9 +43,11 @@ const ACTIVITIES: readonly { value: Activity; label: string }[] = [
  * `saveProfile` で行を作り、2回目以降は `updateProfile` で同じ行を書き換える
  * (編集で行を増やさないと決めてある)。
  *
- * 複数プロフィールの切替は後続の Issue なので、いまは保存済みの先頭1件を編集する。
+ * 家族ぶん複数あるときは、`id` で指定された1人を編集する。指定が無ければ、いま
+ * 献立を組んでいる1人(まだ誰も選んでいなければ先頭)。
  */
 export default function ProfileScreen() {
+  const editId = parseId(useLocalSearchParams().id);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -72,7 +74,10 @@ export default function ProfileScreen() {
 
       setTagOptions(tags);
 
-      const existing = profiles[0];
+      const existing =
+        profiles.find((profile) => profile.id === editId) ??
+        profiles.find((profile) => profile.active) ??
+        profiles[0];
       if (existing) {
         setProfileId(existing.id);
         setName(existing.name);
@@ -99,7 +104,7 @@ export default function ProfileScreen() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [editId]);
 
   const weightKg = parsePositive(weight);
   const estimated =
@@ -172,7 +177,14 @@ export default function ProfileScreen() {
     setCustomTag('');
   }
 
-  /** 玄人モードの4つの入力。DB の目標値は整数なので、四捨五入して返す。 */
+  /** ルートの `id`。数にならない値は「指定なし」として扱う。 */
+function parseId(value: string | string[] | undefined): number | null {
+  const raw = Array.isArray(value) ? value[0] : value;
+  const id = Number(raw);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+/** 玄人モードの4つの入力。DB の目標値は整数なので、四捨五入して返す。 */
   function typedTargets(): NutritionTargets | null {
     const kcal = parsePositive(typed.kcal);
     const proteinG = parsePositive(typed.proteinG);

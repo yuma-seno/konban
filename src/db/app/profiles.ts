@@ -30,6 +30,8 @@ export interface StoredProfile {
   targets: NutritionTargets;
   avoidTags: string[];
   maxPrepMin: number | null;
+  /** いま献立を組んでいる相手か。 */
+  active: boolean;
   createdAt: string;
 }
 
@@ -45,9 +47,13 @@ export async function saveProfile(db: AppDatabase, input: ProfileInput): Promise
       carbsG: input.targets.carbsG,
       avoidTags: [...(input.avoidTags ?? [])],
       maxPrepMin: input.maxPrepMin ?? null,
+      active: false,
       createdAt: new Date().toISOString(),
     })
     .returning({ id: profiles.id });
+
+  // 最初の1人は、そのまま献立を組む相手にする。2人目以降は、選んだときに切り替える。
+  if ((await activeId(db)) === null) await setActiveProfile(db, row.id);
   return row.id;
 }
 
@@ -75,6 +81,30 @@ export async function updateProfile(
       maxPrepMin: input.maxPrepMin ?? null,
     })
     .where(eq(profiles.id, profileId));
+}
+
+/**
+ * 献立を組む相手を切り替える。家族ぶんあっても、画面が見るのは1人だけ。
+ * 誰も選んでいなければ、先頭の1人を使う(列が無かったころの振る舞いと同じ)。
+ */
+export async function loadActiveProfile(db: AppDatabase): Promise<StoredProfile | null> {
+  const saved = await listProfiles(db);
+  return saved.find((profile) => profile.active) ?? saved[0] ?? null;
+}
+
+/** 選んだ1人だけを「表示中」にする。 */
+export async function setActiveProfile(db: AppDatabase, profileId: number): Promise<void> {
+  await db.update(profiles).set({ active: false });
+  await db.update(profiles).set({ active: true }).where(eq(profiles.id, profileId));
+}
+
+async function activeId(db: AppDatabase): Promise<number | null> {
+  const row = await db
+    .select({ id: profiles.id })
+    .from(profiles)
+    .where(eq(profiles.active, true))
+    .get();
+  return row?.id ?? null;
 }
 
 /** 保存してあるプロフィールを、保存した順に返す。 */
@@ -111,6 +141,7 @@ function toStoredProfile(row: Profile): StoredProfile {
     },
     avoidTags: row.avoidTags,
     maxPrepMin: row.maxPrepMin,
+    active: row.active,
     createdAt: row.createdAt,
   };
 }

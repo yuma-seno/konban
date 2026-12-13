@@ -19,13 +19,22 @@ describe('profiles', () => {
     });
 
     expect(await listProfiles(db)).toEqual([
-      { id: first, name: 'ゆうま', targets: TARGETS, avoidTags: [], maxPrepMin: null, createdAt: expect.any(String) },
+      {
+        id: first,
+        name: 'ゆうま',
+        targets: TARGETS,
+        avoidTags: [],
+        maxPrepMin: null,
+        active: true,
+        createdAt: expect.any(String),
+      },
       {
         id: second,
         name: '妹',
         targets: { kcal: 1800, proteinG: 55, fatG: 55, carbsG: 250 },
         avoidTags: ['卵', '乳'],
         maxPrepMin: 20,
+        active: false,
         createdAt: expect.any(String),
       },
     ]);
@@ -74,6 +83,7 @@ describe('profiles', () => {
         targets: { kcal: 1500, proteinG: 90, fatG: 40, carbsG: 150 },
         avoidTags: ['えび', '卵'],
         maxPrepMin: 15,
+        active: true,
         createdAt: before.createdAt,
       },
     ]);
