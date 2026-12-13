@@ -12,7 +12,7 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { openDatabases } from '../../db';
+import { openAppData } from '../../data';
 import {
   RECOMPUTED_LINES,
   declarationFrom,
@@ -86,10 +86,9 @@ function Day({
     setBusy(true);
     setFailure(null);
     try {
-      // 開いた DB は読み込みと同じものが返る(`openDatabases` は2回目以降を覚えている)。
-      const { app } = await openDatabases();
+      // 開いたデータ層は読み込みと同じものが返る(`openAppData` は2回目以降を覚えている)。
       const result = await recomputeAndSave({
-        app,
+        data: openAppData(),
         recipes: [...data.recipes.values()],
         profile: data.profile,
         plan,

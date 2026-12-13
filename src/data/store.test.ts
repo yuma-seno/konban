@@ -1,17 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
-import { createGoogleAuth, type GoogleAuthProvider } from './auth';
+import { createGoogleAuth, SignInUnavailableError, type GoogleAuthProvider } from './auth';
 import { emptyUserData, parseUserData, serializeUserData, updateSection, type UserData } from './document';
 import { createLocalCache } from './localCache';
+import { NO_LEGACY_ROWS, type LegacyRows } from './legacy';
+import type { MigrationState } from './meta';
 import { createUserDataStore } from './store';
 import {
   EARLIER,
   LATER,
   memoryDrive,
   memoryFile,
+  memoryMeta,
   memoryTokenStorage,
   samplePantry,
   sampleProfile,
+  sequentialIds,
 } from './testing';
 
 const NOW = Date.parse('2026-01-02T00:00:00.000Z');
@@ -27,6 +31,10 @@ function setup(
     fileDelay?: number;
     /** Drive との往復にかかる時間。 */
     driveDelay?: number;
+    /** `app.db` に残っている行。 */
+    legacy?: LegacyRows;
+    /** 移行の印。 */
+    migration?: MigrationState;
   } = {},
 ) {
   const now = () => NOW;
@@ -45,8 +53,17 @@ function setup(
     ...options.provider,
   };
   const auth = createGoogleAuth({ provider, storage: tokens, now });
-  const store = createUserDataStore({ local: createLocalCache(file), remote: drive, auth, now });
-  return { store, file, drive, tokens };
+  const meta = memoryMeta(options.migration);
+  const legacy = options.legacy ?? NO_LEGACY_ROWS;
+  const store = createUserDataStore({
+    local: createLocalCache(file),
+    remote: drive,
+    auth,
+    legacy: { rows: async () => legacy, meta },
+    now,
+    newId: sequentialIds(),
+  });
+  return { store, file, drive, tokens, meta };
 }
 
 /** 端末に置いてある文書を読む。 */
@@ -178,7 +195,7 @@ describe('userDataStore', () => {
   });
 
   it('Drive のファイルが読めないときは、上書きしない', async () => {
-    const broken = '{"version":1,"sections":';
+    const broken = '{"version":2,"sections":';
     const { store, drive } = setup({ remote: broken });
 
     expect(await store.load()).toEqual({
@@ -195,6 +212,22 @@ describe('userDataStore', () => {
     expect(drive.writes).toEqual([]);
   });
 
+  it('版 1 の文書は読めないものとして扱い、上書きしない', async () => {
+    const previous = JSON.parse(
+      serializeUserData(updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま'), LATER)),
+    );
+    previous.version = 1;
+    const { store, drive } = setup({ remote: JSON.stringify(previous) });
+
+    expect(await store.load()).toEqual({
+      status: 'local',
+      data: emptyUserData(),
+      reason: 'corrupt',
+    });
+    expect(drive.writes).toEqual([]);
+    expect(drive.content).toBe(JSON.stringify(previous));
+  });
+
   it('サインインすると Drive から復元する', async () => {
     const remote = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま'), LATER);
     const { store, tokens } = setup({ remote: serializeUserData(remote), signedIn: false });
@@ -209,6 +242,21 @@ describe('userDataStore', () => {
     const { store, drive, tokens } = setup({ signedIn: false, provider: { signIn: async () => null } });
 
     expect(await store.signIn()).toEqual({ status: 'cancelled' });
+    expect(drive.writes).toEqual([]);
+    expect(tokens.content).toBeNull();
+  });
+
+  it('サインインの実装がこの端末では使えないときは、そう返してサインインしない', async () => {
+    const { store, drive, tokens } = setup({
+      signedIn: false,
+      provider: {
+        signIn: async () => {
+          throw new SignInUnavailableError();
+        },
+      },
+    });
+
+    expect(await store.signIn()).toEqual({ status: 'unavailable' });
     expect(drive.writes).toEqual([]);
     expect(tokens.content).toBeNull();
   });
@@ -265,5 +313,51 @@ describe('userDataStore', () => {
     expect(await store.deleteAll()).toEqual({ status: 'deleted' });
     expect(file.content).toBeNull();
     expect(drive.removes).toBe(0);
+  });
+});
+
+describe('移行した文書の採用規則', () => {
+  /** サインインせずに移行した端末の文書。更新時刻は Drive のどんな値より新しい。 */
+  const migrated = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま(移行)'), LATER);
+  /** 別の端末がすでに同期している古い文書。 */
+  const older = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま(Drive・古い)'), EARLIER);
+
+  it('突き合わせ前なら、Drive のほうが古くても Drive を採る', async () => {
+    const { store, meta } = setup({
+      local: migrated,
+      remote: serializeUserData(older),
+      migration: { migrated: true, reconciled: false },
+    });
+
+    const result = await store.load();
+
+    // 更新時刻で比べると移行した端末が勝つ。それでは別の端末のプロフィールを
+    // 消してしまうので、初回だけは Drive を採る。
+    expect(result.data.sections.profile.value.members[0].name).toBe('ゆうま(Drive・古い)');
+    expect(meta.state).toEqual({ migrated: true, reconciled: true });
+  });
+
+  it('突き合わせ済みなら、更新時刻どおり端末のほうを残す', async () => {
+    const { store } = setup({
+      local: migrated,
+      remote: serializeUserData(older),
+      migration: { migrated: true, reconciled: true },
+    });
+
+    const result = await store.load();
+
+    expect(result.data.sections.profile.value.members[0].name).toBe('ゆうま(移行)');
+  });
+
+  it('Drive が空なら移行した文書を上げ、突き合わせ済みにする', async () => {
+    const { store, drive, meta } = setup({
+      local: migrated,
+      migration: { migrated: true, reconciled: false },
+    });
+
+    await store.load();
+
+    expect(parseUserData(drive.content ?? '')).toEqual(migrated);
+    expect(meta.state).toEqual({ migrated: true, reconciled: true });
   });
 });

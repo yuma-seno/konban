@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { loadPlan, listPlans } from '../db/app/plans';
-import { loadProfile, saveProfile } from '../db/app/profiles';
-import { openTestAppDb } from '../db/testing';
+import { loadPlan, listPlans } from '../data/plans';
+import { loadProfile, saveProfile } from '../data/profiles';
+import { openTestAppData } from '../data/testing';
 import type { EngineRecipe, NutritionTargets } from '../solver/types';
 import { DEFAULT_PLAN_DAYS, ensurePlanForDate, findPlanForDate, todayDate } from './ensure';
 
@@ -39,19 +39,19 @@ const RECIPES: EngineRecipe[] = [
 ];
 
 async function setup() {
-  const { db } = await openTestAppDb();
-  const profileId = await saveProfile(db, { name: 'ゆうま', targets: TARGETS });
-  const profile = await loadProfile(db, profileId);
+  const { data } = openTestAppData();
+  const profileId = await saveProfile(data, { name: 'ゆうま', targets: TARGETS });
+  const profile = await loadProfile(data, profileId);
   if (!profile) throw new Error('プロフィールを保存できませんでした');
-  return { db, profile };
+  return { data, profile };
 }
 
 describe('ensurePlanForDate', () => {
   it('初回は今日から既定の日数を組み、保存して読み出せる', async () => {
-    const { db, profile } = await setup();
+    const { data, profile } = await setup();
 
     const { plan, warnings } = await ensurePlanForDate({
-      app: db,
+      data,
       recipes: RECIPES,
       profile,
       today: '2026-01-05',
@@ -67,21 +67,21 @@ describe('ensurePlanForDate', () => {
     expect(warnings).toEqual([]);
 
     // 保存されていて、読み直しても同じ献立が返る。
-    expect((await listPlans(db, profile.id)).map((saved) => saved.id)).toEqual([plan.id]);
-    expect(await loadPlan(db, plan.id)).toStrictEqual(plan);
+    expect((await listPlans(data, profile.id)).map((saved) => saved.id)).toEqual([plan.id]);
+    expect(await loadPlan(data, plan.id)).toStrictEqual(plan);
   });
 
   it('今日が期間に入っていれば組み直さない', async () => {
-    const { db, profile } = await setup();
+    const { data, profile } = await setup();
     const first = await ensurePlanForDate({
-      app: db,
+      data,
       recipes: RECIPES,
       profile,
       today: '2026-01-05',
     });
 
     const again = await ensurePlanForDate({
-      app: db,
+      data,
       recipes: RECIPES,
       profile,
       today: '2026-01-20',
@@ -89,13 +89,13 @@ describe('ensurePlanForDate', () => {
 
     expect(again.plan.id).toBe(first.plan.id);
     expect(again.warnings).toEqual([]);
-    expect(await listPlans(db, profile.id)).toHaveLength(1);
+    expect(await listPlans(data, profile.id)).toHaveLength(1);
   });
 
   it('期間が過ぎていれば、今日から組み直して別の献立として残す', async () => {
-    const { db, profile } = await setup();
+    const { data, profile } = await setup();
     const first = await ensurePlanForDate({
-      app: db,
+      data,
       recipes: RECIPES,
       profile,
       today: '2026-01-05',
@@ -103,7 +103,7 @@ describe('ensurePlanForDate', () => {
 
     // 1月5日から28日は 2月1日まで。その翌日は期間外。
     const next = await ensurePlanForDate({
-      app: db,
+      data,
       recipes: RECIPES,
       profile,
       today: '2026-02-02',
@@ -111,7 +111,7 @@ describe('ensurePlanForDate', () => {
 
     expect(next.plan.id).not.toBe(first.plan.id);
     expect(next.plan.startDate).toBe('2026-02-02');
-    expect((await listPlans(db, profile.id)).map((saved) => saved.startDate)).toEqual([
+    expect((await listPlans(data, profile.id)).map((saved) => saved.startDate)).toEqual([
       '2026-02-02',
       '2026-01-05',
     ]);
@@ -120,13 +120,13 @@ describe('ensurePlanForDate', () => {
 
 describe('findPlanForDate', () => {
   const plans = [
-    { id: 2, profileId: 1, startDate: '2026-01-05', days: 28, createdAt: '' },
-    { id: 1, profileId: 1, startDate: '2025-12-01', days: 28, createdAt: '' },
+    { id: 'plan-2', profileId: 'member-1', startDate: '2026-01-05', days: 28, createdAt: '' },
+    { id: 'plan-1', profileId: 'member-1', startDate: '2025-12-01', days: 28, createdAt: '' },
   ];
 
   it('期間の初日と末日を含む', () => {
-    expect(findPlanForDate(plans, '2026-01-05')?.id).toBe(2);
-    expect(findPlanForDate(plans, '2026-02-01')?.id).toBe(2);
+    expect(findPlanForDate(plans, '2026-01-05')?.id).toBe('plan-2');
+    expect(findPlanForDate(plans, '2026-02-01')?.id).toBe('plan-2');
   });
 
   it('期間の外は null', () => {

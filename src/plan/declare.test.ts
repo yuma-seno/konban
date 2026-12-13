@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { buildPlanRequest } from '../db/app/planRequest';
-import { loadPlan, savePlan, type StoredPlan } from '../db/app/plans';
-import { loadProfile, saveProfile } from '../db/app/profiles';
-import { openTestAppDb } from '../db/testing';
+import { loadPlan, savePlan, type StoredPlan } from '../data/plans';
+import { loadProfile, saveProfile } from '../data/profiles';
+import { openTestAppData } from '../data/testing';
 import { PlanInputError, planMeals } from '../solver/plan';
 import { addDays } from '../solver/model';
 import { loadRecipePool } from '../solver/testing';
@@ -37,9 +37,9 @@ const THREE_MEALS: readonly MealType[] = ['breakfast', 'lunch', 'dinner'];
 
 /** 保存済みのプロフィールから献立を組み、DB に往復させたところまでを用意する。 */
 async function savedPlan(mealTypes?: readonly MealType[]) {
-  const { db } = await openTestAppDb();
-  const profileId = await saveProfile(db, { name: 'ゆうま', targets: TARGETS, avoidTags: ['卵'] });
-  const profile = (await loadProfile(db, profileId))!;
+  const { data } = openTestAppData();
+  const profileId = await saveProfile(data, { name: 'ゆうま', targets: TARGETS, avoidTags: ['卵'] });
+  const profile = (await loadProfile(data, profileId))!;
   const plan = planMeals(
     buildPlanRequest({
       recipes: RECIPES,
@@ -49,8 +49,8 @@ async function savedPlan(mealTypes?: readonly MealType[]) {
       ...(mealTypes === undefined ? {} : { mealTypes }),
     }),
   );
-  const planId = await savePlan(db, { profileId, plan });
-  return { db, profile, stored: (await loadPlan(db, planId))! };
+  const planId = await savePlan(data, { profileId, plan });
+  return { data, profile, stored: (await loadPlan(data, planId))! };
 }
 
 const mealOn = (plan: StoredPlan, date: string, mealType: MealType) =>
@@ -114,13 +114,13 @@ describe('replaceableRecipes', () => {
 
 describe('carriedFixed', () => {
   it('保存してある献立の固定を、申告と選び直しに分けて拾う', async () => {
-    const { db, profile, stored } = await savedPlan();
+    const { data, profile, stored } = await savedPlan();
     const selectedOn = addDays(START, 4);
     const selection = otherDinner(stored, selectedOn);
     const declaredOn = addDays(START, 1);
 
     const reselected = await recomputeAndSave({
-      app: db,
+      data,
       recipes: RECIPES,
       profile,
       plan: stored,
@@ -141,11 +141,11 @@ describe('carriedFixed', () => {
   });
 
   it('レシピプールから消えたレシピの枠は、選び直しとして戻さない', async () => {
-    const { db, profile, stored } = await savedPlan();
+    const { data, profile, stored } = await savedPlan();
     const selectedOn = addDays(START, 4);
     const selection = otherDinner(stored, selectedOn);
     const reselected = await recomputeAndSave({
-      app: db,
+      data,
       recipes: RECIPES,
       profile,
       plan: stored,
@@ -162,12 +162,12 @@ describe('carriedFixed', () => {
 
 describe('recomputeAndSave', () => {
   it('検索して選んだ食べもので、申告した枠だけが申告に変わり、同じ期間のまま保存される', async () => {
-    const { db, profile, stored } = await savedPlan();
+    const { data, profile, stored } = await savedPlan();
     const declaredOn = addDays(START, 2);
     const food = foodNamed('ラーメン（醤油）');
 
     const result = await recomputeAndSave({
-      app: db,
+      data,
       recipes: RECIPES,
       profile,
       plan: stored,
@@ -192,16 +192,16 @@ describe('recomputeAndSave', () => {
       expect(slot.recipeId).not.toBeNull();
     }
     // 読み直しても同じものが返る(画面が次に開くのはこの献立)。
-    expect(await loadPlan(db, stored.id)).toEqual(result.plan);
+    expect(await loadPlan(data, stored.id)).toEqual(result.plan);
     expect(result.warnings).toEqual([]);
   });
 
   it('申告した日までは買い物の済んだ分として動かさず、翌日から組み直す', async () => {
-    const { db, profile, stored } = await savedPlan();
+    const { data, profile, stored } = await savedPlan();
     const declaredOn = addDays(START, 3);
 
     const result = await recomputeAndSave({
-      app: db,
+      data,
       recipes: RECIPES,
       profile,
       plan: stored,
@@ -227,13 +227,13 @@ describe('recomputeAndSave', () => {
   });
 
   it('選び直しはレシピの固定として保存され、条件外なら warnings に残る', async () => {
-    const { db, profile, stored } = await savedPlan();
+    const { data, profile, stored } = await savedPlan();
     const selectedOn = addDays(START, 4);
     // 避けたいタグ(卵)を持つ夕食を、あえて選び直す。
     const carbonara = RECIPES.find((recipe) => recipe.id === 'carbonara')!;
 
     const result = await recomputeAndSave({
-      app: db,
+      data,
       recipes: RECIPES,
       profile,
       plan: stored,
@@ -250,13 +250,13 @@ describe('recomputeAndSave', () => {
   });
 
   it('選び直しを含む献立で申告の再計算を2回続けても、選び直しは解き直しに戻らない', async () => {
-    const { db, profile, stored } = await savedPlan();
+    const { data, profile, stored } = await savedPlan();
     const selectedOn = addDays(START, 4);
     const selection = otherDinner(stored, selectedOn);
 
     // 1回目は選び直しだけ。申告はまだ無い。
     const first = await recomputeAndSave({
-      app: db,
+      data,
       recipes: RECIPES,
       profile,
       plan: stored,
@@ -266,7 +266,7 @@ describe('recomputeAndSave', () => {
 
     // 2回目・3回目は申告だけを渡す。選び直しは渡さない。
     const second = await recomputeAndSave({
-      app: db,
+      data,
       recipes: RECIPES,
       profile,
       plan: first.plan,
@@ -278,7 +278,7 @@ describe('recomputeAndSave', () => {
     });
 
     const third = await recomputeAndSave({
-      app: db,
+      data,
       recipes: RECIPES,
       profile,
       plan: second.plan,
@@ -291,21 +291,21 @@ describe('recomputeAndSave', () => {
   });
 
   it('申告を2回続けても、先に申告した枠は申告のまま残る', async () => {
-    const { db, profile, stored } = await savedPlan();
+    const { data, profile, stored } = await savedPlan();
     // 先に後の日を申告し、そのあと前の日を申告する。先の申告は申告日より後にあるので、
     // 保存してある献立から拾い直さないと解き直しに戻ってしまう。
     const laterOn = addDays(START, 5);
     const earlierOn = addDays(START, 1);
 
     const first = await recomputeAndSave({
-      app: db,
+      data,
       recipes: RECIPES,
       profile,
       plan: stored,
       declarations: [declare('カレーライス', laterOn, 'dinner')],
     });
     const second = await recomputeAndSave({
-      app: db,
+      data,
       recipes: RECIPES,
       profile,
       plan: first.plan,
@@ -325,10 +325,10 @@ describe('recomputeAndSave', () => {
   });
 
   it('選び直した枠に前の申告が残っていても、この操作で選んだレシピを採る', async () => {
-    const { db, profile, stored } = await savedPlan();
+    const { data, profile, stored } = await savedPlan();
     const date = addDays(START, 2);
     const declared = await recomputeAndSave({
-      app: db,
+      data,
       recipes: RECIPES,
       profile,
       plan: stored,
@@ -337,7 +337,7 @@ describe('recomputeAndSave', () => {
 
     const picked = otherDinner(declared.plan, date);
     const reselected = await recomputeAndSave({
-      app: db,
+      data,
       recipes: RECIPES,
       profile,
       plan: declared.plan,
@@ -351,11 +351,11 @@ describe('recomputeAndSave', () => {
   });
 
   it('レシピプールから消えた枠があっても、申告の再計算は通る', async () => {
-    const { db, profile, stored } = await savedPlan();
+    const { data, profile, stored } = await savedPlan();
     const selectedOn = addDays(START, 4);
     const selection = otherDinner(stored, selectedOn);
     const reselected = await recomputeAndSave({
-      app: db,
+      data,
       recipes: RECIPES,
       profile,
       plan: stored,
@@ -365,7 +365,7 @@ describe('recomputeAndSave', () => {
     // レシピDBの版が上がって、選び直したレシピが消えた状況。
     const pool = RECIPES.filter((recipe) => recipe.id !== selection.recipeId);
     const result = await recomputeAndSave({
-      app: db,
+      data,
       recipes: pool,
       profile,
       plan: reselected.plan,
@@ -381,13 +381,13 @@ describe('recomputeAndSave', () => {
   });
 
   it('「追加で食べた」は、その日の間食を置き換える(枠は日付と食タイプで1つ)', async () => {
-    const { db, profile, stored } = await savedPlan();
+    const { data, profile, stored } = await savedPlan();
     const date = addDays(START, 1);
     const planned = mealOn(stored, date, 'snack');
     expect(planned.recipeId).not.toBeNull();
 
     const result = await recomputeAndSave({
-      app: db,
+      data,
       recipes: RECIPES,
       profile,
       plan: stored,
@@ -407,11 +407,11 @@ describe('recomputeAndSave', () => {
   });
 
   it('献立にない食タイプの申告は弾かれ、保存してある献立は変わらない', async () => {
-    const { db, profile, stored } = await savedPlan(THREE_MEALS);
+    const { data, profile, stored } = await savedPlan(THREE_MEALS);
 
     await expect(
       recomputeAndSave({
-        app: db,
+        data,
         recipes: RECIPES,
         profile,
         plan: stored,
@@ -420,7 +420,7 @@ describe('recomputeAndSave', () => {
     ).rejects.toThrow(PlanInputError);
 
     // 画面は案内を出すだけで済む。献立は前のまま残る。
-    expect(await loadPlan(db, stored.id)).toEqual(stored);
+    expect(await loadPlan(data, stored.id)).toEqual(stored);
   });
 });
 

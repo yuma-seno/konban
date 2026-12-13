@@ -1,30 +1,55 @@
 /**
  * データ層の入口。画面はここだけを見る。
  *
+ * 画面が読み書きするのは `openAppData()` が返す1つだけで、プロフィール・献立・買い物・
+ * パントリーの関数(`profiles.ts` / `plans.ts` / `pantry.ts`)はすべてそこを通る。
+ * `app.db` は画面から書かれない。
+ *
  * ## `app.db` からの移行方針
  *
- * いまの画面は `app.db`(SQLite)のプロフィールと献立を読んでいる。同期するのは
- * この層が持つ JSON 1ファイルで、2つの置き場所を同時に書かない。
+ * 同期するのはこの層が持つ JSON 1ファイルで、2つの置き場所を同時に書かない。
  *
- * 1. 画面がこの層へ切り替わるとき、初回のサインインで `app.db` の `profiles` と
- *    `plans` を読み、プロフィールセクションと献立セクションへ写して `save` する。
- *    `profiles` の1件目が本人、残りが家族。
- * 2. 移行したかどうかの印は持たない。同期先のプロフィールセクションが空で、手元の
- *    `app.db` にプロフィールがあるときだけ写す。2台目以降の端末では同期先が空で
- *    ないので、この条件は成り立たない。
+ * 1. `app.db` に残っている `profiles`・`plans`・`pantry_items` は、決定文書 §4 の
+ *    条件が揃ったときだけ、1回だけ文書へ写す(`store.ts` の `migrateLegacyOnce`)。
+ * 2. 主条件は「同期先のプロフィールセクションが空」。2台目以降の端末では空でないので
+ *    移行しない。サインインしていない端末は同期先を見られないため、この条件だけを
+ *    飛ばしてローカルへ写し、初回サインインの採用規則に任せる。
  * 3. 移行したあとは `app.db` の当該テーブルを書かない。行は消さずに残す(戻せる
  *    ように)。以後の正は JSON 側。
- * 4. `deleteAll` が消すのは Drive のファイルと端末のキャッシュだけ。`app.db` を読む
- *    画面が残っているあいだは、削除の画面が `app.db` 側の破棄も呼ぶ。切り替えが
- *    終わったら起動時に `app.db` を消す。
+ * 4. `deleteAll` が消すのは Drive のファイルと端末のキャッシュだけ。`app.db` に残る
+ *    行は `deleteEverything`(`reset.ts`)が `deleteAll` の成功後に消し、移行済みの印は
+ *    そのあとで消す。
  */
-export { openUserDataStore } from './device';
+export { createAppData } from './app';
+export type { AppData } from './app';
+export { clearMigrationMark, openAppData, openUserDataStore } from './device';
 export { DRIVE_APPDATA_SCOPE } from './auth';
 export { SECTION_KEYS } from './document';
+export { addPantryItem, listPantry, removePantryItem, setPantryQuantity } from './pantry';
+export type { PantryItemInput } from './pantry';
+export {
+  listPlans,
+  loadLatestPlan,
+  loadPlan,
+  savePlan,
+} from './plans';
+export type { PlanSummary, SavePlanInput, StoredMealSlot, StoredPlan } from './plans';
+export {
+  listProfiles,
+  loadActiveProfile,
+  loadProfile,
+  saveProfile,
+  setActiveProfile,
+  toNutritionProfile,
+  updateProfile,
+} from './profiles';
+export type { ProfileInput, StoredProfile } from './profiles';
+export { deleteEverything } from './reset';
 export type { GoogleAuthProvider, GoogleTokens } from './auth';
 export type {
   Activity,
   Goal,
+  Id,
   Member,
   PantryItem,
   PantrySection,

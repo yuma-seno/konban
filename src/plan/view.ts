@@ -6,7 +6,7 @@
  * 献立に保存しないのは、レシピDBの版が上がってレシピが消えても献立の表示と栄養が
  * 残るようにするため(`app.db` のスキーマの注記を参照)。
  */
-import type { StoredMealSlot, StoredPlan } from '../db/app/plans';
+import type { StoredMealSlot, StoredPlan } from '../data/plans';
 import { NUTRIENTS, type EngineRecipe, type MealType, type NutritionTargets } from '../solver/types';
 import { subtractNutrition, zeroNutrition } from '../solver/model';
 

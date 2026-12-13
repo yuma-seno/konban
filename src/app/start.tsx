@@ -1,9 +1,13 @@
 /**
  * ようこそ・はじめの設定(#135、デザイン designs/130/02-start)。
  *
- * 1. ようこそ → Google でサインイン(スタブ。#132 のデータ層が入るまで通信しない)
+ * 1. ようこそ → Google でサインイン(`store.signIn()`。この端末ではまだ使えないので、
+ *    結果を出して端末の中だけで先に進む)
  * 2. 何を目指しますか(3択)
  * 3. からだのこと(5つ) → 保存して献立の画面へ
+ *
+ * サインインの実装(同意画面)はデータ層の `GoogleAuthProvider` が持つ。この画面が
+ * 触るのは `openAppData().signIn()` だけで、差し替え口を知らない。
  *
  * 保存は既存の `saveProfile` / `updateProfile`。プロフィールが既にある人が
  * `?step=body` で開いたときは、設定の「からだのこと」として3だけを出す。
@@ -13,9 +17,13 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { currentAccount, signInWithGoogle, type GoogleAccount } from '../auth/google';
-import { openDatabases } from '../db';
-import { listProfiles, saveProfile, updateProfile, type StoredProfile } from '../db/app/profiles';
+import {
+  listProfiles,
+  openAppData,
+  saveProfile,
+  updateProfile,
+  type StoredProfile,
+} from '../data';
 import {
   DEFAULT_BODY,
   LIMITS,
@@ -44,16 +52,15 @@ export default function StartRoute() {
   const [edited, setEdited] = useState(false);
   const [typed, setTyped] = useState<NutritionTargets>(typedFrom(targetsFor(DEFAULT_BODY, 'maintain')));
   const [existing, setExisting] = useState<StoredProfile | null>(null);
-  const [account, setAccount] = useState<GoogleAccount | null>(currentAccount());
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   // 既にプロフィールがあるかを読む。無ければようこそから、あれば指定の段から。
   useEffect(() => {
     let alive = true;
-    openDatabases()
-      .then(async ({ app }) => {
-        const [profile] = await listProfiles(app);
+    listProfiles(openAppData())
+      .then((profiles) => {
+        const [profile] = profiles;
         if (!alive) return;
         if (!profile) return;
         setExisting(profile);
@@ -86,8 +93,14 @@ export default function StartRoute() {
   const signIn = async () => {
     setBusy(true);
     try {
-      const next = await signInWithGoogle();
-      setAccount(next);
+      const result = await openAppData().signIn();
+      // 取り消しは利用者の意思なので何も出さない。この端末ではまだ使えないときと、
+      // 実装が失敗したときだけ理由を出す — どちらの場合も端末の中だけで先に進める。
+      if (result.status === 'unavailable') {
+        setNotice('この端末ではまだ Google サインインを使えません。端末の中だけに保存して続けます。');
+      } else if (result.status === 'failed') {
+        setNotice(messageOf(result.error));
+      }
       setStep('goal');
     } catch (error: unknown) {
       setNotice(messageOf(error));
@@ -112,7 +125,7 @@ export default function StartRoute() {
       edited,
     });
     const input = {
-      name: existing?.name ?? account?.name ?? 'ゲスト',
+      name: existing?.name ?? 'ゲスト',
       targets,
       // 編集のときは、この画面が聞かない項目をそのまま残す。
       ...(existing === null
@@ -127,11 +140,11 @@ export default function StartRoute() {
     };
 
     try {
-      const { app } = await openDatabases();
+      const data = openAppData();
       if (existing === null) {
-        await saveProfile(app, input);
+        await saveProfile(data, input);
       } else {
-        await updateProfile(app, existing.id, input);
+        await updateProfile(data, existing.id, input);
       }
       // 初回設定はそのまま献立の画面へ。設定から開いたときは設定に戻す。
       if (stepParam === 'body') router.back();
@@ -152,6 +165,7 @@ export default function StartRoute() {
             onChangeGoal={setGoal}
             onNext={() => setStep('body')}
             onBack={() => setStep('welcome')}
+            notice={notice}
           />
         )}
         {step === 'body' && (

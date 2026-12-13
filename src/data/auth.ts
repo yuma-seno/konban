@@ -38,6 +38,19 @@ export type GoogleAuthProvider = {
   signOut(): Promise<void>;
 };
 
+/**
+ * サインインの実装が「この端末ではまだ使えない」を表すのに投げる。
+ *
+ * `null`(利用者が同意画面を取り消した)とは別。取り消しは利用者の意思だが、こちらは
+ * 実装がまだ無いという事情なので、画面は「このまま端末だけで続ける」と案内する。
+ */
+export class SignInUnavailableError extends Error {
+  constructor(message = 'この端末では Google サインインを使えません') {
+    super(message);
+    this.name = 'SignInUnavailableError';
+  }
+}
+
 /** トークンの置き場所。端末では expo-secure-store、テストではメモリ。 */
 export type TokenStorage = {
   read(): Promise<string | null>;
@@ -48,6 +61,8 @@ export type TokenStorage = {
 export type SignInAttempt =
   | { status: 'signed-in' }
   | { status: 'cancelled' }
+  /** 実装がこの端末では使えない(`SignInUnavailableError`)。 */
+  | { status: 'unavailable' }
   | { status: 'failed'; error: unknown };
 
 export type GoogleAuth = {
@@ -99,6 +114,7 @@ export function createGoogleAuth(options: {
         await save(tokens);
         return { status: 'signed-in' };
       } catch (error) {
+        if (error instanceof SignInUnavailableError) return { status: 'unavailable' };
         return { status: 'failed', error };
       }
     },
