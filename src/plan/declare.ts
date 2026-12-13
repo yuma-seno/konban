@@ -1,5 +1,6 @@
 /**
- * 申告の導線(親 Issue §3.3)。1タップ申告とレシピの選び直しを、再計算と保存につなぐ。
+ * 申告の導線(親 Issue §3.3)。検索で選んだ食べものとレシピの選び直しを、再計算と保存に
+ * つなぐ。
  *
  * 画面はここだけを通して献立を組み直す。`buildRecoveryPlanRequest` → `planMeals` →
  * `savePlan` の3手を画面ごとに書くと、片方の画面だけが選び直しを渡し忘れ、申告の
@@ -15,76 +16,52 @@ import type {
   FixedExternalMeal,
   FixedRecipeMeal,
   MealType,
-  NutritionTargets,
 } from '../solver/types';
+import type { Food } from './foods';
+import { formatMealType } from './view';
 
-/** 1タップ申告の選択肢。 */
-export interface DeclarationOption {
-  /** 申告名。献立の表示にもそのまま出る。 */
-  label: string;
-  /** この選択肢を出す食タイプ。 */
-  mealTypes: readonly MealType[];
-  /** よくある1食ぶんの栄養。 */
-  nutrition: NutritionTargets;
-}
+/** 申告の経路。献立の枠を置き換えるか、間食として足すか。 */
+export type DeclarePath = 'replace' | 'add';
+
+/** 検索欄の下にずっと置く一文。どの食べものを選んでも申告は成り立つ。 */
+export const DECLARE_HELP = '近いもので大丈夫。だいたいで足ります。';
 
 /**
- * 既定の申告名と、その1食ぶんの栄養の目安。
+ * 経路から、申告を置く枠を決める。
  *
- * 1タップで済ませる以上、利用者に数値を打たせない。申告の栄養はそのまま帳尻の計算に
- * 入る(食べすぎた分だけ翌日以降の目標が下がる)ので、空欄では申告した意味がない。
- * だから「よくある1食ぶん」の目安をここに置く。実測ではない。
- *
- * 食タイプを絞ってあるのは、献立にない食タイプへの申告をエンジンが `PlanInputError`
- * で弾くため。どの食タイプにも1つ以上は出るようにしてある(呼び出し側は枠の食タイプで
- * 引くだけ。空になることはない)。
+ * 「献立と違うものを食べた」は開いた枠の代わりなので、その枠の食タイプに入れる。
+ * 「献立にないものを追加で食べた」は献立の枠に居ないので、間食の枠に入れる
+ * (`ensurePlanForDate` は4食で組むので、どの日にも間食の枠がある)。
  */
-export const DECLARATION_OPTIONS: readonly DeclarationOption[] = [
-  {
-    label: 'ラーメン食べた',
-    mealTypes: ['lunch', 'dinner'],
-    nutrition: { kcal: 950, proteinG: 32, fatG: 35, carbsG: 120 },
-  },
-  {
-    label: '飲み会だった',
-    mealTypes: ['dinner'],
-    nutrition: { kcal: 1200, proteinG: 40, fatG: 45, carbsG: 130 },
-  },
-  {
-    label: '自炊サボった',
-    mealTypes: ['lunch', 'dinner'],
-    nutrition: { kcal: 800, proteinG: 28, fatG: 30, carbsG: 100 },
-  },
-  {
-    label: '朝は食べなかった',
-    mealTypes: ['breakfast'],
-    nutrition: { kcal: 0, proteinG: 0, fatG: 0, carbsG: 0 },
-  },
-  {
-    label: 'おやつを食べた',
-    mealTypes: ['snack'],
-    nutrition: { kcal: 250, proteinG: 3, fatG: 14, carbsG: 30 },
-  },
-];
-
-/** その枠の食タイプで出せる申告。 */
-export function declarationOptionsFor(mealType: MealType): DeclarationOption[] {
-  return DECLARATION_OPTIONS.filter((option) => option.mealTypes.includes(mealType));
-}
-
-/**
- * 1タップ申告を、エンジンに渡す固定の食事にする。
- *
- * 申告に要るのは名前と栄養だけなので、`DeclarationOption` でないもの(コンビニの
- * 組み合わせで選んだ食事)も同じ経路にのせられる。
- */
-export function toDeclaration(
-  declared: Pick<DeclarationOption, 'label' | 'nutrition'>,
-  date: string,
+export function declareTarget(
+  path: DeclarePath,
   mealType: MealType,
-): FixedExternalMeal {
-  return { date, mealType, nutrition: { ...declared.nutrition }, label: declared.label };
+): { mealType: MealType; label: string } {
+  if (path === 'add') return { mealType: 'snack', label: formatMealType('snack') };
+  return { mealType, label: formatMealType(mealType) };
 }
+
+/** 検索で選んだ食べものを、その枠の固定の食事にする。 */
+export function declarationFrom(input: {
+  food: Pick<Food, 'name' | 'nutrition'>;
+  date: string;
+  mealType: MealType;
+}): FixedExternalMeal {
+  return {
+    date: input.date,
+    mealType: input.mealType,
+    nutrition: { ...input.food.nutrition },
+    label: input.food.name,
+  };
+}
+
+/** 記録したあと、1日詳細の帯に出す1行目。 */
+export function recordedMessage(path: DeclarePath, mealType: MealType): string {
+  return `${declareTarget(path, mealType).label}を記録しました`;
+}
+
+/** 組み直したときに帯へ添える2行。買い物の済んだ分に触れないことを伝える。 */
+export const RECOMPUTED_LINES = ['献立を組み直しました。', '買い物が済んだ分は、そのまま使います。'];
 
 /**
  * 選び直しの候補。その食タイプのレシピだけを、プールの並びで返す。

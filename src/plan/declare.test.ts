@@ -13,15 +13,15 @@ import {
   type MealType,
   type NutritionTargets,
 } from '../solver/types';
+import { FOODS, type Food } from './foods';
 import {
-  DECLARATION_OPTIONS,
   carriedFixed,
-  declarationOptionsFor,
+  declarationFrom,
+  declareTarget,
   recomputeAndSave,
+  recordedMessage,
   recoveryMessage,
   replaceableRecipes,
-  toDeclaration,
-  type DeclarationOption,
 } from './declare';
 
 /** レシピはアプリと同じ経路(recipes/*.yaml から作った recipes.db)から読む。 */
@@ -56,11 +56,15 @@ async function savedPlan(mealTypes?: readonly MealType[]) {
 const mealOn = (plan: StoredPlan, date: string, mealType: MealType) =>
   plan.slots.find((slot) => slot.date === date && slot.mealType === mealType)!;
 
-const optionNamed = (label: string): DeclarationOption => {
-  const option = DECLARATION_OPTIONS.find((candidate) => candidate.label === label);
-  if (!option) throw new Error(`申告の選択肢「${label}」がありません`);
-  return option;
+const foodNamed = (name: string): Food => {
+  const food = FOODS.find((candidate) => candidate.name === name);
+  if (!food) throw new Error(`食べものの表に「${name}」がありません`);
+  return food;
 };
+
+/** 検索で選んだ食べもので申告する(画面と同じ経路)。 */
+const declare = (name: string, date: string, mealType: MealType) =>
+  declarationFrom({ food: foodNamed(name), date, mealType });
 
 /** その枠に組んであるのとは別の、避けたいタグを使わない夕食への選び直し。 */
 function otherDinner(plan: StoredPlan, date: string): FixedRecipeMeal {
@@ -72,36 +76,29 @@ function otherDinner(plan: StoredPlan, date: string): FixedRecipeMeal {
   return { date, mealType: 'dinner', recipeId: recipe.id };
 }
 
-describe('declarationOptionsFor', () => {
-  it('その枠の食タイプの申告だけを出し、どの食タイプにも1つ以上ある', () => {
-    for (const mealType of MEAL_TYPES) {
-      const options = declarationOptionsFor(mealType);
-      // 献立にない食タイプへの申告はエンジンが弾く。空の献立メニューを出さないため、
-      // どの食タイプにも既定の申告を持たせてある。
-      expect(options.length).toBeGreaterThan(0);
-      for (const option of options) expect(option.mealTypes).toContain(mealType);
-    }
+describe('declarationFrom', () => {
+  it('検索で選んだ食べものを、その枠の固定の食事にする', () => {
+    const food = foodNamed('ラーメン（醤油）');
 
-    // 夕食の枠に「朝は食べなかった」は出さない。
-    expect(declarationOptionsFor('dinner').map((option) => option.label)).not.toContain(
-      '朝は食べなかった',
-    );
-    expect(declarationOptionsFor('breakfast').map((option) => option.label)).toEqual([
-      '朝は食べなかった',
-    ]);
+    expect(declarationFrom({ food, date: START, mealType: 'lunch' })).toEqual({
+      date: START,
+      mealType: 'lunch',
+      nutrition: { ...food.nutrition },
+      label: 'ラーメン（醤油）',
+    });
   });
 });
 
-describe('toDeclaration', () => {
-  it('1タップの申告を、その枠の固定の食事にする', () => {
-    const option = optionNamed('ラーメン食べた');
+describe('declareTarget', () => {
+  it('「献立と違う」は開いた枠、「追加で食べた」は間食の枠に入れる', () => {
+    expect(declareTarget('replace', 'dinner')).toEqual({ mealType: 'dinner', label: '夕食' });
+    // 追加は献立の枠に居ないので、どの日にもある間食の枠に入れる。
+    expect(declareTarget('add', 'dinner')).toEqual({ mealType: 'snack', label: '間食' });
+  });
 
-    expect(toDeclaration(option, START, 'lunch')).toEqual({
-      date: START,
-      mealType: 'lunch',
-      nutrition: { ...option.nutrition },
-      label: 'ラーメン食べた',
-    });
+  it('記録したあとの帯は、入れた枠の名前で言う', () => {
+    expect(recordedMessage('replace', 'dinner')).toBe('夕食を記録しました');
+    expect(recordedMessage('add', 'dinner')).toBe('間食を記録しました');
   });
 });
 
@@ -127,7 +124,7 @@ describe('carriedFixed', () => {
       recipes: RECIPES,
       profile,
       plan: stored,
-      declarations: [toDeclaration(optionNamed('飲み会だった'), declaredOn, 'dinner')],
+      declarations: [declare('カレーライス', declaredOn, 'dinner')],
       selections: [selection],
     });
 
@@ -136,8 +133,8 @@ describe('carriedFixed', () => {
     expect(carried.declarations).toContainEqual({
       date: declaredOn,
       mealType: 'dinner',
-      nutrition: optionNamed('飲み会だった').nutrition,
-      label: '飲み会だった',
+      nutrition: foodNamed('カレーライス').nutrition,
+      label: 'カレーライス',
     });
     // 選び直した枠と、申告日までで動かさなかった枠はレシピのまま戻る。
     expect(carried.selections).toContainEqual(selection);
@@ -164,17 +161,17 @@ describe('carriedFixed', () => {
 });
 
 describe('recomputeAndSave', () => {
-  it('1タップ申告で、申告した枠だけが申告に変わり、同じ期間のまま保存される', async () => {
+  it('検索して選んだ食べもので、申告した枠だけが申告に変わり、同じ期間のまま保存される', async () => {
     const { db, profile, stored } = await savedPlan();
     const declaredOn = addDays(START, 2);
-    const option = optionNamed('ラーメン食べた');
+    const food = foodNamed('ラーメン（醤油）');
 
     const result = await recomputeAndSave({
       app: db,
       recipes: RECIPES,
       profile,
       plan: stored,
-      declarations: [toDeclaration(option, declaredOn, 'dinner')],
+      declarations: [declarationFrom({ food, date: declaredOn, mealType: 'dinner' })],
     });
 
     // 同じ期間の献立を差し替える(保存のたびに献立が増えない)。
@@ -185,9 +182,9 @@ describe('recomputeAndSave', () => {
 
     expect(mealOn(result.plan, declaredOn, 'dinner')).toMatchObject({
       recipeId: null,
-      name: 'ラーメン食べた',
-      label: 'ラーメン食べた',
-      nutrition: option.nutrition,
+      name: 'ラーメン（醤油）',
+      label: 'ラーメン（醤油）',
+      nutrition: food.nutrition,
       fixed: true,
     });
     // 申告日より後は解き直され、レシピの食事に戻る。
@@ -197,6 +194,36 @@ describe('recomputeAndSave', () => {
     // 読み直しても同じものが返る(画面が次に開くのはこの献立)。
     expect(await loadPlan(db, stored.id)).toEqual(result.plan);
     expect(result.warnings).toEqual([]);
+  });
+
+  it('申告した日までは買い物の済んだ分として動かさず、翌日から組み直す', async () => {
+    const { db, profile, stored } = await savedPlan();
+    const declaredOn = addDays(START, 3);
+
+    const result = await recomputeAndSave({
+      app: db,
+      recipes: RECIPES,
+      profile,
+      plan: stored,
+      declarations: [declare('牛丼', declaredOn, 'dinner')],
+    });
+
+    // 申告した日までは1食も変わらない(申告した枠を除く)。買い物が済んだ分に
+    // 触れないことがこの画面の約束なので、栄養も名前もそのまま残る。済んだ食事は
+    // 再計算で「動かさない」と記録されるが、食べるものは変わらないので比べない。
+    const bought = (plan: StoredPlan) =>
+      plan.slots
+        .filter(
+          (slot) =>
+            slot.date <= declaredOn && !(slot.date === declaredOn && slot.mealType === 'dinner'),
+        )
+        .map(({ fixed: _fixed, ...slot }) => slot);
+    expect(bought(result.plan)).toEqual(bought(stored));
+
+    // 翌日から先は解き直され、前の献立のままではない。固定もされていない。
+    const future = (plan: StoredPlan) => plan.slots.filter((slot) => slot.date > declaredOn);
+    expect(future(result.plan)).not.toEqual(future(stored));
+    for (const slot of future(result.plan)) expect(slot.fixed).toBe(false);
   });
 
   it('選び直しはレシピの固定として保存され、条件外なら warnings に残る', async () => {
@@ -243,7 +270,7 @@ describe('recomputeAndSave', () => {
       recipes: RECIPES,
       profile,
       plan: first.plan,
-      declarations: [toDeclaration(optionNamed('飲み会だった'), addDays(START, 1), 'dinner')],
+      declarations: [declare('カレーライス', addDays(START, 1), 'dinner')],
     });
     expect(mealOn(second.plan, selectedOn, 'dinner')).toMatchObject({
       recipeId: selection.recipeId,
@@ -255,7 +282,7 @@ describe('recomputeAndSave', () => {
       recipes: RECIPES,
       profile,
       plan: second.plan,
-      declarations: [toDeclaration(optionNamed('ラーメン食べた'), addDays(START, 2), 'lunch')],
+      declarations: [declare('ラーメン（醤油）', addDays(START, 2), 'lunch')],
     });
     expect(mealOn(third.plan, selectedOn, 'dinner')).toMatchObject({
       recipeId: selection.recipeId,
@@ -275,24 +302,24 @@ describe('recomputeAndSave', () => {
       recipes: RECIPES,
       profile,
       plan: stored,
-      declarations: [toDeclaration(optionNamed('飲み会だった'), laterOn, 'dinner')],
+      declarations: [declare('カレーライス', laterOn, 'dinner')],
     });
     const second = await recomputeAndSave({
       app: db,
       recipes: RECIPES,
       profile,
       plan: first.plan,
-      declarations: [toDeclaration(optionNamed('ラーメン食べた'), earlierOn, 'lunch')],
+      declarations: [declare('ラーメン（醤油）', earlierOn, 'lunch')],
     });
 
     expect(mealOn(second.plan, laterOn, 'dinner')).toMatchObject({
       recipeId: null,
-      name: '飲み会だった',
+      name: 'カレーライス',
       fixed: true,
     });
     expect(mealOn(second.plan, earlierOn, 'lunch')).toMatchObject({
       recipeId: null,
-      name: 'ラーメン食べた',
+      name: 'ラーメン（醤油）',
       fixed: true,
     });
   });
@@ -305,7 +332,7 @@ describe('recomputeAndSave', () => {
       recipes: RECIPES,
       profile,
       plan: stored,
-      declarations: [toDeclaration(optionNamed('ラーメン食べた'), date, 'dinner')],
+      declarations: [declare('ラーメン（醤油）', date, 'dinner')],
     });
 
     const picked = otherDinner(declared.plan, date);
@@ -342,14 +369,14 @@ describe('recomputeAndSave', () => {
       recipes: pool,
       profile,
       plan: reselected.plan,
-      declarations: [toDeclaration(optionNamed('飲み会だった'), addDays(START, 1), 'dinner')],
+      declarations: [declare('カレーライス', addDays(START, 1), 'dinner')],
     });
 
     // 消えたレシピは選び直しとして戻さず、その枠だけ解き直す。申告はそのまま入る。
     expect(mealOn(result.plan, selectedOn, 'dinner').recipeId).not.toBe(selection.recipeId);
     expect(mealOn(result.plan, addDays(START, 1), 'dinner')).toMatchObject({
       recipeId: null,
-      name: '飲み会だった',
+      name: 'カレーライス',
     });
   });
 
@@ -362,7 +389,7 @@ describe('recomputeAndSave', () => {
         recipes: RECIPES,
         profile,
         plan: stored,
-        declarations: [toDeclaration(optionNamed('おやつを食べた'), addDays(START, 2), 'snack')],
+        declarations: [declare('ヨーグルト', addDays(START, 2), 'snack')],
       }),
     ).rejects.toThrow(PlanInputError);
 

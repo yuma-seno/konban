@@ -18,7 +18,8 @@
     "eas-build-post-install": "npm run db:recipes",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "screens": "node scripts/screenshots.mjs"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
@@ -42,9 +43,12 @@
   "devDependencies": {
     "@types/node": "^26.6.11",
     "@types/react": "~19.3.0",
+    "@types/react-dom": "^19.3.0",
     "eslint": "^9.39.5",
     "eslint-config-expo": "^58.0.4",
+    "react-native-web": "^0.21.4",
     "typescript": "~6.0.3",
+    "vite": "^8.4.2",
     "vitest": "^5.1.2",
     "yaml": "^2.8.0"
   }
