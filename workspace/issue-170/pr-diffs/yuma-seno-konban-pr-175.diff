@@ -1,0 +1,716 @@
+diff --git a/scripts/screens/entry.tsx b/scripts/screens/entry.tsx
+index 2981b5b9..4280b29c 100644
+--- a/scripts/screens/entry.tsx
++++ b/scripts/screens/entry.tsx
+@@ -25,6 +25,7 @@ import {
+ import { DayView } from '../../src/ui/DayView';
+ import { DeclareSheet } from '../../src/ui/DeclareSheet';
+ import { MonthView } from '../../src/ui/MonthView';
++import { TabBarView } from '../../src/ui/TabBar';
+ import { TodayView } from '../../src/ui/TodayView';
+ import type { MealType, NutritionTargets } from '../../src/solver/types';
+ 
+@@ -143,8 +144,9 @@ function todayContent() {
+           onOpenMeal={noop}
+           onRecord={noop}
+           onOpenPlan={noop}
+-        onSelectTab={noop}
+-      />
++        />
++        {/* タブバーはナビゲータが置くので、撮るためにここで並べる。 */}
++        <TabBarView active="index" bottom={0} onSelect={noop} />
+     </Screen>
+   );
+ }
+@@ -179,8 +181,8 @@ function monthContent() {
+           onSelectDay={noop}
+           onOpenDay={noop}
+           onOpenNutrition={noop}
+-        onSelectTab={noop}
+-      />
++        />
++        <TabBarView active="month" bottom={0} onSelect={noop} />
+     </Screen>
+   );
+ }
+diff --git a/scripts/screenshot-entry.tsx b/scripts/screenshot-entry.tsx
+index 9c17fac8..db365bd0 100644
+--- a/scripts/screenshot-entry.tsx
++++ b/scripts/screenshot-entry.tsx
+@@ -20,7 +20,7 @@ import { ShoppingScreen } from '../src/screens/shopping/ShoppingScreen';
+ import type { PantryItem } from '../src/data';
+ import { pantryGroups } from '../src/pantry/view';
+ import { colors } from '../src/theme';
+-import { TabBar } from '../src/ui/TabBar';
++import { TabBarView } from '../src/ui/TabBar';
+ 
+ const TODAY = '2025-12-12';
+ 
+@@ -156,12 +156,12 @@ function Screen({ name }: { name: string }) {
+       // 買ったしるしを付けた行は、消えずにその場に残る(もう一度押すと取り消せる)。
+       return <ShoppingScreen {...SHOPPING} checked={new Set(['玉ねぎ', '鶏むね肉'])} />;
+     case 'shopping-tabs':
+-      // 買い物タブの画面。ルート(`src/app/shopping.tsx`)が組むのと同じ並び
++      // 買い物タブの画面。ルート(`src/app/(tabs)/shopping.tsx`)が組むのと同じ並び
+       // (リストの下に共通の TabBar)を、画面の部品だけで再現する。
+       return (
+         <View style={{ flex: 1 }}>
+           <ShoppingScreen {...SHOPPING} />
+-          <TabBar active="shopping" onSelect={noop} />
++          <TabBarView active="shopping" bottom={0} onSelect={noop} />
+         </View>
+       );
+     default:
+diff --git a/scripts/screenshots/entry.tsx b/scripts/screenshots/entry.tsx
+index a9582f40..245c6bf1 100644
+--- a/scripts/screenshots/entry.tsx
++++ b/scripts/screenshots/entry.tsx
+@@ -24,6 +24,7 @@ import {
+   typedFrom,
+ } from '../../src/onboarding/body';
+ import { SettingsScreen } from '../../src/settings/screens';
++import { TabBarView } from '../../src/ui/TabBar';
+ import type { EngineRecipe } from '../../src/solver/types';
+ import type { NutritionInput } from '../../src/nutrition/view';
+ import { colors } from '../../src/theme';
+@@ -133,9 +134,9 @@ function Screen({ name }: { name: string }) {
+           onOpenAccount={() => {}}
+           onOpenBody={() => {}}
+           onOpenProfiles={() => {}}
+-          onSelectTab={() => {}}
+           onDelete={() => {}}
+         />
++        <TabBarView active="settings" bottom={0} onSelect={() => {}} />
+       </View>
+     );
+   }
+diff --git a/src/app/(tabs)/_layout.tsx b/src/app/(tabs)/_layout.tsx
+new file mode 100644
+index 00000000..f02bf790
+--- /dev/null
++++ b/src/app/(tabs)/_layout.tsx
+@@ -0,0 +1,20 @@
++/**
++ * タブの4画面(今日 / 献立 / 買い物 / 設定)。
++ *
++ * タブを `Tabs` のナビゲータにするのが、押しても画面が作り直されない理由。開いた画面は
++ * そのまま残るので、スクロール位置も選んだ日も消えない。タブの外の画面(1日詳細、栄養、
++ * ようこそ画面など)は根の `Stack` が持つ(`src/app/_layout.tsx`)。
++ */
++import { Tabs } from 'expo-router';
++
++import { TabBar } from '../../ui/TabBar';
++
++export default function TabsLayout() {
++  return (
++    <Tabs
++      tabBar={(props) => <TabBar {...props} />}
++      // 見出しは各画面が自分で置く(タブの画面は上端から中身を描く)。
++      screenOptions={{ headerShown: false }}
++    />
++  );
++}
+diff --git a/src/app/index.tsx b/src/app/(tabs)/index.tsx
+similarity index 78%
+rename from src/app/index.tsx
+rename to src/app/(tabs)/index.tsx
+index a9f3a911..71976fa4 100644
+--- a/src/app/index.tsx
++++ b/src/app/(tabs)/index.tsx
+@@ -10,13 +10,12 @@
+  */
+ import { Redirect, router, useLocalSearchParams } from 'expo-router';
+ 
+-import { todayDate } from '../plan/ensure';
+-import { usePlanView, type PlanScreenData } from '../plan/usePlanView';
+-import { dayMeals, formatLongDate, greetingFor } from '../plan/view';
+-import type { MealType } from '../solver/types';
+-import { Notice, Shell } from '../ui/Shell';
+-import { tabRoute } from '../ui/tabs';
+-import { TodayView, type TodayMeal } from '../ui/TodayView';
++import { todayDate } from '../../plan/ensure';
++import { usePlanView, type PlanScreenData } from '../../plan/usePlanView';
++import { dayMeals, formatLongDate, greetingFor } from '../../plan/view';
++import type { MealType } from '../../solver/types';
++import { Notice, Shell } from '../../ui/Shell';
++import { TodayView, type TodayMeal } from '../../ui/TodayView';
+ 
+ /** ホームに並べる3食。間食は1日詳細でだけ見せる。 */
+ const HOME_MEALS: readonly MealType[] = ['breakfast', 'lunch', 'dinner'];
+@@ -57,9 +56,8 @@ function Home({ data, saved }: { data: PlanScreenData; saved: boolean }) {
+       onRecord={() =>
+         router.push({ pathname: '/day/[date]', params: { date: today, declare: 'dinner' } })
+       }
+-      onOpenPlan={() => router.push(tabRoute('plan'))}
+-      // タブは切り替えなので、積まずに置き換える(積むと戻るがタブの押した順になる)。
+-      onSelectTab={(tab) => router.replace(tabRoute(tab))}
++      // 「献立を見る」は献立のタブへ移る。タブなので積まない(戻るは直前の画面へ)。
++      onOpenPlan={() => router.navigate('/month')}
+     />
+   );
+ }
+diff --git a/src/app/month.tsx b/src/app/(tabs)/month.tsx
+similarity index 87%
+rename from src/app/month.tsx
+rename to src/app/(tabs)/month.tsx
+index 5199aad3..13108b1d 100644
+--- a/src/app/month.tsx
++++ b/src/app/(tabs)/month.tsx
+@@ -10,18 +10,17 @@
+ import { Redirect, router, useLocalSearchParams } from 'expo-router';
+ import { useState } from 'react';
+ 
+-import { todayDate } from '../plan/ensure';
+-import { usePlanView, type PlanScreenData } from '../plan/usePlanView';
++import { todayDate } from '../../plan/ensure';
++import { usePlanView, type PlanScreenData } from '../../plan/usePlanView';
+ import {
+   dayCells,
+   dayMeals,
+   formatDayLabel,
+   monthOf,
+   monthWeeks,
+-} from '../plan/view';
+-import { Notice, Shell } from '../ui/Shell';
+-import { MonthView } from '../ui/MonthView';
+-import { tabRoute } from '../ui/tabs';
++} from '../../plan/view';
++import { Notice, Shell } from '../../ui/Shell';
++import { MonthView } from '../../ui/MonthView';
+ 
+ export default function MonthScreen() {
+   const view = usePlanView();
+@@ -69,8 +68,6 @@ function Month({ data, requested }: { data: PlanScreenData; requested?: string }
+       onSelectDay={setSelected}
+       onOpenDay={(date) => router.push(`/day/${date}`)}
+       onOpenNutrition={() => router.push('/nutrition')}
+-      // タブは切り替えなので積まない(ホームと同じ)。
+-      onSelectTab={(tab) => router.replace(tabRoute(tab))}
+     />
+   );
+ }
+diff --git a/src/app/settings.tsx b/src/app/(tabs)/settings.tsx
+similarity index 92%
+rename from src/app/settings.tsx
+rename to src/app/(tabs)/settings.tsx
+index 9e9bc181..bea75f2d 100644
+--- a/src/app/settings.tsx
++++ b/src/app/(tabs)/settings.tsx
+@@ -18,12 +18,11 @@ import {
+   listProfiles,
+   openAppData,
+   type StoredProfile,
+-} from '../data';
+-import { openDatabases } from '../db';
+-import { clearAppData } from '../db/app/reset';
+-import { SettingsScreen } from '../settings/screens';
+-import { Shell } from '../ui/Shell';
+-import { tabRoute } from '../ui/tabs';
++} from '../../data';
++import { openDatabases } from '../../db';
++import { clearAppData } from '../../db/app/reset';
++import { SettingsScreen } from '../../settings/screens';
++import { Shell } from '../../ui/Shell';
+ 
+ export default function SettingsRoute() {
+   const [profiles, setProfiles] = useState<StoredProfile[]>([]);
+@@ -107,7 +106,6 @@ export default function SettingsRoute() {
+         onOpenAccount={openAccount}
+         onOpenBody={() => router.push({ pathname: '/start', params: { step: 'body' } })}
+         onOpenProfiles={() => router.push('/profiles')}
+-        onSelectTab={(tab) => router.replace(tabRoute(tab))}
+         onDelete={remove}
+       />
+     </Shell>
+diff --git a/src/app/shopping.tsx b/src/app/(tabs)/shopping.tsx
+similarity index 72%
+rename from src/app/shopping.tsx
+rename to src/app/(tabs)/shopping.tsx
+index bdfface2..4e8cc8f3 100644
+--- a/src/app/shopping.tsx
++++ b/src/app/(tabs)/shopping.tsx
+@@ -9,14 +9,14 @@
+  * `planId` を渡されたときはその献立を、渡されなければ表示中のプロフィールのいちばん
+  * 新しい献立を開く。1日詳細の「この日の買い物を見る」からは `from` でその日が渡ってくる。
+  */
+-import { router, useLocalSearchParams } from 'expo-router';
++import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+ import { StatusBar } from 'expo-status-bar';
+-import { useEffect, useState, type ReactNode } from 'react';
+-import { StyleSheet, Text, View } from 'react-native';
++import { useCallback, useState, type ReactNode } from 'react';
++import { StyleSheet, Text } from 'react-native';
+ import { SafeAreaView } from 'react-native-safe-area-context';
+ 
+-import { openDatabases } from '../db';
+-import { loadEngineRecipes } from '../db/recipes/load';
++import { openDatabases } from '../../db';
++import { loadEngineRecipes } from '../../db/recipes/load';
+ import {
+   addPantryItem,
+   listPantry,
+@@ -27,18 +27,16 @@ import {
+   removePantryItem,
+   type PantryItem,
+   type StoredPlan,
+-} from '../data';
+-import { fromPurchase } from '../pantry/items';
+-import { RangePicker } from '../screens/shopping/RangePicker';
+-import { ShoppingScreen } from '../screens/shopping/ShoppingScreen';
+-import type { ShoppingMeal, ShoppingRange } from '../shopping/list';
+-import { defaultRange, todayIso } from '../shopping/range';
+-import { shoppingSummary } from '../shopping/summary';
+-import { shoppingView } from '../shopping/view';
+-import type { EngineRecipe } from '../solver/types';
+-import { colors, spacing } from '../theme';
+-import { TabBar, type TabKey } from '../ui/TabBar';
+-import { tabRoute } from '../ui/tabs';
++} from '../../data';
++import { fromPurchase } from '../../pantry/items';
++import { RangePicker } from '../../screens/shopping/RangePicker';
++import { ShoppingScreen } from '../../screens/shopping/ShoppingScreen';
++import type { ShoppingMeal, ShoppingRange } from '../../shopping/list';
++import { defaultRange, todayIso } from '../../shopping/range';
++import { shoppingSummary } from '../../shopping/summary';
++import { shoppingView } from '../../shopping/view';
++import type { EngineRecipe } from '../../solver/types';
++import { colors, spacing } from '../../theme';
+ 
+ /** 画面が読む献立とレシピ。範囲を動かすたびに読み直さないよう、まとめて1回だけ読む。 */
+ type Source = {
+@@ -59,42 +57,49 @@ export default function ShoppingRoute() {
+   const [range, setRange] = useState<ShoppingRange>(() =>
+     from === null ? defaultRange(today) : { from, to: from },
+   );
++  // 1日詳細の「この日の買い物を見る」は `from` を持ってタブへ来る。タブは開いたまま残る
++  // ので、`from` が変わったら描き直す前に範囲を合わせ直す(初期値だけでは足りない)。
++  const [rangeFrom, setRangeFrom] = useState(from);
++  if (rangeFrom !== from) {
++    setRangeFrom(from);
++    setRange(from === null ? defaultRange(today) : { from, to: from });
++  }
+   const [usePantry, setUsePantry] = useState(true);
+   const [picking, setPicking] = useState(false);
+   const [load, setLoad] = useState<Load>({ status: 'loading' });
+   /** 買ったしるし。名前 → パントリーの行の id(しるしを外したら行も消す)。 */
+   const [bought, setBought] = useState<Record<string, string>>({});
+ 
+-  // タブは切り替えなので、積まずに置き換える(献立・今日の画面と同じ)。
+-  const selectTab = (tab: TabKey) => router.replace(tabRoute(tab));
++  // タブは開いたまま残るので、開いた1回ではなく、タブに戻るたびに読み直す。申告した
++  // 食事や買ったものは保存済みの献立とパントリーを差し替えるので、読み直さないと
++  // 前のリストが残る。読み直しの間は前のリストを出したままにする。
++  useFocusEffect(
++    useCallback(() => {
++      let active = true;
++      readSource(planId).then(
++        (source) => {
++          if (active) setLoad({ status: 'ready', source });
++        },
++        (error: unknown) => {
++          console.error('買い物リストを読めませんでした', error);
++          if (active) setLoad({ status: 'failed' });
++        },
++      );
++      return () => {
++        active = false;
++      };
++    }, [planId]),
++  );
+ 
+-  useEffect(() => {
+-    let active = true;
+-    readSource(planId).then(
+-      (source) => {
+-        if (active) setLoad({ status: 'ready', source });
+-      },
+-      (error: unknown) => {
+-        console.error('買い物リストを読めませんでした', error);
+-        if (active) setLoad({ status: 'failed' });
+-      },
+-    );
+-    return () => {
+-      active = false;
+-    };
+-  }, [planId]);
+ 
+   if (load.status !== 'ready') {
+     return (
+       <Shell>
+-        <View style={styles.fill}>
+-          <Text style={styles.loading}>
+-            {load.status === 'failed'
+-              ? '買い物リストを読み込めませんでした。少し時間をおいて、もう一度お試しください。'
+-              : '読み込んでいます…'}
+-          </Text>
+-          <TabBar active="shopping" onSelect={selectTab} />
+-        </View>
++        <Text style={styles.loading}>
++          {load.status === 'failed'
++            ? '買い物リストを読み込めませんでした。少し時間をおいて、もう一度お試しください。'
++            : '読み込んでいます…'}
++        </Text>
+       </Shell>
+     );
+   }
+@@ -161,25 +166,22 @@ export default function ShoppingRoute() {
+ 
+   return (
+     <Shell>
+-      <View style={styles.fill}>
+-        <ShoppingScreen
+-          rangeLabel={summary.rangeLabel}
+-          summary={summary.summary}
+-          low={view.kind === 'items' ? view.low : null}
+-          usePantry={usePantry}
+-          onTogglePantry={() => setUsePantry((current) => !current)}
+-          onChangeRange={() => setPicking(true)}
+-          notice={noticeOf(view)}
+-          onOpenPantry={() => router.push('/pantry')}
+-          groups={view.kind === 'items' ? view.groups : []}
+-          condiments={view.kind === 'items' ? view.condiments : []}
+-          checked={new Set(Object.keys(bought))}
+-          onCheck={(name) => {
+-            void onCheck(name);
+-          }}
+-        />
+-        <TabBar active="shopping" onSelect={selectTab} />
+-      </View>
++      <ShoppingScreen
++        rangeLabel={summary.rangeLabel}
++        summary={summary.summary}
++        low={view.kind === 'items' ? view.low : null}
++        usePantry={usePantry}
++        onTogglePantry={() => setUsePantry((current) => !current)}
++        onChangeRange={() => setPicking(true)}
++        notice={noticeOf(view)}
++        onOpenPantry={() => router.push('/pantry')}
++        groups={view.kind === 'items' ? view.groups : []}
++        condiments={view.kind === 'items' ? view.condiments : []}
++        checked={new Set(Object.keys(bought))}
++        onCheck={(name) => {
++          void onCheck(name);
++        }}
++      />
+     </Shell>
+   );
+ }
+@@ -272,9 +274,6 @@ const styles = StyleSheet.create({
+     flex: 1,
+     backgroundColor: colors.background,
+   },
+-  fill: {
+-    flex: 1,
+-  },
+   loading: {
+     padding: spacing.xl,
+     color: colors.textMuted,
+diff --git a/src/app/month-result.tsx b/src/app/month-result.tsx
+index 84d24776..9d1e8f9d 100644
+--- a/src/app/month-result.tsx
++++ b/src/app/month-result.tsx
+@@ -30,7 +30,7 @@ export default function MonthResultRoute() {
+             input={input}
+             date={date}
+             onBack={() => router.back()}
+-            onGoHome={() => router.replace('/')}
++            onGoHome={() => router.dismissTo('/')}
+           />
+         ))}
+     </SafeAreaView>
+diff --git a/src/app/profile/index.tsx b/src/app/profile/index.tsx
+index 62f8f660..21a40ecd 100644
+--- a/src/app/profile/index.tsx
++++ b/src/app/profile/index.tsx
+@@ -214,9 +214,10 @@ export default function ProfileScreen() {
+         // 追加した人は一覧に出る。どの人の献立を組むかは一覧で選ぶ。
+         router.replace('/profiles');
+       } else {
+-        // 保存できたら献立画面へ移る。`/` は保存済みのプロフィールを見て月間の献立を出す。
++        // 保存できたら献立画面へ戻る。`/` は保存済みのプロフィールを見て月間の献立を出す。
+         // 保存できたことは移動先でも分かるよう、`saved` を渡して `/` に知らせを出させる。
+-        router.replace({ pathname: '/', params: { saved: '1' } });
++        // タブの画面はスタックに残っているので、置き換えずに戻る(作り直さない)。
++        router.dismissTo({ pathname: '/', params: { saved: '1' } });
+       }
+     } catch (error) {
+       console.error('プロフィールを保存できませんでした', error);
+diff --git a/src/app/profiles.tsx b/src/app/profiles.tsx
+index 2245bf53..fe43cbf9 100644
+--- a/src/app/profiles.tsx
++++ b/src/app/profiles.tsx
+@@ -65,7 +65,7 @@ export default function ProfilesRoute() {
+           onEdit={() =>
+             router.push(activeId === null ? '/profile' : `/profile?id=${activeId}`)
+           }
+-          onRebuild={() => router.replace('/')}
++          onRebuild={() => router.dismissTo('/')}
+           onBack={() => {
+             if (router.canGoBack()) {
+               router.back();
+diff --git a/src/screens/shopping/ShoppingScreen.tsx b/src/screens/shopping/ShoppingScreen.tsx
+index 334e78f5..3f66c434 100644
+--- a/src/screens/shopping/ShoppingScreen.tsx
++++ b/src/screens/shopping/ShoppingScreen.tsx
+@@ -1,6 +1,6 @@
+ /**
+  * 買い物リスト(画面 06)。値を受け取って描くだけにして、DB と範囲の状態は
+- * ルート(`src/app/shopping.tsx`)が持つ。画面を単体で描けるようにしておくと、
++ * ルート(`src/app/(tabs)/shopping.tsx`)が持つ。画面を単体で描けるようにしておくと、
+  * 実装した画面をデザインと並べて確認できる(`npm run screenshots:shopping`)。
+  *
+  * 並びは店の中を歩く順(売り場ごと)。調味料は畳んで1行にし、開いたときだけ出す。
+diff --git a/src/settings/screens.tsx b/src/settings/screens.tsx
+index bd85766c..9a1fe874 100644
+--- a/src/settings/screens.tsx
++++ b/src/settings/screens.tsx
+@@ -7,7 +7,6 @@
+ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+ 
+ import { colors, radius, spacing, typography } from '../theme';
+-import { TabBar, type TabKey } from '../ui/TabBar';
+ 
+ /** 本物のサインインが入るまで、画面に出せるアカウントは無い。 */
+ const SIGNED_OUT_NAME = 'ゲスト';
+@@ -18,7 +17,6 @@ export function SettingsScreen({
+   onOpenAccount,
+   onOpenBody,
+   onOpenProfiles,
+-  onSelectTab,
+   onDelete,
+ }: {
+   /** 保存済みプロフィールの人数。 */
+@@ -28,15 +26,13 @@ export function SettingsScreen({
+   onOpenAccount: () => void;
+   onOpenBody: () => void;
+   onOpenProfiles: () => void;
+-  /** 下のタブ。設定はタブの1つなので、戻る矢印ではなくここから移る。 */
+-  onSelectTab: (tab: TabKey) => void;
+   onDelete: () => void;
+ }) {
+   const name = SIGNED_OUT_NAME;
+ 
+   return (
+     <View style={styles.screen}>
+-      {/* 中身は伸び縮みする。下のタブは画面の下端に残す(小さい端末でも押せる)。 */}
++      {/* 中身は伸び縮みする。タブバーはナビゲータが画面の下端に置く。 */}
+       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+         <Text style={styles.heading}>設定</Text>
+ 
+@@ -74,8 +70,6 @@ export function SettingsScreen({
+             onPress={onDelete}
+           />
+       </ScrollView>
+-
+-      <TabBar active="settings" onSelect={onSelectTab} />
+     </View>
+   );
+ }
+diff --git a/src/ui/MonthView.tsx b/src/ui/MonthView.tsx
+index 8ac05462..1fa1d65a 100644
+--- a/src/ui/MonthView.tsx
++++ b/src/ui/MonthView.tsx
+@@ -10,7 +10,6 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
+ import type { MealType } from '../solver/types';
+ import { colors, typography } from '../theme';
+ import { formatMealType, type MonthCell } from '../plan/view';
+-import { TabBar, type TabKey } from './TabBar';
+ 
+ const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'] as const;
+ 
+@@ -34,7 +33,6 @@ export function MonthView({
+   onSelectDay,
+   onOpenDay,
+   onOpenNutrition,
+-  onSelectTab,
+ }: {
+   year: number;
+   month: number;
+@@ -48,7 +46,6 @@ export function MonthView({
+   onOpenDay: (date: string) => void;
+   /** 栄養画面(#135)へ。デザイン ⑤ の右上の導線。 */
+   onOpenNutrition: () => void;
+-  onSelectTab: (tab: TabKey) => void;
+ }) {
+   return (
+     <View style={styles.screen}>
+@@ -126,7 +123,6 @@ export function MonthView({
+ 
+         <Text style={styles.legend}>琥珀は、申告した日。</Text>
+       </ScrollView>
+-      <TabBar active="plan" onSelect={onSelectTab} />
+     </View>
+   );
+ }
+diff --git a/src/ui/TabBar.tsx b/src/ui/TabBar.tsx
+index f5e1450a..9e932649 100644
+--- a/src/ui/TabBar.tsx
++++ b/src/ui/TabBar.tsx
+@@ -1,42 +1,84 @@
+ /**
+  * 画面下のタブ。今日 / 献立 / 買い物 / 設定。
+  *
+- * 4タブは画面の根で、タブを押すとその画面へ移る。押されたあとの移動は画面側が持ち、
+- * この部品は「いまどれが選ばれているか」を色と太さで示すだけにする。
++ * どのタブが選ばれているかはナビゲータ(`expo-router` の `Tabs`)が持ち、押されたらその
++ * タブへ移る。この部品は並びと見た目だけを持つ。下端は `bottom` のぶんを空ける
++ * (Android のナビゲーションバー、iPhone のホームバーに地を敷いて覆う)。
+  */
+ import { Pressable, StyleSheet, Text, View } from 'react-native';
+ 
+ import { colors, typography } from '../theme';
+ import { TabBarIcon, type TabIcon } from './icons';
+ 
+-export type TabKey = 'today' | 'plan' | 'shopping' | 'settings';
++/** タブ1つ。並べた順が、そのままタブバーの順になる。 */
++const TABS = [
++  { route: 'index', label: '今日', icon: 'today' },
++  { route: 'month', label: '献立', icon: 'plan' },
++  { route: 'shopping', label: '買い物', icon: 'shopping' },
++  { route: 'settings', label: '設定', icon: 'settings' },
++] as const satisfies readonly { route: string; label: string; icon: TabIcon }[];
+ 
+-const TABS: readonly { key: TabKey; label: string; icon: TabIcon }[] = [
+-  { key: 'today', label: '今日', icon: 'today' },
+-  { key: 'plan', label: '献立', icon: 'plan' },
+-  { key: 'shopping', label: '買い物', icon: 'shopping' },
+-  { key: 'settings', label: '設定', icon: 'settings' },
+-];
++/** タブの画面のルート名。`(tabs)/` に置いたファイルの名前と1対1。 */
++export type TabRoute = (typeof TABS)[number]['route'];
+ 
++/** タブバーの高さ。下端の余白はこの外側に足す。 */
++const BAR_HEIGHT = 76;
++
++/**
++ * ナビゲータの `tabBar` に渡す形。
++ *
++ * `expo-router/tabs` の `BottomTabBarProps` は画面の記述子まで持つが、この部品が読むのは
++ * この3つだけなので、その3つだけを受け取る。
++ */
+ export function TabBar({
++  state,
++  navigateToTab,
++  insets,
++}: {
++  state: { index: number; routes: readonly { key: string; name: string }[] };
++  navigateToTab: (routeKey: string) => void;
++  insets: { bottom: number };
++}) {
++  return (
++    <TabBarView
++      active={state.routes[state.index].name}
++      bottom={insets.bottom}
++      onSelect={(route) => {
++        const tab = state.routes.find((candidate) => candidate.name === route);
++        if (tab !== undefined) navigateToTab(tab.key);
++      }}
++    />
++  );
++}
++
++/**
++ * 見た目だけのタブバー。
++ *
++ * ナビゲータの外(画面の撮影、`scripts/`)でも、アプリと同じものを並べられるようにする。
++ */
++export function TabBarView({
+   active,
++  bottom,
+   onSelect,
+ }: {
+-  active: TabKey;
+-  onSelect: (tab: TabKey) => void;
++  /** 選ばれているタブのルート名。 */
++  active: string;
++  /** 画面の下端が空ける余白。 */
++  bottom: number;
++  onSelect: (route: TabRoute) => void;
+ }) {
+   return (
+-    <View style={styles.bar}>
++    <View style={[styles.bar, { height: BAR_HEIGHT + bottom, paddingBottom: bottom }]}>
+       {TABS.map((tab) => {
+-        const selected = tab.key === active;
++        const selected = tab.route === active;
+         const color = selected ? colors.accent : colors.quiet;
+         return (
+           <Pressable
+-            key={tab.key}
++            key={tab.route}
+             accessibilityRole="tab"
+             accessibilityState={{ selected }}
+             accessibilityLabel={tab.label}
+-            onPress={() => onSelect(tab.key)}
++            onPress={() => onSelect(tab.route)}
+             style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
+           >
+             <TabBarIcon icon={tab.icon} color={color} />
+@@ -52,7 +94,6 @@ export function TabBar({
+ 
+ const styles = StyleSheet.create({
+   bar: {
+-    height: 76,
+     flexDirection: 'row',
+     alignItems: 'center',
+     borderTopWidth: 1,
+diff --git a/src/ui/TodayView.tsx b/src/ui/TodayView.tsx
+index 4a90021b..f726b192 100644
+--- a/src/ui/TodayView.tsx
++++ b/src/ui/TodayView.tsx
+@@ -11,7 +11,6 @@ import type { MealType } from '../solver/types';
+ import { colors, typography } from '../theme';
+ import { MascotCard } from '../mascot';
+ import { MealSummaryRow, RecordCard } from './rows';
+-import { TabBar, type TabKey } from './TabBar';
+ 
+ /** ホームに出す1食。3食ぶんを食の順で渡す。 */
+ export interface TodayMeal {
+@@ -28,7 +27,6 @@ export function TodayView({
+   onOpenMeal,
+   onRecord,
+   onOpenPlan,
+-  onSelectTab,
+ }: {
+   /** 「12月12日 金曜日」。 */
+   dateLabel: string;
+@@ -42,7 +40,6 @@ export function TodayView({
+   onOpenMeal: (mealType: MealType) => void;
+   onRecord: () => void;
+   onOpenPlan: () => void;
+-  onSelectTab: (tab: TabKey) => void;
+ }) {
+   return (
+     <View style={styles.screen}>
+@@ -87,7 +84,6 @@ export function TodayView({
+           <RecordCard onPress={onRecord} />
+         </View>
+       </ScrollView>
+-      <TabBar active="today" onSelect={onSelectTab} />
+     </View>
+   );
+ }
+diff --git a/src/ui/tabs.ts b/src/ui/tabs.ts
+deleted file mode 100644
+index a0d8c34f..00000000
+--- a/src/ui/tabs.ts
++++ /dev/null
+@@ -1,18 +0,0 @@
+-/**
+- * タブの行き先。タブの部品(`TabBar`)は押されたことだけを伝え、移動先はここが持つ。
+- *
+- * 画面のファイルと1対1で並べる。
+- */
+-import type { TabKey } from './TabBar';
+-
+-const ROUTES: Record<TabKey, '/' | '/month' | '/shopping' | '/settings'> = {
+-  today: '/',
+-  plan: '/month',
+-  shopping: '/shopping',
+-  settings: '/settings',
+-};
+-
+-export function tabRoute(tab: TabKey): '/' | '/month' | '/shopping' | '/settings' {
+-
+-  return ROUTES[tab];
+-}
