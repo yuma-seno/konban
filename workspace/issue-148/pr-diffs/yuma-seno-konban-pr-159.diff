@@ -1,0 +1,5463 @@
+diff --git a/README.md b/README.md
+index 5876912..54ea5bf 100644
+--- a/README.md
++++ b/README.md
+@@ -9,11 +9,11 @@
+ 
+ ## いまの状態
+ 
+-環境構築・基盤、レシピデータ、献立生成エンジン、買い物リスト抽出、`app.db` の
+-データ層(プロフィール・献立・申告の保存と読み出し)、レシピDBの差分更新(受け取り側だけ)、
+-Google サインインと Drive 同期のデータ層(`src/data/`。画面からはまだ繋いでいない)が
+-入っています。画面と課金は未実装で、レシピDBの配信先(Cloudflare R2 の CD)も
+-まだ繋がっていません。
++環境構築・基盤、レシピデータ、献立生成エンジン、買い物リスト抽出、レシピDBの差分更新
++(受け取り側だけ)、Google サインインと Drive 同期のデータ層(`src/data/`。画面は
++`openAppData()` からここだけを見る)が入っています。`app.db` に残るプロフィールと献立は
++移行(#148)で読むだけです。画面と課金は未実装で、レシピDBの配信先(Cloudflare R2 の CD)
++もまだ繋がっていません。
+ 
+ | 層 | 選択 |
+ | --- | --- |
+@@ -271,9 +271,10 @@ max(30 kcal, kcal の 8%)。成分表の丸め(0.1g 刻み)と食品表示の補
+ 
+ ```
+ src/app/            画面(Expo Router)
+-src/db/             DB への接続と読み書き
+-  app.db            ... ユーザーデータ。src/db/app/ にスキーマ・マイグレーション・
+-                        読み書き(profiles / plans / planRequest)
++src/data/           データ層。同期する JSON 1ファイルと、画面が使う読み書き
++src/db/             DB への接続
++  app.db            ... 旧ユーザーデータ。src/db/app/ にスキーマ・マイグレーション。
++                        画面はもう書かない(#148 の移行と、設定の削除だけが触る)
+   recipes.db        ... 同梱のレシピ。読み取り専用
+ src/solver/         LP ソルバーのテスト
+ src/shopping/       買い物リスト抽出(日付範囲の献立を食材名で重複集計)
+@@ -308,10 +309,19 @@ scripts/            db:validate / db:recipes などの小さな道具
+ 適用済みの版は SQLite 自身の `PRAGMA user_version` に記録します。列名は Drizzle の
+ スキーマ(`src/db/app/schema.ts`)と揃え、`src/db/schema.test.ts` が突き合わせます。
+ 
+-読み書きの関数は `src/db/app/profiles.ts` と `plans.ts`、エンジンの入力を組み立てるのが
+-`planRequest.ts` です。クエリは `src/db/app/driver.ts` の口を通すので、テスト
+-(`node:sqlite`)でも端末(expo-sqlite)でも、同じ Drizzle のクエリを本物の SQLite に
+-対して流せます。
++クエリは `src/db/app/driver.ts` の口を通すので、テスト(`node:sqlite`)でも
++端末(expo-sqlite)でも、同じ Drizzle のクエリを本物の SQLite に対して流せます。
++
++ユーザーデータの読み書きは `src/data/` が持ちます。画面が呼ぶのは `openAppData()` で、
++プロフィール・献立・買い物・パントリーの関数(`profiles.ts` / `plans.ts` / `pantry.ts`)は
++すべてそこを通ります。`app.db` に残っているプロフィールと献立を書く画面はありません。
++エンジンの入力を組み立てる `src/db/app/planRequest.ts` は、保存してある形を受け取って
++エンジンの入力にするだけで、DB には触れません。
++
++サインインの実装はまだ本物が無く、`src/data/device.ts` の `unavailableSignIn`
++(「この端末では使えない」を返す)が差し替え口に入っています。そのあいだデータは端末の
++キャッシュだけで動きます。`app.db` からの移行は決定文書(§4)の条件が揃ったときだけ
++1回だけ走り、移行済みの印は文書とは別の `konban-meta.json` に置きます。
+ 
+ ## エージェント運用
+ 
+diff --git a/docs/148-data-layer-decisions.md b/docs/148-data-layer-decisions.md
+new file mode 100644
+index 0000000..bbc3d8e
+--- /dev/null
++++ b/docs/148-data-layer-decisions.md
+@@ -0,0 +1,67 @@
++# #148 データ層接続に先立つ決定(文書スキーマ・id・差し込み口・移行)
++
++#148(app.db をやめて `openUserDataStore` のデータ層に画面を接続する)の実装前に確定する事項。#149 で architect の決定を受け、#151(base `atomaton/issue-148`)のツリー上の `src/data/*`・`src/db/app/*` を実読して検証した結果を反映している。**この文書は決定のみを残す。実装は #148 が行う。**
++
++## 検証済みの前提(#149 の「要確認」3点)
++
++1. **版の不一致時は静かに空扱いし、上書きしない。** `parseUserData` は `version !== DOCUMENT_VERSION` で `null` を返し(`src/data/document.ts:174`)、store はそれを `corrupt` として返し Drive を書き換えない(`src/data/store.ts:106-109`)。版を上げる実装側の追加の防御は不要。
++2. **トークンが無ければ Drive を呼ばない分岐は既にある。** `sync` は `accessToken() === null` を先に見て `signed-out` で返り(`src/data/store.ts:87-89`)、`deleteAll` も同様(`src/data/store.ts:180`)。テストも既にある(`src/data/store.test.ts:64`)。
++3. **「移行済み」の印の置き場は無い。** `LocalCache` は文書 1 つだけを扱い、鍵値の置き場を持たない(`src/data/localCache.ts:25-34`)。印は**文書とは別の端末ローカルファイル**に置く。`src/data/device.ts:27-40` の `TextFile` の実装パターンを 2 つ目のファイル(例: `konban-meta.json`)にそのまま使う。印を文書の中のフラグにしない理由: 文書は Drive と同期する対象であり、端末ローカルの事実(移行済みか)を同期すると、他端末の印が自分の移行を止めてしまう。**印は補助であって移行の主条件ではない**(次節)。
++
++## 1. 文書の形は画面側の保存形に寄せ、`DOCUMENT_VERSION` を 2 に上げる
++
++理由: 文書はまだ誰にも書かれていない(版 1 の文書が Drive にある端末は無い)。一方、画面・ソルバー・テストは画面側の形に依存している。`parseUserData` が版違いを `corrupt` として捨てるのは検証済みなので、上げた版で旧文書が静かに無視され、上書きもされない。
++
++変える点(文書側を画面側に合わせる):
++
++- `Member`(`src/data/document.ts:28-41`): `avoidTags` / `maxPrepMin` は既にある。**足すのは `createdAt` と `active`**。`active` がないと「いま献立を組んでいる相手」の選択が `profiles[0]` に落ちる — 画面は `profiles.active` で選択中を決めている(`src/db/app/profiles.ts:44`・`:121`、`src/db/app/profiles.ts:126-127` の切り替え)。プロフィールごとの目標は画面側が持つ形(`src/db/app/profiles.ts:37-53`)に寄せ、`ProfileSection` が持つ単一の `goal` / `targets`(`src/data/document.ts:44-50`)は本人ぶんに限らず家族ぶんもメンバー側へ移す。
++- **`Goal` の値は画面側の `'lose' | 'maintain' | 'build'` に直す。** 文書の `'lose' | 'keep' | 'build'`(`src/data/document.ts:22`)と画面・保存(`src/profile/estimate.ts:34`、`src/db/app/schema.ts:55`)が食い違っている。「画面側に寄せる」なら `keep` は `maintain` になり、固定値を置く `src/data/testing.ts:125` も直す対象。
++- `PantryItem`(`src/data/document.ts:79-86`): `amountG` / `expiresOn` を、画面が持つ `quantity` / `purchased` / `unit` / `expiresAt`(`src/db/app/schema.ts:122-128`、`src/db/app/pantry.ts:16`)に置き換える。
++- `SavedPlan`(`src/data/document.ts:56-63`): `profileId`(`Member.id` を指す)を足す。1 食は画面側の `recipeId` / `fixed` / `label` を持つ形(`src/db/app/schema.ts:98`・`:105`・`:107`)とし、日ごとの `target` と `warnings` は保存しない — 解き直しで決まる値であり、現行の `src/db/app/plans.ts:4-8` と同じ方針。
++
++`slots` の組み立て・分解は `savePlan` / `loadPlan` の変換を文書側へ移すだけで済むようにし、`StoredPlan` を作る変換は 1 か所に集める。
++
++## 2. id は文字列(UUID)に統一する
++
++理由: 数値 autoincrement を端末をまたいで使うと、実害は「セクション単位マージで負けた側が消える」だけでは済まない。2 台で最初のプロフィールを作るとどちらも id 1 になり、マージが members と plans を別セクションとして新しい側を丸ごと採る(`src/data/merge.ts`)ため、**片方の端末の献立が、もう片方の端末のプロフィールを指す**。行が消えるより気づきにくい。この説明は `document.ts` の id の定義に書き残す。
++
++- **id の生成は `newId` として注入する。** この層は `now`・`TextFile`・`fetch` を注入する作り(`src/data/store.ts:53-59`、`src/data/device.ts:27-40`・`:60`)なので、それに合わせる。端末側(`device.ts`)は `expo-modules-core` の `uuid` を渡す(依存追加なし)、テストは決定的な偽物を注入する。`expo-modules-core` の `uuid` は `globalThis.expo.uuidv4` が無いと例外を投げ、vitest では常に無いため、直呼びすると文書層のテストが落ちる(`node_modules/expo-modules-core/build/uuid/index.js:3-9`)。
++- 1 食ごとの id は持たない。`(date, mealType)` が献立内で一意で、これは `meal_slots_position` と同じ制約(`src/db/app/schema.ts:109`)。
++- 献立の同一性は `(profileId, startDate, days)`(`plans_period`、`src/db/app/schema.ts:77`)のまま。画面が開いている献立を見失わない `savePlan` の性質は、献立の id を変えずに 1 食ずつを作り直すことで保つ(その実装は `src/db/app/plans.ts:78-89`)。
++
++## 3. `GoogleAuthProvider` の差し込み口は 1 か所、トークンが無いあいだは Drive に出ない
++
++- 差し込み口は `openUserDataStore({ provider })`(`src/data/device.ts:60`)に渡す `GoogleAuthProvider` が唯一。画面は `store.signIn()` / `store.signOut()` しか呼ばない。本物の実装は development build の人作業で、差し替えはこの 1 か所に渡す関数を替えるだけ。#148 の受け入れ基準「差し替え口が 1 つであることがコードで読める」は `device.ts` の構造が既に満たす。
++- **差し替え前の暫定実装(サインインが常に「この端末では使えない」を返すもの)は、この PR にはまだ無いので #148 で作る。** 現在 `src/data/` にある偽物はテスト用だけ(`src/data/store.test.ts:41`、`src/data/auth.test.ts:19`)。暫定実装は `restore()` で常にセッション無し、`signIn()` は「使えない」を返し、welcome 画面はそれを表示してローカルだけで先に進める。
++- セッション無しのとき `save` / `load` は端末のキャッシュだけを読み書きし Drive を呼ばない — 既存の実装とテストで確認済み(前提 2)。
++- 実アカウントでの Drive 読み書きは CI で検証できないため、development build での手順を #148 の PR に書く。
++
++## 4. 移行と削除
++
++**移行**は次の条件が全部成り立つときだけ、1 回だけ行う:
++
++1. **同期先のプロフィールセクションが空である。** 最初の `sync` の結果で判定する: Drive に文書が無い、または文書はあるがプロフィールセクションが空のとき。これが無いと 2 台目が移行を走らせ、移行したセクションの更新時刻が now になるため `sync` がセクションごとに新しい側を丸ごと採り(`src/data/store.ts:111`、`src/data/merge.ts:33-35`)、**移行したプロフィールが Drive 側の値を上書きして同じ人が 2 人になる** — 「再移行はしない」(下)が避けようとしている事態そのもの。`src/data/index.ts:12-14` は同じ問題に対し「同期先のプロフィールセクションが空で、手元の `app.db` にプロフィールがあるときだけ写す」と決めている。この文書はそこに端末ローカルの印を補助として足す形で、主条件は同じ「同期先が空」である点が既存の決定との違い。
++   - **サインインしていない端末ではこの条件は判定できない**(`sync` は `accessToken()` が null なら Drive を読まず `signed-out` を返す、`src/data/store.ts:85-89`)。判定を待つと、暫定サインイン実装(§3)のままの全端末で移行が永久に起きず、`app.db` にデータを持つ既存利用者の画面が #148 の切り替え後に空になる。そこで **サインインしていない端末は条件 1 を飛ばしてローカル文書への移行だけを行い**(印と `app.db` の行の有無だけを見る)、Drive への反映は初回サインインの採用規則(下)に委ねる。
++2. 端末のローカル文書が空である。
++3. `app.db` の `profiles` に行がある。
++4. 端末に「移行済み」の印が無い(前提 3 の別ファイルに置く)。
++
++- 数値 id はその場で UUID に振り直し(§2 の `newId`)、`plans.profile_id` も同じ対応表で写す。
++- 順序は「ローカル文書に保存 → 印を立てる」で、Drive へのアップロードの成否には依存させない(サインイン前から使える形を保つため)。印が立っていれば、同期先が空に見えても再移行しない。
++- 初回サインイン時に Drive 側に文書があれば、既存のセクション単位マージに任せ、`app.db` からの再移行はしない(2 台とも移行すると同じ人が 2 人になるため)。
++  - **サインインしていない端末で移行したデータの初回サインインの扱い。** 移行済みローカルのセクションは更新時刻が now なので、そのままマージすると Drive 側の値を丸ごと置き換え、別端末のプロフィール・献立を消す(`src/data/store.ts:111`、`src/data/merge.ts:33-35`)。そこで **印が立っている端末の初回サインインでは、Drive のプロフィールセクションと献立セクションが空でなければ Drive 側を採り、移行済みローカルのその 2 セクションを捨てる。空なら移行済みローカルをそのまま上げる。** 理由: Drive にデータがあるということは別端末がすでに同じ人を同期しており、そちらのほうが新しい(端末ローカルの移行データは `app.db` の時点までしかない)。新しいほうを採るのは merge と同じ向き。買い物・パントリーのセクションは参照をまたがないので採用規則の対象にせず、既存のセクション単位マージに任せる(サインイン前にローカルで加えた買い物・パントリーの変更は残る。プロフィール・献立のサインイン前の変更は Drive 側があるときに限って失われる — これを、移行をサインインまで遅らせて画面を空にすることとの引き換えとして明示的に取る)。
++
++**削除**(設定の「データを削除」)は次の順:
++
++1. `store.deleteAll()`。失敗したら `app.db` には触れずエラーを画面に出す(Drive の消去に失敗したのにローカルだけ消えると、次回の同期で復活する)。
++2. 成功したら `app.db` の `meal_slots` → `plans` → `profiles` を 1 つのトランザクションで消す。
++3. **「移行済み」の印のファイルを消す。** `app.db` の行も消えているので、印を残す意味が無く、消して初回状態に戻すのが単純。
++
++`app.db` のテーブルは今回は落とさない(行を消すだけ)。テーブルを落とすマイグレーションは移行が全端末に行き渡ったあとの別の仕事にする — ロールバックの余地を残すため。
++
++## 実装の着手順(#148 を分ける目安)
++
++1. 文書スキーマ(1・2)と `DOCUMENT_VERSION` の更新、`store` / `merge` のテスト更新。
++2. `app.db` を使う `src/db/app/*` の呼び出しをデータ層に差し替える。`src/plan/{ensure,declare,flow}.test.ts` も同時に更新。
++3. 差し込み口と暫定サインイン実装(3)、welcome 画面の `store.signIn()`。
++4. 移行と削除(4)。
+diff --git a/scripts/screens/entry.tsx b/scripts/screens/entry.tsx
+index 1ee1954..2981b5b 100644
+--- a/scripts/screens/entry.tsx
++++ b/scripts/screens/entry.tsx
+@@ -11,7 +11,7 @@ import type { ReactNode } from 'react';
+ import { createRoot } from 'react-dom/client';
+ import { View } from 'react-native';
+ 
+-import type { StoredMealSlot, StoredPlan } from '../../src/db/app/plans';
++import type { StoredMealSlot, StoredPlan } from '../../src/data/plans';
+ import { RECOMPUTED_LINES } from '../../src/plan/declare';
+ import { searchFoods } from '../../src/plan/foods';
+ import {
+@@ -91,8 +91,8 @@ function fixturePlan(declared: boolean): StoredPlan {
+     }
+   }
+   return {
+-    id: 1,
+-    profileId: 1,
++    id: 'plan-1',
++    profileId: 'member-1',
+     startDate: TODAY,
+     days: PLAN_DAYS,
+     createdAt: '2025-12-12T12:40:00.000Z',
+diff --git a/scripts/screenshot-entry.tsx b/scripts/screenshot-entry.tsx
+index 474a8e5..9c17fac 100644
+--- a/scripts/screenshot-entry.tsx
++++ b/scripts/screenshot-entry.tsx
+@@ -17,7 +17,7 @@ import { PantryScreen } from '../src/screens/pantry/PantryScreen';
+ import { ProfileListScreen } from '../src/screens/profile/ProfileListScreen';
+ import { RangePicker } from '../src/screens/shopping/RangePicker';
+ import { ShoppingScreen } from '../src/screens/shopping/ShoppingScreen';
+-import type { StoredPantryItem } from '../src/db/app/pantry';
++import type { PantryItem } from '../src/data';
+ import { pantryGroups } from '../src/pantry/view';
+ import { colors } from '../src/theme';
+ import { TabBar } from '../src/ui/TabBar';
+@@ -82,22 +82,22 @@ const RANGE = {
+   onCancel: () => undefined,
+ };
+ 
+-const PANTRY: StoredPantryItem[] = [
+-  { id: 1, name: 'キャベツ', quantity: 500, purchased: 1000, unit: 'g', expiresAt: '2025-12-14' },
+-  { id: 2, name: 'にんじん', quantity: 200, purchased: 400, unit: 'g', expiresAt: '2025-12-17' },
+-  { id: 3, name: '玉ねぎ', quantity: 300, purchased: 600, unit: 'g', expiresAt: '2025-12-18' },
+-  { id: 4, name: '鶏むね肉', quantity: 200, purchased: 400, unit: 'g', expiresAt: '2025-12-14' },
+-  { id: 5, name: '鮭', quantity: 120, purchased: 240, unit: 'g', expiresAt: '2025-12-15' },
+-  { id: 6, name: '牛乳', quantity: 200, purchased: 1000, unit: 'g', expiresAt: '2025-12-13' },
+-  { id: 7, name: '卵', quantity: 200, purchased: 400, unit: 'g', expiresAt: '2025-12-19' },
+-  { id: 8, name: 'しょうゆ', quantity: 90, purchased: 500, unit: 'g', expiresAt: '2026-03-31' },
+-  { id: 9, name: 'みりん', quantity: 300, purchased: 500, unit: 'g', expiresAt: '2026-05-31' },
+-  { id: 10, name: '塩', quantity: 200, purchased: 500, unit: 'g', expiresAt: '2027-01-31' },
++const PANTRY: PantryItem[] = [
++  { id: 'pantry-1', name: 'キャベツ', quantity: 500, purchased: 1000, unit: 'g', expiresAt: '2025-12-14' },
++  { id: 'pantry-2', name: 'にんじん', quantity: 200, purchased: 400, unit: 'g', expiresAt: '2025-12-17' },
++  { id: 'pantry-3', name: '玉ねぎ', quantity: 300, purchased: 600, unit: 'g', expiresAt: '2025-12-18' },
++  { id: 'pantry-4', name: '鶏むね肉', quantity: 200, purchased: 400, unit: 'g', expiresAt: '2025-12-14' },
++  { id: 'pantry-5', name: '鮭', quantity: 120, purchased: 240, unit: 'g', expiresAt: '2025-12-15' },
++  { id: 'pantry-6', name: '牛乳', quantity: 200, purchased: 1000, unit: 'g', expiresAt: '2025-12-13' },
++  { id: 'pantry-7', name: '卵', quantity: 200, purchased: 400, unit: 'g', expiresAt: '2025-12-19' },
++  { id: 'pantry-8', name: 'しょうゆ', quantity: 90, purchased: 500, unit: 'g', expiresAt: '2026-03-31' },
++  { id: 'pantry-9', name: 'みりん', quantity: 300, purchased: 500, unit: 'g', expiresAt: '2026-05-31' },
++  { id: 'pantry-10', name: '塩', quantity: 200, purchased: 500, unit: 'g', expiresAt: '2027-01-31' },
+ ];
+ 
+ const PROFILES = [
+   {
+-    id: 1,
++    id: 'member-1',
+     name: 'せの',
+     kcal: 1900,
+     proteinG: 110,
+@@ -106,7 +106,7 @@ const PROFILES = [
+     avoidTags: ['乳製品', '辛いもの'],
+     active: true,
+   },
+-  { id: 2, name: 'ゆう', kcal: 2400, proteinG: 130, fatG: 70, carbsG: 300, avoidTags: [], active: false },
++  { id: 'member-2', name: 'ゆう', kcal: 2400, proteinG: 130, fatG: 70, carbsG: 300, avoidTags: [], active: false },
+ ];
+ 
+ function Screen({ name }: { name: string }) {
+diff --git a/scripts/screenshots/entry.tsx b/scripts/screenshots/entry.tsx
+index 706766b..92bb397 100644
+--- a/scripts/screenshots/entry.tsx
++++ b/scripts/screenshots/entry.tsx
+@@ -128,7 +128,6 @@ function Screen({ name }: { name: string }) {
+       // 設定はタブの根なので、下のタブが画面の下端に来るよう高さを決め打ちする。
+       <View style={{ width: 390, height: 844, backgroundColor: colors.background }}>
+         <SettingsScreen
+-          account={{ name: 'ゆうま', email: 'yuma@example.com' }}
+           profileCount={2}
+           bodyReady
+           onOpenAccount={() => {}}
+diff --git a/src/app/day/[date].tsx b/src/app/day/[date].tsx
+index 9407bbf..826847f 100644
+--- a/src/app/day/[date].tsx
++++ b/src/app/day/[date].tsx
+@@ -12,7 +12,7 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router';
+ import { useState } from 'react';
+ import { StyleSheet, View } from 'react-native';
+ 
+-import { openDatabases } from '../../db';
++import { openAppData } from '../../data';
+ import {
+   RECOMPUTED_LINES,
+   declarationFrom,
+@@ -86,10 +86,9 @@ function Day({
+     setBusy(true);
+     setFailure(null);
+     try {
+-      // 開いた DB は読み込みと同じものが返る(`openDatabases` は2回目以降を覚えている)。
+-      const { app } = await openDatabases();
++      // 開いたデータ層は読み込みと同じものが返る(`openAppData` は2回目以降を覚えている)。
+       const result = await recomputeAndSave({
+-        app,
++        data: openAppData(),
+         recipes: [...data.recipes.values()],
+         profile: data.profile,
+         plan,
+diff --git a/src/app/pantry.tsx b/src/app/pantry.tsx
+index 3eef303..b04bc4f 100644
+--- a/src/app/pantry.tsx
++++ b/src/app/pantry.tsx
+@@ -11,14 +11,14 @@ import { useEffect, useState } from 'react';
+ import { ActivityIndicator, StyleSheet } from 'react-native';
+ import { SafeAreaView } from 'react-native-safe-area-context';
+ 
+-import { openDatabases } from '../db';
+ import {
+   addPantryItem,
+   listPantry,
++  openAppData,
+   removePantryItem,
+   setPantryQuantity,
+-  type StoredPantryItem,
+-} from '../db/app/pantry';
++  type PantryItem,
++} from '../data';
+ import { quantityStep, stapleItem } from '../pantry/items';
+ import { pantryGroups } from '../pantry/view';
+ import { AddItemSheet } from '../screens/pantry/AddItemSheet';
+@@ -28,14 +28,13 @@ import { colors, spacing } from '../theme';
+ 
+ export default function PantryRoute() {
+   const today = todayIso(new Date());
+-  const [items, setItems] = useState<StoredPantryItem[] | null>(null);
++  const [items, setItems] = useState<PantryItem[] | null>(null);
+   const [editing, setEditing] = useState(false);
+   const [adding, setAdding] = useState(false);
+ 
+   useEffect(() => {
+     let alive = true;
+-    openDatabases()
+-      .then(({ app }) => listPantry(app))
++    listPantry(openAppData())
+       .then((saved) => {
+         if (alive) setItems(saved);
+       })
+@@ -79,30 +78,26 @@ export default function PantryRoute() {
+     </SafeAreaView>
+   );
+ 
+-  async function step(item: StoredPantryItem, direction: 1 | -1) {
+-    const { app } = await openDatabases();
+-    await setPantryQuantity(app, item.id, item.quantity + direction * quantityStep(item));
++  async function step(item: PantryItem, direction: 1 | -1) {
++    await setPantryQuantity(openAppData(), item.id, item.quantity + direction * quantityStep(item));
+     await reload();
+   }
+ 
+-  async function remove(item: StoredPantryItem) {
+-    const { app } = await openDatabases();
+-    await removePantryItem(app, item.id);
++  async function remove(item: PantryItem) {
++    await removePantryItem(openAppData(), item.id);
+     await reload();
+   }
+ 
+   async function add(name: string) {
+     const item = stapleItem(name, today);
+     if (!item) return;
+-    const { app } = await openDatabases();
+-    await addPantryItem(app, item);
++    await addPantryItem(openAppData(), item);
+     setAdding(false);
+     await reload();
+   }
+ 
+   async function reload() {
+-    const { app } = await openDatabases();
+-    setItems(await listPantry(app));
++    setItems(await listPantry(openAppData()));
+   }
+ }
+ 
+diff --git a/src/app/profile/index.tsx b/src/app/profile/index.tsx
+index 087b1db..62f8f66 100644
+--- a/src/app/profile/index.tsx
++++ b/src/app/profile/index.tsx
+@@ -11,7 +11,7 @@ import {
+ } from 'react-native';
+ 
+ import { openDatabases } from '../../db';
+-import { listProfiles, saveProfile, updateProfile } from '../../db/app/profiles';
++import { listProfiles, openAppData, saveProfile, updateProfile } from '../../data';
+ import { loadTags } from '../../db/recipes/load';
+ import { carriedBody } from '../../onboarding/body';
+ import { estimateTargets, type Activity, type Goal, type Sex } from '../../profile/estimate';
+@@ -56,7 +56,7 @@ export default function ProfileScreen() {
+   const [saving, setSaving] = useState(false);
+   const [notice, setNotice] = useState<string | null>(null);
+ 
+-  const [profileId, setProfileId] = useState<number | null>(null);
++  const [profileId, setProfileId] = useState<string | null>(null);
+   const [name, setName] = useState('');
+   const [mode, setMode] = useState<Mode>('beginner');
+   // 未選択は null のまま保存する。既定を male にすると、選んでいない性別が
+@@ -89,8 +89,11 @@ export default function ProfileScreen() {
+     let alive = true;
+ 
+     (async () => {
+-      const { app, recipes } = await openDatabases();
+-      const [tags, profiles] = await Promise.all([loadTags(recipes), listProfiles(app)]);
++      const [{ recipes }, profiles] = await Promise.all([
++        openDatabases(),
++        listProfiles(openAppData()),
++      ]);
++      const tags = await loadTags(recipes);
+       if (!alive) return;
+ 
+       setTagOptions(tags);
+@@ -187,7 +190,7 @@ export default function ProfileScreen() {
+     setSaving(true);
+     setNotice(null);
+     try {
+-      const { app } = await openDatabases();
++      const data = openAppData();
+       const input = {
+         name: trimmedName,
+         targets,
+@@ -202,9 +205,9 @@ export default function ProfileScreen() {
+       };
+ 
+       if (profileId === null) {
+-        setProfileId(await saveProfile(app, input));
++        setProfileId(await saveProfile(data, input));
+       } else {
+-        await updateProfile(app, profileId, input);
++        await updateProfile(data, profileId, input);
+       }
+ 
+       if (adding) {
+@@ -236,11 +239,10 @@ export default function ProfileScreen() {
+     setCustomTag('');
+   }
+ 
+-  /** ルートの `id`。数にならない値は「指定なし」として扱う。 */
+-function parseId(value: string | string[] | undefined): number | null {
++  /** ルートの `id`。空なら「指定なし」として扱う。 */
++function parseId(value: string | string[] | undefined): string | null {
+   const raw = Array.isArray(value) ? value[0] : value;
+-  const id = Number(raw);
+-  return Number.isInteger(id) && id > 0 ? id : null;
++  return raw === undefined || raw === '' ? null : raw;
+ }
+ 
+ /** 玄人モードの4つの入力。DB の目標値は整数なので、四捨五入して返す。 */
+diff --git a/src/app/profiles.tsx b/src/app/profiles.tsx
+index b352c17..2245bf5 100644
+--- a/src/app/profiles.tsx
++++ b/src/app/profiles.tsx
+@@ -1,7 +1,7 @@
+ /**
+  * プロフィール(画面 07 の右)。家族ぶんの一覧から、献立を組む相手を選ぶ。
+  *
+- * 選んだ1人は app.db の `active` に残るので、献立画面はその人の献立を開く。追加と
++ * 選んだ1人は文書の `Member.active` に残るので、献立画面はその人の献立を開く。追加と
+  * 編集は `profile/index.tsx`(入力の画面)に任せ、ここは選ぶことだけを持つ。
+  */
+ import { router } from 'expo-router';
+@@ -10,19 +10,19 @@ import { useEffect, useState } from 'react';
+ import { ActivityIndicator, StyleSheet } from 'react-native';
+ import { SafeAreaView } from 'react-native-safe-area-context';
+ 
+-import { openDatabases } from '../db';
+ import {
+   listProfiles,
+   loadActiveProfile,
++  openAppData,
+   setActiveProfile,
+   type StoredProfile,
+-} from '../db/app/profiles';
++} from '../data';
+ import { ProfileListScreen } from '../screens/profile/ProfileListScreen';
+ import { colors, spacing } from '../theme';
+ 
+ export default function ProfilesRoute() {
+   const [profiles, setProfiles] = useState<StoredProfile[] | null>(null);
+-  const [activeId, setActiveId] = useState<number | null>(null);
++  const [activeId, setActiveId] = useState<string | null>(null);
+ 
+   useEffect(() => {
+     let alive = true;
+@@ -78,18 +78,18 @@ export default function ProfilesRoute() {
+     </SafeAreaView>
+   );
+ 
+-  async function select(id: number) {
+-    const { app } = await openDatabases();
+-    await setActiveProfile(app, id);
+-    setProfiles(await listProfiles(app));
++  async function select(id: string) {
++    const data = openAppData();
++    await setActiveProfile(data, id);
++    setProfiles(await listProfiles(data));
+     setActiveId(id);
+   }
+ }
+ 
+ /** 一覧と、いま献立を組んでいる1人。誰も選んでいなければ先頭(`loadActiveProfile`)。 */
+-async function read(): Promise<{ profiles: StoredProfile[]; activeId: number | null }> {
+-  const { app } = await openDatabases();
+-  const [profiles, active] = await Promise.all([listProfiles(app), loadActiveProfile(app)]);
++async function read(): Promise<{ profiles: StoredProfile[]; activeId: string | null }> {
++  const data = openAppData();
++  const [profiles, active] = await Promise.all([listProfiles(data), loadActiveProfile(data)]);
+   return { profiles, activeId: active?.id ?? null };
+ }
+ 
+diff --git a/src/app/settings.tsx b/src/app/settings.tsx
+index 3d9ec50..9e9bc18 100644
+--- a/src/app/settings.tsx
++++ b/src/app/settings.tsx
+@@ -4,30 +4,36 @@
+  * 出すのはアカウント・からだのこと・プロフィール・データ削除だけ。同期や保存先の
+  * 設定は、親 Issue で決まっていないので作らない。画面の部品は
+  * `src/settings/screens.tsx` が持つ。
++ *
++ * サインインも削除も、触るのはデータ層(`src/data/`)だけ。画面は差し替え口
++ * (`GoogleAuthProvider`)を知らない。
+  */
+ import { router, useFocusEffect } from 'expo-router';
+ import { useCallback, useState } from 'react';
+ import { Alert } from 'react-native';
+ 
+-import { currentAccount, signInWithGoogle, signOutOfGoogle, type GoogleAccount } from '../auth/google';
++import {
++  clearMigrationMark,
++  deleteEverything,
++  listProfiles,
++  openAppData,
++  type StoredProfile,
++} from '../data';
+ import { openDatabases } from '../db';
+-import { listProfiles, type StoredProfile } from '../db/app/profiles';
+ import { clearAppData } from '../db/app/reset';
+ import { SettingsScreen } from '../settings/screens';
+ import { Shell } from '../ui/Shell';
+ import { tabRoute } from '../ui/tabs';
+ 
+ export default function SettingsRoute() {
+-  const [account, setAccount] = useState<GoogleAccount | null>(currentAccount());
+   const [profiles, setProfiles] = useState<StoredProfile[]>([]);
+ 
+   // からだのことの入力状況と人数は、編集から戻るたびに変わる。開くたびに読み直す。
+   useFocusEffect(
+     useCallback(() => {
+       let alive = true;
+-      openDatabases()
+-        .then(async ({ app }) => {
+-          const stored = await listProfiles(app);
++      listProfiles(openAppData())
++        .then((stored) => {
+           if (alive) setProfiles(stored);
+         })
+         .catch(() => {
+@@ -40,8 +46,19 @@ export default function SettingsRoute() {
+   );
+ 
+   const openAccount = () => {
+-    // サインアウトの道はまだ作っていない(データ層 #132 待ち)。サインイン済みなら何もしない。
+-    if (account === null) void signInWithGoogle().then(setAccount);
++    void openAppData()
++      .signIn()
++      .then((result) => {
++        if (result.status === 'unavailable') {
++          Alert.alert(
++            'サインインできません',
++            'この端末ではまだ Google サインインを使えません。データは端末の中だけに保存されます。',
++          );
++        } else if (result.status === 'failed') {
++          Alert.alert('サインインできません', messageOf(result.error));
++        }
++      })
++      .catch((error: unknown) => Alert.alert('サインインできません', messageOf(error)));
+   };
+ 
+   const remove = () => {
+@@ -52,11 +69,27 @@ export default function SettingsRoute() {
+         style: 'destructive',
+         onPress: () => {
+           void (async () => {
+-            const { app } = await openDatabases();
+-            await clearAppData(app);
+-            signOutOfGoogle();
+-            setAccount(null);
+-            router.replace('/start');
++            try {
++              // 同期先を消せたときだけ、端末に残る app.db の行と移行済みの印を消す
++              // (`src/data/reset.ts`)。
++              const result = await deleteEverything(openAppData(), {
++                clearAppDbRows: async () => {
++                  const { app } = await openDatabases();
++                  await clearAppData(app);
++                },
++                clearMigrationMark,
++              });
++              if (result.status !== 'deleted') {
++                Alert.alert(
++                  '削除できませんでした',
++                  '同期先のデータを消せませんでした。通信できるときに、もう一度お試しください。',
++                );
++                return;
++              }
++              router.replace('/start');
++            } catch (error: unknown) {
++              Alert.alert('削除できませんでした', messageOf(error));
++            }
+           })();
+         },
+       },
+@@ -69,7 +102,6 @@ export default function SettingsRoute() {
+   return (
+     <Shell>
+       <SettingsScreen
+-        account={account}
+         profileCount={profiles.length}
+         bodyReady={bodyReady}
+         onOpenAccount={openAccount}
+@@ -81,3 +113,7 @@ export default function SettingsRoute() {
+     </Shell>
+   );
+ }
++
++function messageOf(error: unknown): string {
++  return error instanceof Error ? error.message : String(error);
++}
+diff --git a/src/app/shopping.tsx b/src/app/shopping.tsx
+index 7c384e0..bdfface 100644
+--- a/src/app/shopping.tsx
++++ b/src/app/shopping.tsx
+@@ -16,11 +16,18 @@ import { StyleSheet, Text, View } from 'react-native';
+ import { SafeAreaView } from 'react-native-safe-area-context';
+ 
+ import { openDatabases } from '../db';
+-import type { AppDatabase } from '../db/app/driver';
+-import { addPantryItem, listPantry, removePantryItem, type StoredPantryItem } from '../db/app/pantry';
+-import { loadLatestPlan, loadPlan, type StoredPlan } from '../db/app/plans';
+-import { loadActiveProfile } from '../db/app/profiles';
+ import { loadEngineRecipes } from '../db/recipes/load';
++import {
++  addPantryItem,
++  listPantry,
++  loadActiveProfile,
++  loadLatestPlan,
++  loadPlan,
++  openAppData,
++  removePantryItem,
++  type PantryItem,
++  type StoredPlan,
++} from '../data';
+ import { fromPurchase } from '../pantry/items';
+ import { RangePicker } from '../screens/shopping/RangePicker';
+ import { ShoppingScreen } from '../screens/shopping/ShoppingScreen';
+@@ -37,7 +44,7 @@ import { tabRoute } from '../ui/tabs';
+ type Source = {
+   meals: ShoppingMeal[];
+   recipes: EngineRecipe[];
+-  pantry: StoredPantryItem[];
++  pantry: PantryItem[];
+ };
+ 
+ type Load = { status: 'loading' } | { status: 'ready'; source: Source } | { status: 'failed' };
+@@ -56,7 +63,7 @@ export default function ShoppingRoute() {
+   const [picking, setPicking] = useState(false);
+   const [load, setLoad] = useState<Load>({ status: 'loading' });
+   /** 買ったしるし。名前 → パントリーの行の id(しるしを外したら行も消す)。 */
+-  const [bought, setBought] = useState<Record<string, number>>({});
++  const [bought, setBought] = useState<Record<string, string>>({});
+ 
+   // タブは切り替えなので、積まずに置き換える(献立・今日の画面と同じ)。
+   const selectTab = (tab: TabKey) => router.replace(tabRoute(tab));
+@@ -101,10 +108,10 @@ export default function ShoppingRoute() {
+   const summary = shoppingSummary(range, view);
+ 
+   async function onCheck(name: string) {
+-    const { app } = await openDatabases();
++    const data = openAppData();
+     const existing = bought[name];
+     if (existing !== undefined) {
+-      await removePantryItem(app, existing);
++      await removePantryItem(data, existing);
+       setBought((current) => {
+         const rest = { ...current };
+         delete rest[name];
+@@ -122,7 +129,7 @@ export default function ShoppingRoute() {
+     const purchase = findPurchase(view, name);
+     if (!purchase) return;
+     const item = fromPurchase(purchase, today);
+-    const id = await addPantryItem(app, item);
++    const id = await addPantryItem(data, item);
+     setBought((current) => ({ ...current, [name]: id }));
+     setLoad((current) =>
+       current.status === 'ready'
+@@ -204,7 +211,7 @@ function noticeOf(view: ReturnType<typeof shoppingView>) {
+ }
+ 
+ /** 買ったしるしの取り消しで、パントリーの行を落とす。 */
+-function without(pantry: StoredPantryItem[], id: number): StoredPantryItem[] {
++function without(pantry: PantryItem[], id: string): PantryItem[] {
+   return pantry.filter((item) => item.id !== id);
+ }
+ 
+@@ -228,22 +235,24 @@ function findPurchase(
+  * ものを開く。家族ぶんの献立から選ぶと、`/profiles` で切り替えた相手ではなく、先頭の
+  * 人の献立でリストを作ってしまう(献立画面は表示中の1人を見ている)。
+  */
+-async function readSource(planId: number | null): Promise<Source> {
+-  const { app, recipes } = await openDatabases();
++async function readSource(planId: string | null): Promise<Source> {
++  const data = openAppData();
++  const { recipes } = await openDatabases();
+   const plan =
+-    planId === null ? await loadLatestPlanForActive(app) : await loadPlan(app, planId);
++    planId === null ? await loadLatestPlanForActive() : await loadPlan(data, planId);
+   return {
+     // `loadPlan` は日付順・食タイプ順に返す。集計が見るのは date と recipeId だけ。
+     meals: plan?.slots ?? [],
+     recipes: await loadEngineRecipes(recipes),
+-    pantry: await listPantry(app),
++    pantry: await listPantry(data),
+   };
+ }
+ 
+ /** 表示中のプロフィールの、いちばん新しい献立。まだ誰もいなければ null。 */
+-async function loadLatestPlanForActive(db: AppDatabase): Promise<StoredPlan | null> {
+-  const profile = await loadActiveProfile(db);
+-  return profile === null ? null : loadLatestPlan(db, profile.id);
++async function loadLatestPlanForActive(): Promise<StoredPlan | null> {
++  const data = openAppData();
++  const profile = await loadActiveProfile(data);
++  return profile === null ? null : loadLatestPlan(data, profile.id);
+ }
+ 
+ /** `YYYY-MM-DD` のときだけ日付として返す。URL から来る値なので、形を確かめてから使う。 */
+@@ -252,11 +261,10 @@ function parseIsoDate(value: string | string[] | undefined): string | null {
+   return raw !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null;
+ }
+ 
+-/** ルートの `planId`。数にならない値は「指定なし」として扱う。 */
+-function parsePlanId(value: string | string[] | undefined): number | null {
++/** ルートの `planId`。空なら「指定なし」として扱う。 */
++function parsePlanId(value: string | string[] | undefined): string | null {
+   const raw = Array.isArray(value) ? value[0] : value;
+-  const id = Number(raw);
+-  return Number.isInteger(id) && id > 0 ? id : null;
++  return raw === undefined || raw === '' ? null : raw;
+ }
+ 
+ const styles = StyleSheet.create({
+diff --git a/src/app/start.tsx b/src/app/start.tsx
+index 8bf553b..d7c9fe9 100644
+--- a/src/app/start.tsx
++++ b/src/app/start.tsx
+@@ -1,10 +1,14 @@
+ /**
+  * ようこそ・はじめの設定(#135、デザイン designs/130/02-start)。
+  *
+- * 1. ようこそ → Google でサインイン(スタブ。#132 のデータ層が入るまで通信しない)
++ * 1. ようこそ → Google でサインイン(`store.signIn()`。この端末ではまだ使えないので、
++ *    結果を出して端末の中だけで先に進む)
+  * 2. 何を目指しますか(3択)
+  * 3. からだのこと(5つ) → 保存して献立の画面へ
+  *
++ * サインインの実装(同意画面)はデータ層の `GoogleAuthProvider` が持つ。この画面が
++ * 触るのは `openAppData().signIn()` だけで、差し替え口を知らない。
++ *
+  * 保存は既存の `saveProfile` / `updateProfile`。プロフィールが既にある人が
+  * `?step=body` で開いたときは、設定の「からだのこと」として3だけを出す。
+  */
+@@ -13,9 +17,13 @@ import { useEffect, useState } from 'react';
+ import { StyleSheet, View } from 'react-native';
+ import { SafeAreaView } from 'react-native-safe-area-context';
+ 
+-import { currentAccount, signInWithGoogle, type GoogleAccount } from '../auth/google';
+-import { openDatabases } from '../db';
+-import { listProfiles, saveProfile, updateProfile, type StoredProfile } from '../db/app/profiles';
++import {
++  listProfiles,
++  openAppData,
++  saveProfile,
++  updateProfile,
++  type StoredProfile,
++} from '../data';
+ import {
+   DEFAULT_BODY,
+   LIMITS,
+@@ -44,16 +52,15 @@ export default function StartRoute() {
+   const [edited, setEdited] = useState(false);
+   const [typed, setTyped] = useState<NutritionTargets>(typedFrom(targetsFor(DEFAULT_BODY, 'maintain')));
+   const [existing, setExisting] = useState<StoredProfile | null>(null);
+-  const [account, setAccount] = useState<GoogleAccount | null>(currentAccount());
+   const [busy, setBusy] = useState(false);
+   const [notice, setNotice] = useState<string | null>(null);
+ 
+   // 既にプロフィールがあるかを読む。無ければようこそから、あれば指定の段から。
+   useEffect(() => {
+     let alive = true;
+-    openDatabases()
+-      .then(async ({ app }) => {
+-        const [profile] = await listProfiles(app);
++    listProfiles(openAppData())
++      .then((profiles) => {
++        const [profile] = profiles;
+         if (!alive) return;
+         if (!profile) return;
+         setExisting(profile);
+@@ -86,8 +93,14 @@ export default function StartRoute() {
+   const signIn = async () => {
+     setBusy(true);
+     try {
+-      const next = await signInWithGoogle();
+-      setAccount(next);
++      const result = await openAppData().signIn();
++      // 取り消しは利用者の意思なので何も出さない。この端末ではまだ使えないときと、
++      // 実装が失敗したときだけ理由を出す — どちらの場合も端末の中だけで先に進める。
++      if (result.status === 'unavailable') {
++        setNotice('この端末ではまだ Google サインインを使えません。端末の中だけに保存して続けます。');
++      } else if (result.status === 'failed') {
++        setNotice(messageOf(result.error));
++      }
+       setStep('goal');
+     } catch (error: unknown) {
+       setNotice(messageOf(error));
+@@ -112,7 +125,7 @@ export default function StartRoute() {
+       edited,
+     });
+     const input = {
+-      name: existing?.name ?? account?.name ?? 'ゲスト',
++      name: existing?.name ?? 'ゲスト',
+       targets,
+       // 編集のときは、この画面が聞かない項目をそのまま残す。
+       ...(existing === null
+@@ -127,11 +140,11 @@ export default function StartRoute() {
+     };
+ 
+     try {
+-      const { app } = await openDatabases();
++      const data = openAppData();
+       if (existing === null) {
+-        await saveProfile(app, input);
++        await saveProfile(data, input);
+       } else {
+-        await updateProfile(app, existing.id, input);
++        await updateProfile(data, existing.id, input);
+       }
+       // 初回設定はそのまま献立の画面へ。設定から開いたときは設定に戻す。
+       if (stepParam === 'body') router.back();
+@@ -152,6 +165,7 @@ export default function StartRoute() {
+             onChangeGoal={setGoal}
+             onNext={() => setStep('body')}
+             onBack={() => setStep('welcome')}
++            notice={notice}
+           />
+         )}
+         {step === 'body' && (
+diff --git a/src/auth/google.test.ts b/src/auth/google.test.ts
+deleted file mode 100644
+index ccca6dc..0000000
+--- a/src/auth/google.test.ts
++++ /dev/null
+@@ -1,20 +0,0 @@
+-import { describe, expect, it, beforeEach } from 'vitest';
+-
+-import { currentAccount, signInWithGoogle, signOutOfGoogle } from './google';
+-
+-describe('google(スタブ)', () => {
+-  beforeEach(() => {
+-    signOutOfGoogle();
+-  });
+-
+-  it('サインインするとアカウントが入り、サインアウトで消える', async () => {
+-    expect(currentAccount()).toBeNull();
+-
+-    const account = await signInWithGoogle();
+-    expect(account.name).not.toBe('');
+-    expect(currentAccount()).toEqual(account);
+-
+-    signOutOfGoogle();
+-    expect(currentAccount()).toBeNull();
+-  });
+-});
+diff --git a/src/auth/google.ts b/src/auth/google.ts
+deleted file mode 100644
+index edd6b9d..0000000
+--- a/src/auth/google.ts
++++ /dev/null
+@@ -1,38 +0,0 @@
+-/**
+- * Google サインイン(#135、ようこそ画面の「Googleで続ける」)。
+- *
+- * **これはスタブです。** データ層(#132)が入るまで、通信もトークンの保存もせず、
+- * 固定のアカウントを返す。画面はこのインターフェース越しにしか触らないので、
+- * 本物を入れるときに差し替えるのはこのファイルだけで済む。
+- *
+- * スタブが返すアカウントは端末のメモリにしか無い。アプリを終了すると消える。
+- */
+-export interface GoogleAccount {
+-  /** 表示に使う名前。プロフィールの初期値になる。 */
+-  name: string;
+-  email: string;
+-}
+-
+-/** 本物が入るまでの仮のアカウント。名前はデザイン 02-start に合わせてある。 */
+-const STUB_ACCOUNT: GoogleAccount = { name: 'ゆうま', email: 'yuma@example.com' };
+-
+-let signedIn: GoogleAccount | null = null;
+-
+-/**
+- * サインインする。本物では Google の同意画面を開き、取り消されたら null を返す。
+- * スタブは常に成功するので、画面の「取り消し」の道はまだ通らない。
+- */
+-export async function signInWithGoogle(): Promise<GoogleAccount> {
+-  signedIn = STUB_ACCOUNT;
+-  return STUB_ACCOUNT;
+-}
+-
+-/** いまサインインしているアカウント。まだなら null。 */
+-export function currentAccount(): GoogleAccount | null {
+-  return signedIn;
+-}
+-
+-/** サインアウト。スタブはメモリを消すだけ。 */
+-export function signOutOfGoogle(): void {
+-  signedIn = null;
+-}
+diff --git a/src/data/app.ts b/src/data/app.ts
+new file mode 100644
+index 0000000..5b2acd8
+--- /dev/null
++++ b/src/data/app.ts
+@@ -0,0 +1,79 @@
++/**
++ * 画面が読み書きするデータ層。
++ *
++ * 画面は `UserDataStore` を直に触らない。触ると、1回の保存のたびに Drive と往復し
++ * (`save` は端末へ書いたあと `sync` する)、セクションの組み立てが画面ごとにばらける。
++ * ここで文書を1つ覚えておき、`read` はそれを返し、`write` は1セクションだけ書き換えて
++ * 保存する。
++ *
++ * 覚えた文書を読み込み直すのは、アプリを開いて最初の `read` の1回だけ。以後は手元の
++ * 写しを返す。起動時に1回 `load` して、あとは変更のたびに `save` する、という
++ * `store` の想定どおりの使い方(`store.ts` の冒頭)。
++ *
++ * 写しを持つ以上、別の端末が同期先へ書いた変更は、この端末を開き直すまで届かない。
++ * 前面復帰での読み直しは、画面側にその口ができたときにここへ足す。
++ */
++import { updateSection, type SectionKey, type SectionValues, type UserData } from './document';
++import type { DeleteResult, SignInResult, UserDataStore } from './store';
++
++export type AppData = {
++  /** いまの文書。最初の1回だけ端末と同期先を突き合わせる。 */
++  read(): Promise<UserData>;
++  /** 1セクションを書き換えて保存する。 */
++  write<K extends SectionKey>(key: K, value: SectionValues[K]): Promise<void>;
++  /** 文書に置く id を1つ作る(UUID)。 */
++  newId(): string;
++  /** 現在時刻(ISO 8601)。作成日時に使う。 */
++  now(): string;
++  /**
++   * Google にサインインして同期先から復元する。
++   *
++   * 画面がサインインに触れる口はここだけ。サインインの実装(同意画面そのもの)は
++   * `openUserDataStore` に渡す `GoogleAuthProvider` が持ち、画面は差し替えを知らない。
++   */
++  signIn(): Promise<SignInResult>;
++  /** 同期先のファイルと端末のキャッシュを消す。 */
++  deleteAll(): Promise<DeleteResult>;
++};
++
++export function createAppData(options: {
++  store: UserDataStore;
++  /** 文書に置く id を1つ作る。端末の UUID 生成はテストでは呼べないので注入する。 */
++  newId: () => string;
++  /** 現在時刻(epoch ミリ秒)。 */
++  now: () => number;
++}): AppData {
++  let cached: UserData | null = null;
++
++  async function read(): Promise<UserData> {
++    if (cached === null) {
++      // 並行した読み込みが重なっても、store 側が直列化するので結果は同じ。
++      cached = (await options.store.load()).data;
++    }
++    return cached;
++  }
++
++  return {
++    read,
++    async write(key, value) {
++      const next = updateSection(await read(), key, value, new Date(options.now()).toISOString());
++      cached = next;
++      await options.store.save(key, value);
++    },
++    newId: options.newId,
++    now: () => new Date(options.now()).toISOString(),
++    async signIn() {
++      const result = await options.store.signIn();
++      // サインインは同期先と突き合わせる。写しをその結果に差し替え、次の `read` が
++      // サインイン前の文書を返さないようにする。
++      if (result.status === 'signed-in') cached = result.data;
++      return result;
++    },
++    async deleteAll() {
++      const result = await options.store.deleteAll();
++      // 消したあとの文書は空。写しを捨てて、次の読み込みで読み直させる。
++      if (result.status === 'deleted') cached = null;
++      return result;
++    },
++  };
++}
+diff --git a/src/data/auth.ts b/src/data/auth.ts
+index 58d2422..7428f44 100644
+--- a/src/data/auth.ts
++++ b/src/data/auth.ts
+@@ -38,6 +38,19 @@ export type GoogleAuthProvider = {
+   signOut(): Promise<void>;
+ };
+ 
++/**
++ * サインインの実装が「この端末ではまだ使えない」を表すのに投げる。
++ *
++ * `null`(利用者が同意画面を取り消した)とは別。取り消しは利用者の意思だが、こちらは
++ * 実装がまだ無いという事情なので、画面は「このまま端末だけで続ける」と案内する。
++ */
++export class SignInUnavailableError extends Error {
++  constructor(message = 'この端末では Google サインインを使えません') {
++    super(message);
++    this.name = 'SignInUnavailableError';
++  }
++}
++
+ /** トークンの置き場所。端末では expo-secure-store、テストではメモリ。 */
+ export type TokenStorage = {
+   read(): Promise<string | null>;
+@@ -48,6 +61,8 @@ export type TokenStorage = {
+ export type SignInAttempt =
+   | { status: 'signed-in' }
+   | { status: 'cancelled' }
++  /** 実装がこの端末では使えない(`SignInUnavailableError`)。 */
++  | { status: 'unavailable' }
+   | { status: 'failed'; error: unknown };
+ 
+ export type GoogleAuth = {
+@@ -99,6 +114,7 @@ export function createGoogleAuth(options: {
+         await save(tokens);
+         return { status: 'signed-in' };
+       } catch (error) {
++        if (error instanceof SignInUnavailableError) return { status: 'unavailable' };
+         return { status: 'failed', error };
+       }
+     },
+diff --git a/src/data/device.ts b/src/data/device.ts
+index 6cbc381..8a49097 100644
+--- a/src/data/device.ts
++++ b/src/data/device.ts
+@@ -1,16 +1,26 @@
+ /**
+  * 端末の実装を差し込んだデータ層。
+  *
+- * 端末にしか無いもの(ファイル・鍵置き場・fetch)をここだけで扱い、判断は純粋な
+- * モジュール(`document` / `merge` / `drive` / `localCache` / `auth` / `store`)に
+- * 置く。画面は `openUserDataStore` に Google サインインの実装を渡すだけでよい。
++ * 端末にしか無いもの(ファイル・鍵置き場・fetch・UUID・`app.db`)をここだけで扱い、
++ * 判断は純粋なモジュール(`document` / `merge` / `drive` / `localCache` / `meta` /
++ * `legacy` / `auth` / `store` / `app`)に置く。画面は `openAppData` を呼ぶだけでよい。
+  */
+ import { File, Paths } from 'expo-file-system';
++import { uuid } from 'expo-modules-core';
+ import * as SecureStore from 'expo-secure-store';
+ 
+-import { createGoogleAuth, type GoogleAuthProvider, type TokenStorage } from './auth';
++import { readLegacyRows } from '../db/app/legacy';
++import { openAppDb } from '../db/appDb';
++import { createAppData, type AppData } from './app';
++import {
++  createGoogleAuth,
++  SignInUnavailableError,
++  type GoogleAuthProvider,
++  type TokenStorage,
++} from './auth';
+ import { createDriveFileStore } from './drive';
+ import { createLocalCache, type TextFile } from './localCache';
++import { createMetaStore } from './meta';
+ import { createUserDataStore, type UserDataStore } from './store';
+ 
+ /**
+@@ -21,23 +31,36 @@ import { createUserDataStore, type UserDataStore } from './store';
+  */
+ const CACHE_FILE_NAME = 'konban-data.json';
+ 
++/**
++ * 移行の印を置くファイル(決定文書 §4)。
++ *
++ * 文書とは別のファイルにする。文書は Drive と同期するので、印をその中に入れると
++ * 別の端末の印がこの端末の移行を止めてしまう(`meta.ts`)。
++ */
++const META_FILE_NAME = 'konban-meta.json';
++
+ /** アクセストークンの置き場所。アプリの文書領域ではなく、OS の鍵置き場に置く。 */
+ const TOKEN_KEY = 'konban.google-token';
+ 
+-const cacheFile: TextFile = {
+-  async read() {
+-    const file = new File(Paths.document, CACHE_FILE_NAME);
+-    return file.exists ? file.text() : null;
+-  },
+-  async write(text) {
+-    await new File(Paths.document, CACHE_FILE_NAME).write(text);
+-  },
+-  async remove() {
+-    const file = new File(Paths.document, CACHE_FILE_NAME);
+-    // 無いものを消すと投げる。無ければ何もしないのが呼ぶ側の期待。
+-    if (file.exists) file.delete();
+-  },
+-};
++/** 端末の文書領域に置くテキストファイル。キャッシュと印で同じ作りを使う。 */
++function documentTextFile(name: string): TextFile {
++  return {
++    async read() {
++      const file = new File(Paths.document, name);
++      return file.exists ? file.text() : null;
++    },
++    async write(text) {
++      await new File(Paths.document, name).write(text);
++    },
++    async remove() {
++      const file = new File(Paths.document, name);
++      // 無いものを消すと投げる。無ければ何もしないのが呼ぶ側の期待。
++      if (file.exists) file.delete();
++    },
++  };
++}
++
++const meta = createMetaStore(documentTextFile(META_FILE_NAME));
+ 
+ const tokenStorage: TokenStorage = {
+   read: () => SecureStore.getItemAsync(TOKEN_KEY),
+@@ -45,14 +68,32 @@ const tokenStorage: TokenStorage = {
+   remove: () => SecureStore.deleteItemAsync(TOKEN_KEY),
+ };
+ 
++/**
++ * サインインの実装。**差し替え口はここ1か所** — `openUserDataStore` に渡す
++ * `GoogleAuthProvider` だけ。画面は `store.signIn()` しか呼ばない。
++ *
++ * **まだ本物が無い。** 端末の Google サインインは development build が前提で、この
++ * リポジトリには無い。ここでは `restore()` が常に「セッション無し」を返し、
++ * `signIn()` は「この端末では使えない」を返す。データ層はトークンが無いあいだ Drive を
++ * 呼ばず、端末のキャッシュだけで動く(`store.ts` の `sync`)。
++ */
++const unavailableSignIn: GoogleAuthProvider = {
++  signIn: async () => {
++    throw new SignInUnavailableError();
++  },
++  restore: async () => null,
++  signOut: async () => undefined,
++};
++
+ /** 開いたデータ層。2回目以降は同じものを返すために覚える。 */
+ let opened: UserDataStore | null = null;
+ 
+ /**
+  * データ層を開く。
+  *
+- * `provider` は Google のサインインを出す実装(画面側の issue が差し込む)。トークンの
+- * 期限管理・端末キャッシュ・Drive とのマージはこの層が持つ。
++ * `provider` は Google のサインインを出す実装。本物を入れるときに替えるのは、
++ * `openAppData` がここへ渡している値だけ。トークンの期限管理・端末キャッシュ・
++ * Drive とのマージはこの層が持つ。
+  *
+  * 2回目以降は同じものを返す。2つ開くと Drive のファイル id を二重に引き、書き込みも
+  * 並走する。最初の呼び出しが渡した `provider` が使われる。
+@@ -70,9 +111,47 @@ function create(options: { provider: GoogleAuthProvider }): UserDataStore {
+   });
+ 
+   return createUserDataStore({
+-    local: createLocalCache(cacheFile),
++    local: createLocalCache(documentTextFile(CACHE_FILE_NAME)),
+     remote: createDriveFileStore({ fetch: globalThis.fetch, accessToken: () => auth.accessToken() }),
+     auth,
++    // 移行は `app.db` に残る行を読む。移行が済んだ端末では `meta` を見て即座に
++    // 止まるので、`app.db` を開くのは移行前の起動だけ。
++    legacy: {
++      rows: async () => readLegacyRows(await openAppDb()),
++      meta,
++    },
++    now: () => Date.now(),
++    // 文書の id は端末が採番する。`expo-modules-core` の UUID は development build で
++    // ネイティブの生成器を使う。
++    newId: () => uuid.v4(),
++  });
++}
++
++/**
++ * 移行の印を消す(設定の「データを削除」の最後の段。`reset.ts`)。
++ *
++ * `app.db` の行も消えているので、印を残しておくと次に移行したときに「移行済み」で
++ * 止まってしまう。消して初回の状態に戻す。
++ */
++export async function clearMigrationMark(): Promise<void> {
++  await meta.remove();
++}
++
++/** 画面が読み書きするデータ層。2回目以降は同じものを返す。 */
++let openedAppData: AppData | null = null;
++
++/**
++ * 画面が読み書きするデータ層を開く。画面はこれ1つだけを見る。
++ *
++ * UUID の生成器をここで渡すのは、データ層のモジュール(`store.ts` など)が
++ * `expo-modules-core` に触れないようにするため。ネイティブの無い vitest では例外に
++ * なる(`document.ts` の `Id` の説明)。
++ */
++export function openAppData(): AppData {
++  openedAppData ??= createAppData({
++    store: openUserDataStore({ provider: unavailableSignIn }),
++    newId: () => uuid.v4(),
+     now: () => Date.now(),
+   });
++  return openedAppData;
+ }
+diff --git a/src/data/document.test.ts b/src/data/document.test.ts
+index bec6c84..d675dd5 100644
+--- a/src/data/document.test.ts
++++ b/src/data/document.test.ts
+@@ -9,7 +9,7 @@ import {
+   serializeUserData,
+   updateSection,
+ } from './document';
+-import { LATER, samplePantry, sampleProfile } from './testing';
++import { LATER, samplePantry, samplePlans, sampleProfile } from './testing';
+ 
+ describe('document', () => {
+   it('空の文書は4つのセクションを持ち、どれも最古の更新時刻', () => {
+@@ -32,11 +32,29 @@ describe('document', () => {
+   });
+ 
+   it('書き出した文書をそのまま読み戻せる', () => {
+-    const data = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま'), LATER);
++    const data = updateSection(
++      updateSection(
++        updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま'), LATER),
++        'plans',
++        samplePlans('2026-01-05'),
++        LATER,
++      ),
++      'pantry',
++      { items: samplePantry('卵') },
++      LATER,
++    );
+ 
+     expect(parseUserData(serializeUserData(data))).toEqual(data);
+   });
+ 
++  it('版 1 の文書は読まない', () => {
++    const data = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま'), LATER);
++    const previous = JSON.parse(serializeUserData(data));
++    previous.version = 1;
++
++    expect(parseUserData(JSON.stringify(previous))).toBeNull();
++  });
++
+   it('読めない文書は null', () => {
+     const data = updateSection(emptyUserData(), 'plans', { plans: [] }, LATER);
+     const edited = (edit: (value: Record<string, any>) => void) => {
+diff --git a/src/data/document.ts b/src/data/document.ts
+index eedd393..0e42d2a 100644
+--- a/src/data/document.ts
++++ b/src/data/document.ts
+@@ -12,21 +12,41 @@
+  *
+  * 平文の JSON で、暗号化はしない(`designs/130/docs/handoff.md` の方針)。
+  */
++import type { PantryUnit } from '../pantry/items';
++import type { Activity, Goal } from '../profile/estimate';
+ import type { MealSlot, NutritionTargets } from '../solver/types';
+ 
++/**
++ * 目的と身体活動の語彙は、目標の計算(`profile/estimate.ts`)と同じものを使う。この層で
++ * 定義し直すと片方だけ値が変わり、保存した値がそのまま計算に通らなくなる。
++ */
++export type { Activity, Goal };
++
+ /** 同期の単位。競合もこの単位で解く。 */
+ export const SECTION_KEYS = ['profile', 'plans', 'shopping', 'pantry'] as const;
+ export type SectionKey = (typeof SECTION_KEYS)[number];
+ 
+-/** 初回に選ぶ目標(痩せたい／健康でいたい／体を鍛えたい)。 */
+-export type Goal = 'lose' | 'keep' | 'build';
+-/** 身体活動の量。1日の目安の計算に使う。 */
+-export type Activity = 'low' | 'normal' | 'high';
++/**
++ * この文書に置く識別子。すべて文字列の UUID。
++ *
++ * 数値の autoincrement を端末をまたいで使わない理由: 2台の端末が同じ数値 id を採番すると
++ * (どちらでも最初のプロフィールが id 1 になる)、同期はセクション単位で負けた側の値を
++ * 丸ごと捨てる(`merge.ts`)ため、**片方の端末の献立が、もう片方の端末のプロフィールを
++ * 指す**。行が消えるより気づきにくい壊れ方をする。採番が重ならなければこの食い違いは
++ * 起きない。
++ *
++ * 値を作るのは端末側で、`newId` として注入する(`now` と同じ)。この文書を扱う純粋な
++ * モジュールは採番そのものを持たない — 端末の UUID 生成は `expo-modules-core` にあり、
++ * `globalThis.expo` の無い環境(テスト)では呼ぶと例外になるため。
++ */
++export type Id = string;
++
++/** 性別。目標の計算(`profile/estimate.ts`)は男女の2つだけを扱う。 */
+ export type Sex = 'female' | 'male' | 'other';
+ 
+ /** 家族の1人。本人も `relation: 'self'` で同じ配列に入れる。 */
+ export interface Member {
+-  id: string;
++  id: Id;
+   name: string;
+   relation: 'self' | 'family';
+   age: number | null;
+@@ -34,27 +54,41 @@ export interface Member {
+   heightCm: number | null;
+   weightKg: number | null;
+   activity: Activity | null;
++  /** 目的。目標を出した入力でもあるので、選んだ3択をそのまま残す。 */
++  goal: Goal | null;
++  /** 1日の目安。計算した結果を持ち、画面は計算しない。 */
++  targets: NutritionTargets | null;
+   /** 避けたい食材・アレルギー。 */
+   avoidTags: string[];
+   /** 1食の調理時間の上限(分)。制限しないときは null。 */
+   maxPrepMin: number | null;
++  /**
++   * いま献立を組んでいる相手。家族ぶん複数あっても、画面が見ているのは1人だけ。
++   * どれも false なら先頭の人を使う。
++   */
++  active: boolean;
++  /** 作った時刻(ISO 8601)。 */
++  createdAt: string;
+ }
+ 
+-/** プロフィールと家族、本人の目標。 */
++/** プロフィールと家族。目標は人ごとに `Member` が持つ。 */
+ export interface ProfileSection {
+   members: Member[];
+-  /** 本人の目標。未設定なら null。 */
+-  goal: Goal | null;
+-  /** 本人の1日の目安。計算した結果を持ち、画面は計算しない。 */
+-  targets: NutritionTargets | null;
+ }
+ 
+ /** 保存した献立の1食。`label` は外食などの申告名で、レシピの食事は null。 */
+ export type SavedMeal = MealSlot & { label: string | null };
+ 
+-/** 保存した献立。 */
++/**
++ * 保存した献立。
++ *
++ * 日ごとの目標(持ち越し補正つき)と `warnings` は持たない。どちらも解き直しで決まる
++ * 値で、保存すると献立を開き直したときに古い補正が残る。
++ */
+ export interface SavedPlan {
+-  id: string;
++  id: Id;
++  /** どのプロフィールの献立か(`Member.id`)。 */
++  profileId: Id;
+   /** 期間の初日(YYYY-MM-DD)。 */
+   startDate: string;
+   days: number;
+@@ -77,12 +111,16 @@ export interface ShoppingSection {
+ 
+ /** 家にあるもの1品。 */
+ export interface PantryItem {
+-  id: string;
++  id: Id;
+   name: string;
+-  /** 残量(g)。推定値なので確定値ではない。分からなければ null。 */
+-  amountG: number | null;
+-  /** 消費期限(YYYY-MM-DD)。分からなければ null。 */
+-  expiresOn: string | null;
++  /** いまある量。 */
++  quantity: number;
++  /** 買ったときの量。残量の割合はこの値に対する比。 */
++  purchased: number;
++  /** いまある量の単位。レシピから戻したものは g。 */
++  unit: PantryUnit;
++  /** 消費期限(YYYY-MM-DD)。 */
++  expiresAt: string;
+ }
+ 
+ /** 家にあるもの。 */
+@@ -104,8 +142,13 @@ export interface Section<T> {
+   value: T;
+ }
+ 
+-/** この層が書く文書の版。 */
+-export const DOCUMENT_VERSION = 1;
++/**
++ * この層が書く文書の版。
++ *
++ * 文書の形を変えたら上げる。版が違う文書は `parseUserData` が読めないものとして
++ * 捨て、同期先のファイルも上書きしない(古いアプリが新しい形を壊さない)。
++ */
++export const DOCUMENT_VERSION = 2;
+ 
+ /** Drive に置く JSON 1ファイルの中身。 */
+ export type UserData = {
+@@ -131,7 +174,7 @@ export function emptyUserData(): UserData {
+   return {
+     version: DOCUMENT_VERSION,
+     sections: {
+-      profile: emptySection<ProfileSection>({ members: [], goal: null, targets: null }),
++      profile: emptySection<ProfileSection>({ members: [] }),
+       plans: emptySection<PlansSection>({ plans: [] }),
+       shopping: emptySection<ShoppingSection>({ range: null, purchased: {} }),
+       pantry: emptySection<PantrySection>({ items: [] }),
+diff --git a/src/data/index.ts b/src/data/index.ts
+index 9ea58a7..6f53f8a 100644
+--- a/src/data/index.ts
++++ b/src/data/index.ts
+@@ -1,30 +1,55 @@
+ /**
+  * データ層の入口。画面はここだけを見る。
+  *
++ * 画面が読み書きするのは `openAppData()` が返す1つだけで、プロフィール・献立・買い物・
++ * パントリーの関数(`profiles.ts` / `plans.ts` / `pantry.ts`)はすべてそこを通る。
++ * `app.db` は画面から書かれない。
++ *
+  * ## `app.db` からの移行方針
+  *
+- * いまの画面は `app.db`(SQLite)のプロフィールと献立を読んでいる。同期するのは
+- * この層が持つ JSON 1ファイルで、2つの置き場所を同時に書かない。
++ * 同期するのはこの層が持つ JSON 1ファイルで、2つの置き場所を同時に書かない。
+  *
+- * 1. 画面がこの層へ切り替わるとき、初回のサインインで `app.db` の `profiles` と
+- *    `plans` を読み、プロフィールセクションと献立セクションへ写して `save` する。
+- *    `profiles` の1件目が本人、残りが家族。
+- * 2. 移行したかどうかの印は持たない。同期先のプロフィールセクションが空で、手元の
+- *    `app.db` にプロフィールがあるときだけ写す。2台目以降の端末では同期先が空で
+- *    ないので、この条件は成り立たない。
++ * 1. `app.db` に残っている `profiles`・`plans`・`pantry_items` は、決定文書 §4 の
++ *    条件が揃ったときだけ、1回だけ文書へ写す(`store.ts` の `migrateLegacyOnce`)。
++ * 2. 主条件は「同期先のプロフィールセクションが空」。2台目以降の端末では空でないので
++ *    移行しない。サインインしていない端末は同期先を見られないため、この条件だけを
++ *    飛ばしてローカルへ写し、初回サインインの採用規則に任せる。
+  * 3. 移行したあとは `app.db` の当該テーブルを書かない。行は消さずに残す(戻せる
+  *    ように)。以後の正は JSON 側。
+- * 4. `deleteAll` が消すのは Drive のファイルと端末のキャッシュだけ。`app.db` を読む
+- *    画面が残っているあいだは、削除の画面が `app.db` 側の破棄も呼ぶ。切り替えが
+- *    終わったら起動時に `app.db` を消す。
++ * 4. `deleteAll` が消すのは Drive のファイルと端末のキャッシュだけ。`app.db` に残る
++ *    行は `deleteEverything`(`reset.ts`)が `deleteAll` の成功後に消し、移行済みの印は
++ *    そのあとで消す。
+  */
+-export { openUserDataStore } from './device';
++export { createAppData } from './app';
++export type { AppData } from './app';
++export { clearMigrationMark, openAppData, openUserDataStore } from './device';
+ export { DRIVE_APPDATA_SCOPE } from './auth';
+ export { SECTION_KEYS } from './document';
++export { addPantryItem, listPantry, removePantryItem, setPantryQuantity } from './pantry';
++export type { PantryItemInput } from './pantry';
++export {
++  listPlans,
++  loadLatestPlan,
++  loadPlan,
++  savePlan,
++} from './plans';
++export type { PlanSummary, SavePlanInput, StoredMealSlot, StoredPlan } from './plans';
++export {
++  listProfiles,
++  loadActiveProfile,
++  loadProfile,
++  saveProfile,
++  setActiveProfile,
++  toNutritionProfile,
++  updateProfile,
++} from './profiles';
++export type { ProfileInput, StoredProfile } from './profiles';
++export { deleteEverything } from './reset';
+ export type { GoogleAuthProvider, GoogleTokens } from './auth';
+ export type {
+   Activity,
+   Goal,
++  Id,
+   Member,
+   PantryItem,
+   PantrySection,
+diff --git a/src/data/legacy.ts b/src/data/legacy.ts
+new file mode 100644
+index 0000000..e510d42
+--- /dev/null
++++ b/src/data/legacy.ts
+@@ -0,0 +1,197 @@
++/**
++ * `app.db` からの移行(決定文書 §4)。
++ *
++ * 画面が `app.db` を書かなくなったあとも、その端末には移行前の行が残っている。
++ * その行を文書の形に写すのがここ。条件(同期先が空・ローカル文書が空・行がある・
++ * まだ移行していない)と印は `store.ts` が持ち、ここは渡された行を写すだけ。
++ *
++ * 数値の id は `newId` で UUID に振り直し、`plans.profile_id` は同じ対応表で写す。
++ * 数値のまま持つと、2台が同じ数値を採番したときに片方の献立がもう片方のプロフィールを
++ * 指す(`document.ts` の `Id` の説明)。
++ *
++ * 写したセクションの更新時刻は移行した時刻。空のままのセクションは最古の時刻を
++ * 持つので(`EMPTY_UPDATED_AT`)、同期先にある値を消さない。
++ */
++import type { PantryUnit } from '../pantry/items';
++import type { Activity, Goal } from '../profile/estimate';
++import type { MealType } from '../solver/types';
++import {
++  emptyUserData,
++  updateSection,
++  type Member,
++  type PantryItem,
++  type SavedMeal,
++  type SavedPlan,
++  type UserData,
++} from './document';
++
++/** `app.db` の `profiles` 1行。列の名前と型は `src/db/app/schema.ts` に合わせる。 */
++export type LegacyProfile = {
++  id: number;
++  name: string;
++  kcalTarget: number;
++  proteinG: number;
++  fatG: number;
++  carbsG: number;
++  avoidTags: string[];
++  maxPrepMin: number | null;
++  active: boolean;
++  sex: 'male' | 'female' | null;
++  age: number | null;
++  heightCm: number | null;
++  weightKg: number | null;
++  activity: Activity | null;
++  goal: Goal | null;
++  createdAt: string;
++};
++
++/** `app.db` の `plans` 1行。 */
++export type LegacyPlan = {
++  id: number;
++  profileId: number;
++  startDate: string;
++  days: number;
++  createdAt: string;
++};
++
++/** `app.db` の `meal_slots` 1行。 */
++export type LegacyMealSlot = {
++  planId: number;
++  date: string;
++  mealType: MealType;
++  recipeId: string | null;
++  name: string;
++  kcal: number;
++  proteinG: number;
++  fatG: number;
++  carbsG: number;
++  fixed: boolean;
++  label: string | null;
++};
++
++/** `app.db` の `pantry_items` 1行。 */
++export type LegacyPantryItem = {
++  name: string;
++  quantity: number;
++  purchased: number;
++  unit: PantryUnit;
++  expiresAt: string;
++};
++
++/** `app.db` に残っている旧ユーザーデータ。 */
++export type LegacyRows = {
++  profiles: LegacyProfile[];
++  plans: LegacyPlan[];
++  mealSlots: LegacyMealSlot[];
++  pantryItems: LegacyPantryItem[];
++};
++
++export const NO_LEGACY_ROWS: LegacyRows = {
++  profiles: [],
++  plans: [],
++  mealSlots: [],
++  pantryItems: [],
++};
++
++/**
++ * 文書がまだ何も入っていないか(移行の条件 2)。
++ *
++ * 買い物リストの「買い終えた」は、印だけが残っていても中身は無いので空とみなす。
++ */
++export function isEmptyUserData(data: UserData): boolean {
++  const { profile, plans, shopping, pantry } = data.sections;
++  return (
++    profile.value.members.length === 0 &&
++    plans.value.plans.length === 0 &&
++    pantry.value.items.length === 0 &&
++    shopping.value.range === null &&
++    !Object.values(shopping.value.purchased).some(Boolean)
++  );
++}
++
++/** `app.db` の行を文書に写す。id は振り直す。 */
++export function migrateLegacyData(
++  rows: LegacyRows,
++  options: { newId: () => string; now: () => number },
++): UserData {
++  const at = new Date(options.now()).toISOString();
++  const profileIds = new Map<number, string>();
++
++  const members: Member[] = rows.profiles.map((row, index) => {
++    const id = options.newId();
++    profileIds.set(row.id, id);
++    return {
++      id,
++      name: row.name,
++      // `app.db` に本人か家族かの列は無い。並びの先頭が本人で、あとから足した人が
++      // 家族(`profiles.ts` の `saveProfile` と同じ)。
++      relation: index === 0 ? 'self' : 'family',
++      age: row.age,
++      sex: row.sex,
++      heightCm: row.heightCm,
++      weightKg: row.weightKg,
++      activity: row.activity,
++      goal: row.goal,
++      targets: { kcal: row.kcalTarget, proteinG: row.proteinG, fatG: row.fatG, carbsG: row.carbsG },
++      avoidTags: [...row.avoidTags],
++      maxPrepMin: row.maxPrepMin,
++      active: row.active,
++      createdAt: row.createdAt,
++    };
++  });
++
++  const plans: SavedPlan[] = rows.plans.flatMap((plan) => {
++    const profileId = profileIds.get(plan.profileId);
++    // 外部キーがあるので普通は起きない。対応の無いプロフィールを指す献立は写さない。
++    if (profileId === undefined) return [];
++    return [
++      {
++        id: options.newId(),
++        profileId,
++        startDate: plan.startDate,
++        days: plan.days,
++        createdAt: plan.createdAt,
++        meals: rows.mealSlots
++          .filter((slot) => slot.planId === plan.id)
++          .map((slot) => toSavedMeal(slot)),
++      },
++    ];
++  });
++
++  let data = emptyUserData();
++  if (members.length > 0) data = updateSection(data, 'profile', { members }, at);
++  if (plans.length > 0) data = updateSection(data, 'plans', { plans }, at);
++  if (rows.pantryItems.length > 0) {
++    data = updateSection(
++      data,
++      'pantry',
++      { items: rows.pantryItems.map((item) => toPantryItem(item, options.newId())) },
++      at,
++    );
++  }
++  return data;
++}
++
++/** 1食。1食ごとの id は持たない(`(date, mealType)` が献立の中で一意)。 */
++function toSavedMeal(slot: LegacyMealSlot): SavedMeal {
++  return {
++    date: slot.date,
++    mealType: slot.mealType,
++    recipeId: slot.recipeId,
++    name: slot.name,
++    nutrition: { kcal: slot.kcal, proteinG: slot.proteinG, fatG: slot.fatG, carbsG: slot.carbsG },
++    fixed: slot.fixed,
++    label: slot.label,
++  };
++}
++
++function toPantryItem(item: LegacyPantryItem, id: string): PantryItem {
++  return {
++    id,
++    name: item.name,
++    quantity: item.quantity,
++    purchased: item.purchased,
++    unit: item.unit,
++    expiresAt: item.expiresAt,
++  };
++}
+diff --git a/src/data/localCache.test.ts b/src/data/localCache.test.ts
+index e6e4961..2412ec1 100644
+--- a/src/data/localCache.test.ts
++++ b/src/data/localCache.test.ts
+@@ -39,8 +39,8 @@ describe('localCache', () => {
+ 
+   it('別の版が保存した文書は読まない', async () => {
+     const data = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま'), LATER);
+-    const next = JSON.stringify({ ...JSON.parse(serializeUserData(data)), version: 2 });
+-    const cache = createLocalCache(memoryFile(next));
++    const previous = JSON.stringify({ ...JSON.parse(serializeUserData(data)), version: 1 });
++    const cache = createLocalCache(memoryFile(previous));
+ 
+     expect(await cache.read()).toEqual(emptyUserData());
+   });
+diff --git a/src/data/meta.ts b/src/data/meta.ts
+new file mode 100644
+index 0000000..b5a2f60
+--- /dev/null
++++ b/src/data/meta.ts
+@@ -0,0 +1,48 @@
++/**
++ * 移行の印(決定文書 §4)。
++ *
++ * `app.db` から写し終えたことを覚えるのは、文書(`konban-data.json`)ではなく端末に
++ * だけ置く別のファイル。文書は Drive と同期する対象なので、印をその中に入れると、
++ * 別の端末の印がこの端末の移行を止めてしまう。
++ *
++ * 印は2つある。`migrated` は「`app.db` から写し終えた」、`reconciled` は「写した内容を
++ * 同期先と突き合わせ終えた」。後者が要るのは、サインインせずに移行した端末では移行の
++ * 時点で同期先を見ていないため。その端末の初回サインインでだけ採用規則
++ * (`store.ts`)を効かせ、以後は普通のセクション単位マージに任せる。
++ */
++import type { TextFile } from './localCache';
++
++export type MigrationState = {
++  /** `app.db` から文書へ写し終えたか。 */
++  migrated: boolean;
++  /** 写した内容を同期先と突き合わせ終えたか。 */
++  reconciled: boolean;
++};
++
++export const NOT_MIGRATED: MigrationState = { migrated: false, reconciled: false };
++
++export type MetaStore = {
++  /** 保存された印。無いときは未移行。 */
++  read(): Promise<MigrationState>;
++  write(state: MigrationState): Promise<void>;
++  remove(): Promise<void>;
++};
++
++export function createMetaStore(file: TextFile): MetaStore {
++  return {
++    async read() {
++      const text = await file.read();
++      if (text === null) return NOT_MIGRATED;
++      let value: unknown;
++      try {
++        value = JSON.parse(text);
++      } catch {
++        return NOT_MIGRATED;
++      }
++      const { migrated, reconciled } = (value ?? {}) as Partial<MigrationState>;
++      return { migrated: migrated === true, reconciled: reconciled === true };
++    },
++    write: (state) => file.write(JSON.stringify(state)),
++    remove: () => file.remove(),
++  };
++}
+diff --git a/src/data/migrate.test.ts b/src/data/migrate.test.ts
+new file mode 100644
+index 0000000..06705dd
+--- /dev/null
++++ b/src/data/migrate.test.ts
+@@ -0,0 +1,228 @@
++import { describe, expect, it } from 'vitest';
++
++import { emptyUserData, serializeUserData, updateSection } from './document';
++import type { LegacyRows } from './legacy';
++import { listPantry } from './pantry';
++import { loadPlan, listPlans } from './plans';
++import { listProfiles } from './profiles';
++import { openTestAppData, samplePantry, samplePlans, sampleProfile } from './testing';
++
++const EARLIER = '2026-01-01T00:00:00.000Z';
++
++/** `app.db` に残っている行。(1人ぶん・1食の献立・1品のパントリー) */
++const LEGACY: LegacyRows = {
++  profiles: [
++    {
++      id: 1,
++      name: 'ゆうま',
++      kcalTarget: 1900,
++      proteinG: 90,
++      fatG: 40,
++      carbsG: 250,
++      avoidTags: ['卵'],
++      maxPrepMin: 20,
++      active: true,
++      sex: 'male',
++      age: 34,
++      heightCm: 172,
++      weightKg: 66,
++      activity: 'normal',
++      goal: 'maintain',
++      createdAt: EARLIER,
++    },
++  ],
++  plans: [{ id: 7, profileId: 1, startDate: '2026-01-05', days: 1, createdAt: EARLIER }],
++  mealSlots: [
++    {
++      planId: 7,
++      date: '2026-01-05',
++      mealType: 'breakfast',
++      recipeId: 'recipe-1',
++      name: 'ごはんと味噌汁',
++      kcal: 400,
++      proteinG: 15,
++      fatG: 8,
++      carbsG: 65,
++      fixed: false,
++      label: null,
++    },
++  ],
++  pantryItems: [
++    { name: '卵', quantity: 8, purchased: 10, unit: '個', expiresAt: '2026-01-09' },
++  ],
++};
++
++describe('app.db からの移行', () => {
++  it('サインインしていない端末はローカル文書へ写し、Drive は呼ばない', async () => {
++    const { data, drive, meta } = openTestAppData({ legacy: LEGACY });
++
++    const [profile] = await listProfiles(data);
++
++    expect(drive.writes).toEqual([]);
++    expect(drive.content).toBeNull();
++    expect(profile.name).toBe('ゆうま');
++    expect(meta.state).toEqual({ migrated: true, reconciled: false });
++  });
++
++  it('サインイン済みで同期先が空なら、写した内容をそのまま上げる', async () => {
++    const { data, drive } = openTestAppData({ legacy: LEGACY, signedIn: true });
++
++    await data.read();
++
++    const [profile] = await listProfiles(data);
++    expect(profile.name).toBe('ゆうま');
++    expect(JSON.parse(drive.content ?? '{}').sections.profile.value.members).toHaveLength(1);
++    expect(JSON.parse(drive.content ?? '{}').sections.plans.value.plans).toHaveLength(1);
++  });
++
++  it('同期先にプロフィールがある端末では移行しない(同じ人が2人になるため)', async () => {
++    const remote = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま(クラウド)'), EARLIER);
++    const { data, meta } = openTestAppData({
++      legacy: LEGACY,
++      signedIn: true,
++      remote: serializeUserData(remote),
++    });
++
++    expect(await listProfiles(data)).toHaveLength(1);
++    expect((await listProfiles(data))[0].name).toBe('ゆうま(クラウド)');
++    expect(await listPantry(data)).toEqual([]);
++    expect(meta.state.migrated).toBe(false);
++  });
++
++  it('端末の文書に既に中身があれば移行しない', async () => {
++    const local = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま(端末)'), EARLIER);
++    const { data, meta } = openTestAppData({ legacy: LEGACY, local });
++
++    expect((await listProfiles(data))[0].name).toBe('ゆうま(端末)');
++    expect(meta.state.migrated).toBe(false);
++  });
++
++  it('印が立っていれば、app.db の行が残っていても写さない', async () => {
++    const { data } = openTestAppData({
++      legacy: LEGACY,
++      migration: { migrated: true, reconciled: true },
++    });
++
++    expect(await listProfiles(data)).toEqual([]);
++  });
++
++  it('app.db に行が無ければ何もしない', async () => {
++    const { data, meta } = openTestAppData();
++
++    expect(await listProfiles(data)).toEqual([]);
++    expect(meta.state.migrated).toBe(false);
++  });
++
++  it('数値の id は UUID に振り直し、献立は同じ人の uuid を指す', async () => {
++    const { data } = openTestAppData({ legacy: LEGACY });
++
++    const [profile] = await listProfiles(data);
++    const [plan] = await listPlans(data, profile.id);
++
++    expect(profile.id).not.toBe('1');
++    expect(plan.profileId).toBe(profile.id);
++    const saved = await loadPlan(data, plan.id);
++    expect(saved?.slots).toHaveLength(1);
++    expect(saved?.slots[0].nutrition).toEqual({ kcal: 400, proteinG: 15, fatG: 8, carbsG: 65 });
++  });
++
++  it('写した献立・買い物・パントリーは、同じ内容で開ける', async () => {
++    const { data } = openTestAppData({ legacy: LEGACY });
++
++    const [profile] = await listProfiles(data);
++    const latest = await loadPlan(data, (await listPlans(data, profile.id))[0].id);
++
++    expect(latest?.slots).toEqual([
++      {
++        date: '2026-01-05',
++        mealType: 'breakfast',
++        recipeId: 'recipe-1',
++        name: 'ごはんと味噌汁',
++        label: null,
++        nutrition: { kcal: 400, proteinG: 15, fatG: 8, carbsG: 65 },
++        fixed: false,
++      },
++    ]);
++    expect(await listPantry(data)).toMatchObject([
++      { name: '卵', quantity: 8, purchased: 10, unit: '個', expiresAt: '2026-01-09' },
++    ]);
++  });
++});
++
++describe('サインインせずに移行した端末の初回サインイン', () => {
++  /** 移行だけ済んだ端末(サインインしていない)。 */
++  function migratedOffline(options: { remote?: string | null } = {}) {
++    return openTestAppData({ legacy: LEGACY, ...options });
++  }
++
++  it('同期先にプロフィールがあれば Drive を採り、移行した分は捨てる', async () => {
++    const remote = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま(クラウド)'), EARLIER);
++    const { data, meta, drive } = migratedOffline({ remote: serializeUserData(remote) });
++    await data.read();
++
++    const result = await data.signIn();
++
++    expect(result.status).toBe('signed-in');
++    expect((await listProfiles(data))[0].name).toBe('ゆうま(クラウド)');
++    expect(await listPlans(data, (await listProfiles(data))[0].id)).toEqual([]);
++    expect(meta.state).toEqual({ migrated: true, reconciled: true });
++    // 移行した献立を Drive へ上げていない。
++    expect(JSON.parse(drive.content ?? '{}').sections.plans.value.plans).toEqual([]);
++  });
++
++  it('同期先が空なら、移行した内容をそのまま上げる', async () => {
++    const { data, drive } = migratedOffline();
++    await data.read();
++
++    await data.signIn();
++
++    const [profile] = await listProfiles(data);
++    expect(profile.name).toBe('ゆうま');
++    expect(JSON.parse(drive.content ?? '{}').sections.profile.value.members).toHaveLength(1);
++    expect(await listPantry(data)).toHaveLength(1);
++  });
++
++  it('買い物とパントリーは採用規則の対象にせず、通常のマージに任せる', async () => {
++    const remote = updateSection(
++      updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま(クラウド)'), EARLIER),
++      'pantry',
++      { items: samplePantry('牛乳') },
++      EARLIER,
++    );
++    const { data } = migratedOffline({ remote: serializeUserData(remote) });
++    await data.read();
++
++    await data.signIn();
++
++    // 移行したパントリーは更新時刻が now なので、古い Drive の値に勝つ。
++    expect((await listPantry(data)).map((item) => item.name)).toEqual(['卵']);
++  });
++
++  it('採用規則のあとは印を立て、以後は普通のマージに任せる', async () => {
++    const { data, meta } = migratedOffline();
++    await data.read();
++    await data.signIn();
++
++    expect(meta.state).toEqual({ migrated: true, reconciled: true });
++    expect((await listProfiles(data))[0].name).toBe('ゆうま');
++  });
++});
++
++describe('同期先にある献立とプロフィール', () => {
++  it('同期先の献立が残っていれば、移行した献立で置き換えない', async () => {
++    const remote = updateSection(
++      updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま(クラウド)'), EARLIER),
++      'plans',
++      samplePlans('2026-01-03'),
++      EARLIER,
++    );
++    const { data } = openTestAppData({ legacy: LEGACY, remote: serializeUserData(remote) });
++    await data.read();
++
++    await data.signIn();
++
++    const [profile] = await listProfiles(data);
++    expect(profile.name).toBe('ゆうま(クラウド)');
++    expect((await listPlans(data, profile.id)).map((plan) => plan.startDate)).toEqual(['2026-01-03']);
++  });
++});
+diff --git a/src/data/pantry.test.ts b/src/data/pantry.test.ts
+new file mode 100644
+index 0000000..9a2a858
+--- /dev/null
++++ b/src/data/pantry.test.ts
+@@ -0,0 +1,69 @@
++import { describe, expect, it } from 'vitest';
++
++import { emptyUserData, parseUserData } from './document';
++import { addPantryItem, listPantry, removePantryItem, setPantryQuantity } from './pantry';
++import { openTestAppData } from './testing';
++
++const SOY = {
++  name: 'しょうゆ',
++  quantity: 500,
++  purchased: 500,
++  unit: 'g',
++  expiresAt: '2026-06-01',
++} as const;
++
++/** 端末に残った文書を、開き直したデータ層から読む(アプリを立ち上げ直したのと同じ)。 */
++function reopen(content: string | null) {
++  return openTestAppData({ local: parseUserData(content ?? '') ?? emptyUserData() }).data;
++}
++
++describe('pantry', () => {
++  it('買ったものを買った順に読み出せる', async () => {
++    const { data } = openTestAppData();
++
++    const first = await addPantryItem(data, SOY);
++    const second = await addPantryItem(data, { ...SOY, name: 'みりん', quantity: 400 });
++
++    expect(await listPantry(data)).toEqual([
++      { ...SOY, id: first },
++      { ...SOY, name: 'みりん', quantity: 400, id: second },
++    ]);
++  });
++
++  it('残量は手で直せる。0 より下にはしない', async () => {
++    const { data } = openTestAppData();
++    const id = await addPantryItem(data, SOY);
++
++    await setPantryQuantity(data, id, 90);
++    expect((await listPantry(data))[0].quantity).toBe(90);
++
++    await setPantryQuantity(data, id, -20);
++    expect((await listPantry(data))[0].quantity).toBe(0);
++  });
++
++  it('消せる(買い間違いを取り消す)', async () => {
++    const { data } = openTestAppData();
++    const id = await addPantryItem(data, SOY);
++
++    await removePantryItem(data, id);
++    expect(await listPantry(data)).toEqual([]);
++  });
++
++  it('同じ名前でも買うたびに1件増える(買った日が違えば期限も違う)', async () => {
++    const { data } = openTestAppData();
++
++    await addPantryItem(data, SOY);
++    await addPantryItem(data, { ...SOY, quantity: 200, expiresAt: '2026-09-01' });
++
++    expect(await listPantry(data)).toHaveLength(2);
++  });
++
++  it('端末に書いた内容は、開き直したデータ層からも同じように読める', async () => {
++    const { data, file } = openTestAppData();
++    const id = await addPantryItem(data, { ...SOY, name: '卵', quantity: 200, expiresAt: '2026-01-05' });
++
++    expect(await listPantry(reopen(file.content))).toEqual([
++      { ...SOY, id, name: '卵', quantity: 200, expiresAt: '2026-01-05' },
++    ]);
++  });
++});
+diff --git a/src/data/pantry.ts b/src/data/pantry.ts
+new file mode 100644
+index 0000000..98e24c7
+--- /dev/null
++++ b/src/data/pantry.ts
+@@ -0,0 +1,50 @@
++/**
++ * 家にあるもの(パントリー)の読み書き(親 Issue §3.4)。
++ *
++ * 1品1件。同じ食材を2本買えば2件になり、残量は `listPantry` を呼ぶ側が名前で合算する
++ * (`src/shopping/buy.ts`)。1件に潰さないのは、買った日が違えば期限も違うため。
++ *
++ * 残量は推定なので、`quantity` は画面から書き換える(`setPantryQuantity`)。
++ */
++import type { AppData } from './app';
++import type { PantryItem } from './document';
++
++/** 保存する1品。id はデータ層が決めるので渡さない。 */
++export type PantryItemInput = Omit<PantryItem, 'id'>;
++
++/** 1品足し、その id を返す。同じ名前があっても足さずに1件増やす。 */
++export async function addPantryItem(data: AppData, item: PantryItemInput): Promise<string> {
++  const saved = await itemsOf(data);
++  const next: PantryItem = { ...item, id: data.newId() };
++  await data.write('pantry', { items: [...saved, next] });
++  return next.id;
++}
++
++/** 1品を落とす。 */
++export async function removePantryItem(data: AppData, id: string): Promise<void> {
++  const saved = await itemsOf(data);
++  await data.write('pantry', { items: saved.filter((item) => item.id !== id) });
++}
++
++/** 残量を手で直す。0 を下回らせない。 */
++export async function setPantryQuantity(
++  data: AppData,
++  id: string,
++  quantity: number,
++): Promise<void> {
++  const saved = await itemsOf(data);
++  await data.write('pantry', {
++    items: saved.map((item) =>
++      item.id === id ? { ...item, quantity: Math.max(0, quantity) } : item,
++    ),
++  });
++}
++
++/** 保存してあるものを、買った順に返す。 */
++export async function listPantry(data: AppData): Promise<PantryItem[]> {
++  return itemsOf(data);
++}
++
++async function itemsOf(data: AppData): Promise<PantryItem[]> {
++  return (await data.read()).sections.pantry.value.items;
++}
+diff --git a/src/db/app/plans.test.ts b/src/data/plans.test.ts
+similarity index 56%
+rename from src/db/app/plans.test.ts
+rename to src/data/plans.test.ts
+index 0dbc28a..2880544 100644
+--- a/src/db/app/plans.test.ts
++++ b/src/data/plans.test.ts
+@@ -1,9 +1,10 @@
+ import { describe, expect, it } from 'vitest';
+ 
+-import type { MealPlan, MealSlot, MealType, NutritionTargets } from '../../solver/types';
+-import { openTestAppDb } from '../testing';
++import type { MealPlan, MealSlot, MealType, NutritionTargets } from '../solver/types';
++import { emptyUserData, parseUserData } from './document';
+ import { listPlans, loadLatestPlan, loadPlan, savePlan } from './plans';
+ import { saveProfile } from './profiles';
++import { openTestAppData } from './testing';
+ 
+ const nutrition = (kcal: number): NutritionTargets => ({ kcal, proteinG: 20, fatG: 10, carbsG: 40 });
+ 
+@@ -46,23 +47,28 @@ function planOf(days: MealSlot[][]): MealPlan {
+ const stored = (meal: MealSlot) => ({ ...meal, label: meal.recipeId === null ? meal.name : null });
+ 
+ async function setup() {
+-  const { db, sqlite } = await openTestAppDb();
+-  const profileId = await saveProfile(db, {
++  const { data, file } = openTestAppData();
++  const profileId = await saveProfile(data, {
+     name: 'ゆうま',
+     targets: { kcal: 1600, proteinG: 60, fatG: 50, carbsG: 230 },
+   });
+-  return { db, sqlite, profileId };
++  return { data, profileId, file };
++}
++
++/** 端末に残った文書を、開き直したデータ層から読む(アプリを立ち上げ直したのと同じ)。 */
++function reopen(content: string | null) {
++  return openTestAppData({ local: parseUserData(content ?? '') ?? emptyUserData() }).data;
+ }
+ 
+ describe('plans', () => {
+   it('保存→読み出しで献立がそのまま戻る(食タイプの順に並ぶ)', async () => {
+-    const { db, profileId } = await setup();
++    const { data, profileId } = await setup();
+     const first = slot('2026-01-05', 'breakfast', 'oats', 300);
+     const dinner = slot('2026-01-05', 'dinner', 'salted-salmon-set', 640.5, true);
+     const declared = slot('2026-01-06', 'lunch', null, 900, true);
+ 
+     // 保存する順はばらばらでも、読み出しは日付順・食タイプ順(朝→夕)になる。
+-    const planId = await savePlan(db, {
++    const planId = await savePlan(data, {
+       profileId,
+       plan: planOf([
+         [dinner, first],
+@@ -70,80 +76,91 @@ describe('plans', () => {
+       ]),
+     });
+ 
+-    const loaded = await loadPlan(db, planId);
++    const loaded = await loadPlan(data, planId);
+     expect(loaded).toMatchObject({ profileId, startDate: '2026-01-05', days: 2 });
+     expect(loaded?.slots).toEqual([stored(first), stored(dinner), stored(declared)]);
+   });
+ 
+   it('同じプロフィール・期間の献立は増えない(再計算は同じ献立を書き換える)', async () => {
+-    const { db, profileId } = await setup();
++    const { data, profileId } = await setup();
+     const before = planOf([[slot('2026-01-05', 'dinner', 'chicken-curry', 700)]]);
+     const after = planOf([
+       [slot('2026-01-05', 'lunch', 'oats', 400), slot('2026-01-05', 'dinner', null, 1200, true)],
+     ]);
+ 
+-    const planId = await savePlan(db, { profileId, plan: before });
+-    expect(await savePlan(db, { profileId, plan: after })).toBe(planId);
++    const planId = await savePlan(data, { profileId, plan: before });
++    const [created] = await listPlans(data, profileId);
++    expect(await savePlan(data, { profileId, plan: after })).toBe(planId);
+ 
+-    expect(await listPlans(db, profileId)).toHaveLength(1);
+-    expect((await loadPlan(db, planId))?.slots).toEqual(after.days[0].meals.map(stored));
++    expect(await listPlans(data, profileId)).toHaveLength(1);
++    expect((await loadPlan(data, planId))?.slots).toEqual(after.days[0].meals.map(stored));
++    // 期間を組み直しても、献立が増えたわけではない。作った時刻は変えない。
++    expect((await loadPlan(data, planId))?.createdAt).toBe(created.createdAt);
+   });
+ 
+   it('期間が違えば別の献立。一覧は開始日の新しい順', async () => {
+-    const { db, profileId } = await setup();
+-    const later = await savePlan(db, {
++    const { data, profileId } = await setup();
++    const later = await savePlan(data, {
+       profileId,
+       plan: planOf([[slot('2026-02-02', 'dinner', 'chicken-curry', 700)]]),
+     });
+-    const earlier = await savePlan(db, {
+-      profileId,
+-      plan: planOf([[slot('2026-01-05', 'dinner', 'chicken-curry', 700)]]),
+-    });
+-
+-    expect((await listPlans(db, profileId)).map((plan) => plan.id)).toEqual([later, earlier]);
+-  });
+-
+-  it('プロフィールを消すと、献立と1食ずつも消える', async () => {
+-    const { db, sqlite, profileId } = await setup();
+-    const planId = await savePlan(db, {
++    const earlier = await savePlan(data, {
+       profileId,
+       plan: planOf([[slot('2026-01-05', 'dinner', 'chicken-curry', 700)]]),
+     });
+ 
+-    sqlite.exec(`DELETE FROM profiles WHERE id = ${profileId}`);
+-
+-    expect(await loadPlan(db, planId)).toBeNull();
+-    expect(sqlite.prepare('SELECT count(*) AS n FROM meal_slots').get()).toEqual({ n: 0 });
++    expect((await listPlans(data, profileId)).map((plan) => plan.id)).toEqual([later, earlier]);
+   });
+ 
+   it('無い id は null', async () => {
+-    const { db } = await setup();
+-    expect(await loadPlan(db, 42)).toBeNull();
++    const { data } = await setup();
++    expect(await loadPlan(data, 'いない-id')).toBeNull();
+   });
+ 
+   it('いちばん新しい献立は、そのプロフィールの中から選ぶ', async () => {
+-    const { db, profileId } = await setup();
+-    const other = await saveProfile(db, {
++    const { data, profileId } = await setup();
++    const other = await saveProfile(data, {
+       name: 'ゆう',
+       targets: { kcal: 2400, proteinG: 90, fatG: 70, carbsG: 300 },
+     });
+ 
+-    const mine = await savePlan(db, {
++    const mine = await savePlan(data, {
+       profileId,
+       plan: planOf([[slot('2026-01-05', 'dinner', 'chicken-curry', 700)]]),
+     });
+     // 別の人の、もっと新しい期間の献立。混ぜて選ぶとこちらが返ってしまう。
+-    await savePlan(db, {
++    await savePlan(data, {
+       profileId: other,
+       plan: planOf([[slot('2026-03-02', 'dinner', 'chicken-curry', 700)]]),
+     });
+ 
+-    expect((await loadLatestPlan(db, profileId))?.id).toBe(mine);
+-    expect(await loadLatestPlan(db, other)).toMatchObject({ startDate: '2026-03-02' });
++    expect((await loadLatestPlan(data, profileId))?.id).toBe(mine);
++    expect(await loadLatestPlan(data, other)).toMatchObject({ startDate: '2026-03-02' });
+   });
+ 
+   it('まだ献立が無いプロフィールは null', async () => {
+-    const { db, profileId } = await setup();
+-    expect(await loadLatestPlan(db, profileId)).toBeNull();
++    const { data, profileId } = await setup();
++    expect(await loadLatestPlan(data, profileId)).toBeNull();
++  });
++
++  it('日数のない献立は保存しない(期間が決まらない)', async () => {
++    const { data, profileId } = await setup();
++    await expect(
++      savePlan(data, { profileId, plan: { ...planOf([]), days: [] } }),
++    ).rejects.toThrow('plan.days');
++  });
++
++  it('端末に書いた内容は、開き直したデータ層からも同じように読める', async () => {
++    const { data, profileId, file } = await setup();
++    const meals = [slot('2026-01-05', 'dinner', null, 900, true)];
++    const planId = await savePlan(data, { profileId, plan: planOf([meals]) });
++
++    expect(await loadPlan(reopen(file.content), planId)).toMatchObject({
++      id: planId,
++      profileId,
++      startDate: '2026-01-05',
++      days: 1,
++      slots: [stored(meals[0])],
++    });
+   });
+ });
+diff --git a/src/data/plans.ts b/src/data/plans.ts
+new file mode 100644
+index 0000000..f635bcc
+--- /dev/null
++++ b/src/data/plans.ts
+@@ -0,0 +1,165 @@
++/**
++ * 献立の読み書き(決定文書 §1・§2)。
++ *
++ * `MealPlan`(ソルバーの出力)を文書の1食ずつに開いて持ち、読み出しで `MealSlot` に
++ * 戻す。日ごとの `target`(持ち越し補正つき)や `warnings` は解き直しで決まる値なので
++ * 保存しない。保存するのは「どの日に何を食べるか」と栄養だけで、再計算の入力
++ * (`buildRecoveryPlanRequest`)はそこから組み立てる。
++ *
++ * 画面の形(`StoredPlan` は1食を平らな `slots` で持つ)と文書の形(`SavedPlan` は
++ * `meals`)の変換は、このファイルの `toSavedPlan` / `toStoredPlan` の2つだけ。
++ */
++import { MEAL_TYPES, type MealPlan, type MealSlot } from '../solver/types';
++import type { AppData } from './app';
++import type { SavedMeal, SavedPlan } from './document';
++
++/** 保存した献立のメタデータ。 */
++export interface PlanSummary {
++  id: string;
++  profileId: string;
++  /** 期間の初日。`YYYY-MM-DD`。 */
++  startDate: string;
++  /** 期間の日数。 */
++  days: number;
++  createdAt: string;
++}
++
++/**
++ * 保存から読み出した1食。`label` は外食などの申告名で、レシピの食事は null。
++ * 申告だったことが `recipeId`(null)だけでなく申告した名前でも分かる。
++ */
++export interface StoredMealSlot extends MealSlot {
++  label: string | null;
++}
++
++/** 読み出した献立。 */
++export interface StoredPlan extends PlanSummary {
++  /** 日付順、同じ日は食タイプの順(`MEAL_TYPES`)。 */
++  slots: StoredMealSlot[];
++}
++
++export interface SavePlanInput {
++  profileId: string;
++  plan: MealPlan;
++}
++
++/**
++ * 献立を保存し、その id を返す。
++ *
++ * 同じプロフィール・開始日・日数の献立は1つだけ持つ。申告による再計算
++ * (親 Issue §3.3)は同じ期間を組み直した結果なので、保存のたびに献立が増えると
++ * 一覧が同じ期間の写しで埋まる。既にその期間の献立があれば1食ずつを差し替え、
++ * id は変えない(画面が開いている献立を見失わない)。
++ */
++export async function savePlan(data: AppData, input: SavePlanInput): Promise<string> {
++  const dates = input.plan.days.map((day) => day.date);
++  const startDate = dates[0];
++  if (startDate === undefined) {
++    throw new Error('日数のない献立は保存できません(plan.days が空です)');
++  }
++
++  const saved = await plansOf(data);
++  const existing = saved.find(
++    (plan) =>
++      plan.profileId === input.profileId &&
++      plan.startDate === startDate &&
++      plan.days === dates.length,
++  );
++  const plan: SavedPlan = {
++    id: existing?.id ?? data.newId(),
++    profileId: input.profileId,
++    startDate,
++    days: dates.length,
++    // 期間を組み直しても、献立が増えたわけではない。作った時刻は変えない。
++    createdAt: existing?.createdAt ?? data.now(),
++    meals: input.plan.days.flatMap((day) => day.meals).map(toSavedMeal),
++  };
++
++  await data.write('plans', {
++    plans:
++      existing === undefined
++        ? [...saved, plan]
++        : saved.map((candidate) => (candidate.id === plan.id ? plan : candidate)),
++  });
++  return plan.id;
++}
++
++/** 献立のメタデータを、期間の新しい順に返す。 */
++export async function listPlans(data: AppData, profileId: string): Promise<PlanSummary[]> {
++  const saved = await plansOf(data);
++  return saved
++    .filter((plan) => plan.profileId === profileId)
++    .map(toSummary)
++    .sort(
++      (a, b) =>
++        (a.startDate < b.startDate ? 1 : a.startDate > b.startDate ? -1 : 0) ||
++        (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0),
++    );
++}
++
++/**
++ * そのプロフィールの、いちばん新しい期間の献立。まだ作っていなければ null。
++ *
++ * 買い物リストはこれを使う。家族ぶんの献立から新しいものを選ぶと、切り替えた相手では
++ * ない人の献立でリストを作ってしまう。
++ */
++export async function loadLatestPlan(
++  data: AppData,
++  profileId: string,
++): Promise<StoredPlan | null> {
++  const [latest] = await listPlans(data, profileId);
++  return latest === undefined ? null : loadPlan(data, latest.id);
++}
++
++/** 1件読み出す。見つからなければ null。 */
++export async function loadPlan(data: AppData, planId: string): Promise<StoredPlan | null> {
++  const saved = (await plansOf(data)).find((plan) => plan.id === planId);
++  return saved === undefined ? null : toStoredPlan(saved);
++}
++
++async function plansOf(data: AppData): Promise<SavedPlan[]> {
++  return (await data.read()).sections.plans.value.plans;
++}
++
++function toSummary(plan: SavedPlan): PlanSummary {
++  return {
++    id: plan.id,
++    profileId: plan.profileId,
++    startDate: plan.startDate,
++    days: plan.days,
++    createdAt: plan.createdAt,
++  };
++}
++
++/**
++ * 1食を保存する形にする。レシピにない食事(外食の申告)は `label` に表示名を入れ、
++ * 読み出したときに申告だったことが分かるようにする。
++ */
++function toSavedMeal(slot: MealSlot): SavedMeal {
++  return { ...slot, label: slot.recipeId === null ? slot.name : null };
++}
++
++function toStoredPlan(plan: SavedPlan): StoredPlan {
++  // 食タイプの並びは `MEAL_TYPES` で決める。文字列順は breakfast / dinner / lunch /
++  // snack になり、食の順にならない。
++  const slots = plan.meals
++    .map(toStoredMeal)
++    .sort(
++      (a, b) =>
++        (a.date < b.date ? -1 : a.date > b.date ? 1 : 0) ||
++        MEAL_TYPES.indexOf(a.mealType) - MEAL_TYPES.indexOf(b.mealType),
++    );
++  return { ...toSummary(plan), slots };
++}
++
++function toStoredMeal(meal: SavedMeal): StoredMealSlot {
++  return {
++    date: meal.date,
++    mealType: meal.mealType,
++    recipeId: meal.recipeId,
++    name: meal.name,
++    label: meal.label,
++    nutrition: { ...meal.nutrition },
++    fixed: meal.fixed,
++  };
++}
+diff --git a/src/data/profiles.test.ts b/src/data/profiles.test.ts
+new file mode 100644
+index 0000000..72d2917
+--- /dev/null
++++ b/src/data/profiles.test.ts
+@@ -0,0 +1,245 @@
++import { describe, expect, it } from 'vitest';
++
++import { emptyUserData, parseUserData } from './document';
++import {
++  listProfiles,
++  loadActiveProfile,
++  loadProfile,
++  saveProfile,
++  setActiveProfile,
++  toNutritionProfile,
++  updateProfile,
++} from './profiles';
++import { openTestAppData } from './testing';
++
++/** 想定利用者(ボディメイク層)の1日ぶんの目安。 */
++const TARGETS = { kcal: 1600, proteinG: 60, fatG: 50, carbsG: 230 };
++
++/** 端末に残った文書を、開き直したデータ層から読む(アプリを立ち上げ直したのと同じ)。 */
++function reopen(content: string | null) {
++  return openTestAppData({ local: parseUserData(content ?? '') ?? emptyUserData() }).data;
++}
++
++describe('profiles', () => {
++  it('保存したプロフィールを、保存した順に読み出せる', async () => {
++    const { data } = openTestAppData();
++
++    const first = await saveProfile(data, { name: 'ゆうま', targets: TARGETS });
++    const second = await saveProfile(data, {
++      name: '妹',
++      targets: { kcal: 1800, proteinG: 55, fatG: 55, carbsG: 250 },
++      avoidTags: ['卵', '乳'],
++      maxPrepMin: 20,
++    });
++
++    expect(await listProfiles(data)).toEqual([
++      {
++        id: first,
++        name: 'ゆうま',
++        targets: TARGETS,
++        avoidTags: [],
++        maxPrepMin: null,
++        active: true,
++        sex: null,
++        age: null,
++        goal: null,
++        heightCm: null,
++        weightKg: null,
++        activity: null,
++        createdAt: expect.any(String),
++      },
++      {
++        id: second,
++        name: '妹',
++        targets: { kcal: 1800, proteinG: 55, fatG: 55, carbsG: 250 },
++        avoidTags: ['卵', '乳'],
++        maxPrepMin: 20,
++        active: false,
++        sex: null,
++        age: null,
++        goal: null,
++        heightCm: null,
++        weightKg: null,
++        activity: null,
++        createdAt: expect.any(String),
++      },
++    ]);
++  });
++
++  it('年齢と性別を保存して読み出せる(#135 の基準値に使う)', async () => {
++    const { data } = openTestAppData();
++    const id = await saveProfile(data, { name: 'ゆうま', targets: TARGETS, sex: 'female', age: 34 });
++
++    expect(await loadProfile(data, id)).toMatchObject({ sex: 'female', age: 34 });
++
++    await updateProfile(data, id, { name: 'ゆうま', targets: TARGETS, sex: 'male', age: 35 });
++    expect(await loadProfile(data, id)).toMatchObject({ sex: 'male', age: 35 });
++  });
++
++  it('性別を渡さなければ null のまま。あとから入れた値で上書きされない(#135)', async () => {
++    const { data } = openTestAppData();
++    const id = await saveProfile(data, { name: 'ゆうま', targets: TARGETS });
++
++    expect(await loadProfile(data, id)).toMatchObject({ sex: null, age: null });
++
++    // 画面から性別を選ばずに保存し直しても、既定値で埋まらない。
++    await updateProfile(data, id, { name: 'ゆうま', targets: TARGETS, age: 34 });
++    expect(await loadProfile(data, id)).toMatchObject({ sex: null, age: 34 });
++  });
++
++  it('目的(3択)を保存して読み出せる(#135 の初期設定)', async () => {
++    const { data } = openTestAppData();
++    const id = await saveProfile(data, { name: 'ゆうま', targets: TARGETS, goal: 'build' });
++
++    expect(await loadProfile(data, id)).toMatchObject({ goal: 'build' });
++
++    await updateProfile(data, id, { name: 'ゆうま', targets: TARGETS, goal: 'lose' });
++    expect(await loadProfile(data, id)).toMatchObject({ goal: 'lose' });
++  });
++
++  it('からだのこと(身長・体重・活動量)を保存して読み出せる(#135)', async () => {
++    const { data } = openTestAppData();
++    const id = await saveProfile(data, {
++      name: 'ゆうま',
++      targets: TARGETS,
++      sex: 'male',
++      age: 41,
++      goal: 'lose',
++      heightCm: 178,
++      weightKg: 74.5,
++      activity: 'high',
++    });
++
++    expect(await loadProfile(data, id)).toMatchObject({
++      heightCm: 178,
++      weightKg: 74.5,
++      activity: 'high',
++    });
++
++    await updateProfile(data, id, {
++      name: 'ゆうま',
++      targets: TARGETS,
++      heightCm: 179,
++      weightKg: 73,
++      activity: 'normal',
++    });
++    expect(await loadProfile(data, id)).toMatchObject({
++      heightCm: 179,
++      weightKg: 73,
++      activity: 'normal',
++    });
++  });
++
++  it('1人ずつ読み出せる。無い id は null', async () => {
++    const { data } = openTestAppData();
++    const id = await saveProfile(data, { name: 'ゆうま', targets: TARGETS, avoidTags: ['えび'] });
++
++    expect(await loadProfile(data, id)).toMatchObject({ name: 'ゆうま', avoidTags: ['えび'] });
++    expect(await loadProfile(data, 'いない-id')).toBeNull();
++  });
++
++  it('エンジンに渡す形へ変換する(制限なしは調理時間の項を持たない)', async () => {
++    const { data } = openTestAppData();
++    const free = await loadProfile(
++      data,
++      await saveProfile(data, { name: 'ゆうま', targets: TARGETS }),
++    );
++    const limited = await loadProfile(
++      data,
++      await saveProfile(data, { name: '妹', targets: TARGETS, avoidTags: ['卵'], maxPrepMin: 20 }),
++    );
++
++    expect(toNutritionProfile(free!)).toEqual({ targets: TARGETS, avoidTags: [] });
++    expect(toNutritionProfile(limited!)).toEqual({
++      targets: TARGETS,
++      avoidTags: ['卵'],
++      maxPrepMin: 20,
++    });
++  });
++
++  it('書き換えても人は増えず、id と作成日時はそのまま', async () => {
++    const { data } = openTestAppData();
++    const id = await saveProfile(data, { name: 'ゆうま', targets: TARGETS, avoidTags: ['えび'] });
++    const [before] = await listProfiles(data);
++
++    await updateProfile(data, id, {
++      name: 'ゆうま(減量中)',
++      targets: { kcal: 1500, proteinG: 90, fatG: 40, carbsG: 150 },
++      avoidTags: ['えび', '卵'],
++      maxPrepMin: 15,
++    });
++
++    expect(await listProfiles(data)).toEqual([
++      {
++        id,
++        name: 'ゆうま(減量中)',
++        targets: { kcal: 1500, proteinG: 90, fatG: 40, carbsG: 150 },
++        avoidTags: ['えび', '卵'],
++        maxPrepMin: 15,
++        active: true,
++        sex: null,
++        age: null,
++        goal: null,
++        heightCm: null,
++        weightKg: null,
++        activity: null,
++        createdAt: before.createdAt,
++      },
++    ]);
++  });
++
++  it('書き換えで避けたいタグと調理時間の上限を外すと、空と制限なしに戻る', async () => {
++    const { data } = openTestAppData();
++    const id = await saveProfile(data, {
++      name: '妹',
++      targets: TARGETS,
++      avoidTags: ['卵'],
++      maxPrepMin: 20,
++    });
++
++    await updateProfile(data, id, { name: '妹', targets: TARGETS });
++
++    expect(await loadProfile(data, id)).toMatchObject({ avoidTags: [], maxPrepMin: null });
++  });
++
++  it('最初の1人が献立を組む相手になり、切り替えると1人だけが選ばれる', async () => {
++    const { data } = openTestAppData();
++    const first = await saveProfile(data, { name: 'ゆうま', targets: TARGETS });
++    const second = await saveProfile(data, { name: '妹', targets: TARGETS });
++
++    expect((await loadActiveProfile(data))?.id).toBe(first);
++
++    await setActiveProfile(data, second);
++    expect((await loadActiveProfile(data))?.id).toBe(second);
++    // 選ばれていない人は active が下りる。
++    expect((await loadProfile(data, first))?.active).toBe(false);
++  });
++
++  it('誰も選んでいなければ先頭の1人を使う', async () => {
++    const { data } = openTestAppData();
++    const id = await saveProfile(data, { name: 'ゆうま', targets: TARGETS });
++
++    await setActiveProfile(data, 'いない-id');
++    expect((await loadActiveProfile(data))?.id).toBe(id);
++  });
++
++  it('端末に書いた内容は、開き直したデータ層からも同じように読める', async () => {
++    const { data, file } = openTestAppData();
++    const id = await saveProfile(data, {
++      name: 'ゆうま',
++      targets: TARGETS,
++      avoidTags: ['卵'],
++      sex: 'female',
++      goal: 'maintain',
++    });
++
++    expect(await loadProfile(reopen(file.content), id)).toMatchObject({
++      name: 'ゆうま',
++      targets: TARGETS,
++      avoidTags: ['卵'],
++      sex: 'female',
++      goal: 'maintain',
++      active: true,
++    });
++  });
++});
+diff --git a/src/data/profiles.ts b/src/data/profiles.ts
+new file mode 100644
+index 0000000..f1c125d
+--- /dev/null
++++ b/src/data/profiles.ts
+@@ -0,0 +1,178 @@
++/**
++ * プロフィールの読み書き(決定文書 §1・§2)。
++ *
++ * 保存する形(`ProfileInput`)と読み出した形(`StoredProfile`)を分けてある。id と
++ * 作成日時はデータ層が決めるので、保存する側は渡さない。エンジンが受け取る
++ * `NutritionProfile` への変換は `toNutritionProfile` の1か所だけに置き、
++ * 避けたいタグや調理時間の上限を呼び出し側が渡し忘れないようにする。
++ */
++import type { Activity, Goal, Sex } from '../profile/estimate';
++import type { NutritionProfile, NutritionTargets } from '../solver/types';
++import type { AppData } from './app';
++import type { Member } from './document';
++
++/** 保存するプロフィール。 */
++export interface ProfileInput {
++  name: string;
++  /** 1日あたりの目標。 */
++  targets: NutritionTargets;
++  /** 避けたい食材・アレルギー。省略時は空。 */
++  avoidTags?: readonly string[];
++  /** 1食の調理時間の上限(分)。省略時は制限なし。 */
++  maxPrepMin?: number;
++  /** 性別と年齢。ビタミン・ミネラルの基準値を引くのに使う(#135)。 */
++  sex?: Sex;
++  age?: number;
++  /** 目的。省略時は null(目標は渡された値をそのまま使う)。 */
++  goal?: Goal;
++  /** からだのこと。身長・体重・活動量。省略時は null。 */
++  heightCm?: number;
++  weightKg?: number;
++  activity?: Activity;
++}
++
++/** 保存済みのプロフィール。文書の `Member` から、目標を必ず持つ形に絞ったもの。 */
++export interface StoredProfile {
++  id: string;
++  name: string;
++  targets: NutritionTargets;
++  avoidTags: string[];
++  maxPrepMin: number | null;
++  /** いま献立を組んでいる相手か。 */
++  active: boolean;
++  /** 未入力なら null(基準値を引けない)。 */
++  sex: Sex | null;
++  age: number | null;
++  goal: Goal | null;
++  heightCm: number | null;
++  weightKg: number | null;
++  activity: Activity | null;
++  createdAt: string;
++}
++
++/**
++ * プロフィールを追加し、その id を返す。
++ *
++ * 最初の1人は、そのまま献立を組む相手にする。2人目以降は、選んだときに切り替える
++ * (`setActiveProfile`)。
++ */
++export async function saveProfile(data: AppData, input: ProfileInput): Promise<string> {
++  const members = await membersOf(data);
++  const member: Member = {
++    id: data.newId(),
++    ...fieldsOf(input),
++    // 1件目が本人、あとから足した人は家族(`src/data/index.ts` の移行方針と同じ)。
++    relation: members.length === 0 ? 'self' : 'family',
++    // 献立を組む相手は1人だけ。まだ誰も選んでいなければ、この人を選ぶ。
++    active: !members.some((saved) => saved.active),
++    createdAt: data.now(),
++  };
++  await data.write('profile', { members: [...members, member] });
++  return member.id;
++}
++
++/**
++ * 保存してあるプロフィールを書き換える。人を増やさない(親 Issue §3.1 の編集)。
++ *
++ * `saveProfile` は常に追加なので、編集のたびに呼ぶと人数ぶん増えていく。編集は
++ * 既存の1人を書き換えると決めてあるので、2回目以降の保存はこちらを通す。
++ * `createdAt` と「献立を組む相手か」は変えない(編集で並び順と選択が変わらない)。
++ */
++export async function updateProfile(
++  data: AppData,
++  profileId: string,
++  input: ProfileInput,
++): Promise<void> {
++  const members = await membersOf(data);
++  const next = members.map((member) =>
++    member.id === profileId ? { ...member, ...fieldsOf(input) } : member,
++  );
++  await data.write('profile', { members: next });
++}
++
++/** 保存してあるプロフィールを、保存した順に返す。 */
++export async function listProfiles(data: AppData): Promise<StoredProfile[]> {
++  const members = await membersOf(data);
++  return members.flatMap((member) => {
++    const profile = toStoredProfile(member);
++    return profile === null ? [] : [profile];
++  });
++}
++
++/** 1人読み出す。見つからなければ null。 */
++export async function loadProfile(data: AppData, profileId: string): Promise<StoredProfile | null> {
++  const member = (await membersOf(data)).find((saved) => saved.id === profileId);
++  return member === undefined ? null : toStoredProfile(member);
++}
++
++/** 献立を組む相手。誰も選んでいなければ先頭の1人。 */
++export async function loadActiveProfile(data: AppData): Promise<StoredProfile | null> {
++  const members = await membersOf(data);
++  const chosen = members.find((member) => member.active) ?? members[0];
++  return chosen === undefined ? null : toStoredProfile(chosen);
++}
++
++/** 選んだ1人だけを「献立を組む相手」にする。 */
++export async function setActiveProfile(data: AppData, profileId: string): Promise<void> {
++  const members = await membersOf(data);
++  const next = members.map((member) => ({ ...member, active: member.id === profileId }));
++  await data.write('profile', { members: next });
++}
++
++/** エンジンに渡す形へ変換する。 */
++export function toNutritionProfile(profile: StoredProfile): NutritionProfile {
++  return {
++    targets: { ...profile.targets },
++    avoidTags: [...profile.avoidTags],
++    // 制限なしは「指定しない」で表す(エンジンは undefined を無制限として扱う)。
++    ...(profile.maxPrepMin === null ? {} : { maxPrepMin: profile.maxPrepMin }),
++  };
++}
++
++async function membersOf(data: AppData): Promise<Member[]> {
++  return (await data.read()).sections.profile.value.members;
++}
++
++/** 画面が聞く項目だけを `Member` の形に揃える。足りない項目は null(未入力)。 */
++function fieldsOf(input: ProfileInput): Omit<Member, 'id' | 'relation' | 'active' | 'createdAt'> {
++  return {
++    name: input.name,
++    age: input.age ?? null,
++    sex: input.sex ?? null,
++    heightCm: input.heightCm ?? null,
++    weightKg: input.weightKg ?? null,
++    activity: input.activity ?? null,
++    goal: input.goal ?? null,
++    targets: { ...input.targets },
++    avoidTags: [...(input.avoidTags ?? [])],
++    maxPrepMin: input.maxPrepMin ?? null,
++  };
++}
++
++/**
++ * 文書の1人を画面の形にする。目標をまだ持たない人は null。
++ *
++ * 目標の無い `Member` は献立を組めない(エンジンは1日の目安を要求する)ので、
++ * 一覧にも選択にも出さない。画面から作るプロフィールは必ず目標を持つため、
++ * この道を通るのは文書を手で書いたときだけ。
++ */
++function toStoredProfile(member: Member): StoredProfile | null {
++  if (member.targets === null) return null;
++  return {
++    active: member.active,
++    id: member.id,
++    name: member.name,
++    targets: { ...member.targets },
++    avoidTags: [...member.avoidTags],
++    maxPrepMin: member.maxPrepMin,
++    // 画面は男女の2択しか作らない(`estimate.ts` の `Sex`)。文書にだけありうる
++    // `'other'` は「選ばれていない」として返す。
++    sex: member.sex === 'other' ? null : member.sex,
++    age: member.age,
++    goal: member.goal,
++    heightCm: member.heightCm,
++    weightKg: member.weightKg,
++    activity: member.activity,
++    createdAt: member.createdAt,
++  };
++}
+diff --git a/src/data/reset.test.ts b/src/data/reset.test.ts
+new file mode 100644
+index 0000000..6ac67d3
+--- /dev/null
++++ b/src/data/reset.test.ts
+@@ -0,0 +1,73 @@
++import { describe, expect, it } from 'vitest';
++
++import { openTestAppData } from './testing';
++import { deleteEverything } from './reset';
++import { listPantry } from './pantry';
++import { listProfiles, saveProfile } from './profiles';
++
++const TARGETS = { kcal: 1900, proteinG: 90, fatG: 40, carbsG: 250 };
++
++/** 消す前に、消えるはずのものがある状態を作る。 */
++async function seeded(signedIn: boolean) {
++  const { data, drive } = openTestAppData({ signedIn });
++  await saveProfile(data, { name: 'ゆうま', targets: TARGETS });
++  return { data, drive };
++}
++
++/** 消えた順に呼ばれた段を記録する。 */
++function steps(log: string[], fail: string | null = null) {
++  const step = (name: string) => async () => {
++    log.push(name);
++    if (name === fail) throw new Error('消せませんでした');
++  };
++  return { clearAppDbRows: step('app.db'), clearMigrationMark: step('印') };
++}
++
++describe('deleteEverything', () => {
++  it('同期先を消せたら、端末の行を消してから印を消す', async () => {
++    const { data, drive } = await seeded(true);
++    const log: string[] = [];
++
++    const result = await deleteEverything(data, steps(log));
++
++    expect(result).toEqual({ status: 'deleted' });
++    expect(drive.removes).toBe(1);
++    expect(log).toEqual(['app.db', '印']);
++    expect(await listProfiles(data)).toEqual([]);
++  });
++
++  it('同期先を消せなかったら、端末の行にも印にも触れずに失敗を返す', async () => {
++    const { data, drive } = await seeded(true);
++    drive.failure = new Error('通信できません');
++    const log: string[] = [];
++
++    const result = await deleteEverything(data, steps(log));
++
++    // ここで端末を先に消すと、次の起動で Drive から古い文書が戻ってくる。
++    expect(result).toEqual({ status: 'pending', reason: 'offline' });
++    expect(log).toEqual([]);
++    expect(await listProfiles(data)).toHaveLength(1);
++  });
++
++  it('サインインしていなければ、端末の行を消して終わる', async () => {
++    const { data, drive } = await seeded(false);
++    const log: string[] = [];
++
++    const result = await deleteEverything(data, steps(log));
++
++    expect(result).toEqual({ status: 'deleted' });
++    expect(drive.removes).toBe(0);
++    expect(log).toEqual(['app.db', '印']);
++    expect(await listPantry(data)).toEqual([]);
++  });
++
++  it('app.db の行を消せなかったら、印は残す(消し残した行を移行し直さない)', async () => {
++    const { data } = await seeded(false);
++    const log: string[] = [];
++
++    await expect(deleteEverything(data, steps(log, 'app.db'))).rejects.toThrow('消せませんでした');
++
++    // 印が残っていれば、次の起動で消し残した行が文書へ写ることはない。
++    expect(log).toEqual(['app.db']);
++  });
++});
+diff --git a/src/data/reset.ts b/src/data/reset.ts
+new file mode 100644
+index 0000000..5524344
+--- /dev/null
++++ b/src/data/reset.ts
+@@ -0,0 +1,30 @@
++/**
++ * 設定の「データを削除」の順(決定文書 §4)。
++ *
++ * 1. データ層の `deleteAll` で、同期先のファイルと端末のキャッシュを消す。
++ * 2. 消せたら `app.db` の行を消す。
++ * 3. 最後に移行済みの印を消して、初回の状態に戻す。
++ *
++ * 逆にしてはいけない。`app.db` を先に消して Drive の消去に失敗すると、端末の表示は
++ * 空になったのに次の同期で古い文書が戻ってくる。印は最後 — 行を消す前に印を消すと、
++ * 消し残った行が「移行していない端末のデータ」として次の起動で文書へ写り、消したはずの
++ * ものが戻ってくる。
++ */
++import type { AppData } from './app';
++import type { DeleteResult } from './store';
++
++export async function deleteEverything(
++  data: AppData,
++  steps: {
++    /** `app.db` に残る行を消す。呼ぶのは `deleteAll` が成功したあとだけ。 */
++    clearAppDbRows: () => Promise<void>;
++    /** 移行済みの印を消す。最後に呼ぶ。 */
++    clearMigrationMark: () => Promise<void>;
++  },
++): Promise<DeleteResult> {
++  const result = await data.deleteAll();
++  if (result.status !== 'deleted') return result;
++  await steps.clearAppDbRows();
++  await steps.clearMigrationMark();
++  return result;
++}
+diff --git a/src/data/store.test.ts b/src/data/store.test.ts
+index 00a9d47..7f8f754 100644
+--- a/src/data/store.test.ts
++++ b/src/data/store.test.ts
+@@ -1,17 +1,21 @@
+ import { describe, expect, it } from 'vitest';
+ 
+-import { createGoogleAuth, type GoogleAuthProvider } from './auth';
++import { createGoogleAuth, SignInUnavailableError, type GoogleAuthProvider } from './auth';
+ import { emptyUserData, parseUserData, serializeUserData, updateSection, type UserData } from './document';
+ import { createLocalCache } from './localCache';
++import { NO_LEGACY_ROWS, type LegacyRows } from './legacy';
++import type { MigrationState } from './meta';
+ import { createUserDataStore } from './store';
+ import {
+   EARLIER,
+   LATER,
+   memoryDrive,
+   memoryFile,
++  memoryMeta,
+   memoryTokenStorage,
+   samplePantry,
+   sampleProfile,
++  sequentialIds,
+ } from './testing';
+ 
+ const NOW = Date.parse('2026-01-02T00:00:00.000Z');
+@@ -27,6 +31,10 @@ function setup(
+     fileDelay?: number;
+     /** Drive との往復にかかる時間。 */
+     driveDelay?: number;
++    /** `app.db` に残っている行。 */
++    legacy?: LegacyRows;
++    /** 移行の印。 */
++    migration?: MigrationState;
+   } = {},
+ ) {
+   const now = () => NOW;
+@@ -45,8 +53,17 @@ function setup(
+     ...options.provider,
+   };
+   const auth = createGoogleAuth({ provider, storage: tokens, now });
+-  const store = createUserDataStore({ local: createLocalCache(file), remote: drive, auth, now });
+-  return { store, file, drive, tokens };
++  const meta = memoryMeta(options.migration);
++  const legacy = options.legacy ?? NO_LEGACY_ROWS;
++  const store = createUserDataStore({
++    local: createLocalCache(file),
++    remote: drive,
++    auth,
++    legacy: { rows: async () => legacy, meta },
++    now,
++    newId: sequentialIds(),
++  });
++  return { store, file, drive, tokens, meta };
+ }
+ 
+ /** 端末に置いてある文書を読む。 */
+@@ -178,7 +195,7 @@ describe('userDataStore', () => {
+   });
+ 
+   it('Drive のファイルが読めないときは、上書きしない', async () => {
+-    const broken = '{"version":1,"sections":';
++    const broken = '{"version":2,"sections":';
+     const { store, drive } = setup({ remote: broken });
+ 
+     expect(await store.load()).toEqual({
+@@ -195,6 +212,22 @@ describe('userDataStore', () => {
+     expect(drive.writes).toEqual([]);
+   });
+ 
++  it('版 1 の文書は読めないものとして扱い、上書きしない', async () => {
++    const previous = JSON.parse(
++      serializeUserData(updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま'), LATER)),
++    );
++    previous.version = 1;
++    const { store, drive } = setup({ remote: JSON.stringify(previous) });
++
++    expect(await store.load()).toEqual({
++      status: 'local',
++      data: emptyUserData(),
++      reason: 'corrupt',
++    });
++    expect(drive.writes).toEqual([]);
++    expect(drive.content).toBe(JSON.stringify(previous));
++  });
++
+   it('サインインすると Drive から復元する', async () => {
+     const remote = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま'), LATER);
+     const { store, tokens } = setup({ remote: serializeUserData(remote), signedIn: false });
+@@ -213,6 +246,21 @@ describe('userDataStore', () => {
+     expect(tokens.content).toBeNull();
+   });
+ 
++  it('サインインの実装がこの端末では使えないときは、そう返してサインインしない', async () => {
++    const { store, drive, tokens } = setup({
++      signedIn: false,
++      provider: {
++        signIn: async () => {
++          throw new SignInUnavailableError();
++        },
++      },
++    });
++
++    expect(await store.signIn()).toEqual({ status: 'unavailable' });
++    expect(drive.writes).toEqual([]);
++    expect(tokens.content).toBeNull();
++  });
++
+   it('サインインとサインアウトで、覚えていた Drive のファイル id を忘れる', async () => {
+     const local = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま'), LATER);
+     const { store, drive } = setup({ local });
+@@ -267,3 +315,49 @@ describe('userDataStore', () => {
+     expect(drive.removes).toBe(0);
+   });
+ });
++
++describe('移行した文書の採用規則', () => {
++  /** サインインせずに移行した端末の文書。更新時刻は Drive のどんな値より新しい。 */
++  const migrated = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま(移行)'), LATER);
++  /** 別の端末がすでに同期している古い文書。 */
++  const older = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま(Drive・古い)'), EARLIER);
++
++  it('突き合わせ前なら、Drive のほうが古くても Drive を採る', async () => {
++    const { store, meta } = setup({
++      local: migrated,
++      remote: serializeUserData(older),
++      migration: { migrated: true, reconciled: false },
++    });
++
++    const result = await store.load();
++
++    // 更新時刻で比べると移行した端末が勝つ。それでは別の端末のプロフィールを
++    // 消してしまうので、初回だけは Drive を採る。
++    expect(result.data.sections.profile.value.members[0].name).toBe('ゆうま(Drive・古い)');
++    expect(meta.state).toEqual({ migrated: true, reconciled: true });
++  });
++
++  it('突き合わせ済みなら、更新時刻どおり端末のほうを残す', async () => {
++    const { store } = setup({
++      local: migrated,
++      remote: serializeUserData(older),
++      migration: { migrated: true, reconciled: true },
++    });
++
++    const result = await store.load();
++
++    expect(result.data.sections.profile.value.members[0].name).toBe('ゆうま(移行)');
++  });
++
++  it('Drive が空なら移行した文書を上げ、突き合わせ済みにする', async () => {
++    const { store, drive, meta } = setup({
++      local: migrated,
++      migration: { migrated: true, reconciled: false },
++    });
++
++    await store.load();
++
++    expect(parseUserData(drive.content ?? '')).toEqual(migrated);
++    expect(meta.state).toEqual({ migrated: true, reconciled: true });
++  });
++});
+diff --git a/src/data/store.ts b/src/data/store.ts
+index fecbc16..5116844 100644
+--- a/src/data/store.ts
++++ b/src/data/store.ts
+@@ -7,12 +7,17 @@
+  *   「まだ送っていない」ことをそのまま表している。
+  * - 読み込みはアプリ起動時と前面復帰時。`load` が同期先と突き合わせる。
+  * - 競合はセクション単位で新しいほうを残す(`mergeUserData`)。全体は上書きしない。
++ * - `app.db` に残る旧データは、決定文書 §4 の条件が揃ったときだけ1回だけ文書へ写す
++ *   (`migrateLegacyOnce`)。サインインせずに写した端末は、初回のサインインでだけ
++ *   採用規則(`reconcileMigrated`)を効かせる。
+  */
+ import type { GoogleAuth } from './auth';
+ import { parseUserData, serializeUserData, updateSection, type SectionKey, type SectionValues, type UserData } from './document';
+ import type { DriveFileStore } from './drive';
++import { isEmptyUserData, migrateLegacyData, type LegacyRows } from './legacy';
+ import type { LocalCache } from './localCache';
+ import { mergeUserData } from './merge';
++import type { MetaStore } from './meta';
+ 
+ /** 同期先と突き合わせられなかった理由。 */
+ export type UnsyncedReason =
+@@ -34,6 +39,8 @@ export type SaveResult = { status: 'saved' } | { status: 'pending'; reason: Unsy
+ export type SignInResult =
+   | { status: 'signed-in'; data: UserData; pending: UnsyncedReason | null }
+   | { status: 'cancelled' }
++  /** サインインの実装がこの端末ではまだ使えない。画面は端末の中だけで続ける。 */
++  | { status: 'unavailable' }
+   | { status: 'failed'; error: unknown };
+ 
+ export type DeleteResult = { status: 'deleted' } | { status: 'pending'; reason: 'offline' };
+@@ -50,12 +57,33 @@ export type UserDataStore = {
+   deleteAll(): Promise<DeleteResult>;
+ };
+ 
++/**
++ * 移行の差し込み口(決定文書 §4)。
++ *
++ * `app.db` を読むのは端末側(`device.ts`)だけなので、何が残っているかと、移行した
++ * ことを覚える印をここから受け取る。
++ */
++export type LegacySource = {
++  /** `app.db` に残っている行。 */
++  rows(): Promise<LegacyRows>;
++  /** 移行の印。文書とは別の端末ローカルファイル。 */
++  meta: MetaStore;
++};
++
+ export function createUserDataStore(options: {
+   local: LocalCache;
+   remote: DriveFileStore;
+   auth: GoogleAuth;
++  legacy: LegacySource;
+   /** 現在時刻(epoch ミリ秒)。文書には ISO 8601 で入れる。 */
+   now: () => number;
++  /**
++   * 文書に置く id を1つ作る(UUID)。
++   *
++   * 端末にしか無いものなので、時刻と同じく注入する。`expo-modules-core` の UUID 生成は
++   * vitest では呼ぶと例外になるため、この層のモジュールから直接は呼ばない(`Id` の説明)。
++   */
++  newId: () => string;
+ }): UserDataStore {
+   /**
+    * 読み書きを1本の鎖に通す。
+@@ -100,6 +128,7 @@ export function createUserDataStore(options: {
+       } catch {
+         return { data: local, reason: 'offline' };
+       }
++      await settleMigration();
+       return { data: local, reason: null };
+     }
+ 
+@@ -108,7 +137,8 @@ export function createUserDataStore(options: {
+       return { data: local, reason: 'corrupt' };
+     }
+ 
+-    const merged = mergeUserData(local, remoteData);
++    const base = await reconcileMigrated(local, remoteData);
++    const merged = mergeUserData(base, remoteData);
+     if (merged.fromRemote.length > 0) {
+       await options.local.write(merged.data);
+     }
+@@ -119,12 +149,98 @@ export function createUserDataStore(options: {
+         return { data: merged.data, reason: 'offline' };
+       }
+     }
++    await settleMigration();
+     return { data: merged.data, reason: null };
+   }
+ 
++  /**
++   * `app.db` から文書への移行(決定文書 §4)。条件が全部揃ったときだけ、1回だけ行う。
++   *
++   * 条件は4つ。同期先のプロフィールセクションが空・端末の文書が空・`app.db` に
++   * プロフィールの行がある・まだ移行していない。1つ目が要るのは、2台目が移行すると
++   * 写したセクションの更新時刻が now になり、セクション単位のマージが Drive 側の
++   * 値を丸ごと捨てて**同じ人が2人**になるため。
++   *
++   * サインインしていない端末は1つ目を判定できない(`sync` は Drive を読まない)。
++   * 待つと、暫定サインインのままの端末で移行が永久に起きず、切り替え後に画面が空に
++   * なる。そこでこの条件だけを飛ばしてローカル文書へ写し、Drive への反映は初回
++   * サインインの採用規則(`reconcileMigrated`)に任せる。
++   */
++  async function migrateLegacyOnce(): Promise<void> {
++    if ((await options.legacy.meta.read()).migrated) return;
++
++    const rows = await options.legacy.rows();
++    if (rows.profiles.length === 0) return;
++    if (!isEmptyUserData(await options.local.read())) return;
++
++    const signedIn = (await options.auth.accessToken()) !== null;
++    if (signedIn && !(await isRemoteProfileEmpty())) return;
++
++    // 順序は「ローカル文書に保存 → 印を立てる」。逆にすると、保存に失敗したときに
++    // 印だけが残って移行が二度と走らない。
++    await options.local.write(migrateLegacyData(rows, options));
++    await options.legacy.meta.write({ migrated: true, reconciled: signedIn });
++  }
++
++  /**
++   * 同期先のプロフィールセクションが空か(移行の条件 1)。
++   *
++   * 読めないときは空でないと答える。判断できないまま移行すると、Drive 側の値を
++   * 写したセクションで上書きしてしまう。次の起動で判定し直せばよい。
++   */
++  async function isRemoteProfileEmpty(): Promise<boolean> {
++    const remote = await options.remote.read().catch(() => null);
++    if (remote === null) return false;
++    if (remote.status === 'missing') return true;
++    const data = parseUserData(remote.text);
++    return data !== null && data.sections.profile.value.members.length === 0;
++  }
++
++  /**
++   * サインインせずに移行した端末の、初回サインインの採用規則(決定文書 §4)。
++   *
++   * 写したセクションは更新時刻が now なので、そのままマージすると Drive 側の値を
++   * 丸ごと置き換え、別の端末のプロフィール・献立を消す。Drive にその2つがあるなら
++   * Drive を採り(別の端末が同じ人をすでに同期しており、そちらのほうが新しい)、
++   * 空なら写したローカルを上げる。
++   *
++   * プロフィールと献立は一緒に決める。献立はプロフィールの id を指すので、片方だけ
++   * Drive を採ると、採らなかった側の参照が宙に浮く。買い物・パントリーは参照を
++   * またがないので、普通のセクション単位マージに任せる。
++   */
++  async function reconcileMigrated(local: UserData, remote: UserData): Promise<UserData> {
++    const state = await options.legacy.meta.read();
++    if (!state.migrated || state.reconciled) return local;
++
++    const driveHasData =
++      remote.sections.profile.value.members.length > 0 ||
++      remote.sections.plans.value.plans.length > 0;
++    if (!driveHasData) return local;
++
++    const adopted: UserData = {
++      ...local,
++      sections: { ...local.sections, profile: remote.sections.profile, plans: remote.sections.plans },
++    };
++    await options.local.write(adopted);
++    return adopted;
++  }
++
++  /**
++   * 移行の印を「同期先と突き合わせ済み」に進める。
++   *
++   * 同期が成功した時点で、端末と同期先は同じ文書を持っている。以後は採用規則を
++   * 効かせず、普通のセクション単位マージに任せる。
++   */
++  async function settleMigration(): Promise<void> {
++    const state = await options.legacy.meta.read();
++    if (!state.migrated || state.reconciled) return;
++    await options.legacy.meta.write({ migrated: true, reconciled: true });
++  }
++
+   return {
+     async load() {
+       return serial(async () => {
++        await migrateLegacyOnce();
+         const result = await sync();
+         return result.reason === null
+           ? { status: 'synced', data: result.data }
+@@ -134,6 +250,9 @@ export function createUserDataStore(options: {
+ 
+     async save(key, value) {
+       return serial(async () => {
++        // 移行より先に書くと、写すはずだった `app.db` のデータが「文書が空でない」
++        // 条件で移行されないまま残る。
++        await migrateLegacyOnce();
+         const local = await options.local.read();
+         // 端末へ先に書く。ここで落ちたら同期先へは送らない(送ったのに端末に無い、
+         // という食い違いを作らない)。
+@@ -150,8 +269,15 @@ export function createUserDataStore(options: {
+ 
+     async signIn() {
+       return serial(async () => {
++        // サインインの前に移行する。ここではまだサインインしていないので、印は
++        // 「サインインせずに移行した端末」として立ち、続く `sync` が採用規則を1回だけ
++        // 効かせる。サインインしてから移行すると同期先を見て条件1を判定する側になり、
++        // 同期先にプロフィールがある端末では移行そのものが起きない。
++        await migrateLegacyOnce();
++
+         const attempt = await options.auth.signIn();
+         if (attempt.status === 'cancelled') return { status: 'cancelled' };
++        if (attempt.status === 'unavailable') return { status: 'unavailable' };
+         if (attempt.status === 'failed') return { status: 'failed', error: attempt.error };
+ 
+         // サインインでアカウントが変わりうる。前のアカウントのファイル id を
+diff --git a/src/data/testing.ts b/src/data/testing.ts
+index 9777f82..43f7c84 100644
+--- a/src/data/testing.ts
++++ b/src/data/testing.ts
+@@ -4,10 +4,15 @@
+  * 端末のファイル・鍵置き場・Drive をメモリで満たす。`src/db/testing.ts` と同じ
+  * 考え方で、判断をテストできる側に寄せてある。
+  */
+-import type { TokenStorage } from './auth';
++import type { AppData } from './app';
++import { createAppData } from './app';
++import { createGoogleAuth, type GoogleAuthProvider, type TokenStorage } from './auth';
+ import type { DriveFileStore } from './drive';
+-import type { TextFile } from './localCache';
+-import type { PantryItem, ProfileSection } from './document';
++import { createLocalCache, type TextFile } from './localCache';
++import { serializeUserData, type PantryItem, type PlansSection, type ProfileSection, type UserData } from './document';
++import { NO_LEGACY_ROWS, type LegacyRows } from './legacy';
++import { NOT_MIGRATED, type MetaStore, type MigrationState } from './meta';
++import { createUserDataStore } from './store';
+ 
+ /** 読み書きに時間がかかる状況を作る。並行した呼び出しの窓を広げる。 */
+ function wait(ms: number): Promise<void> {
+@@ -18,6 +23,9 @@ function wait(ms: number): Promise<void> {
+ export const EARLIER = '2026-01-01T00:00:00.000Z';
+ export const LATER = '2026-01-02T00:00:00.000Z';
+ 
++/** テストの中の「いま」。文書の作成日時がこれになる。 */
++const NOW = Date.parse('2026-01-02T00:00:00.000Z');
++
+ /** 端末のファイルの代わり。 */
+ export function memoryFile(
+   initial: string | null = null,
+@@ -60,6 +68,25 @@ export function memoryTokenStorage(
+   return storage;
+ }
+ 
++/** 移行の印の置き場所の代わり。 */
++export function memoryMeta(
++  initial: MigrationState = NOT_MIGRATED,
++): MetaStore & { state: MigrationState } {
++  const meta = {
++    state: initial,
++    async read() {
++      return meta.state;
++    },
++    async write(state: MigrationState) {
++      meta.state = state;
++    },
++    async remove() {
++      meta.state = NOT_MIGRATED;
++    },
++  };
++  return meta;
++}
++
+ /** Drive のファイルの代わり。書いた回数と中身を見られる。 */
+ export type MemoryDrive = DriveFileStore & {
+   /** いま置いてある中身。 */
+@@ -105,6 +132,80 @@ export function memoryDrive(initial: string | null = null, delayMs = 0): MemoryD
+   return drive;
+ }
+ 
++/** テスト用の id 採番。呼ぶたびに違う値を返す。 */
++export function sequentialIds(prefix = 'id'): () => string {
++  let issued = 0;
++  return () => `${prefix}-${(issued += 1)}`;
++}
++
++/**
++ * テスト用の画面向けデータ層。
++ *
++ * 端末のファイル・Drive・トークンをメモリで満たし、id は連番、時刻は固定する。
++ * 既定はサインインしていない状態(端末のキャッシュだけを読み書きし、Drive を呼ばない)。
++ */
++export function openTestAppData(
++  options: {
++    /** 端末に置いてある文書。 */
++    local?: UserData;
++    /** 同期先に置いてある文書。 */
++    remote?: string | null;
++    signedIn?: boolean;
++    now?: number;
++    /** 保存が失敗する状況を作る。 */
++    driveFailure?: Error | null;
++    /** `app.db` に残っている行(移行の入力)。 */
++    legacy?: LegacyRows;
++    /** 移行の印。 */
++    migration?: MigrationState;
++    /** サインインの実装。既定は「この端末では使えない」。 */
++    provider?: Partial<GoogleAuthProvider>;
++  } = {},
++): {
++  data: AppData;
++  /** 端末に置いてある文書。 */
++  file: TextFile & { content: string | null };
++  drive: MemoryDrive;
++  meta: MetaStore & { state: MigrationState };
++} {
++  const now = options.now ?? NOW;
++  const file = memoryFile(
++    options.local === undefined ? null : serializeUserData(options.local),
++  );
++  const drive = memoryDrive(options.remote ?? null);
++  drive.failure = options.driveFailure ?? null;
++  const tokens = memoryTokenStorage(
++    options.signedIn === true
++      ? JSON.stringify({ accessToken: 'token', expiresAt: now + 3_600_000 })
++      : null,
++  );
++  const at = () => now;
++  const legacy = options.legacy ?? NO_LEGACY_ROWS;
++  const meta = memoryMeta(options.migration);
++  const store = createUserDataStore({
++    local: createLocalCache(file),
++    remote: drive,
++    auth: createGoogleAuth({
++      provider: {
++        // 既定は「サインインできる実装」。使えない実装を作るときは `provider` で差し替える。
++        signIn: async () => ({ accessToken: 'token', expiresAt: now + 3_600_000 }),
++        restore: async () => null,
++        signOut: async () => {},
++        ...options.provider,
++      },
++      storage: tokens,
++      now: at,
++    }),
++    legacy: {
++      rows: async () => legacy,
++      meta,
++    },
++    now: at,
++    newId: sequentialIds('store'),
++  });
++  return { data: createAppData({ store, newId: sequentialIds(), now: at }), file, drive, meta };
++}
++
+ /** テスト用のプロフィール。中身の意味は画面群の issue が決めるので、形だけ作る。 */
+ export function sampleProfile(name: string): ProfileSection {
+   return {
+@@ -118,16 +219,53 @@ export function sampleProfile(name: string): ProfileSection {
+         heightCm: 160,
+         weightKg: 55,
+         activity: 'normal',
++        goal: 'maintain',
++        targets: { kcal: 1900, proteinG: 65, fatG: 55, carbsG: 260 },
+         avoidTags: [],
+         maxPrepMin: null,
++        active: true,
++        createdAt: EARLIER,
++      },
++    ],
++  };
++}
++
++/** テスト用の献立。1食はレシピの食事で、`profileId` は `sampleProfile` の本人を指す。 */
++export function samplePlans(startDate: string): PlansSection {
++  return {
++    plans: [
++      {
++        id: 'plan-1',
++        profileId: 'member-1',
++        startDate,
++        days: 1,
++        createdAt: EARLIER,
++        meals: [
++          {
++            date: startDate,
++            mealType: 'breakfast',
++            recipeId: 'recipe-1',
++            name: 'ごはんと味噌汁',
++            nutrition: { kcal: 400, proteinG: 15, fatG: 8, carbsG: 65 },
++            fixed: false,
++            label: null,
++          },
++        ],
+       },
+     ],
+-    goal: 'keep',
+-    targets: { kcal: 1900, proteinG: 65, fatG: 55, carbsG: 260 },
+   };
+ }
+ 
+ /** テスト用のパントリー1品。 */
+ export function samplePantry(name: string): PantryItem[] {
+-  return [{ id: `pantry-${name}`, name, amountG: 200, expiresOn: null }];
++  return [
++    {
++      id: `pantry-${name}`,
++      name,
++      quantity: 200,
++      purchased: 200,
++      unit: 'g',
++      expiresAt: '2026-01-05',
++    },
++  ];
+ }
+diff --git a/src/db/app/legacy.test.ts b/src/db/app/legacy.test.ts
+new file mode 100644
+index 0000000..b726ee3
+--- /dev/null
++++ b/src/db/app/legacy.test.ts
+@@ -0,0 +1,145 @@
++import { describe, expect, it } from 'vitest';
++
++import { listPantry } from '../../data/pantry';
++import { listPlans, loadPlan } from '../../data/plans';
++import { listProfiles } from '../../data/profiles';
++import { openTestAppData } from '../../data/testing';
++import { openTestAppDb } from '../testing';
++import { readLegacyRows } from './legacy';
++import { mealSlots, pantryItems, plans, profiles } from './schema';
++
++/**
++ * 移行の入力は、本物の `app.db` の行から作る。列と型が食い違っていると、文書の形に
++ * 写したあとで献立やパントリーが開けなくなる。
++ */
++describe('readLegacyRows', () => {
++  it('app.db の行が、移行後の文書で同じ内容として開ける', async () => {
++    const { db } = await openTestAppDb();
++
++    const [profile] = await db
++      .insert(profiles)
++      .values({
++        name: 'ゆうま',
++        kcalTarget: 1900,
++        proteinG: 90,
++        fatG: 40,
++        carbsG: 250,
++        avoidTags: ['卵', '乳'],
++        maxPrepMin: 20,
++        active: true,
++        sex: 'male',
++        age: 34,
++        heightCm: 172,
++        weightKg: 66,
++        activity: 'normal',
++        goal: 'maintain',
++        createdAt: '2026-01-01T00:00:00.000Z',
++      })
++      .returning();
++    const [plan] = await db
++      .insert(plans)
++      .values({
++        profileId: profile.id,
++        startDate: '2026-01-05',
++        days: 1,
++        createdAt: '2026-01-01T00:00:00.000Z',
++      })
++      .returning();
++    await db.insert(mealSlots).values([
++      {
++        planId: plan.id,
++        date: '2026-01-05',
++        mealType: 'breakfast',
++        recipeId: 'recipe-1',
++        name: 'ごはんと味噌汁',
++        kcal: 400,
++        proteinG: 15,
++        fatG: 8,
++        carbsG: 65,
++        fixed: false,
++        label: null,
++      },
++      {
++        planId: plan.id,
++        date: '2026-01-05',
++        mealType: 'dinner',
++        recipeId: null,
++        name: '外食',
++        kcal: 800,
++        proteinG: 30,
++        fatG: 25,
++        carbsG: 100,
++        fixed: true,
++        label: '外食',
++      },
++    ]);
++    await db.insert(pantryItems).values([
++      {
++        name: '卵',
++        quantity: 8,
++        purchased: 10,
++        unit: '個',
++        expiresAt: '2026-01-09',
++        createdAt: '2026-01-02T00:00:00.000Z',
++      },
++      {
++        name: '牛乳',
++        quantity: 800,
++        purchased: 1000,
++        unit: 'mL',
++        expiresAt: '2026-01-08',
++        createdAt: '2026-01-02T00:00:00.000Z',
++      },
++    ]);
++
++    const { data } = openTestAppData({ legacy: await readLegacyRows(db) });
++
++    const [saved] = await listProfiles(data);
++    expect(saved).toMatchObject({
++      name: 'ゆうま',
++      targets: { kcal: 1900, proteinG: 90, fatG: 40, carbsG: 250 },
++      avoidTags: ['卵', '乳'],
++      maxPrepMin: 20,
++      active: true,
++      sex: 'male',
++      age: 34,
++      heightCm: 172,
++      weightKg: 66,
++      activity: 'normal',
++      goal: 'maintain',
++    });
++
++    const [summary] = await listPlans(data, saved.id);
++    expect(summary).toMatchObject({ startDate: '2026-01-05', days: 1 });
++    // 移行した献立は、移行したプロフィールを指す。
++    expect(summary.profileId).toBe(saved.id);
++
++    const saved2 = await loadPlan(data, summary.id);
++    expect(saved2?.slots).toEqual([
++      {
++        date: '2026-01-05',
++        mealType: 'breakfast',
++        recipeId: 'recipe-1',
++        name: 'ごはんと味噌汁',
++        label: null,
++        nutrition: { kcal: 400, proteinG: 15, fatG: 8, carbsG: 65 },
++        fixed: false,
++      },
++      {
++        date: '2026-01-05',
++        mealType: 'dinner',
++        recipeId: null,
++        name: '外食',
++        label: '外食',
++        nutrition: { kcal: 800, proteinG: 30, fatG: 25, carbsG: 100 },
++        fixed: true,
++      },
++    ]);
++
++    // パントリーは買った順のまま。
++    expect(await listPantry(data)).toMatchObject([
++      { name: '卵', quantity: 8, purchased: 10, unit: '個', expiresAt: '2026-01-09' },
++      { name: '牛乳', quantity: 800, purchased: 1000, unit: 'mL', expiresAt: '2026-01-08' },
++    ]);
++  });
++});
+diff --git a/src/db/app/legacy.ts b/src/db/app/legacy.ts
+new file mode 100644
+index 0000000..677019a
+--- /dev/null
++++ b/src/db/app/legacy.ts
+@@ -0,0 +1,37 @@
++/**
++ * `app.db` に残る旧ユーザーデータを、移行の入力の形で読む(#148 第4段)。
++ *
++ * 画面はもうこの DB を書かない(`src/data/`)。ここを呼ぶのは移行のときだけで、
++ * 移行が済んだ端末では呼ばない(`src/data/store.ts` の `migrateLegacyOnce`)。
++ *
++ * 並び順は `id` の昇順。プロフィールの並びは「先頭が本人」(移行が `relation` を
++ * 決める)、献立の並びは「作った順」で、どちらも挿入順がそのまま意味を持つ。
++ */
++import { asc } from 'drizzle-orm';
++
++import { isPantryUnit } from '../../pantry/items';
++import type { LegacyRows } from '../../data/legacy';
++import type { AppDatabase } from './driver';
++import { mealSlots, pantryItems, plans, profiles } from './schema';
++
++export async function readLegacyRows(db: AppDatabase): Promise<LegacyRows> {
++  const [profileRows, planRows, slotRows, itemRows] = await Promise.all([
++    db.select().from(profiles).orderBy(asc(profiles.id)),
++    db.select().from(plans).orderBy(asc(plans.id)),
++    db.select().from(mealSlots).orderBy(asc(mealSlots.id)),
++    db.select().from(pantryItems).orderBy(asc(pantryItems.id)),
++  ]);
++
++  return {
++    profiles: profileRows,
++    plans: planRows,
++    // 1食ごとの id は文書が持たない(`(date, mealType)` が献立の中で一意)。
++    mealSlots: slotRows.map(({ id: _id, ...slot }) => slot),
++    pantryItems: itemRows.map(({ id: _id, createdAt: _createdAt, ...item }) => ({
++      ...item,
++      // 列に型が無い。書いていたのはパントリー画面だけなので値は単位そのものだが、
++      // 読む側で絞る。
++      unit: isPantryUnit(item.unit) ? item.unit : 'g',
++    })),
++  };
++}
+diff --git a/src/db/app/pantry.test.ts b/src/db/app/pantry.test.ts
+deleted file mode 100644
+index dcef6ef..0000000
+--- a/src/db/app/pantry.test.ts
++++ /dev/null
+@@ -1,45 +0,0 @@
+-import { describe, expect, it } from 'vitest';
+-
+-import { openTestAppDb } from '../testing';
+-import { addPantryItem, listPantry, removePantryItem, setPantryQuantity } from './pantry';
+-
+-const SOY = {
+-  name: 'しょうゆ',
+-  quantity: 500,
+-  purchased: 500,
+-  unit: 'g',
+-  expiresAt: '2026-06-01',
+-} as const;
+-
+-describe('pantry', () => {
+-  it('買ったものを買った順に読み出せる', async () => {
+-    const { db } = await openTestAppDb();
+-
+-    const first = await addPantryItem(db, SOY);
+-    const second = await addPantryItem(db, { ...SOY, name: 'みりん', quantity: 400 });
+-
+-    expect(await listPantry(db)).toEqual([
+-      { ...SOY, id: first },
+-      { ...SOY, name: 'みりん', quantity: 400, id: second },
+-    ]);
+-  });
+-
+-  it('残量は手で直せる。0 より下にはしない', async () => {
+-    const { db } = await openTestAppDb();
+-    const id = await addPantryItem(db, SOY);
+-
+-    await setPantryQuantity(db, id, 90);
+-    expect((await listPantry(db))[0].quantity).toBe(90);
+-
+-    await setPantryQuantity(db, id, -20);
+-    expect((await listPantry(db))[0].quantity).toBe(0);
+-  });
+-
+-  it('消せる(買い間違いを取り消す)', async () => {
+-    const { db } = await openTestAppDb();
+-    const id = await addPantryItem(db, SOY);
+-
+-    await removePantryItem(db, id);
+-    expect(await listPantry(db)).toEqual([]);
+-  });
+-});
+diff --git a/src/db/app/pantry.ts b/src/db/app/pantry.ts
+deleted file mode 100644
+index c622202..0000000
+--- a/src/db/app/pantry.ts
++++ /dev/null
+@@ -1,70 +0,0 @@
+-/**
+- * 家にあるもの(パントリー)の保存と読み出し(親 Issue §3.4)。
+- *
+- * 1品1行。同じ食材を2本買えば2行になり、残量は `listPantry` を呼ぶ側が名前で合算する
+- * (`src/shopping/buy.ts`)。行を1つに潰さないのは、買った日が違えば期限も違うため。
+- *
+- * 残量は推定なので、行の `quantity` は画面から書き換える(`setPantryQuantity`)。
+- */
+-import { asc, eq } from 'drizzle-orm';
+-
+-import type { PantryItem, PantryUnit } from '../../pantry/items';
+-import { isPantryUnit } from '../../pantry/items';
+-import type { AppDatabase } from './driver';
+-import { pantryItems, type PantryItemRow } from './schema';
+-
+-export interface StoredPantryItem extends PantryItem {
+-  id: number;
+-}
+-
+-/** 保存する1品。id は DB が決めるので渡さない。 */
+-export async function addPantryItem(db: AppDatabase, item: PantryItem): Promise<number> {
+-  const [row] = await db
+-    .insert(pantryItems)
+-    .values({
+-      name: item.name,
+-      quantity: item.quantity,
+-      purchased: item.purchased,
+-      unit: item.unit,
+-      expiresAt: item.expiresAt,
+-      createdAt: new Date().toISOString(),
+-    })
+-    .returning({ id: pantryItems.id });
+-  return row.id;
+-}
+-
+-/** 買ったものを戻す。同じ行があれば足すのではなく、買った量で1行増やす。 */
+-export function removePantryItem(db: AppDatabase, id: number): Promise<unknown> {
+-  return db.delete(pantryItems).where(eq(pantryItems.id, id));
+-}
+-
+-/** 残量を手で直す。 */
+-export async function setPantryQuantity(
+-  db: AppDatabase,
+-  id: number,
+-  quantity: number,
+-): Promise<void> {
+-  await db
+-    .update(pantryItems)
+-    .set({ quantity: Math.max(0, quantity) })
+-    .where(eq(pantryItems.id, id));
+-}
+-
+-/** 保存してあるものを、買った順に返す。 */
+-export async function listPantry(db: AppDatabase): Promise<StoredPantryItem[]> {
+-  const rows = await db.select().from(pantryItems).orderBy(asc(pantryItems.id));
+-  return rows.map(toStoredPantryItem);
+-}
+-
+-/** 単位は保存された文字列。知らない単位は g として読む(レシピと同じ単位)。 */
+-function toStoredPantryItem(row: PantryItemRow): StoredPantryItem {
+-  const unit: PantryUnit = isPantryUnit(row.unit) ? row.unit : 'g';
+-  return {
+-    id: row.id,
+-    name: row.name,
+-    quantity: row.quantity,
+-    purchased: row.purchased,
+-    unit,
+-    expiresAt: row.expiresAt,
+-  };
+-}
+diff --git a/src/db/app/planRequest.test.ts b/src/db/app/planRequest.test.ts
+index dd32869..853e3ee 100644
+--- a/src/db/app/planRequest.test.ts
++++ b/src/db/app/planRequest.test.ts
+@@ -10,10 +10,10 @@ import type {
+   MealSlot,
+   MealType,
+ } from '../../solver/types';
+-import { openTestAppDb } from '../testing';
++import { loadPlan, savePlan, type StoredPlan } from '../../data/plans';
++import { loadProfile, saveProfile } from '../../data/profiles';
++import { openTestAppData } from '../../data/testing';
+ import { buildPlanRequest, buildRecoveryPlanRequest } from './planRequest';
+-import { loadPlan, savePlan, type StoredPlan } from './plans';
+-import { loadProfile, saveProfile } from './profiles';
+ 
+ /** レシピはアプリと同じ経路(recipes/*.yaml から作った recipes.db)から読む。 */
+ const RECIPES = loadRecipePool();
+@@ -28,9 +28,9 @@ const TARGETS = { kcal: 1600, proteinG: 60, fatG: 50, carbsG: 230 };
+ 
+ /** 保存済みのプロフィールから献立を組み、DB に往復させたところまでを用意する。 */
+ async function savedPlan(mealTypes?: readonly MealType[]) {
+-  const { db } = await openTestAppDb();
+-  const profileId = await saveProfile(db, { name: 'ゆうま', targets: TARGETS, avoidTags: ['卵'] });
+-  const profile = (await loadProfile(db, profileId))!;
++  const { data } = openTestAppData();
++  const profileId = await saveProfile(data, { name: 'ゆうま', targets: TARGETS, avoidTags: ['卵'] });
++  const profile = (await loadProfile(data, profileId))!;
+   const plan = planMeals(
+     buildPlanRequest({
+       recipes: RECIPES,
+@@ -40,9 +40,9 @@ async function savedPlan(mealTypes?: readonly MealType[]) {
+       ...(mealTypes === undefined ? {} : { mealTypes }),
+     }),
+   );
+-  const planId = await savePlan(db, { profileId, plan });
+-  const stored = (await loadPlan(db, planId))!;
+-  return { db, profile, plan, stored };
++  const planId = await savePlan(data, { profileId, plan });
++  const stored = (await loadPlan(data, planId))!;
++  return { data, profile, plan, stored };
+ }
+ 
+ const mealsOn = (plan: MealPlan, date: string): MealSlot[] =>
+diff --git a/src/db/app/planRequest.ts b/src/db/app/planRequest.ts
+index 0d3debf..e392788 100644
+--- a/src/db/app/planRequest.ts
++++ b/src/db/app/planRequest.ts
+@@ -14,8 +14,8 @@ import {
+   type MealType,
+   type PlanRequest,
+ } from '../../solver/types';
+-import type { StoredMealSlot, StoredPlan } from './plans';
+-import { toNutritionProfile, type StoredProfile } from './profiles';
++import type { StoredMealSlot, StoredPlan } from '../../data/plans';
++import { toNutritionProfile, type StoredProfile } from '../../data/profiles';
+ 
+ /** 新しく献立を組むときの入力。 */
+ export interface NewPlanRequestInput {
+diff --git a/src/db/app/plans.ts b/src/db/app/plans.ts
+deleted file mode 100644
+index 5e0365c..0000000
+--- a/src/db/app/plans.ts
++++ /dev/null
+@@ -1,187 +0,0 @@
+-/**
+- * 献立の保存と読み出し。
+- *
+- * `MealPlan`(ソルバーの出力)を1食ずつの行に開いて持ち、読み出しで `MealSlot` に
+- * 戻す。日ごとの `target`(持ち越し補正つき)や `warnings` は解き直しで決まる値なので
+- * 保存しない。保存するのは「どの日に何を食べるか」と栄養だけで、再計算の入力
+- * (`buildRecoveryPlanRequest`)はそこから組み立てる。
+- */
+-import { and, desc, eq } from 'drizzle-orm';
+-
+-import { MEAL_TYPES, type MealPlan, type MealSlot } from '../../solver/types';
+-import type { AppDatabase } from './driver';
+-import { mealSlots, plans, type NewMealSlotRow, type MealSlotRow, type Plan } from './schema';
+-
+-/** 保存した献立のメタデータ。 */
+-export interface PlanSummary {
+-  id: number;
+-  profileId: number;
+-  /** 期間の初日。`YYYY-MM-DD`。 */
+-  startDate: string;
+-  /** 期間の日数。 */
+-  days: number;
+-  createdAt: string;
+-}
+-
+-/**
+- * 保存から読み出した1食。`label` は外食などの申告名で、レシピの食事は null。
+- * 申告だったことが `recipeId`(null)だけでなく申告した名前でも分かる。
+- */
+-export interface StoredMealSlot extends MealSlot {
+-  label: string | null;
+-}
+-
+-/** 読み出した献立。 */
+-export interface StoredPlan extends PlanSummary {
+-  /** 日付順、同じ日は食タイプの順(`MEAL_TYPES`)。 */
+-  slots: StoredMealSlot[];
+-}
+-
+-export interface SavePlanInput {
+-  profileId: number;
+-  plan: MealPlan;
+-}
+-
+-/**
+- * 献立を保存し、その id を返す。
+- *
+- * 同じプロフィール・開始日・日数の献立は1つだけ持つ。申告による再計算
+- * (親 Issue §3.3)は同じ期間を組み直した結果なので、保存のたびに献立が増えると
+- * 一覧が同じ期間の写しで埋まる。既にその期間の献立があれば1食ずつを作り直し、
+- * id は変えない(画面が開いている献立を見失わない)。
+- *
+- * 献立の行と1食ずつの行は1つのトランザクションで書く。途中で落ちたときに、
+- * 1食もない献立だけが残らないようにするため。
+- */
+-export async function savePlan(db: AppDatabase, input: SavePlanInput): Promise<number> {
+-  const { profileId, plan } = input;
+-  const dates = plan.days.map((day) => day.date);
+-  const startDate = dates[0];
+-  if (startDate === undefined) {
+-    throw new Error('日数のない献立は保存できません(plan.days が空です)');
+-  }
+-  const slots = plan.days.flatMap((day) => day.meals);
+-
+-  return db.transaction(async (tx) => {
+-    const existing = await tx
+-      .select({ id: plans.id })
+-      .from(plans)
+-      .where(
+-        and(
+-          eq(plans.profileId, profileId),
+-          eq(plans.startDate, startDate),
+-          eq(plans.days, dates.length),
+-        ),
+-      )
+-      .get();
+-
+-    let planId = existing?.id;
+-    if (planId === undefined) {
+-      const [created] = await tx
+-        .insert(plans)
+-        .values({
+-          profileId,
+-          startDate,
+-          days: dates.length,
+-          createdAt: new Date().toISOString(),
+-        })
+-        .returning({ id: plans.id });
+-      planId = created.id;
+-    } else {
+-      // 古い1食ずつが新しい献立に混ざらないよう、先に消してから書き直す。
+-      await tx.delete(mealSlots).where(eq(mealSlots.planId, planId));
+-    }
+-
+-    await tx.insert(mealSlots).values(slots.map((slot) => toRow(planId, slot)));
+-    return planId;
+-  });
+-}
+-
+-/** 献立のメタデータを、期間の新しい順に返す。 */
+-export async function listPlans(db: AppDatabase, profileId: number): Promise<PlanSummary[]> {
+-  const rows = await db
+-    .select()
+-    .from(plans)
+-    .where(eq(plans.profileId, profileId))
+-    .orderBy(desc(plans.startDate), desc(plans.id));
+-  return rows.map(toSummary);
+-}
+-
+-/**
+- * そのプロフィールの、いちばん新しい期間の献立。まだ作っていなければ null。
+- *
+- * 買い物リストはこれを使う。家族ぶんの献立から新しいものを選ぶと、切り替えた相手では
+- * ない人の献立でリストを作ってしまう。
+- */
+-export async function loadLatestPlan(
+-  db: AppDatabase,
+-  profileId: number,
+-): Promise<StoredPlan | null> {
+-  const [latest] = await listPlans(db, profileId);
+-  return latest ? loadPlan(db, latest.id) : null;
+-}
+-
+-/** 1件読み出す。見つからなければ null。 */
+-export async function loadPlan(db: AppDatabase, planId: number): Promise<StoredPlan | null> {
+-  const plan = await db.select().from(plans).where(eq(plans.id, planId)).get();
+-  if (!plan) return null;
+-
+-  const rows = await db.select().from(mealSlots).where(eq(mealSlots.planId, planId));
+-  // 食タイプの並びは `MEAL_TYPES` で決める。SQLite の文字列順は
+-  // breakfast / dinner / lunch / snack になり、食の順にならない。
+-  const slots = rows
+-    .map(toSlot)
+-    .sort(
+-      (a, b) =>
+-        (a.date < b.date ? -1 : a.date > b.date ? 1 : 0) ||
+-        MEAL_TYPES.indexOf(a.mealType) - MEAL_TYPES.indexOf(b.mealType),
+-    );
+-  return { ...toSummary(plan), slots };
+-}
+-
+-function toSummary(plan: Plan): PlanSummary {
+-  return {
+-    id: plan.id,
+-    profileId: plan.profileId,
+-    startDate: plan.startDate,
+-    days: plan.days,
+-    createdAt: plan.createdAt,
+-  };
+-}
+-
+-/**
+- * 1食を保存する形にする。レシピにない食事(外食の申告)は `label` に表示名を入れ、
+- * 読み出したときに申告だったことが分かるようにする。
+- */
+-function toRow(planId: number, slot: MealSlot): NewMealSlotRow {
+-  return {
+-    planId,
+-    date: slot.date,
+-    mealType: slot.mealType,
+-    recipeId: slot.recipeId,
+-    name: slot.name,
+-    kcal: slot.nutrition.kcal,
+-    proteinG: slot.nutrition.proteinG,
+-    fatG: slot.nutrition.fatG,
+-    carbsG: slot.nutrition.carbsG,
+-    fixed: slot.fixed,
+-    label: slot.recipeId === null ? slot.name : null,
+-  };
+-}
+-
+-function toSlot(row: MealSlotRow): StoredMealSlot {
+-  return {
+-    date: row.date,
+-    mealType: row.mealType,
+-    recipeId: row.recipeId,
+-    name: row.name,
+-    label: row.label,
+-    nutrition: {
+-      kcal: row.kcal,
+-      proteinG: row.proteinG,
+-      fatG: row.fatG,
+-      carbsG: row.carbsG,
+-    },
+-    fixed: row.fixed,
+-  };
+-}
+diff --git a/src/db/app/profiles.test.ts b/src/db/app/profiles.test.ts
+deleted file mode 100644
+index 1cf03e3..0000000
+--- a/src/db/app/profiles.test.ts
++++ /dev/null
+@@ -1,182 +0,0 @@
+-import { describe, expect, it } from 'vitest';
+-
+-import { openTestAppDb } from '../testing';
+-import { listProfiles, loadProfile, saveProfile, toNutritionProfile, updateProfile } from './profiles';
+-
+-/** 想定利用者(ボディメイク層)の1日ぶんの目安。 */
+-const TARGETS = { kcal: 1600, proteinG: 60, fatG: 50, carbsG: 230 };
+-
+-describe('profiles', () => {
+-  it('保存したプロフィールを、保存した順に読み出せる', async () => {
+-    const { db } = await openTestAppDb();
+-
+-    const first = await saveProfile(db, { name: 'ゆうま', targets: TARGETS });
+-    const second = await saveProfile(db, {
+-      name: '妹',
+-      targets: { kcal: 1800, proteinG: 55, fatG: 55, carbsG: 250 },
+-      avoidTags: ['卵', '乳'],
+-      maxPrepMin: 20,
+-    });
+-
+-    expect(await listProfiles(db)).toEqual([
+-      {
+-        id: first,
+-        name: 'ゆうま',
+-        targets: TARGETS,
+-        avoidTags: [],
+-        maxPrepMin: null,
+-        active: true,
+-        sex: null,
+-        age: null,
+-        goal: null,
+-        heightCm: null,
+-        weightKg: null,
+-        activity: null,
+-        createdAt: expect.any(String),
+-      },
+-      {
+-        id: second,
+-        name: '妹',
+-        targets: { kcal: 1800, proteinG: 55, fatG: 55, carbsG: 250 },
+-        avoidTags: ['卵', '乳'],
+-        maxPrepMin: 20,
+-        active: false,
+-        sex: null,
+-        age: null,
+-        goal: null,
+-        heightCm: null,
+-        weightKg: null,
+-        activity: null,
+-        createdAt: expect.any(String),
+-      },
+-    ]);
+-  });
+-
+-  it('年齢と性別を保存して読み出せる(#135 の基準値に使う)', async () => {
+-    const { db } = await openTestAppDb();
+-    const id = await saveProfile(db, { name: 'ゆうま', targets: TARGETS, sex: 'female', age: 34 });
+-
+-    expect(await loadProfile(db, id)).toMatchObject({ sex: 'female', age: 34 });
+-
+-    await updateProfile(db, id, { name: 'ゆうま', targets: TARGETS, sex: 'male', age: 35 });
+-    expect(await loadProfile(db, id)).toMatchObject({ sex: 'male', age: 35 });
+-  });
+-
+-  it('性別を渡さなければ null のまま。あとから入れた値で上書きされない(#135)', async () => {
+-    const { db } = await openTestAppDb();
+-    const id = await saveProfile(db, { name: 'ゆうま', targets: TARGETS });
+-
+-    expect(await loadProfile(db, id)).toMatchObject({ sex: null, age: null });
+-
+-    // 画面から性別を選ばずに保存し直しても、既定値で埋まらない。
+-    await updateProfile(db, id, { name: 'ゆうま', targets: TARGETS, age: 34 });
+-    expect(await loadProfile(db, id)).toMatchObject({ sex: null, age: 34 });
+-  });
+-
+-  it('目的(3択)を保存して読み出せる(#135 の初期設定)', async () => {
+-    const { db } = await openTestAppDb();
+-    const id = await saveProfile(db, { name: 'ゆうま', targets: TARGETS, goal: 'build' });
+-
+-    expect(await loadProfile(db, id)).toMatchObject({ goal: 'build' });
+-
+-    await updateProfile(db, id, { name: 'ゆうま', targets: TARGETS, goal: 'lose' });
+-    expect(await loadProfile(db, id)).toMatchObject({ goal: 'lose' });
+-  });
+-
+-  it('からだのこと(身長・体重・活動量)を保存して読み出せる(#135)', async () => {
+-    const { db } = await openTestAppDb();
+-    const id = await saveProfile(db, {
+-      name: 'ゆうま',
+-      targets: TARGETS,
+-      sex: 'male',
+-      age: 41,
+-      goal: 'lose',
+-      heightCm: 178,
+-      weightKg: 74.5,
+-      activity: 'high',
+-    });
+-
+-    expect(await loadProfile(db, id)).toMatchObject({
+-      heightCm: 178,
+-      weightKg: 74.5,
+-      activity: 'high',
+-    });
+-
+-    await updateProfile(db, id, {
+-      name: 'ゆうま',
+-      targets: TARGETS,
+-      heightCm: 179,
+-      weightKg: 73,
+-      activity: 'normal',
+-    });
+-    expect(await loadProfile(db, id)).toMatchObject({
+-      heightCm: 179,
+-      weightKg: 73,
+-      activity: 'normal',
+-    });
+-  });
+-
+-  it('1件ずつ読み出せる。無い id は null', async () => {
+-    const { db } = await openTestAppDb();
+-    const id = await saveProfile(db, { name: 'ゆうま', targets: TARGETS, avoidTags: ['えび'] });
+-
+-    expect(await loadProfile(db, id)).toMatchObject({ name: 'ゆうま', avoidTags: ['えび'] });
+-    expect(await loadProfile(db, id + 1)).toBeNull();
+-  });
+-
+-  it('エンジンに渡す形へ変換する(制限なしは調理時間の項を持たない)', async () => {
+-    const { db } = await openTestAppDb();
+-    const free = await loadProfile(db, await saveProfile(db, { name: 'ゆうま', targets: TARGETS }));
+-    const limited = await loadProfile(
+-      db,
+-      await saveProfile(db, { name: '妹', targets: TARGETS, avoidTags: ['卵'], maxPrepMin: 20 }),
+-    );
+-
+-    expect(toNutritionProfile(free!)).toEqual({ targets: TARGETS, avoidTags: [] });
+-    expect(toNutritionProfile(limited!)).toEqual({
+-      targets: TARGETS,
+-      avoidTags: ['卵'],
+-      maxPrepMin: 20,
+-    });
+-  });
+-
+-  it('書き換えても行は増えず、id と作成日時はそのまま', async () => {
+-    const { db } = await openTestAppDb();
+-    const id = await saveProfile(db, { name: 'ゆうま', targets: TARGETS, avoidTags: ['えび'] });
+-    const [before] = await listProfiles(db);
+-
+-    await updateProfile(db, id, {
+-      name: 'ゆうま(減量中)',
+-      targets: { kcal: 1500, proteinG: 90, fatG: 40, carbsG: 150 },
+-      avoidTags: ['えび', '卵'],
+-      maxPrepMin: 15,
+-    });
+-
+-    expect(await listProfiles(db)).toEqual([
+-      {
+-        id,
+-        name: 'ゆうま(減量中)',
+-        targets: { kcal: 1500, proteinG: 90, fatG: 40, carbsG: 150 },
+-        avoidTags: ['えび', '卵'],
+-        maxPrepMin: 15,
+-        active: true,
+-        sex: null,
+-        age: null,
+-        goal: null,
+-        heightCm: null,
+-        weightKg: null,
+-        activity: null,
+-        createdAt: before.createdAt,
+-      },
+-    ]);
+-  });
+-
+-  it('書き換えで避けたいタグと調理時間の上限を外すと、空と制限なしに戻る', async () => {
+-    const { db } = await openTestAppDb();
+-    const id = await saveProfile(db, { name: '妹', targets: TARGETS, avoidTags: ['卵'], maxPrepMin: 20 });
+-
+-    await updateProfile(db, id, { name: '妹', targets: TARGETS });
+-
+-    expect(await loadProfile(db, id)).toMatchObject({ avoidTags: [], maxPrepMin: null });
+-  });
+-});
+diff --git a/src/db/app/profiles.ts b/src/db/app/profiles.ts
+deleted file mode 100644
+index 0f99a7d..0000000
+--- a/src/db/app/profiles.ts
++++ /dev/null
+@@ -1,182 +0,0 @@
+-/**
+- * プロフィールの保存と読み出し(親 Issue §3.1 の入力層の土台)。
+- *
+- * 保存する形(`ProfileInput`)と読み出した形(`StoredProfile`)を分けてある。id と
+- * 作成日時は DB が決めるので、保存する側は渡さない。エンジンが受け取る
+- * `NutritionProfile` への変換は `toNutritionProfile` の1か所だけに置き、
+- * 避けたいタグや調理時間の上限を呼び出し側が渡し忘れないようにする。
+- */
+-import { asc, eq } from 'drizzle-orm';
+-
+-import type { Activity, Goal, Sex } from '../../profile/estimate';
+-import type { NutritionProfile, NutritionTargets } from '../../solver/types';
+-import type { AppDatabase } from './driver';
+-import { profiles, type Profile } from './schema';
+-
+-/** 保存するプロフィール。 */
+-export interface ProfileInput {
+-  name: string;
+-  /** 1日あたりの目標。 */
+-  targets: NutritionTargets;
+-  /** 避けたい食材・アレルギー。省略時は空。 */
+-  avoidTags?: readonly string[];
+-  /** 1食の調理時間の上限(分)。省略時は制限なし。 */
+-  maxPrepMin?: number;
+-  /** 性別と年齢。ビタミン・ミネラルの基準値を引くのに使う(#135)。 */
+-  sex?: Sex;
+-  age?: number;
+-  /** 目的。省略時は null(目標は渡された値をそのまま使う)。 */
+-  goal?: Goal;
+-  /** からだのこと。身長・体重・活動量。省略時は null。 */
+-  heightCm?: number;
+-  weightKg?: number;
+-  activity?: Activity;
+-}
+-
+-/** 保存済みのプロフィール。 */
+-export interface StoredProfile {
+-  id: number;
+-  name: string;
+-  targets: NutritionTargets;
+-  avoidTags: string[];
+-  maxPrepMin: number | null;
+-  /** いま献立を組んでいる相手か。 */
+-  active: boolean;
+-  /** 未入力なら null(基準値を引けない)。 */
+-  sex: Sex | null;
+-  age: number | null;
+-  goal: Goal | null;
+-  heightCm: number | null;
+-  weightKg: number | null;
+-  activity: Activity | null;
+-  createdAt: string;
+-}
+-
+-/** プロフィールを保存し、その id を返す。 */
+-export async function saveProfile(db: AppDatabase, input: ProfileInput): Promise<number> {
+-  const [row] = await db
+-    .insert(profiles)
+-    .values({
+-      name: input.name,
+-      kcalTarget: input.targets.kcal,
+-      proteinG: input.targets.proteinG,
+-      fatG: input.targets.fatG,
+-      carbsG: input.targets.carbsG,
+-      avoidTags: [...(input.avoidTags ?? [])],
+-      maxPrepMin: input.maxPrepMin ?? null,
+-      active: false,
+-      sex: input.sex ?? null,
+-      age: input.age ?? null,
+-      goal: input.goal ?? null,
+-      heightCm: input.heightCm ?? null,
+-      weightKg: input.weightKg ?? null,
+-      activity: input.activity ?? null,
+-      createdAt: new Date().toISOString(),
+-    })
+-    .returning({ id: profiles.id });
+-
+-  // 最初の1人は、そのまま献立を組む相手にする。2人目以降は、選んだときに切り替える。
+-  if ((await activeId(db)) === null) await setActiveProfile(db, row.id);
+-  return row.id;
+-}
+-
+-/**
+- * 保存してあるプロフィールを書き換える。行は増やさない(親 Issue §3.1 の編集)。
+- *
+- * `saveProfile` は常に挿入なので、編集のたびに呼ぶと人数ぶん行が増えていく。編集は
+- * 既存の1行を書き換えると決めてあるので、2回目以降の保存はこちらを通す。
+- * `createdAt` は最初に保存した時刻のまま残す(編集で並び順が変わらない)。
+- */
+-export async function updateProfile(
+-  db: AppDatabase,
+-  profileId: number,
+-  input: ProfileInput,
+-): Promise<void> {
+-  await db
+-    .update(profiles)
+-    .set({
+-      name: input.name,
+-      kcalTarget: input.targets.kcal,
+-      proteinG: input.targets.proteinG,
+-      fatG: input.targets.fatG,
+-      carbsG: input.targets.carbsG,
+-      avoidTags: [...(input.avoidTags ?? [])],
+-      maxPrepMin: input.maxPrepMin ?? null,
+-      sex: input.sex ?? null,
+-      age: input.age ?? null,
+-      goal: input.goal ?? null,
+-      heightCm: input.heightCm ?? null,
+-      weightKg: input.weightKg ?? null,
+-      activity: input.activity ?? null,
+-    })
+-    .where(eq(profiles.id, profileId));
+-}
+-
+-/**
+- * 献立を組む相手を切り替える。家族ぶんあっても、画面が見るのは1人だけ。
+- * 誰も選んでいなければ、先頭の1人を使う(列が無かったころの振る舞いと同じ)。
+- */
+-export async function loadActiveProfile(db: AppDatabase): Promise<StoredProfile | null> {
+-  const saved = await listProfiles(db);
+-  return saved.find((profile) => profile.active) ?? saved[0] ?? null;
+-}
+-
+-/** 選んだ1人だけを「表示中」にする。 */
+-export async function setActiveProfile(db: AppDatabase, profileId: number): Promise<void> {
+-  await db.update(profiles).set({ active: false });
+-  await db.update(profiles).set({ active: true }).where(eq(profiles.id, profileId));
+-}
+-
+-async function activeId(db: AppDatabase): Promise<number | null> {
+-  const row = await db
+-    .select({ id: profiles.id })
+-    .from(profiles)
+-    .where(eq(profiles.active, true))
+-    .get();
+-  return row?.id ?? null;
+-}
+-
+-/** 保存してあるプロフィールを、保存した順に返す。 */
+-export async function listProfiles(db: AppDatabase): Promise<StoredProfile[]> {
+-  const rows = await db.select().from(profiles).orderBy(asc(profiles.id));
+-  return rows.map(toStoredProfile);
+-}
+-
+-/** 1件読み出す。見つからなければ null。 */
+-export async function loadProfile(db: AppDatabase, profileId: number): Promise<StoredProfile | null> {
+-  const row = await db.select().from(profiles).where(eq(profiles.id, profileId)).get();
+-  return row ? toStoredProfile(row) : null;
+-}
+-
+-/** エンジンに渡す形へ変換する。 */
+-export function toNutritionProfile(profile: StoredProfile): NutritionProfile {
+-  return {
+-    targets: { ...profile.targets },
+-    avoidTags: [...profile.avoidTags],
+-    // 制限なしは「指定しない」で表す(エンジンは undefined を無制限として扱う)。
+-    ...(profile.maxPrepMin === null ? {} : { maxPrepMin: profile.maxPrepMin }),
+-  };
+-}
+-
+-function toStoredProfile(row: Profile): StoredProfile {
+-  return {
+-    id: row.id,
+-    name: row.name,
+-    targets: {
+-      kcal: row.kcalTarget,
+-      proteinG: row.proteinG,
+-      fatG: row.fatG,
+-      carbsG: row.carbsG,
+-    },
+-    avoidTags: row.avoidTags,
+-    maxPrepMin: row.maxPrepMin,
+-    active: row.active,
+-    sex: row.sex,
+-    age: row.age,
+-    goal: row.goal,
+-    heightCm: row.heightCm,
+-    weightKg: row.weightKg,
+-    activity: row.activity,
+-    createdAt: row.createdAt,
+-  };
+-}
+diff --git a/src/db/app/reset.test.ts b/src/db/app/reset.test.ts
+index 6a25d4d..852524f 100644
+--- a/src/db/app/reset.test.ts
++++ b/src/db/app/reset.test.ts
+@@ -1,65 +1,82 @@
+ import { describe, expect, it } from 'vitest';
+ 
+-import type { MealPlan, MealSlot, NutritionTargets } from '../../solver/types';
+ import { openTestAppDb } from '../testing';
+-import { addPantryItem, listPantry } from './pantry';
+-import { listPlans, savePlan } from './plans';
+-import { listProfiles, saveProfile } from './profiles';
+ import { clearAppData } from './reset';
++import { mealSlots, pantryItems, plans, profiles } from './schema';
+ 
+-const TARGETS: NutritionTargets = { kcal: 1900, proteinG: 90, fatG: 40, carbsG: 250 };
+-
+-function slot(date: string, recipeId: string | null, kcal: number): MealSlot {
+-  return {
+-    date,
++/**
++ * 消す前の行を、テーブルへ直接置く。
++ *
++ * 画面はもう `app.db` を書かないので、行を作る道は移行(#148 第4段)だけ。ここでは
++ * 移行が置いたのと同じ形の行を仕込んで、消す側だけを見る。
++ */
++async function seed(db: Awaited<ReturnType<typeof openTestAppDb>>['db']) {
++  const [profile] = await db
++    .insert(profiles)
++    .values({
++      name: 'ゆうま',
++      kcalTarget: 1900,
++      proteinG: 90,
++      fatG: 40,
++      carbsG: 250,
++      avoidTags: ['卵'],
++      active: true,
++      createdAt: '2025-12-01T00:00:00.000Z',
++    })
++    .returning({ id: profiles.id });
++  const [plan] = await db
++    .insert(plans)
++    .values({
++      profileId: profile.id,
++      startDate: '2025-12-01',
++      days: 1,
++      createdAt: '2025-12-01T00:00:00.000Z',
++    })
++    .returning({ id: plans.id });
++  await db.insert(mealSlots).values({
++    planId: plan.id,
++    date: '2025-12-01',
+     mealType: 'dinner',
+-    recipeId,
+-    name: recipeId ?? '外食(ラーメン)',
+-    nutrition: { kcal, proteinG: 20, fatG: 10, carbsG: 40 },
+-    fixed: recipeId === null,
+-  };
++    recipeId: 'teriyaki-chicken-set',
++    name: '照り焼きチキン定食',
++    kcal: 600,
++    proteinG: 20,
++    fatG: 10,
++    carbsG: 40,
++    fixed: false,
++    label: null,
++  });
++  await db.insert(pantryItems).values({
++    name: 'しょうゆ',
++    quantity: 90,
++    purchased: 500,
++    unit: 'mL',
++    expiresAt: '2026-03-31',
++    createdAt: '2025-12-01T00:00:00.000Z',
++  });
+ }
+ 
+-/** 保存が読むのは `date` と `meals` だけ。合計は解き直しで決まる値なので置かない。 */
+-function planOf(meals: MealSlot[]): MealPlan {
+-  const zero: NutritionTargets = { kcal: 0, proteinG: 0, fatG: 0, carbsG: 0 };
++/** 4つのテーブルの行数。 */
++function counts(sqlite: Awaited<ReturnType<typeof openTestAppDb>>['sqlite']) {
++  const count = (table: string) =>
++    (sqlite.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n;
+   return {
+-    days: [{ date: meals[0].date, meals, actual: zero, target: zero, deviation: zero }],
+-    totals: { target: zero, actual: zero, deviation: zero },
+-    warnings: [],
++    profiles: count('profiles'),
++    plans: count('plans'),
++    meal_slots: count('meal_slots'),
++    pantry_items: count('pantry_items'),
+   };
+ }
+ 
+ describe('clearAppData', () => {
+-  it('献立・食事・プロフィールを全部消す(初期設定からやり直せる状態にする)', async () => {
+-    const { db } = await openTestAppDb();
+-    const profileId = await saveProfile(db, { name: 'ゆうま', targets: TARGETS, goal: 'lose' });
+-    await savePlan(db, {
+-      profileId,
+-      plan: planOf([slot('2025-12-01', 'teriyaki-chicken-set', 600)]),
+-    });
+-
+-    await clearAppData(db);
+-
+-    expect(await listProfiles(db)).toEqual([]);
+-    expect(await listPlans(db, profileId)).toEqual([]);
+-  });
+-
+-  it('家にあるものも消す(次にプロフィールを作ったとき、前の食材と期限が並ばない)', async () => {
+-    const { db } = await openTestAppDb();
+-    // パントリーはプロフィールを外部キーで参照しない。消し忘れても制約に当たらず、
+-    // 初期設定をやり直した画面に前の人の食材がそのまま残る。
+-    await addPantryItem(db, {
+-      name: 'しょうゆ',
+-      quantity: 90,
+-      purchased: 500,
+-      unit: 'mL',
+-      expiresAt: '2026-03-31',
+-    });
++  it('献立・食事・プロフィール・家にあるものを全部消す(初期設定からやり直せる状態にする)', async () => {
++    const { db, sqlite } = await openTestAppDb();
++    await seed(db);
++    expect(counts(sqlite)).toEqual({ profiles: 1, plans: 1, meal_slots: 1, pantry_items: 1 });
+ 
+     await clearAppData(db);
+ 
+-    expect(await listPantry(db)).toEqual([]);
++    expect(counts(sqlite)).toEqual({ profiles: 0, plans: 0, meal_slots: 0, pantry_items: 0 });
+   });
+ 
+   it('何も無い状態でも落ちない', async () => {
+diff --git a/src/db/app/reset.ts b/src/db/app/reset.ts
+index 032cb4e..9467c72 100644
+--- a/src/db/app/reset.ts
++++ b/src/db/app/reset.ts
+@@ -2,7 +2,11 @@
+  * 保存したデータを全部消す(#135、設定の「データを削除」)。
+  *
+  * 消す順は子から親へ。`meal_slots` は `plans` を、`plans` は `profiles` を外部キーで
+- * 参照しているので、逆順に消すと外部キー制約に当たる。
++ * 参照しているので、逆順に消すと外部キー制約に当たる。途中で落ちて「献立だけ消えて
++ * プロフィールが残る」状態を作らないよう、1つのトランザクションで消す。
++ *
++ * 呼ぶのはデータ層の `deleteAll` が成功したあとだけ(`src/data/reset.ts`)。先に
++ * こちらを消すと、Drive の消去に失敗したときに次の同期で古い文書が戻ってくる。
+  *
+  * 消すのはアプリのデータだけ。レシピDB(`assets/db/recipes.db`)は同梱物なので触らない。
+  */
+@@ -11,8 +15,10 @@ import { mealSlots, pantryItems, plans, profiles } from './schema';
+ 
+ /** 献立・食事・プロフィール・家にあるものを全部消す。消したあとは初期設定からやり直しになる。 */
+ export async function clearAppData(db: AppDatabase): Promise<void> {
+-  await db.delete(mealSlots);
+-  await db.delete(plans);
+-  await db.delete(pantryItems);
+-  await db.delete(profiles);
++  await db.transaction(async (tx) => {
++    await tx.delete(mealSlots);
++    await tx.delete(plans);
++    await tx.delete(pantryItems);
++    await tx.delete(profiles);
++  });
+ }
+diff --git a/src/db/index.ts b/src/db/index.ts
+index 775131e..6cc29be 100644
+--- a/src/db/index.ts
++++ b/src/db/index.ts
+@@ -8,7 +8,10 @@ export type { RecipesDatabase } from './recipesDb';
+ 
+ /** アプリが使う2つの DB。役割が違うので、置き場所も寿命も別にしてある。 */
+ export type Databases = {
+-  /** ユーザーデータ。マイグレーションで版を上げる。 */
++  /**
++   * 旧ユーザーデータ。画面はもう書かない(設定の削除と #148 の移行だけが触る)。
++   * スキーマとマイグレーションは `src/db/app/`。
++   */
+   app: AppDatabase;
+   /** 同梱のレシピ。読み取り専用で、アプリの版か配信された新しい版に入れ替わる。 */
+   recipes: RecipesDatabase;
+diff --git a/src/nutrition/view.test.ts b/src/nutrition/view.test.ts
+index 1e3684b..0d61aee 100644
+--- a/src/nutrition/view.test.ts
++++ b/src/nutrition/view.test.ts
+@@ -1,6 +1,6 @@
+ import { describe, expect, it } from 'vitest';
+ 
+-import type { StoredMealSlot, StoredPlan } from '../db/app/plans';
++import type { StoredMealSlot, StoredPlan } from '../data/plans';
+ import type { EngineRecipe } from '../solver/types';
+ import { fillAmounts } from './nutrients';
+ import { fiberTargetG, referenceIntakes } from './reference';
+@@ -63,7 +63,7 @@ function plan(days: number, options: { declaredDays?: number[] } = {}): StoredPl
+     const date = `2025-12-${String(day).padStart(2, '0')}`;
+     slots.push(...daySlots(date, options.declaredDays?.includes(day) ?? false));
+   }
+-  return { id: 1, profileId: 1, startDate: '2025-12-01', days, createdAt: '2025-12-01T00:00:00Z', slots };
++  return { id: 'plan-1', profileId: 'member-1', startDate: '2025-12-01', days, createdAt: '2025-12-01T00:00:00Z', slots };
+ }
+ 
+ const TODAY = '2025-12-12';
+diff --git a/src/nutrition/view.ts b/src/nutrition/view.ts
+index 9243dec..ebc1e47 100644
+--- a/src/nutrition/view.ts
++++ b/src/nutrition/view.ts
+@@ -16,7 +16,7 @@
+  * 献立は今日から先の日も持っている。週と月の集計は今日までを実績として数える
+  * (デザイン 05 の「残り2日」「12日経過」)。先の日は棒グラフにだけ薄く出す。
+  */
+-import type { StoredPlan } from '../db/app/plans';
++import type { StoredPlan } from '../data/plans';
+ import type { EngineRecipe, NutritionTargets } from '../solver/types';
+ import { dayAdequacy, ratioOf, shortfalls, type Adequacy } from './adequacy';
+ import {
+diff --git a/src/onboarding/screens.tsx b/src/onboarding/screens.tsx
+index 51d4987..9c938f0 100644
+--- a/src/onboarding/screens.tsx
++++ b/src/onboarding/screens.tsx
+@@ -74,11 +74,14 @@ export function GoalScreen({
+   onChangeGoal,
+   onNext,
+   onBack,
++  notice = null,
+ }: {
+   goal: Goal;
+   onChangeGoal: (goal: Goal) => void;
+   onNext: () => void;
+   onBack: () => void;
++  /** ようこそ画面でのサインインの結果など、続ける前に伝えたいこと。 */
++  notice?: string | null;
+ }) {
+   return (
+     <View style={styles.screen}>
+@@ -91,6 +94,7 @@ export function GoalScreen({
+ 
+       <Text style={styles.heading}>何を目指しますか</Text>
+       <Text style={styles.note}>あとから変えられます。</Text>
++      {notice !== null && <Text style={styles.notice}>{notice}</Text>}
+ 
+       <View style={styles.goalList}>
+         {GOALS.map((option) => {
+diff --git a/src/plan/declare.test.ts b/src/plan/declare.test.ts
+index 34c83dd..fdcd1de 100644
+--- a/src/plan/declare.test.ts
++++ b/src/plan/declare.test.ts
+@@ -1,9 +1,9 @@
+ import { describe, expect, it } from 'vitest';
+ 
+ import { buildPlanRequest } from '../db/app/planRequest';
+-import { loadPlan, savePlan, type StoredPlan } from '../db/app/plans';
+-import { loadProfile, saveProfile } from '../db/app/profiles';
+-import { openTestAppDb } from '../db/testing';
++import { loadPlan, savePlan, type StoredPlan } from '../data/plans';
++import { loadProfile, saveProfile } from '../data/profiles';
++import { openTestAppData } from '../data/testing';
+ import { PlanInputError, planMeals } from '../solver/plan';
+ import { addDays } from '../solver/model';
+ import { loadRecipePool } from '../solver/testing';
+@@ -37,9 +37,9 @@ const THREE_MEALS: readonly MealType[] = ['breakfast', 'lunch', 'dinner'];
+ 
+ /** 保存済みのプロフィールから献立を組み、DB に往復させたところまでを用意する。 */
+ async function savedPlan(mealTypes?: readonly MealType[]) {
+-  const { db } = await openTestAppDb();
+-  const profileId = await saveProfile(db, { name: 'ゆうま', targets: TARGETS, avoidTags: ['卵'] });
+-  const profile = (await loadProfile(db, profileId))!;
++  const { data } = openTestAppData();
++  const profileId = await saveProfile(data, { name: 'ゆうま', targets: TARGETS, avoidTags: ['卵'] });
++  const profile = (await loadProfile(data, profileId))!;
+   const plan = planMeals(
+     buildPlanRequest({
+       recipes: RECIPES,
+@@ -49,8 +49,8 @@ async function savedPlan(mealTypes?: readonly MealType[]) {
+       ...(mealTypes === undefined ? {} : { mealTypes }),
+     }),
+   );
+-  const planId = await savePlan(db, { profileId, plan });
+-  return { db, profile, stored: (await loadPlan(db, planId))! };
++  const planId = await savePlan(data, { profileId, plan });
++  return { data, profile, stored: (await loadPlan(data, planId))! };
+ }
+ 
+ const mealOn = (plan: StoredPlan, date: string, mealType: MealType) =>
+@@ -114,13 +114,13 @@ describe('replaceableRecipes', () => {
+ 
+ describe('carriedFixed', () => {
+   it('保存してある献立の固定を、申告と選び直しに分けて拾う', async () => {
+-    const { db, profile, stored } = await savedPlan();
++    const { data, profile, stored } = await savedPlan();
+     const selectedOn = addDays(START, 4);
+     const selection = otherDinner(stored, selectedOn);
+     const declaredOn = addDays(START, 1);
+ 
+     const reselected = await recomputeAndSave({
+-      app: db,
++      data,
+       recipes: RECIPES,
+       profile,
+       plan: stored,
+@@ -141,11 +141,11 @@ describe('carriedFixed', () => {
+   });
+ 
+   it('レシピプールから消えたレシピの枠は、選び直しとして戻さない', async () => {
+-    const { db, profile, stored } = await savedPlan();
++    const { data, profile, stored } = await savedPlan();
+     const selectedOn = addDays(START, 4);
+     const selection = otherDinner(stored, selectedOn);
+     const reselected = await recomputeAndSave({
+-      app: db,
++      data,
+       recipes: RECIPES,
+       profile,
+       plan: stored,
+@@ -162,12 +162,12 @@ describe('carriedFixed', () => {
+ 
+ describe('recomputeAndSave', () => {
+   it('検索して選んだ食べもので、申告した枠だけが申告に変わり、同じ期間のまま保存される', async () => {
+-    const { db, profile, stored } = await savedPlan();
++    const { data, profile, stored } = await savedPlan();
+     const declaredOn = addDays(START, 2);
+     const food = foodNamed('ラーメン（醤油）');
+ 
+     const result = await recomputeAndSave({
+-      app: db,
++      data,
+       recipes: RECIPES,
+       profile,
+       plan: stored,
+@@ -192,16 +192,16 @@ describe('recomputeAndSave', () => {
+       expect(slot.recipeId).not.toBeNull();
+     }
+     // 読み直しても同じものが返る(画面が次に開くのはこの献立)。
+-    expect(await loadPlan(db, stored.id)).toEqual(result.plan);
++    expect(await loadPlan(data, stored.id)).toEqual(result.plan);
+     expect(result.warnings).toEqual([]);
+   });
+ 
+   it('申告した日までは買い物の済んだ分として動かさず、翌日から組み直す', async () => {
+-    const { db, profile, stored } = await savedPlan();
++    const { data, profile, stored } = await savedPlan();
+     const declaredOn = addDays(START, 3);
+ 
+     const result = await recomputeAndSave({
+-      app: db,
++      data,
+       recipes: RECIPES,
+       profile,
+       plan: stored,
+@@ -227,13 +227,13 @@ describe('recomputeAndSave', () => {
+   });
+ 
+   it('選び直しはレシピの固定として保存され、条件外なら warnings に残る', async () => {
+-    const { db, profile, stored } = await savedPlan();
++    const { data, profile, stored } = await savedPlan();
+     const selectedOn = addDays(START, 4);
+     // 避けたいタグ(卵)を持つ夕食を、あえて選び直す。
+     const carbonara = RECIPES.find((recipe) => recipe.id === 'carbonara')!;
+ 
+     const result = await recomputeAndSave({
+-      app: db,
++      data,
+       recipes: RECIPES,
+       profile,
+       plan: stored,
+@@ -250,13 +250,13 @@ describe('recomputeAndSave', () => {
+   });
+ 
+   it('選び直しを含む献立で申告の再計算を2回続けても、選び直しは解き直しに戻らない', async () => {
+-    const { db, profile, stored } = await savedPlan();
++    const { data, profile, stored } = await savedPlan();
+     const selectedOn = addDays(START, 4);
+     const selection = otherDinner(stored, selectedOn);
+ 
+     // 1回目は選び直しだけ。申告はまだ無い。
+     const first = await recomputeAndSave({
+-      app: db,
++      data,
+       recipes: RECIPES,
+       profile,
+       plan: stored,
+@@ -266,7 +266,7 @@ describe('recomputeAndSave', () => {
+ 
+     // 2回目・3回目は申告だけを渡す。選び直しは渡さない。
+     const second = await recomputeAndSave({
+-      app: db,
++      data,
+       recipes: RECIPES,
+       profile,
+       plan: first.plan,
+@@ -278,7 +278,7 @@ describe('recomputeAndSave', () => {
+     });
+ 
+     const third = await recomputeAndSave({
+-      app: db,
++      data,
+       recipes: RECIPES,
+       profile,
+       plan: second.plan,
+@@ -291,21 +291,21 @@ describe('recomputeAndSave', () => {
+   });
+ 
+   it('申告を2回続けても、先に申告した枠は申告のまま残る', async () => {
+-    const { db, profile, stored } = await savedPlan();
++    const { data, profile, stored } = await savedPlan();
+     // 先に後の日を申告し、そのあと前の日を申告する。先の申告は申告日より後にあるので、
+     // 保存してある献立から拾い直さないと解き直しに戻ってしまう。
+     const laterOn = addDays(START, 5);
+     const earlierOn = addDays(START, 1);
+ 
+     const first = await recomputeAndSave({
+-      app: db,
++      data,
+       recipes: RECIPES,
+       profile,
+       plan: stored,
+       declarations: [declare('カレーライス', laterOn, 'dinner')],
+     });
+     const second = await recomputeAndSave({
+-      app: db,
++      data,
+       recipes: RECIPES,
+       profile,
+       plan: first.plan,
+@@ -325,10 +325,10 @@ describe('recomputeAndSave', () => {
+   });
+ 
+   it('選び直した枠に前の申告が残っていても、この操作で選んだレシピを採る', async () => {
+-    const { db, profile, stored } = await savedPlan();
++    const { data, profile, stored } = await savedPlan();
+     const date = addDays(START, 2);
+     const declared = await recomputeAndSave({
+-      app: db,
++      data,
+       recipes: RECIPES,
+       profile,
+       plan: stored,
+@@ -337,7 +337,7 @@ describe('recomputeAndSave', () => {
+ 
+     const picked = otherDinner(declared.plan, date);
+     const reselected = await recomputeAndSave({
+-      app: db,
++      data,
+       recipes: RECIPES,
+       profile,
+       plan: declared.plan,
+@@ -351,11 +351,11 @@ describe('recomputeAndSave', () => {
+   });
+ 
+   it('レシピプールから消えた枠があっても、申告の再計算は通る', async () => {
+-    const { db, profile, stored } = await savedPlan();
++    const { data, profile, stored } = await savedPlan();
+     const selectedOn = addDays(START, 4);
+     const selection = otherDinner(stored, selectedOn);
+     const reselected = await recomputeAndSave({
+-      app: db,
++      data,
+       recipes: RECIPES,
+       profile,
+       plan: stored,
+@@ -365,7 +365,7 @@ describe('recomputeAndSave', () => {
+     // レシピDBの版が上がって、選び直したレシピが消えた状況。
+     const pool = RECIPES.filter((recipe) => recipe.id !== selection.recipeId);
+     const result = await recomputeAndSave({
+-      app: db,
++      data,
+       recipes: pool,
+       profile,
+       plan: reselected.plan,
+@@ -381,13 +381,13 @@ describe('recomputeAndSave', () => {
+   });
+ 
+   it('「追加で食べた」は、その日の間食を置き換える(枠は日付と食タイプで1つ)', async () => {
+-    const { db, profile, stored } = await savedPlan();
++    const { data, profile, stored } = await savedPlan();
+     const date = addDays(START, 1);
+     const planned = mealOn(stored, date, 'snack');
+     expect(planned.recipeId).not.toBeNull();
+ 
+     const result = await recomputeAndSave({
+-      app: db,
++      data,
+       recipes: RECIPES,
+       profile,
+       plan: stored,
+@@ -407,11 +407,11 @@ describe('recomputeAndSave', () => {
+   });
+ 
+   it('献立にない食タイプの申告は弾かれ、保存してある献立は変わらない', async () => {
+-    const { db, profile, stored } = await savedPlan(THREE_MEALS);
++    const { data, profile, stored } = await savedPlan(THREE_MEALS);
+ 
+     await expect(
+       recomputeAndSave({
+-        app: db,
++        data,
+         recipes: RECIPES,
+         profile,
+         plan: stored,
+@@ -420,7 +420,7 @@ describe('recomputeAndSave', () => {
+     ).rejects.toThrow(PlanInputError);
+ 
+     // 画面は案内を出すだけで済む。献立は前のまま残る。
+-    expect(await loadPlan(db, stored.id)).toEqual(stored);
++    expect(await loadPlan(data, stored.id)).toEqual(stored);
+   });
+ });
+ 
+diff --git a/src/plan/declare.ts b/src/plan/declare.ts
+index 457fabe..2997292 100644
+--- a/src/plan/declare.ts
++++ b/src/plan/declare.ts
+@@ -6,10 +6,10 @@
+  * `savePlan` の3手を画面ごとに書くと、片方の画面だけが選び直しを渡し忘れ、申告の
+  * たびに選び直しが解き直しへ戻る。再計算に何を渡すかの決め方もここに1か所だけ置く。
+  */
+-import type { AppDatabase } from '../db/app/driver';
++import type { AppData } from '../data/app';
++import { loadPlan, savePlan, type StoredPlan } from '../data/plans';
++import type { StoredProfile } from '../data/profiles';
+ import { buildRecoveryPlanRequest } from '../db/app/planRequest';
+-import { loadPlan, savePlan, type StoredPlan } from '../db/app/plans';
+-import type { StoredProfile } from '../db/app/profiles';
+ import { planMeals } from '../solver/plan';
+ import type {
+   EngineRecipe,
+@@ -128,7 +128,7 @@ export function carriedFixed(plan: StoredPlan, recipes: readonly EngineRecipe[])
+ }
+ 
+ export interface RecomputeInput {
+-  app: AppDatabase;
++  data: AppData;
+   /** `recipes.db` から読んだレシピプール。 */
+   recipes: readonly EngineRecipe[];
+   profile: StoredProfile;
+@@ -177,8 +177,8 @@ export async function recomputeAndSave(input: RecomputeInput): Promise<Recompute
+     }),
+   );
+ 
+-  const planId = await savePlan(input.app, { profileId: input.profile.id, plan });
+-  const stored = await loadPlan(input.app, planId);
++  const planId = await savePlan(input.data, { profileId: input.profile.id, plan });
++  const stored = await loadPlan(input.data, planId);
+   if (!stored) throw new Error('保存した献立を読み出せませんでした');
+   return { plan: stored, warnings: plan.warnings };
+ }
+diff --git a/src/plan/ensure.test.ts b/src/plan/ensure.test.ts
+index 0337938..7c85dda 100644
+--- a/src/plan/ensure.test.ts
++++ b/src/plan/ensure.test.ts
+@@ -1,8 +1,8 @@
+ import { describe, expect, it } from 'vitest';
+ 
+-import { loadPlan, listPlans } from '../db/app/plans';
+-import { loadProfile, saveProfile } from '../db/app/profiles';
+-import { openTestAppDb } from '../db/testing';
++import { loadPlan, listPlans } from '../data/plans';
++import { loadProfile, saveProfile } from '../data/profiles';
++import { openTestAppData } from '../data/testing';
+ import type { EngineRecipe, NutritionTargets } from '../solver/types';
+ import { DEFAULT_PLAN_DAYS, ensurePlanForDate, findPlanForDate, todayDate } from './ensure';
+ 
+@@ -39,19 +39,19 @@ const RECIPES: EngineRecipe[] = [
+ ];
+ 
+ async function setup() {
+-  const { db } = await openTestAppDb();
+-  const profileId = await saveProfile(db, { name: 'ゆうま', targets: TARGETS });
+-  const profile = await loadProfile(db, profileId);
++  const { data } = openTestAppData();
++  const profileId = await saveProfile(data, { name: 'ゆうま', targets: TARGETS });
++  const profile = await loadProfile(data, profileId);
+   if (!profile) throw new Error('プロフィールを保存できませんでした');
+-  return { db, profile };
++  return { data, profile };
+ }
+ 
+ describe('ensurePlanForDate', () => {
+   it('初回は今日から既定の日数を組み、保存して読み出せる', async () => {
+-    const { db, profile } = await setup();
++    const { data, profile } = await setup();
+ 
+     const { plan, warnings } = await ensurePlanForDate({
+-      app: db,
++      data,
+       recipes: RECIPES,
+       profile,
+       today: '2026-01-05',
+@@ -67,21 +67,21 @@ describe('ensurePlanForDate', () => {
+     expect(warnings).toEqual([]);
+ 
+     // 保存されていて、読み直しても同じ献立が返る。
+-    expect((await listPlans(db, profile.id)).map((saved) => saved.id)).toEqual([plan.id]);
+-    expect(await loadPlan(db, plan.id)).toStrictEqual(plan);
++    expect((await listPlans(data, profile.id)).map((saved) => saved.id)).toEqual([plan.id]);
++    expect(await loadPlan(data, plan.id)).toStrictEqual(plan);
+   });
+ 
+   it('今日が期間に入っていれば組み直さない', async () => {
+-    const { db, profile } = await setup();
++    const { data, profile } = await setup();
+     const first = await ensurePlanForDate({
+-      app: db,
++      data,
+       recipes: RECIPES,
+       profile,
+       today: '2026-01-05',
+     });
+ 
+     const again = await ensurePlanForDate({
+-      app: db,
++      data,
+       recipes: RECIPES,
+       profile,
+       today: '2026-01-20',
+@@ -89,13 +89,13 @@ describe('ensurePlanForDate', () => {
+ 
+     expect(again.plan.id).toBe(first.plan.id);
+     expect(again.warnings).toEqual([]);
+-    expect(await listPlans(db, profile.id)).toHaveLength(1);
++    expect(await listPlans(data, profile.id)).toHaveLength(1);
+   });
+ 
+   it('期間が過ぎていれば、今日から組み直して別の献立として残す', async () => {
+-    const { db, profile } = await setup();
++    const { data, profile } = await setup();
+     const first = await ensurePlanForDate({
+-      app: db,
++      data,
+       recipes: RECIPES,
+       profile,
+       today: '2026-01-05',
+@@ -103,7 +103,7 @@ describe('ensurePlanForDate', () => {
+ 
+     // 1月5日から28日は 2月1日まで。その翌日は期間外。
+     const next = await ensurePlanForDate({
+-      app: db,
++      data,
+       recipes: RECIPES,
+       profile,
+       today: '2026-02-02',
+@@ -111,7 +111,7 @@ describe('ensurePlanForDate', () => {
+ 
+     expect(next.plan.id).not.toBe(first.plan.id);
+     expect(next.plan.startDate).toBe('2026-02-02');
+-    expect((await listPlans(db, profile.id)).map((saved) => saved.startDate)).toEqual([
++    expect((await listPlans(data, profile.id)).map((saved) => saved.startDate)).toEqual([
+       '2026-02-02',
+       '2026-01-05',
+     ]);
+@@ -120,13 +120,13 @@ describe('ensurePlanForDate', () => {
+ 
+ describe('findPlanForDate', () => {
+   const plans = [
+-    { id: 2, profileId: 1, startDate: '2026-01-05', days: 28, createdAt: '' },
+-    { id: 1, profileId: 1, startDate: '2025-12-01', days: 28, createdAt: '' },
++    { id: 'plan-2', profileId: 'member-1', startDate: '2026-01-05', days: 28, createdAt: '' },
++    { id: 'plan-1', profileId: 'member-1', startDate: '2025-12-01', days: 28, createdAt: '' },
+   ];
+ 
+   it('期間の初日と末日を含む', () => {
+-    expect(findPlanForDate(plans, '2026-01-05')?.id).toBe(2);
+-    expect(findPlanForDate(plans, '2026-02-01')?.id).toBe(2);
++    expect(findPlanForDate(plans, '2026-01-05')?.id).toBe('plan-2');
++    expect(findPlanForDate(plans, '2026-02-01')?.id).toBe('plan-2');
+   });
+ 
+   it('期間の外は null', () => {
+diff --git a/src/plan/ensure.ts b/src/plan/ensure.ts
+index 74c0652..abea59d 100644
+--- a/src/plan/ensure.ts
++++ b/src/plan/ensure.ts
+@@ -9,16 +9,10 @@
+ import { addDays } from '../solver/model';
+ import { planMeals } from '../solver/plan';
+ import type { EngineRecipe } from '../solver/types';
+-import type { AppDatabase } from '../db/app/driver';
++import type { AppData } from '../data/app';
++import { listPlans, loadPlan, savePlan, type PlanSummary, type StoredPlan } from '../data/plans';
++import type { StoredProfile } from '../data/profiles';
+ import { buildPlanRequest } from '../db/app/planRequest';
+-import {
+-  listPlans,
+-  loadPlan,
+-  savePlan,
+-  type PlanSummary,
+-  type StoredPlan,
+-} from '../db/app/plans';
+-import type { StoredProfile } from '../db/app/profiles';
+ 
+ /**
+  * 初回に組む期間(日)。
+@@ -29,7 +23,7 @@ import type { StoredProfile } from '../db/app/profiles';
+ export const DEFAULT_PLAN_DAYS = 28;
+ 
+ export interface EnsurePlanInput {
+-  app: AppDatabase;
++  data: AppData;
+   /** `recipes.db` から読んだレシピプール。 */
+   recipes: readonly EngineRecipe[];
+   profile: StoredProfile;
+@@ -52,9 +46,9 @@ export interface EnsuredPlan {
+ 
+ /** 今日を含む献立があれば読み出し、無ければ今日から組んで保存する。 */
+ export async function ensurePlanForDate(input: EnsurePlanInput): Promise<EnsuredPlan> {
+-  const existing = findPlanForDate(await listPlans(input.app, input.profile.id), input.today);
++  const existing = findPlanForDate(await listPlans(input.data, input.profile.id), input.today);
+   if (existing) {
+-    const plan = await loadPlan(input.app, existing.id);
++    const plan = await loadPlan(input.data, existing.id);
+     if (plan) return { plan, warnings: [] };
+   }
+ 
+@@ -67,8 +61,8 @@ export async function ensurePlanForDate(input: EnsurePlanInput): Promise<Ensured
+       days,
+     }),
+   );
+-  const planId = await savePlan(input.app, { profileId: input.profile.id, plan: generated });
+-  const plan = await loadPlan(input.app, planId);
++  const planId = await savePlan(input.data, { profileId: input.profile.id, plan: generated });
++  const plan = await loadPlan(input.data, planId);
+   if (!plan) throw new Error('保存した献立を読み出せませんでした');
+   return { plan, warnings: generated.warnings };
+ }
+diff --git a/src/plan/flow.test.ts b/src/plan/flow.test.ts
+index cce7d99..83f0208 100644
+--- a/src/plan/flow.test.ts
++++ b/src/plan/flow.test.ts
+@@ -13,9 +13,9 @@
+ import { describe, expect, it } from 'vitest';
+ 
+ import { buildPlanRequest, buildRecoveryPlanRequest } from '../db/app/planRequest';
+-import { loadPlan, savePlan, type StoredMealSlot, type StoredPlan } from '../db/app/plans';
+-import { loadProfile, saveProfile, type ProfileInput } from '../db/app/profiles';
+-import { openTestAppDb } from '../db/testing';
++import { loadPlan, savePlan, type StoredMealSlot, type StoredPlan } from '../data/plans';
++import { loadProfile, saveProfile, type ProfileInput } from '../data/profiles';
++import { openTestAppData } from '../data/testing';
+ import { buildShoppingList, type ShoppingListItem, type ShoppingRange } from '../shopping/list';
+ import { addDays } from '../solver/model';
+ import { planMeals } from '../solver/plan';
+@@ -220,11 +220,11 @@ const totalsOf = (items: readonly ShoppingListItem[]): Record<string, number> =>
+ 
+ describe('プロフィール保存→献立生成→申告→再計算→買い物リスト', () => {
+   it('保存したプロフィールから献立を組み、申告で組み直し、買い物リストまで一続きに通る', async () => {
+-    const { db } = await openTestAppDb();
++    const { data } = openTestAppData();
+ 
+     // 1. プロフィールを保存する(§3.1)。
+-    const profileId = await saveProfile(db, PROFILE);
+-    const profile = (await loadProfile(db, profileId))!;
++    const profileId = await saveProfile(data, PROFILE);
++    const profile = (await loadProfile(data, profileId))!;
+     expect(profile.name).toBe(PROFILE.name);
+     expect(profile.targets).toEqual(PROFILE.targets);
+     expect(profile.avoidTags).toEqual(['卵']);
+@@ -258,8 +258,8 @@ describe('プロフィール保存→献立生成→申告→再計算→買い
+       expect(recipe.prepMin).toBeLessThanOrEqual(MAX_PREP_MIN);
+     }
+ 
+-    const planId = await savePlan(db, { profileId, plan });
+-    const stored = (await loadPlan(db, planId))!;
++    const planId = await savePlan(data, { profileId, plan });
++    const stored = (await loadPlan(data, planId))!;
+     expect(stored.startDate).toBe(START);
+     expect(stored.days).toBe(DAYS);
+     expect(stored.slots).toEqual(
+@@ -331,9 +331,9 @@ describe('プロフィール保存→献立生成→申告→再計算→買い
+     }
+ 
+     // 同じ期間の献立は作り直され、増えない(画面が開いている献立を見失わない)。
+-    const recomputedId = await savePlan(db, { profileId, plan: recomputed });
++    const recomputedId = await savePlan(data, { profileId, plan: recomputed });
+     expect(recomputedId).toBe(planId);
+-    const afterDeclaration = (await loadPlan(db, planId))!;
++    const afterDeclaration = (await loadPlan(data, planId))!;
+     expect(afterDeclaration.slots).toEqual(
+       mealsOf(recomputed).map((meal) => ({
+         ...meal,
+@@ -345,7 +345,7 @@ describe('プロフィール保存→献立生成→申告→再計算→買い
+     //    通し、前の申告・前の選び直しが解き直しに戻らないことを見る。
+     const reselectedOn = addDays(START, 5);
+     const again = await recomputeAndSave({
+-      app: db,
++      data,
+       recipes: RECIPES,
+       profile,
+       plan: afterDeclaration,
+diff --git a/src/plan/usePlanView.ts b/src/plan/usePlanView.ts
+index dea4ca4..2bbf811 100644
+--- a/src/plan/usePlanView.ts
++++ b/src/plan/usePlanView.ts
+@@ -8,9 +8,11 @@
+ import { useFocusEffect } from 'expo-router';
+ import { useCallback, useState } from 'react';
+ 
+-import { openDatabases, type Databases } from '../db';
+-import type { StoredPlan } from '../db/app/plans';
+-import { loadActiveProfile, type StoredProfile } from '../db/app/profiles';
++import type { AppData } from '../data/app';
++import { loadActiveProfile, type StoredProfile } from '../data/profiles';
++import type { StoredPlan } from '../data/plans';
++import { openAppData } from '../data';
++import { openDatabases } from '../db';
+ import { loadEngineRecipes, loadRecipeSteps } from '../db/recipes/load';
+ import type { EngineRecipe } from '../solver/types';
+ import { ensurePlanForDate, todayDate } from './ensure';
+@@ -68,18 +70,22 @@ export function usePlanView(): PlanView {
+   return view;
+ }
+ 
+-/** 端末の DB から画面のデータを読む。プロフィールが無ければ null。 */
++/**
++ * データ層から画面のデータを読む。プロフィールが無ければ null。
++ *
++ * レシピは同梱の `recipes.db`、献立とプロフィールはデータ層から読む。
++ */
+ export async function loadPlanScreen(
+-  databases?: Databases,
++  data: AppData = openAppData(),
+   today: string = todayDate(),
+ ): Promise<PlanScreenData | null> {
+-  const { app, recipes } = databases ?? (await openDatabases());
+-  const profile = await loadActiveProfile(app);
++  const profile = await loadActiveProfile(data);
+   if (!profile) return null;
+ 
++  const { recipes } = await openDatabases();
+   const pool = await loadEngineRecipes(recipes);
+   const steps = await loadRecipeSteps(recipes);
+-  const { plan, warnings } = await ensurePlanForDate({ app, recipes: pool, profile, today });
++  const { plan, warnings } = await ensurePlanForDate({ data, recipes: pool, profile, today });
+ 
+   return {
+     profile,
+diff --git a/src/plan/view.test.ts b/src/plan/view.test.ts
+index 035761a..82ea86f 100644
+--- a/src/plan/view.test.ts
++++ b/src/plan/view.test.ts
+@@ -1,6 +1,6 @@
+ import { describe, expect, it } from 'vitest';
+ 
+-import type { StoredMealSlot, StoredPlan } from '../db/app/plans';
++import type { StoredMealSlot, StoredPlan } from '../data/plans';
+ import type { EngineRecipe, MealType, NutritionTargets } from '../solver/types';
+ import {
+   calendarWeeks,
+@@ -45,7 +45,7 @@ function slot(
+ }
+ 
+ function plan(slots: StoredMealSlot[]): StoredPlan {
+-  return { id: 1, profileId: 1, startDate: slots[0].date, days: 28, createdAt: '', slots };
++  return { id: 'plan-1', profileId: 'member-1', startDate: slots[0].date, days: 28, createdAt: '', slots };
+ }
+ 
+ describe('dayCells', () => {
+diff --git a/src/plan/view.ts b/src/plan/view.ts
+index 508d458..84bf67b 100644
+--- a/src/plan/view.ts
++++ b/src/plan/view.ts
+@@ -6,7 +6,7 @@
+  * 献立に保存しないのは、レシピDBの版が上がってレシピが消えても献立の表示と栄養が
+  * 残るようにするため(`app.db` のスキーマの注記を参照)。
+  */
+-import type { StoredMealSlot, StoredPlan } from '../db/app/plans';
++import type { StoredMealSlot, StoredPlan } from '../data/plans';
+ import { NUTRIENTS, type EngineRecipe, type MealType, type NutritionTargets } from '../solver/types';
+ import { subtractNutrition, zeroNutrition } from '../solver/model';
+ 
+diff --git a/src/screens/pantry/PantryScreen.tsx b/src/screens/pantry/PantryScreen.tsx
+index b6ccb2a..f7f2e6d 100644
+--- a/src/screens/pantry/PantryScreen.tsx
++++ b/src/screens/pantry/PantryScreen.tsx
+@@ -7,17 +7,17 @@
+  */
+ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+ 
+-import type { StoredPantryItem } from '../../db/app/pantry';
++import type { PantryItem } from '../../data';
+ import { quantityStep } from '../../pantry/items';
+ import type { PantryGroup } from '../../pantry/view';
+ import { colors, radius, spacing, typography } from '../../theme';
+ 
+ export interface PantryScreenProps {
+-  groups: PantryGroup<StoredPantryItem>[];
++  groups: PantryGroup<PantryItem>[];
+   editing: boolean;
+   onToggleEdit: () => void;
+-  onStep: (item: StoredPantryItem, direction: 1 | -1) => void;
+-  onRemove: (item: StoredPantryItem) => void;
++  onStep: (item: PantryItem, direction: 1 | -1) => void;
++  onRemove: (item: PantryItem) => void;
+   onAdd: () => void;
+   onBack: () => void;
+ }
+@@ -139,7 +139,7 @@ export function PantryScreen({
+ }
+ 
+ /** 直す量が何g かは品ごとに違う。編集中だけ、いちばん小さい刻みを例に出す。 */
+-function stepHint(groups: PantryGroup<StoredPantryItem>[]): string | null {
++function stepHint(groups: PantryGroup<PantryItem>[]): string | null {
+   const steps = groups.flatMap((group) => group.rows.map((row) => quantityStep(row.item)));
+   if (steps.length === 0) return null;
+   return `残りは1割ずつ動きます。1品あたり ${Math.min(...steps)} g まで。`;
+diff --git a/src/screens/profile/ProfileListScreen.tsx b/src/screens/profile/ProfileListScreen.tsx
+index a0f4f40..12c8f7f 100644
+--- a/src/screens/profile/ProfileListScreen.tsx
++++ b/src/screens/profile/ProfileListScreen.tsx
+@@ -10,7 +10,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+ import { colors, radius, spacing, typography } from '../../theme';
+ 
+ export interface ProfileCard {
+-  id: number;
++  id: string;
+   name: string;
+   kcal: number;
+   proteinG: number;
+@@ -24,7 +24,7 @@ export interface ProfileCard {
+ 
+ export interface ProfileListScreenProps {
+   profiles: ProfileCard[];
+-  onSelect: (id: number) => void;
++  onSelect: (id: string) => void;
+   onAdd: () => void;
+   onEdit: () => void;
+   onRebuild: () => void;
+diff --git a/src/settings/screens.tsx b/src/settings/screens.tsx
+index 2faf87d..bd85766 100644
+--- a/src/settings/screens.tsx
++++ b/src/settings/screens.tsx
+@@ -6,12 +6,13 @@
+  */
+ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+ 
+-import type { GoogleAccount } from '../auth/google';
+ import { colors, radius, spacing, typography } from '../theme';
+ import { TabBar, type TabKey } from '../ui/TabBar';
+ 
++/** 本物のサインインが入るまで、画面に出せるアカウントは無い。 */
++const SIGNED_OUT_NAME = 'ゲスト';
++
+ export function SettingsScreen({
+-  account,
+   profileCount,
+   bodyReady,
+   onOpenAccount,
+@@ -20,7 +21,6 @@ export function SettingsScreen({
+   onSelectTab,
+   onDelete,
+ }: {
+-  account: GoogleAccount | null;
+   /** 保存済みプロフィールの人数。 */
+   profileCount: number;
+   /** 年齢と性別が入っていれば、目安を出せている。 */
+@@ -32,7 +32,7 @@ export function SettingsScreen({
+   onSelectTab: (tab: TabKey) => void;
+   onDelete: () => void;
+ }) {
+-  const name = account?.name ?? 'ゲスト';
++  const name = SIGNED_OUT_NAME;
+ 
+   return (
+     <View style={styles.screen}>
+@@ -51,9 +51,7 @@ export function SettingsScreen({
+           </View>
+           <View style={styles.accountText}>
+             <Text style={styles.accountName}>{name}</Text>
+-            <Text style={styles.accountCaption}>
+-              {account === null ? 'Google アカウントでログイン' : 'Google アカウントでログイン中'}
+-            </Text>
++            <Text style={styles.accountCaption}>Google アカウントでログイン</Text>
+           </View>
+           <Text style={styles.chevron}>›</Text>
+         </Pressable>
