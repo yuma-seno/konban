@@ -1,0 +1,2001 @@
+diff --git a/package-lock.json b/package-lock.json
+index 50e2efe..3ea2cee 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -22,6 +22,7 @@
+         "react-native": "0.88.1",
+         "react-native-safe-area-context": "~5.11.1",
+         "react-native-screens": "~4.30.1",
++        "react-native-svg": "^15.16.0",
+         "yalps": "^0.6.4"
+       },
+       "devDependencies": {
+@@ -4927,6 +4928,12 @@
+         "node": ">=0.6"
+       }
+     },
++    "node_modules/boolbase": {
++      "version": "1.0.0",
++      "resolved": "https://registry.npmjs.org/boolbase/-/boolbase-1.0.0.tgz",
++      "integrity": "sha512-JZOSA7Mo9sNGB8+UjSgzdLtokWAky1zbztM3WRLCbZ70/3cTANmQmOdR7y2g+J0e2WXywy1yS468tY+IruqEww==",
++      "license": "ISC"
++    },
+     "node_modules/bplist-creator": {
+       "version": "0.1.0",
+       "resolved": "https://registry.npmjs.org/bplist-creator/-/bplist-creator-0.1.0.tgz",
+@@ -5374,6 +5381,56 @@
+         "node": ">= 8"
+       }
+     },
++    "node_modules/css-select": {
++      "version": "5.2.2",
++      "resolved": "https://registry.npmjs.org/css-select/-/css-select-5.2.2.tgz",
++      "integrity": "sha512-TizTzUddG/xYLA3NXodFM0fSbNizXjOKhqiQQwvhlspadZokn1KDy0NZFS0wuEubIYAV5/c1/lAr0TaaFXEXzw==",
++      "license": "BSD-2-Clause",
++      "dependencies": {
++        "boolbase": "^1.0.0",
++        "css-what": "^6.1.0",
++        "domhandler": "^5.0.2",
++        "domutils": "^3.0.1",
++        "nth-check": "^2.0.1"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/fb55"
++      }
++    },
++    "node_modules/css-tree": {
++      "version": "1.1.3",
++      "resolved": "https://registry.npmjs.org/css-tree/-/css-tree-1.1.3.tgz",
++      "integrity": "sha512-tRpdppF7TRazZrjJ6v3stzv93qxRcSsFmW6cX0Zm2NVKpxE1WV1HblnghVv9TreireHkqI/VDEsfolRF1p6y7Q==",
++      "license": "MIT",
++      "dependencies": {
++        "mdn-data": "2.0.14",
++        "source-map": "^0.6.1"
++      },
++      "engines": {
++        "node": ">=8.0.0"
++      }
++    },
++    "node_modules/css-tree/node_modules/source-map": {
++      "version": "0.6.1",
++      "resolved": "https://registry.npmjs.org/source-map/-/source-map-0.6.1.tgz",
++      "integrity": "sha512-UjgapumWlbMhkBgzT7Ykc5YXUT46F0iKu8SGXq0bcwP5dz/h0Plj6enJqjz1Zbq2l5WaqYnrVbwWOWMyF3F47g==",
++      "license": "BSD-3-Clause",
++      "engines": {
++        "node": ">=0.10.0"
++      }
++    },
++    "node_modules/css-what": {
++      "version": "6.2.2",
++      "resolved": "https://registry.npmjs.org/css-what/-/css-what-6.2.2.tgz",
++      "integrity": "sha512-u/O3vwbptzhMs3L1fQE82ZSLHQQfto5gyZzwteVIEyeaY5Fc7R4dapF/BvRoSYFeqfBk4m0V1Vafq5Pjv25wvA==",
++      "license": "BSD-2-Clause",
++      "engines": {
++        "node": ">= 6"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/fb55"
++      }
++    },
+     "node_modules/csstype": {
+       "version": "3.2.4",
+       "resolved": "https://registry.npmjs.org/csstype/-/csstype-3.2.4.tgz",
+@@ -5562,6 +5619,61 @@
+         "node": ">=0.10.0"
+       }
+     },
++    "node_modules/dom-serializer": {
++      "version": "2.0.0",
++      "resolved": "https://registry.npmjs.org/dom-serializer/-/dom-serializer-2.0.0.tgz",
++      "integrity": "sha512-wIkAryiqt/nV5EQKqQpo3SToSOV9J0DnbJqwK7Wv/Trc92zIAYZ4FlMu+JPFW1DfGFt81ZTCGgDEabffXeLyJg==",
++      "license": "MIT",
++      "dependencies": {
++        "domelementtype": "^2.3.0",
++        "domhandler": "^5.0.2",
++        "entities": "^4.2.0"
++      },
++      "funding": {
++        "url": "https://github.com/cheeriojs/dom-serializer?sponsor=1"
++      }
++    },
++    "node_modules/domelementtype": {
++      "version": "2.3.0",
++      "resolved": "https://registry.npmjs.org/domelementtype/-/domelementtype-2.3.0.tgz",
++      "integrity": "sha512-OLETBj6w0OsagBwdXnPdN0cnMfF9opN69co+7ZrbfPGrdpPVNBUj02spi6B1N7wChLQiPn4CSH/zJvXw56gmHw==",
++      "funding": [
++        {
++          "type": "github",
++          "url": "https://github.com/sponsors/fb55"
++        }
++      ],
++      "license": "BSD-2-Clause"
++    },
++    "node_modules/domhandler": {
++      "version": "5.0.3",
++      "resolved": "https://registry.npmjs.org/domhandler/-/domhandler-5.0.3.tgz",
++      "integrity": "sha512-cgwlv/1iFQiFnU96XXgROh8xTeetsnJiDsTc7TYCLFd9+/WNkIqPTxiM/8pSd8VIrhXGTf1Ny1q1hquVqDJB5w==",
++      "license": "BSD-2-Clause",
++      "dependencies": {
++        "domelementtype": "^2.3.0"
++      },
++      "engines": {
++        "node": ">= 4"
++      },
++      "funding": {
++        "url": "https://github.com/fb55/domhandler?sponsor=1"
++      }
++    },
++    "node_modules/domutils": {
++      "version": "3.2.2",
++      "resolved": "https://registry.npmjs.org/domutils/-/domutils-3.2.2.tgz",
++      "integrity": "sha512-6kZKyUajlDuqlHKVX1w7gyslj9MPIXzIFiz/rGu35uC1wMi+kMhQwGhl4lt9unC9Vb9INnY9Z3/ZA3+FhASLaw==",
++      "license": "BSD-2-Clause",
++      "dependencies": {
++        "dom-serializer": "^2.0.0",
++        "domelementtype": "^2.3.0",
++        "domhandler": "^5.0.3"
++      },
++      "funding": {
++        "url": "https://github.com/fb55/domutils?sponsor=1"
++      }
++    },
+     "node_modules/drizzle-orm": {
+       "version": "0.45.4",
+       "resolved": "https://registry.npmjs.org/drizzle-orm/-/drizzle-orm-0.45.4.tgz",
+@@ -5733,6 +5845,18 @@
+         "node": ">= 0.8"
+       }
+     },
++    "node_modules/entities": {
++      "version": "4.5.0",
++      "resolved": "https://registry.npmjs.org/entities/-/entities-4.5.0.tgz",
++      "integrity": "sha512-V0hjH4dGPh9Ao5p0MoRY6BVqtwCjhz6vI5LT8AJ55H+4g9/4vbHx1I54fS0XuclLhDHArPQCiMjDxjaL8fPxhw==",
++      "license": "BSD-2-Clause",
++      "engines": {
++        "node": ">=0.12"
++      },
++      "funding": {
++        "url": "https://github.com/fb55/entities?sponsor=1"
++      }
++    },
+     "node_modules/error-stack-parser": {
+       "version": "2.1.4",
+       "resolved": "https://registry.npmjs.org/error-stack-parser/-/error-stack-parser-2.1.4.tgz",
+@@ -8955,6 +9079,12 @@
+         "node": ">= 0.4"
+       }
+     },
++    "node_modules/mdn-data": {
++      "version": "2.0.14",
++      "resolved": "https://registry.npmjs.org/mdn-data/-/mdn-data-2.0.14.tgz",
++      "integrity": "sha512-dn6wd0uw5GsdswPFfsgMp5NSB0/aDe6fK94YJV/AJDYXL6HVLWBsxeq7js7Ad+mU2K9LAlwpk6kN2D5mwCPVow==",
++      "license": "CC0-1.0"
++    },
+     "node_modules/memoize-one": {
+       "version": "5.2.1",
+       "resolved": "https://registry.npmjs.org/memoize-one/-/memoize-one-5.2.1.tgz",
+@@ -9539,6 +9669,18 @@
+         "node": "^16.14.0 || >=18.0.0"
+       }
+     },
++    "node_modules/nth-check": {
++      "version": "2.1.1",
++      "resolved": "https://registry.npmjs.org/nth-check/-/nth-check-2.1.1.tgz",
++      "integrity": "sha512-lqjrjmaOoAnWfMmBPL+XNnynZh2+swxiX3WUE0s4yEHI6m+AwrK2UZOimIRl3X/4QctVqS8AiZjFqyOGrMXb/w==",
++      "license": "BSD-2-Clause",
++      "dependencies": {
++        "boolbase": "^1.0.0"
++      },
++      "funding": {
++        "url": "https://github.com/fb55/nth-check?sponsor=1"
++      }
++    },
+     "node_modules/nullthrows": {
+       "version": "1.1.1",
+       "resolved": "https://registry.npmjs.org/nullthrows/-/nullthrows-1.1.1.tgz",
+@@ -10377,6 +10519,20 @@
+         "react-native": "*"
+       }
+     },
++    "node_modules/react-native-svg": {
++      "version": "15.16.0",
++      "resolved": "https://registry.npmjs.org/react-native-svg/-/react-native-svg-15.16.0.tgz",
++      "integrity": "sha512-uh8yktufYeRU3W9Omi8+SPyLF9BVN4JmLflSgc9oOcKkSKk/S5JUmmTjKZq/L8GHfQUtCvcu/W6X4xhEfBBAjQ==",
++      "license": "MIT",
++      "dependencies": {
++        "css-select": "^5.1.0",
++        "css-tree": "^1.1.3"
++      },
++      "peerDependencies": {
++        "react": "*",
++        "react-native": "*"
++      }
++    },
+     "node_modules/react-native-worklets": {
+       "version": "0.14.1",
+       "resolved": "https://registry.npmjs.org/react-native-worklets/-/react-native-worklets-0.14.1.tgz",
+diff --git a/package.json b/package.json
+index 56cd0fb..3d2a63f 100644
+--- a/package.json
++++ b/package.json
+@@ -35,6 +35,7 @@
+     "react-native": "0.88.1",
+     "react-native-safe-area-context": "~5.11.1",
+     "react-native-screens": "~4.30.1",
++    "react-native-svg": "^15.16.0",
+     "yalps": "^0.6.4"
+   },
+   "devDependencies": {
+diff --git a/src/mascot/MascotCard.tsx b/src/mascot/MascotCard.tsx
+new file mode 100644
+index 0000000..93cb258
+--- /dev/null
++++ b/src/mascot/MascotCard.tsx
+@@ -0,0 +1,180 @@
++/**
++ * ホームのトップカード。中身はマスコットの動きだけで、文字は置かない(designs/130)。
++ *
++ * 形は `designs/130/03-home-card-anim.svg` そのもの: 342x196 の緑のカードに、月の
++ * かすかな円と、320x220 で描かれたマスコットの動き。動きは `motions.ts` の
++ * キーフレームを毎フレーム評価して react-native-svg の props にする。react-native-svg
++ * は SMIL を再生しないため、designs の `<animate>` はここでは時間から計算する。
++ *
++ * カードの外では動かさない前提なので、この形はカード専用にしてある。ほかの画面で
++ * マスコットを出すときは、動かないロゴ(`assets/icon.png`)を使う。
++ */
++import { useEffect, useState } from 'react';
++import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
++import Svg, { Circle, Ellipse, G, Path, Rect, Text as SvgText } from 'react-native-svg';
++
++import { colors } from '../theme';
++import { motions, type MotionId } from './motions';
++import { poseAt, type PosedNode } from './pose';
++import { motionIdAt } from './schedule';
++
++/**
++ * カードの大きさと角丸。designs の `03-home-card-anim.svg`(342x196、rx=22)と同じ。
++ * 角丸は theme の刻み(4/8/12)に 22 が無いので、ここで design の値をそのまま持つ。
++ */
++const CARD = { width: 342, height: 196, radius: 22 } as const;
++
++/** 動きの座標系。designs の `12-mascot-anim.svg` の各パネルの内側(320x220)。 */
++const STAGE = { width: 320, height: 220 } as const;
++
++/** 320x220 をカードに収める。03 の SVG の `translate(28.45 0) scale(0.8909)` と同じ。 */
++const STAGE_SCALE = CARD.height / STAGE.height;
++const STAGE_OFFSET_X = (CARD.width - STAGE.width * STAGE_SCALE) / 2;
++
++/** 1 コマの長さ。120Hz の画面でも描き直しは 60 回/秒までにする。 */
++const FRAME_MS = 1000 / 60;
++
++export type MascotCardProps = {
++  /** 省略すると、カードを開いた時刻の割り当て(`motionIdAt`)を使う。 */
++  motionId?: MotionId;
++  style?: StyleProp<ViewStyle>;
++};
++
++export function MascotCard({ motionId, style }: MascotCardProps) {
++  // 開いた時刻で決める。開いたままでも動きは変わらず、その動きを繰り返す。
++  const [openedWith] = useState(() => motionIdAt(new Date()));
++  const motion = motions[motionId ?? openedWith];
++  const elapsedMs = useElapsedMs();
++  const nodes = poseAt(motion, elapsedMs);
++
++  return (
++    <View
++      style={[styles.card, style]}
++      accessibilityElementsHidden
++      importantForAccessibility="no-hide-descendants"
++    >
++      <Svg width="100%" height="100%" viewBox={`0 0 ${CARD.width} ${CARD.height}`}>
++        <G transform={`translate(${STAGE_OFFSET_X} 0) scale(${STAGE_SCALE})`}>
++          <Circle cx={272} cy={34} r={38} fill="#FFFFFF" fillOpacity={0.05} />
++          {nodes.map((node, index) => (
++            <Node key={index} node={node} />
++          ))}
++        </G>
++      </Svg>
++    </View>
++  );
++}
++
++/** 経過ミリ秒。カードが画面にある間だけ回る。 */
++function useElapsedMs(): number {
++  const [elapsedMs, setElapsedMs] = useState(0);
++
++  useEffect(() => {
++    const startedAt = Date.now();
++    let shownStep = 0;
++    let frame = requestAnimationFrame(function tick() {
++      const step = Math.floor((Date.now() - startedAt) / FRAME_MS);
++      if (step !== shownStep) {
++        shownStep = step;
++        setElapsedMs(step * FRAME_MS);
++      }
++      frame = requestAnimationFrame(tick);
++    });
++    return () => cancelAnimationFrame(frame);
++  }, []);
++
++  return elapsedMs;
++}
++
++/** 評価済みのノードを react-native-svg の要素にする。 */
++function Node({ node }: { node: PosedNode }) {
++  switch (node.kind) {
++    case 'g':
++      return (
++        <G transform={node.transform} opacity={node.opacity}>
++          {node.children.map((child, index) => (
++            <Node key={index} node={child} />
++          ))}
++        </G>
++      );
++    case 'faces':
++      // 出ていない表情は描かない。重みは designs では 0 か 1 なので、切り替えの瞬間
++      // 以外は 1 枚だけになる。
++      return (
++        <G>
++          {node.layers.map((layer, index) =>
++            layer.opacity > 0 ? (
++              <G key={index} opacity={layer.opacity}>
++                {layer.face.map((child, childIndex) => (
++                  <Node key={childIndex} node={child} />
++                ))}
++              </G>
++            ) : null,
++          )}
++        </G>
++      );
++    case 'path':
++      return (
++        <Path
++          d={node.d}
++          fill={node.fill}
++          stroke={node.stroke}
++          strokeWidth={node.strokeWidth}
++          strokeLinecap={node.strokeLinecap}
++          transform={node.transform}
++        />
++      );
++    case 'circle':
++      return (
++        <Circle
++          cx={node.cx}
++          cy={node.cy}
++          r={node.r}
++          fill={node.fill}
++          stroke={node.stroke}
++          strokeWidth={node.strokeWidth}
++          opacity={node.opacity}
++          transform={node.transform}
++        />
++      );
++    case 'ellipse':
++      return (
++        <Ellipse cx={node.cx} cy={node.cy} rx={node.rx} ry={node.ry} fill={node.fill} transform={node.transform} />
++      );
++    case 'rect':
++      return (
++        <Rect
++          x={node.x}
++          y={node.y}
++          width={node.width}
++          height={node.height}
++          rx={node.rx}
++          fill={node.fill}
++          transform={node.transform}
++        />
++      );
++    case 'text':
++      return (
++        <SvgText
++          x={node.x}
++          y={node.y}
++          fontSize={node.fontSize}
++          fontWeight={node.fontWeight}
++          fill={node.fill}
++          transform={node.transform}
++        >
++          {node.text}
++        </SvgText>
++      );
++  }
++}
++
++const styles = StyleSheet.create({
++  card: {
++    // designs の緑のカード。高さを指定しなければ design の縦横比で決まる。
++    aspectRatio: CARD.width / CARD.height,
++    backgroundColor: colors.accent,
++    borderRadius: CARD.radius,
++    overflow: 'hidden',
++  },
++});
+diff --git a/src/mascot/index.ts b/src/mascot/index.ts
+new file mode 100644
+index 0000000..db1cafc
+--- /dev/null
++++ b/src/mascot/index.ts
+@@ -0,0 +1,8 @@
++/**
++ * マスコット「つきのこ」の動き。ホームのトップカードの中身。
++ *
++ * 画面が使うのは `MascotCard` と、時刻から動きを選ぶ `motionIdAt`。
++ */
++export { MascotCard, type MascotCardProps } from './MascotCard';
++export { MOTION_IDS, motions, type MotionId } from './motions';
++export { motionIdAt, MOTION_BY_HOUR } from './schedule';
+diff --git a/src/mascot/motions.ts b/src/mascot/motions.ts
+new file mode 100644
+index 0000000..f846499
+--- /dev/null
++++ b/src/mascot/motions.ts
+@@ -0,0 +1,974 @@
++/**
++ * マスコット「つきのこ」の 10 の動き。
++ *
++ * business-docs ブランチ `designs/130/12-mascot-anim.svg` の SMIL を、キーフレームも
++ * easing も変えずに写したもの。このファイルが動きの正本で、値を変えるときはここを直す
++ * (designs は絵の正本、こちらは再生の正本)。座標は designs の各パネルの内側と同じ
++ * 320x220 で、カードへの置き方は `MascotCard` が持っている。
++ *
++ * 写すときに解釈を足したのは 1 か所だけ。designs は表情 4 種を 4 枚重ねて opacity で
++ * 入れ替えるが、ここではそれを `faces` ノード(1 本の keyTimes + 表情ごとの重み)に
++ * している。opacity の列を表情の数だけ並べるより、どの表情がいつ出るかが読める。
++ */
++import type { MascotNode, Motion } from './types';
++
++/** designs の keySplines。1 本(09 の手)を除いて全部この値。 */
++const EASE = [0.42, 0, 0.58, 1] as const;
++
++/** お椀。10 の動きで形は同じで、置き場所と傾きだけが違う。 */
++const BOWL =
++  'M144 433H879C876 505 870 560 849 620C832 665 807 700 772 740C748 765 700 790 650 799H372C322 790 274 765 251 740C216 700 191 665 174 620C152 560 146 505 144 433Z';
++
++/**
++ * 表情。腕の位置 × 目 × 口(+ 頬)で名前を付けた。同じ組み合わせが動きをまたいで
++ * 使い回されているので、1 か所に置いて名前で参照する。
++ */
++const faces = {
++  downHappySmile: [
++    { kind: 'path', d: 'M-34.96 1.52l-12.92 9.88M34.96 1.52l12.92 9.88', fill: 'none', stroke: '#E2B271', strokeWidth: 6.46, strokeLinecap: 'round' },
++    { kind: 'ellipse', cx: 0, cy: 0, rx: 38, ry: 36.48, fill: '#E2B271' },
++    { kind: 'path', d: 'M-15.96 -3.42q3.42 4.56 6.84 0', fill: 'none', stroke: '#1F4D42', strokeWidth: 3.23, strokeLinecap: 'round' },
++    { kind: 'path', d: 'M9.12 -3.42q3.42 4.56 6.84 0', fill: 'none', stroke: '#1F4D42', strokeWidth: 3.23, strokeLinecap: 'round' },
++    { kind: 'path', d: 'M-7.6 6.08Q0 12.92 7.6 6.08', fill: 'none', stroke: '#1F4D42', strokeWidth: 3.23, strokeLinecap: 'round' },
++  ],
++  downOpenOpen: [
++    { kind: 'path', d: 'M-34.96 1.52l-12.92 9.88M34.96 1.52l12.92 9.88', fill: 'none', stroke: '#E2B271', strokeWidth: 6.46, strokeLinecap: 'round' },
++    { kind: 'ellipse', cx: 0, cy: 0, rx: 38, ry: 36.48, fill: '#E2B271' },
++    { kind: 'circle', cx: -12.54, cy: -2.28, r: 3.99, fill: '#1F4D42' },
++    { kind: 'circle', cx: 12.54, cy: -2.28, r: 3.99, fill: '#1F4D42' },
++    { kind: 'path', d: 'M-7.6 4.56Q0 1.9 7.6 4.56Q6.46 15.2 0 15.2Q-6.46 15.2 -7.6 4.56Z', fill: '#1F4D42' },
++  ],
++  downShutSmile: [
++    { kind: 'path', d: 'M-34.96 1.52l-12.92 9.88M34.96 1.52l12.92 9.88', fill: 'none', stroke: '#E2B271', strokeWidth: 6.46, strokeLinecap: 'round' },
++    { kind: 'ellipse', cx: 0, cy: 0, rx: 38, ry: 36.48, fill: '#E2B271' },
++    { kind: 'path', d: 'M-15.58 -2.28h6.08', stroke: '#1F4D42', strokeWidth: 3.42, strokeLinecap: 'round' },
++    { kind: 'path', d: 'M9.5 -2.28h6.08', stroke: '#1F4D42', strokeWidth: 3.42, strokeLinecap: 'round' },
++    { kind: 'path', d: 'M-7.6 6.08Q0 12.92 7.6 6.08', fill: 'none', stroke: '#1F4D42', strokeWidth: 3.23, strokeLinecap: 'round' },
++  ],
++  downOpenSmile: [
++    { kind: 'path', d: 'M-34.96 1.52l-12.92 9.88M34.96 1.52l12.92 9.88', fill: 'none', stroke: '#E2B271', strokeWidth: 6.46, strokeLinecap: 'round' },
++    { kind: 'ellipse', cx: 0, cy: 0, rx: 38, ry: 36.48, fill: '#E2B271' },
++    { kind: 'circle', cx: -12.54, cy: -2.28, r: 3.99, fill: '#1F4D42' },
++    { kind: 'circle', cx: 12.54, cy: -2.28, r: 3.99, fill: '#1F4D42' },
++    { kind: 'path', d: 'M-7.6 6.08Q0 12.92 7.6 6.08', fill: 'none', stroke: '#1F4D42', strokeWidth: 3.23, strokeLinecap: 'round' },
++  ],
++  upOpenOpen: [
++    { kind: 'path', d: 'M-34.96 0l-13.68 -11.4M34.96 0l13.68 -11.4', fill: 'none', stroke: '#E2B271', strokeWidth: 6.46, strokeLinecap: 'round' },
++    { kind: 'ellipse', cx: 0, cy: 0, rx: 38, ry: 36.48, fill: '#E2B271' },
++    { kind: 'circle', cx: -12.54, cy: -2.28, r: 3.99, fill: '#1F4D42' },
++    { kind: 'circle', cx: 12.54, cy: -2.28, r: 3.99, fill: '#1F4D42' },
++    { kind: 'path', d: 'M-7.6 4.56Q0 1.9 7.6 4.56Q6.46 15.2 0 15.2Q-6.46 15.2 -7.6 4.56Z', fill: '#1F4D42' },
++  ],
++  upSqueezedWideBlush: [
++    { kind: 'path', d: 'M-34.96 0l-13.68 -11.4M34.96 0l13.68 -11.4', fill: 'none', stroke: '#E2B271', strokeWidth: 6.46, strokeLinecap: 'round' },
++    { kind: 'ellipse', cx: 0, cy: 0, rx: 38, ry: 36.48, fill: '#E2B271' },
++    { kind: 'circle', cx: -20.9, cy: 6.84, r: 4.94, fill: '#D08A3E', opacity: 0.4 },
++    { kind: 'circle', cx: 20.9, cy: 6.84, r: 4.94, fill: '#D08A3E', opacity: 0.4 },
++    { kind: 'path', d: 'M-15.96 -1.14q3.42 -4.56 6.84 0', fill: 'none', stroke: '#1F4D42', strokeWidth: 3.23, strokeLinecap: 'round' },
++    { kind: 'path', d: 'M9.12 -1.14q3.42 -4.56 6.84 0', fill: 'none', stroke: '#1F4D42', strokeWidth: 3.23, strokeLinecap: 'round' },
++    { kind: 'path', d: 'M-9.5 3.8Q0 0.38 9.5 3.8Q7.98 19 0 19Q-7.98 19 -9.5 3.8Z', fill: '#1F4D42' },
++  ],
++  upWideDot: [
++    { kind: 'path', d: 'M-34.96 0l-13.68 -11.4M34.96 0l13.68 -11.4', fill: 'none', stroke: '#E2B271', strokeWidth: 6.46, strokeLinecap: 'round' },
++    { kind: 'ellipse', cx: 0, cy: 0, rx: 38, ry: 36.48, fill: '#E2B271' },
++    { kind: 'circle', cx: -12.54, cy: -2.28, r: 5.13, fill: '#1F4D42' },
++    { kind: 'circle', cx: 12.54, cy: -2.28, r: 5.13, fill: '#1F4D42' },
++    { kind: 'circle', cx: 0, cy: 9.88, r: 2.85, fill: '#1F4D42' },
++  ],
++  lowOpenRing: [
++    { kind: 'path', d: 'M-32.68 3.8l-15.96 -4.56M32.68 3.8l15.96 -4.56', fill: 'none', stroke: '#E2B271', strokeWidth: 6.46, strokeLinecap: 'round' },
++    { kind: 'ellipse', cx: 0, cy: 0, rx: 38, ry: 36.48, fill: '#E2B271' },
++    { kind: 'circle', cx: -12.54, cy: -2.28, r: 3.99, fill: '#1F4D42' },
++    { kind: 'circle', cx: 12.54, cy: -2.28, r: 3.99, fill: '#1F4D42' },
++    { kind: 'circle', cx: 0, cy: 9.88, r: 4.18, fill: 'none', stroke: '#1F4D42', strokeWidth: 3.23 },
++  ],
++  lowShutLine: [
++    { kind: 'path', d: 'M-32.68 3.8l-15.96 -4.56M32.68 3.8l15.96 -4.56', fill: 'none', stroke: '#E2B271', strokeWidth: 6.46, strokeLinecap: 'round' },
++    { kind: 'ellipse', cx: 0, cy: 0, rx: 38, ry: 36.48, fill: '#E2B271' },
++    { kind: 'path', d: 'M-15.58 -2.28h6.08', stroke: '#1F4D42', strokeWidth: 3.42, strokeLinecap: 'round' },
++    { kind: 'path', d: 'M9.5 -2.28h6.08', stroke: '#1F4D42', strokeWidth: 3.42, strokeLinecap: 'round' },
++    { kind: 'path', d: 'M-5.7 7.6h11.4', fill: 'none', stroke: '#1F4D42', strokeWidth: 3.23, strokeLinecap: 'round' },
++  ],
++  forwardHappyOpenBlush: [
++    { kind: 'path', d: 'M-35.72 0.76l-15.96 1.52M35.72 0.76l15.96 1.52', fill: 'none', stroke: '#E2B271', strokeWidth: 6.46, strokeLinecap: 'round' },
++    { kind: 'ellipse', cx: 0, cy: 0, rx: 38, ry: 36.48, fill: '#E2B271' },
++    { kind: 'circle', cx: -20.9, cy: 6.84, r: 4.94, fill: '#D08A3E', opacity: 0.4 },
++    { kind: 'circle', cx: 20.9, cy: 6.84, r: 4.94, fill: '#D08A3E', opacity: 0.4 },
++    { kind: 'path', d: 'M-15.96 -3.42q3.42 4.56 6.84 0', fill: 'none', stroke: '#1F4D42', strokeWidth: 3.23, strokeLinecap: 'round' },
++    { kind: 'path', d: 'M9.12 -3.42q3.42 4.56 6.84 0', fill: 'none', stroke: '#1F4D42', strokeWidth: 3.23, strokeLinecap: 'round' },
++    { kind: 'path', d: 'M-7.6 4.56Q0 1.9 7.6 4.56Q6.46 15.2 0 15.2Q-6.46 15.2 -7.6 4.56Z', fill: '#1F4D42' },
++  ],
++  downOpenLine: [
++    { kind: 'path', d: 'M-34.96 1.52l-12.92 9.88M34.96 1.52l12.92 9.88', fill: 'none', stroke: '#E2B271', strokeWidth: 6.46, strokeLinecap: 'round' },
++    { kind: 'ellipse', cx: 0, cy: 0, rx: 38, ry: 36.48, fill: '#E2B271' },
++    { kind: 'circle', cx: -12.54, cy: -2.28, r: 3.99, fill: '#1F4D42' },
++    { kind: 'circle', cx: 12.54, cy: -2.28, r: 3.99, fill: '#1F4D42' },
++    { kind: 'path', d: 'M-5.7 7.6h11.4', fill: 'none', stroke: '#1F4D42', strokeWidth: 3.23, strokeLinecap: 'round' },
++  ],
++  upOpenRing: [
++    { kind: 'path', d: 'M-34.96 0l-13.68 -11.4M34.96 0l13.68 -11.4', fill: 'none', stroke: '#E2B271', strokeWidth: 6.46, strokeLinecap: 'round' },
++    { kind: 'ellipse', cx: 0, cy: 0, rx: 38, ry: 36.48, fill: '#E2B271' },
++    { kind: 'circle', cx: -12.54, cy: -2.28, r: 3.99, fill: '#1F4D42' },
++    { kind: 'circle', cx: 12.54, cy: -2.28, r: 3.99, fill: '#1F4D42' },
++    { kind: 'circle', cx: 0, cy: 9.88, r: 4.18, fill: 'none', stroke: '#1F4D42', strokeWidth: 3.23 },
++  ],
++  upHappySmile: [
++    { kind: 'path', d: 'M-34.96 0l-13.68 -11.4M34.96 0l13.68 -11.4', fill: 'none', stroke: '#E2B271', strokeWidth: 6.46, strokeLinecap: 'round' },
++    { kind: 'ellipse', cx: 0, cy: 0, rx: 38, ry: 36.48, fill: '#E2B271' },
++    { kind: 'path', d: 'M-15.96 -3.42q3.42 4.56 6.84 0', fill: 'none', stroke: '#1F4D42', strokeWidth: 3.23, strokeLinecap: 'round' },
++    { kind: 'path', d: 'M9.12 -3.42q3.42 4.56 6.84 0', fill: 'none', stroke: '#1F4D42', strokeWidth: 3.23, strokeLinecap: 'round' },
++    { kind: 'path', d: 'M-7.6 6.08Q0 12.92 7.6 6.08', fill: 'none', stroke: '#1F4D42', strokeWidth: 3.23, strokeLinecap: 'round' },
++  ],
++} as const satisfies Record<string, readonly MascotNode[]>;
++
++export const motions = {
++  peek: {
++    label: 'のぞく',
++    durationMs: 4200,
++    nodes: [
++      {
++        kind: 'g',
++        tracks: {
++          translate: {
++            keyTimes: [0, 0.08, 0.22, 0.3, 0.44, 0.54, 0.62, 0.72, 0.8, 0.9, 1],
++            values: [
++              [160, 162],
++              [160, 162],
++              [160, 116],
++              [160, 96],
++              [160, 92],
++              [160, 92],
++              [160, 92],
++              [176, 94],
++              [144, 94],
++              [160, 100],
++              [160, 162],
++            ],
++            easing: [EASE],
++          },
++        },
++        children: [
++          {
++            kind: 'g',
++            tracks: {
++              scale: {
++                keyTimes: [0, 0.08, 0.22, 0.3, 0.44, 0.54, 0.62, 0.72, 0.8, 0.9, 1],
++                values: [
++                  [1.06, 0.94],
++                  [1.06, 0.94],
++                  [0.94, 1.08],
++                  [1, 1],
++                  [1, 1],
++                  [1, 1],
++                  [1, 1],
++                  [1.03, 0.97],
++                  [1, 1],
++                  [1, 1],
++                  [1.06, 0.94],
++                ],
++                easing: [EASE],
++              },
++            },
++            children: [
++              {
++                kind: 'faces',
++                keyTimes: [0, 0.28, 0.32, 0.53, 0.56, 0.61, 0.64, 0.89, 0.92, 1],
++                easing: ['linear'],
++                layers: [
++                  { face: faces.downHappySmile, weights: [1, 1, 0, 0, 0, 0, 0, 0, 1, 1] },
++                  { face: faces.downOpenOpen, weights: [0, 0, 1, 1, 0, 0, 0, 0, 0, 0] },
++                  { face: faces.downShutSmile, weights: [0, 0, 0, 0, 1, 1, 0, 0, 0, 0] },
++                  { face: faces.downOpenSmile, weights: [0, 0, 0, 0, 0, 0, 1, 1, 0, 0] },
++                ],
++              },
++            ],
++          },
++        ],
++      },
++      {
++        kind: 'g',
++        transform: 'translate(0 0)',
++        children: [
++          {
++            kind: 'g',
++            transform: 'rotate(0 160 104.4)',
++            children: [
++              { kind: 'path', d: BOWL, fill: '#F3F1E9', transform: 'translate(23.6 -11.07) scale(0.2667)' },
++            ],
++          },
++        ],
++      },
++    ],
++  },
++  laugh: {
++    label: 'わらう',
++    durationMs: 2600,
++    nodes: [
++      {
++        kind: 'g',
++        transform: 'translate(0 0)',
++        children: [
++          {
++            kind: 'g',
++            transform: 'rotate(0 84 131.31)',
++            children: [
++              { kind: 'path', d: BOWL, fill: '#F3F1E9', transform: 'translate(-20.39 42.94) scale(0.2041)' },
++            ],
++          },
++        ],
++      },
++      {
++        kind: 'g',
++        tracks: {
++          translate: {
++            keyTimes: [0, 0.1, 0.22, 0.34, 0.46, 0.6, 0.74, 0.86, 1],
++            values: [
++              [210, 152],
++              [210, 138],
++              [210, 154],
++              [210, 134],
++              [210, 154],
++              [194, 150],
++              [226, 150],
++              [210, 152],
++              [210, 152],
++            ],
++            easing: [EASE],
++          },
++        },
++        children: [
++          {
++            kind: 'g',
++            tracks: {
++              rotate: { keyTimes: [0, 0.1, 0.22, 0.34, 0.46, 0.6, 0.74, 0.86, 1], values: [[0], [0], [0], [0], [0], [-7], [7], [0], [0]], easing: [EASE], },
++            },
++            children: [
++              {
++                kind: 'g',
++                tracks: {
++                  scale: {
++                    keyTimes: [0, 0.1, 0.22, 0.34, 0.46, 0.6, 0.74, 0.86, 1],
++                    values: [
++                      [1, 1],
++                      [0.9, 1.12],
++                      [1.16, 0.86],
++                      [0.92, 1.1],
++                      [1.16, 0.86],
++                      [1, 1],
++                      [1, 1],
++                      [1, 1],
++                      [1, 1],
++                    ],
++                    easing: [EASE],
++                  },
++                },
++                children: [
++                  {
++                    kind: 'faces',
++                    keyTimes: [0, 0.09, 0.12, 0.21, 0.24, 0.33, 0.36, 0.45, 0.48, 0.85, 0.88, 1],
++                    easing: ['linear'],
++                    layers: [
++                      { face: faces.downOpenSmile, weights: [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1] },
++                      { face: faces.upOpenOpen, weights: [0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0] },
++                      { face: faces.upSqueezedWideBlush, weights: [0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0] },
++                    ],
++                  },
++                ],
++              },
++            ],
++          },
++        ],
++      },
++    ],
++  },
++  tip: {
++    label: 'おわんを たおす',
++    durationMs: 7000,
++    nodes: [
++      {
++        kind: 'g',
++        tracks: {
++          translate: {
++            keyTimes: [0, 0.3, 0.34, 0.4, 0.46, 0.5, 0.56, 0.72, 0.8, 0.86, 0.91, 0.95, 1],
++            values: [
++              [0, 0],
++              [0, 0],
++              [-6, -6],
++              [18, -32],
++              [48, -4],
++              [54, 0],
++              [54, 0],
++              [54, 0],
++              [44, -26],
++              [22, -30],
++              [4, -4],
++              [0, 0],
++              [0, 0],
++            ],
++            easing: [EASE],
++          },
++        },
++        children: [
++          {
++            kind: 'g',
++            tracks: {
++              rotate: {
++                keyTimes: [0, 0.3, 0.34, 0.4, 0.46, 0.5, 0.56, 0.72, 0.8, 0.86, 0.91, 0.95, 1],
++                values: [
++                  [0, 150, 164.15],
++                  [0, 150, 164.15],
++                  [-14, 150, 164.15],
++                  [84, 150, 164.15],
++                  [176, 150, 164.15],
++                  [189, 150, 164.15],
++                  [182, 150, 164.15],
++                  [182, 150, 164.15],
++                  [150, 150, 164.15],
++                  [62, 150, 164.15],
++                  [4, 150, 164.15],
++                  [-7, 150, 164.15],
++                  [0, 150, 164.15],
++                ],
++                easing: [EASE],
++              },
++            },
++            children: [
++              { kind: 'path', d: BOWL, fill: '#F3F1E9', transform: 'translate(44.22 36.76) scale(0.2068)' },
++            ],
++          },
++        ],
++      },
++      {
++        kind: 'g',
++        tracks: {
++          translate: {
++            keyTimes: [0, 0.14, 0.26, 0.34, 0.44, 0.52, 0.6, 0.7, 0.82, 0.92, 0.97, 1],
++            values: [
++              [96, 66],
++              [96, 58],
++              [98, 70],
++              [104, 58],
++              [112, 78],
++              [84, 104],
++              [84, 96],
++              [76, 112],
++              [80, 108],
++              [96, 88],
++              [108, 74],
++              [96, 66],
++            ],
++            easing: [EASE],
++          },
++        },
++        children: [
++          {
++            kind: 'g',
++            tracks: {
++              rotate: { keyTimes: [0, 0.14, 0.26, 0.34, 0.44, 0.52, 0.6, 0.7, 0.82, 0.92, 0.97, 1], values: [[0], [0], [0], [0], [12], [0], [0], [0], [8], [-4], [0], [0]], easing: [EASE], },
++            },
++            children: [
++              {
++                kind: 'g',
++                tracks: {
++                  scale: {
++                    keyTimes: [0, 0.14, 0.26, 0.34, 0.44, 0.52, 0.6, 0.7, 0.82, 0.92, 0.97, 1],
++                    values: [
++                      [1, 1],
++                      [0.94, 1.08],
++                      [1.08, 0.94],
++                      [1, 1],
++                      [1, 1],
++                      [1.08, 0.92],
++                      [0.96, 1.06],
++                      [1.06, 0.94],
++                      [1, 1],
++                      [1, 1],
++                      [1, 1],
++                      [1, 1],
++                    ],
++                    easing: [EASE],
++                  },
++                },
++                children: [
++                  {
++                    kind: 'faces',
++                    keyTimes: [
++                      0,
++                      0.13,
++                      0.16,
++                      0.25,
++                      0.28,
++                      0.51,
++                      0.54,
++                      0.69,
++                      0.72,
++                      0.81,
++                      0.84,
++                      0.91,
++                      0.94,
++                      0.96,
++                      0.99,
++                      0.99,
++                      1,
++                      1,
++                    ],
++                    easing: ['linear'],
++                    layers: [
++                      { face: faces.downOpenSmile, weights: [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1] },
++                      { face: faces.upOpenOpen, weights: [0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0] },
++                      { face: faces.upSqueezedWideBlush, weights: [0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0] },
++                      { face: faces.upWideDot, weights: [0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
++                      { face: faces.lowOpenRing, weights: [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0] },
++                      { face: faces.lowShutLine, weights: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0] },
++                    ],
++                  },
++                ],
++              },
++            ],
++          },
++        ],
++      },
++    ],
++  },
++  letter: {
++    label: 'てがみを わたす',
++    durationMs: 5000,
++    nodes: [
++      {
++        kind: 'g',
++        transform: 'translate(0 0)',
++        children: [
++          {
++            kind: 'g',
++            transform: 'rotate(0 250 138.27)',
++            children: [
++              { kind: 'path', d: BOWL, fill: '#F3F1E9', transform: 'translate(158.14 60.51) scale(0.1796)' },
++            ],
++          },
++        ],
++      },
++      {
++        kind: 'g',
++        tracks: {
++          translate: { keyTimes: [0, 0.16, 0.3, 0.42, 0.72, 0.82, 1], values: [[96, 152], [96, 148], [96, 146], [100, 142], [100, 142], [96, 148], [96, 152]], easing: [EASE], },
++        },
++        children: [
++          {
++            kind: 'g',
++            tracks: {
++              rotate: { keyTimes: [0, 0.16, 0.3, 0.42, 0.72, 0.82, 1], values: [[0], [0], [-6], [-9], [-9], [0], [0]], easing: [EASE], },
++            },
++            children: [
++              {
++                kind: 'g',
++                tracks: {
++                  scale: { keyTimes: [0, 0.16, 0.3, 0.42, 0.72, 0.82, 1], values: [[1, 1], [0.96, 1.04], [1, 1], [0.98, 1.02], [1, 1], [1, 1], [1, 1]], easing: [EASE], },
++                },
++                children: [
++                  {
++                    kind: 'faces',
++                    keyTimes: [0, 0.15, 0.18, 0.41, 0.44, 0.81, 0.84, 1],
++                    easing: ['linear'],
++                    layers: [
++                      { face: faces.downOpenSmile, weights: [1, 1, 0, 0, 0, 0, 1, 1] },
++                      { face: faces.downHappySmile, weights: [0, 0, 1, 1, 0, 0, 0, 0] },
++                      { face: faces.forwardHappyOpenBlush, weights: [0, 0, 0, 0, 1, 1, 0, 0] },
++                    ],
++                  },
++                ],
++              },
++            ],
++          },
++        ],
++      },
++      {
++        kind: 'g',
++        tracks: {
++          fade: { keyTimes: [0, 0.26, 0.32, 0.8, 0.86, 1], values: [[0], [0], [1], [1], [0], [0]], easing: ['linear'], },
++        },
++        children: [
++          {
++            kind: 'g',
++            tracks: {
++              translate: { keyTimes: [0, 0.24, 0.34, 0.8, 0.9, 1], values: [[160, 178], [160, 178], [152, 156], [152, 156], [160, 178], [160, 178]], easing: [EASE], },
++            },
++            children: [
++              {
++                kind: 'g',
++                transform: 'rotate(-8)',
++                children: [
++                  { kind: 'rect', x: -26, y: -18, width: 52, height: 36, rx: 4, fill: '#F3F1E9' },
++                  { kind: 'path', d: 'M-26 -18h52', stroke: '#D8D2BF', strokeWidth: 1 },
++                  { kind: 'path', d: 'M0 8C-9 -1 -13 -6 -9 -10C-6 -13 -2 -11 0 -8C2 -11 6 -13 9 -10C13 -6 9 -1 0 8Z', fill: '#D2705C' },
++                ],
++              },
++            ],
++          },
++        ],
++      },
++    ],
++  },
++  blink: {
++    label: 'まばたき',
++    durationMs: 5500,
++    nodes: [
++      {
++        kind: 'g',
++        tracks: {
++          translate: {
++            keyTimes: [0, 0.2, 0.34, 0.42, 0.55, 0.62, 0.72, 0.84, 0.94, 1],
++            values: [
++              [160, 96],
++              [160, 92],
++              [160, 92],
++              [160, 93],
++              [160, 92],
++              [160, 93],
++              [148, 94],
++              [172, 94],
++              [160, 96],
++              [160, 96],
++            ],
++            easing: [EASE],
++          },
++        },
++        children: [
++          {
++            kind: 'g',
++            tracks: {
++              rotate: { keyTimes: [0, 0.2, 0.34, 0.42, 0.55, 0.62, 0.72, 0.84, 0.94, 1], values: [[0], [0], [0], [0], [0], [0], [-3], [3], [0], [0]], easing: [EASE], },
++            },
++            children: [
++              {
++                kind: 'g',
++                tracks: {
++                  scale: {
++                    keyTimes: [0, 0.2, 0.34, 0.42, 0.55, 0.62, 0.72, 0.84, 0.94, 1],
++                    values: [
++                      [1, 1],
++                      [1.02, 1.03],
++                      [1, 1],
++                      [1, 1],
++                      [1, 1],
++                      [1, 1],
++                      [1, 1],
++                      [1, 1],
++                      [1.02, 0.99],
++                      [1, 1],
++                    ],
++                    easing: [EASE],
++                  },
++                },
++                children: [
++                  {
++                    kind: 'faces',
++                    keyTimes: [0, 0.33, 0.36, 0.41, 0.44, 0.54, 0.57, 0.61, 0.64, 1],
++                    easing: ['linear'],
++                    layers: [
++                      { face: faces.downOpenSmile, weights: [1, 1, 0, 0, 1, 1, 0, 0, 1, 1] },
++                      { face: faces.downShutSmile, weights: [0, 0, 1, 1, 0, 0, 1, 1, 0, 0] },
++                    ],
++                  },
++                ],
++              },
++            ],
++          },
++        ],
++      },
++      {
++        kind: 'g',
++        transform: 'translate(0 0)',
++        children: [
++          {
++            kind: 'g',
++            transform: 'rotate(0 160 104.4)',
++            children: [
++              { kind: 'path', d: BOWL, fill: '#F3F1E9', transform: 'translate(23.6 -11.07) scale(0.2667)' },
++            ],
++          },
++        ],
++      },
++    ],
++  },
++  yawn: {
++    label: 'あくび',
++    durationMs: 5000,
++    nodes: [
++      {
++        kind: 'g',
++        tracks: {
++          translate: {
++            keyTimes: [0, 0.14, 0.28, 0.42, 0.56, 0.7, 0.85, 1],
++            values: [
++              [160, 96],
++              [160, 96],
++              [160, 84],
++              [160, 80],
++              [160, 92],
++              [160, 96],
++              [160, 94],
++              [160, 96],
++            ],
++            easing: [EASE],
++          },
++        },
++        children: [
++          {
++            kind: 'g',
++            tracks: {
++              scale: {
++                keyTimes: [0, 0.14, 0.28, 0.42, 0.56, 0.7, 0.85, 1],
++                values: [
++                  [1, 1],
++                  [1, 1],
++                  [0.94, 1.16],
++                  [0.92, 1.2],
++                  [1.05, 0.95],
++                  [1, 1],
++                  [1, 1],
++                  [1, 1],
++                ],
++                easing: [EASE],
++              },
++            },
++            children: [
++              {
++                kind: 'faces',
++                keyTimes: [0, 0.13, 0.16, 0.27, 0.3, 0.55, 0.58, 0.69, 0.72, 1],
++                easing: ['linear'],
++                layers: [
++                  { face: faces.downOpenSmile, weights: [1, 1, 0, 0, 0, 0, 0, 0, 1, 1] },
++                  { face: faces.downOpenLine, weights: [0, 0, 1, 1, 0, 0, 0, 0, 0, 0] },
++                  { face: faces.upOpenRing, weights: [0, 0, 0, 0, 1, 1, 0, 0, 0, 0] },
++                  { face: faces.upHappySmile, weights: [0, 0, 0, 0, 0, 0, 1, 1, 0, 0] },
++                ],
++              },
++            ],
++          },
++        ],
++      },
++      {
++        kind: 'g',
++        transform: 'translate(0 0)',
++        children: [
++          {
++            kind: 'g',
++            transform: 'rotate(0 160 104.4)',
++            children: [
++              { kind: 'path', d: BOWL, fill: '#F3F1E9', transform: 'translate(23.6 -11.07) scale(0.2667)' },
++            ],
++          },
++        ],
++      },
++    ],
++  },
++  hop: {
++    label: 'はねる',
++    durationMs: 4000,
++    nodes: [
++      {
++        kind: 'g',
++        transform: 'translate(0 0)',
++        children: [
++          {
++            kind: 'g',
++            transform: 'rotate(0 62 150.23)',
++            children: [
++              { kind: 'path', d: BOWL, fill: '#F3F1E9', transform: 'translate(-15.94 84.25) scale(0.1524)' },
++            ],
++          },
++        ],
++      },
++      {
++        kind: 'g',
++        tracks: {
++          translate: {
++            keyTimes: [0, 0.08, 0.2, 0.3, 0.38, 0.5, 0.6, 0.68, 0.8, 0.9, 1],
++            values: [
++              [142, 154],
++              [158, 118],
++              [202, 74],
++              [244, 152],
++              [246, 118],
++              [206, 72],
++              [156, 152],
++              [150, 120],
++              [112, 88],
++              [96, 146],
++              [142, 154],
++            ],
++            easing: [EASE],
++          },
++        },
++        children: [
++          {
++            kind: 'g',
++            tracks: {
++              scale: {
++                keyTimes: [0, 0.08, 0.2, 0.3, 0.38, 0.5, 0.6, 0.68, 0.8, 0.9, 1],
++                values: [
++                  [1.12, 0.88],
++                  [0.9, 1.12],
++                  [1, 1],
++                  [1.16, 0.84],
++                  [0.9, 1.12],
++                  [1, 1],
++                  [1.16, 0.84],
++                  [0.9, 1.12],
++                  [1, 1],
++                  [1.1, 0.9],
++                  [1.12, 0.88],
++                ],
++                easing: [EASE],
++              },
++            },
++            children: [
++              {
++                kind: 'faces',
++                keyTimes: [0, 0.07, 0.1, 0.28, 0.32, 0.37, 0.4, 0.59, 0.62, 0.67, 0.7, 0.89, 0.92, 1],
++                easing: ['linear'],
++                layers: [
++                  { face: faces.downOpenSmile, weights: [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1] },
++                  { face: faces.upOpenOpen, weights: [0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0] },
++                  { face: faces.upSqueezedWideBlush, weights: [0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0] },
++                ],
++              },
++            ],
++          },
++        ],
++      },
++    ],
++  },
++  spin: {
++    label: 'くるっと まわる',
++    durationMs: 4000,
++    nodes: [
++      {
++        kind: 'g',
++        transform: 'translate(0 0)',
++        children: [
++          {
++            kind: 'g',
++            transform: 'rotate(0 262 147.24)',
++            children: [
++              { kind: 'path', d: BOWL, fill: '#F3F1E9', transform: 'translate(179.88 77.73) scale(0.1605)' },
++            ],
++          },
++        ],
++      },
++      {
++        kind: 'g',
++        tracks: {
++          translate: {
++            keyTimes: [0, 0.1, 0.26, 0.42, 0.5, 0.6, 0.76, 0.9, 1],
++            values: [
++              [150, 152],
++              [150, 116],
++              [150, 86],
++              [150, 110],
++              [150, 152],
++              [150, 118],
++              [150, 86],
++              [150, 152],
++              [150, 152],
++            ],
++            easing: [EASE],
++          },
++        },
++        children: [
++          {
++            kind: 'g',
++            tracks: {
++              rotate: { keyTimes: [0, 0.1, 0.26, 0.42, 0.5, 0.6, 0.76, 0.9, 1], values: [[0], [0], [180], [360], [360], [360], [540], [720], [720]], easing: [EASE], },
++            },
++            children: [
++              {
++                kind: 'g',
++                tracks: {
++                  scale: {
++                    keyTimes: [0, 0.1, 0.26, 0.42, 0.5, 0.6, 0.76, 0.9, 1],
++                    values: [
++                      [1.12, 0.88],
++                      [0.9, 1.12],
++                      [1, 1],
++                      [1, 1],
++                      [1.16, 0.84],
++                      [0.9, 1.12],
++                      [1, 1],
++                      [1.16, 0.84],
++                      [1.12, 0.88],
++                    ],
++                    easing: [EASE],
++                  },
++                },
++                children: [
++                  {
++                    kind: 'faces',
++                    keyTimes: [0, 0.09, 0.12, 0.49, 0.52, 0.59, 0.62, 0.89, 0.92, 0.99, 1, 1],
++                    easing: ['linear'],
++                    layers: [
++                      { face: faces.downOpenSmile, weights: [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1] },
++                      { face: faces.upOpenOpen, weights: [0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0] },
++                      { face: faces.upSqueezedWideBlush, weights: [0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0] },
++                    ],
++                  },
++                ],
++              },
++            ],
++          },
++        ],
++      },
++    ],
++  },
++  wave: {
++    label: 'てを ふる',
++    durationMs: 3400,
++    nodes: [
++      {
++        kind: 'g',
++        transform: 'translate(0 0)',
++        children: [
++          {
++            kind: 'g',
++            transform: 'rotate(0 248 138.27)',
++            children: [
++              { kind: 'path', d: BOWL, fill: '#F3F1E9', transform: 'translate(156.14 60.51) scale(0.1796)' },
++            ],
++          },
++        ],
++      },
++      {
++        kind: 'g',
++        tracks: {
++          translate: { keyTimes: [0, 0.2, 0.5, 0.8, 1], values: [[96, 150], [96, 146], [96, 146], [96, 146], [96, 150]], easing: [EASE], },
++        },
++        children: [
++          {
++            kind: 'g',
++            tracks: {
++              rotate: { keyTimes: [0, 0.2, 0.5, 0.8, 1], values: [[0], [0], [-3], [2], [0]], easing: [EASE], },
++            },
++            children: [
++              {
++                kind: 'g',
++                tracks: {
++                  scale: { keyTimes: [0, 0.2, 0.5, 0.8, 1], values: [[1, 1], [0.97, 1.03], [1, 1], [1, 1], [1, 1]], easing: [EASE], },
++                },
++                children: [
++                  {
++                    kind: 'faces',
++                    keyTimes: [0, 0.19, 0.22, 0.99, 1, 1],
++                    easing: ['linear'],
++                    layers: [
++                      { face: faces.downOpenSmile, weights: [1, 1, 0, 0, 1, 1] },
++                      { face: faces.downOpenOpen, weights: [0, 0, 1, 1, 0, 0] },
++                    ],
++                  },
++                ],
++              },
++            ],
++          },
++        ],
++      },
++      {
++        kind: 'g',
++        transform: 'translate(126 154)',
++        children: [
++          {
++            kind: 'g',
++            tracks: {
++              rotate: {
++                keyTimes: [0, 0.25, 0.5, 0.75, 1],
++                values: [[-6], [18], [-6], [18], [-6]],
++                easing: [[0.4, 0, 0.6, 1]],
++                durationMs: 900,
++              },
++            },
++            children: [
++              { kind: 'path', d: 'M0 0l26 -26', fill: 'none', stroke: '#E2B271', strokeWidth: 6, strokeLinecap: 'round' },
++            ],
++          },
++        ],
++      },
++    ],
++  },
++  rest: {
++    label: 'やすむ',
++    durationMs: 6000,
++    nodes: [
++      {
++        kind: 'g',
++        tracks: {
++          translate: { keyTimes: [0, 0.12, 0.3, 0.5, 0.7, 0.85, 1], values: [[160, 92], [160, 94], [160, 100], [160, 99], [160, 100], [160, 96], [160, 92]], easing: [EASE], },
++        },
++        children: [
++          {
++            kind: 'g',
++            tracks: {
++              scale: {
++                keyTimes: [0, 0.12, 0.3, 0.5, 0.7, 0.85, 1],
++                values: [[1, 1], [1.04, 0.97], [1.06, 0.96], [1.02, 0.99], [1.06, 0.96], [1, 1], [1, 1]],
++                easing: [EASE],
++              },
++            },
++            children: [
++              {
++                kind: 'faces',
++                keyTimes: [0, 0.11, 0.14, 0.99, 1, 1],
++                easing: ['linear'],
++                layers: [
++                  { face: faces.downOpenSmile, weights: [1, 1, 0, 0, 1, 1] },
++                  { face: faces.downHappySmile, weights: [0, 0, 1, 1, 0, 0] },
++                ],
++              },
++            ],
++          },
++        ],
++      },
++      {
++        kind: 'g',
++        transform: 'translate(0 0)',
++        children: [
++          {
++            kind: 'g',
++            transform: 'rotate(0 160 104.4)',
++            children: [
++              { kind: 'path', d: BOWL, fill: '#F3F1E9', transform: 'translate(23.6 -11.07) scale(0.2667)' },
++            ],
++          },
++        ],
++      },
++      {
++        kind: 'g',
++        tracks: {
++          fade: { keyTimes: [0, 0.3, 0.45, 0.8, 1], values: [[0], [0], [0.8], [0], [0]], easing: ['linear'], },
++        },
++        children: [
++          {
++            kind: 'g',
++            tracks: { translate: { keyTimes: [0, 1], values: [[200, 84], [216, 46]], easing: ['linear'], }, },
++            children: [
++              { kind: 'text', x: 0, y: 0, text: 'z', fontSize: 16, fontWeight: '600', fill: '#F3F1E9' },
++            ],
++          },
++        ],
++      },
++    ],
++  },
++} as const satisfies Record<string, Motion>;
++
++export type MotionId = keyof typeof motions;
++
++/** 割り当て表(`schedule.ts`)が見る、動きの並び。 */
++export const MOTION_IDS = [
++  'peek',
++  'laugh',
++  'tip',
++  'letter',
++  'blink',
++  'yawn',
++  'hop',
++  'spin',
++  'wave',
++  'rest',
++] as const satisfies readonly MotionId[];
+diff --git a/src/mascot/pose.test.ts b/src/mascot/pose.test.ts
+new file mode 100644
+index 0000000..a1d9642
+--- /dev/null
++++ b/src/mascot/pose.test.ts
+@@ -0,0 +1,185 @@
++import { describe, expect, it } from 'vitest';
++
++import { MOTION_IDS, motions } from './motions';
++import { poseAt, valueAt, type PosedFaces, type PosedGroup, type PosedNode } from './pose';
++import type { Group, MascotNode, Motion, Track } from './types';
++
++/**
++ * データの木と評価結果の木を並べて歩く。評価は木の形を変えないので、同じ添字が
++ * 同じノードを指す。
++ */
++function walk(
++  data: readonly MascotNode[],
++  posed: readonly PosedNode[],
++  visit: (node: MascotNode, result: PosedNode) => void,
++): void {
++  data.forEach((node, index) => {
++    const result = posed[index];
++    visit(node, result);
++    if (node.kind === 'g' && result.kind === 'g') walk(node.children, result.children, visit);
++    if (node.kind === 'faces' && result.kind === 'faces') {
++      node.layers.forEach((layer, layerIndex) => walk(layer.face, result.layers[layerIndex].face, visit));
++    }
++  });
++}
++
++function posedGroups(motion: Motion, elapsedMs: number): { data: Group[]; posed: PosedGroup[] } {
++  const data: Group[] = [];
++  const posed: PosedGroup[] = [];
++  walk(motion.nodes, poseAt(motion, elapsedMs), (node, result) => {
++    if (node.kind === 'g' && result.kind === 'g') {
++      data.push(node);
++      posed.push(result);
++    }
++  });
++  return { data, posed };
++}
++
++function facesAt(motion: Motion, elapsedMs: number): PosedFaces[] {
++  const found: PosedFaces[] = [];
++  walk(motion.nodes, poseAt(motion, elapsedMs), (_node, result) => {
++    if (result.kind === 'faces') found.push(result);
++  });
++  return found;
++}
++
++function gcd(a: number, b: number): number {
++  return b === 0 ? a : gcd(b, a % b);
++}
++
++/**
++ * 動きが元の姿に戻るまでの時間。トラックはそれぞれ自分の尺で回る(SMIL の
++ * `repeatCount="indefinite"` はアニメーションごとの時計)ので、全部がそろうのは
++ * 動き全体の長さとトラックの尺の最小公倍数。09 は 3400 と 900 で 30600ms。
++ */
++function periodOf(motion: Motion): number {
++  let period = motion.durationMs;
++  walk(motion.nodes, poseAt(motion, 0), (node) => {
++    if (node.kind !== 'g') return;
++    const tracks: (Track | undefined)[] = [
++      node.tracks?.translate,
++      node.tracks?.rotate,
++      node.tracks?.scale,
++      node.tracks?.fade,
++    ];
++    for (const track of tracks) {
++      const span = track?.durationMs;
++      if (span !== undefined) period = (period / gcd(period, span)) * span;
++    }
++  });
++  return period;
++}
++
++describe('動きのデータ', () => {
++  it('10 種がそろい、長さは designs の dur と同じ', () => {
++    expect(MOTION_IDS).toHaveLength(10);
++    expect(MOTION_IDS.map((id) => [id, motions[id].durationMs, motions[id].label])).toEqual([
++      ['peek', 4200, 'のぞく'],
++      ['laugh', 2600, 'わらう'],
++      ['tip', 7000, 'おわんを たおす'],
++      ['letter', 5000, 'てがみを わたす'],
++      ['blink', 5500, 'まばたき'],
++      ['yawn', 5000, 'あくび'],
++      ['hop', 4000, 'はねる'],
++      ['spin', 4000, 'くるっと まわる'],
++      ['wave', 3400, 'てを ふる'],
++      ['rest', 6000, 'やすむ'],
++    ]);
++  });
++
++  it('椀はどの動きでも生成り(#F3F1E9)で描かれている', () => {
++    for (const id of MOTION_IDS) {
++      const fills: (string | undefined)[] = [];
++      walk(motions[id].nodes, poseAt(motions[id], 0), (node) => {
++        if (node.kind === 'path') fills.push(node.fill);
++      });
++      expect(fills, id).toContain('#F3F1E9');
++    }
++  });
++});
++
++describe('キーフレームの評価', () => {
++  it('区間の外は端の値で止まる', () => {
++    const track = motions.peek.nodes[0].kind === 'g' ? motions.peek.nodes[0].tracks?.translate : undefined;
++    expect(track).toBeDefined();
++    expect(valueAt(track!, -1)).toEqual([160, 162]);
++    expect(valueAt(track!, 2)).toEqual([160, 162]);
++  });
++
++  it('キーフレームの時刻では designs の値そのものになる', () => {
++    const { data, posed } = posedGroups(motions.peek, 0);
++    const index = data.findIndex((node) => node.tracks?.translate !== undefined);
++    const track = data[index].tracks!.translate!;
++    track.keyTimes.forEach((keyTime, i) => {
++      const sampled = posedGroups(motions.peek, keyTime * motions.peek.durationMs);
++      const [x, y] = track.values[i];
++      expect(sampled.posed[index].transform).toBe(`translate(${x} ${y})`);
++    });
++    expect(posed[index].transform).toBe('translate(160 162)');
++  });
++
++  it('区間の半分は easing の中点(0.42 0 0.58 1 は対称)', () => {
++    // のぞく: 0.22 で (160,116)、0.3 で (160,96)。その中点は (160,106)。
++    const { data, posed } = posedGroups(motions.peek, 0.26 * motions.peek.durationMs);
++    const index = data.findIndex((node) => node.tracks?.translate !== undefined);
++    expect(posed[index].transform).toBe('translate(160 106)');
++  });
++
++  it('周期で折り返す(尺の違うトラックがそろうまで)', () => {
++    for (const id of MOTION_IDS) {
++      const motion = motions[id];
++      const period = periodOf(motion);
++      expect(poseAt(motion, period), id).toEqual(poseAt(motion, 0));
++      expect(poseAt(motion, -100), id).toEqual(poseAt(motion, period - 100));
++    }
++  });
++
++  it('てをふるの手だけは 0.9 秒で別に回る', () => {
++    const { data, posed } = posedGroups(motions.wave, 225);
++    const index = data.findIndex((node) => node.tracks?.rotate?.durationMs === 900);
++    expect(index).toBeGreaterThanOrEqual(0);
++    // 0.9 秒の 0.25 は designs のキーフレームで 18 度。
++    expect(posed[index].transform).toBe('rotate(18)');
++  });
++
++  it('てをふるの手は、本体が折り返しても 0.9 秒の時計で続く', () => {
++    // 手の位相を本体の 3.4 秒で折り返すと、3400ms とその次の間で 23 度飛ぶ。手の時計は
++    // 本体とは別(SMIL の dur はアニメーションごと)なので、位相は経過時刻から取る。
++    const handAt = (ms: number) => {
++      const { data, posed } = posedGroups(motions.wave, ms);
++      const index = data.findIndex((node) => node.tracks?.rotate?.durationMs === 900);
++      return posed[index].transform;
++    };
++    // 3400ms は手の 3 周と 700ms。折り返し地点でも手は 0.78 周の途中にいる。
++    expect(handAt(motions.wave.durationMs)).not.toBe(handAt(0));
++    expect(handAt(motions.wave.durationMs)).toBe(handAt(700));
++  });
++});
++
++describe('再生できる形になっている', () => {
++  const TRANSFORM = /^(?:translate\(-?[\d.]+ -?[\d.]+\)|rotate\(-?[\d.]+(?: -?[\d.]+ -?[\d.]+)?\)|scale\(-?[\d.]+ -?[\d.]+\))(?: (?:translate|rotate|scale)\([^)]*\))*$/;
++
++  it('どの時刻でも変換は SVG の文字列として読める', () => {
++    for (const id of MOTION_IDS) {
++      const motion = motions[id];
++      for (let step = 0; step <= 24; step += 1) {
++        const { posed } = posedGroups(motion, (step / 24) * motion.durationMs);
++        for (const group of posed) {
++          if (group.transform === undefined) continue;
++          expect(group.transform, `${id} @ ${step}/24`).toMatch(TRANSFORM);
++        }
++      }
++    }
++  });
++
++  it('どの時刻でも表情が 1 つは出ている', () => {
++    for (const id of MOTION_IDS) {
++      const motion = motions[id];
++      for (let step = 0; step <= 40; step += 1) {
++        const [faces] = facesAt(motion, (step / 40) * motion.durationMs);
++        const shown = faces.layers.reduce((total, layer) => total + layer.opacity, 0);
++        expect(shown, `${id} @ ${step}/40`).toBeGreaterThanOrEqual(1);
++      }
++    }
++  });
++});
+diff --git a/src/mascot/pose.ts b/src/mascot/pose.ts
+new file mode 100644
+index 0000000..5a27751
+--- /dev/null
++++ b/src/mascot/pose.ts
+@@ -0,0 +1,157 @@
++/**
++ * 動きのデータを、その時刻の props に落とす。
++ *
++ * SMIL の意味をそのまま実装してある: `keyTimes` の区間を `easing`(keySplines)で
++ * 補間し、区間の外は端の値で止める。`repeatCount="indefinite"` はトラックごとに自分の
++ * 尺(`durationMs`、無ければ動き全体の長さ)で経過時刻を折り返して表す。
++ */
++import type { Easing, Faces, Motion, MascotNode, Shape, Track } from './types';
++
++/** 変換と不透明度が確定した入れ物。 */
++export type PosedGroup = {
++  readonly kind: 'g';
++  readonly transform?: string;
++  readonly opacity?: number;
++  readonly children: readonly PosedNode[];
++};
++
++/** 表示する表情だけを、その時点の不透明度とともに持つ。 */
++export type PosedFaces = {
++  readonly kind: 'faces';
++  readonly layers: readonly { readonly face: readonly PosedNode[]; readonly opacity: number }[];
++};
++
++export type PosedNode = PosedGroup | PosedFaces | Shape;
++
++/** cubic-bezier の x(u) と y(u)。x は単調なので、x(u) = t を Newton で解ける。 */
++function bezierAt(a: number, b: number, u: number): number {
++  const rest = 1 - u;
++  return 3 * rest * rest * u * a + 3 * rest * u * u * b + u * u * u;
++}
++
++function bezierSlope(a: number, b: number, u: number): number {
++  return 3 * a * (1 - u) * (1 - 3 * u) + 3 * b * (2 * u - 3 * u * u) + 3 * u * u;
++}
++
++function ease(easing: Easing | 'linear', t: number): number {
++  if (easing === 'linear') return t;
++  const [x1, y1, x2, y2] = easing;
++  let u = t;
++  for (let i = 0; i < 8; i += 1) {
++    const gap = bezierAt(x1, x2, u) - t;
++    if (Math.abs(gap) < 1e-6) break;
++    const slope = bezierSlope(x1, x2, u);
++    if (Math.abs(slope) < 1e-6) break;
++    u = Math.min(1, Math.max(0, u - gap / slope));
++  }
++  return bezierAt(y1, y2, u);
++}
++
++/** キーフレーム列の、進み具合 `progress`(0〜1)での値。 */
++export function valueAt(track: Track, progress: number): readonly number[] {
++  const { keyTimes, values } = track;
++  const last = keyTimes.length - 1;
++  const t = progress <= 0 ? 0 : progress >= 1 ? 1 : progress;
++  if (t <= keyTimes[0]) return values[0];
++  if (t >= keyTimes[last]) return values[last];
++  let i = 0;
++  while (i < last - 1 && t >= keyTimes[i + 1]) i += 1;
++  const span = keyTimes[i + 1] - keyTimes[i];
++  // 同じ keyTimes が 2 つ並ぶ列(designs に 0.99;0.99 がある)は、そこで切り替わる。
++  const local = span <= 0 ? 1 : (t - keyTimes[i]) / span;
++  const easing = track.easing.length === 1 ? track.easing[0] : track.easing[i];
++  const e = ease(easing, local);
++  const from = values[i];
++  const to = values[i + 1];
++  return from.map((value, j) => value + (to[j] - value) * e);
++}
++
++/** 数値を SVG に書ける形にする。丸めないと props が毎フレームわずかに変わる。 */
++function round(value: number): number {
++  return Math.round(value * 1000) / 1000;
++}
++
++/**
++ * トラックの進み具合(0〜1)。SMIL の各アニメーションは `dur` ごとに自分の時計で回るので、
++ * 位相は経過時刻そのものから取る。折り返した周期から取ると、尺の違うトラック(09 の手)
++ * が周期の変わり目で飛ぶ——3400ms とその次の 0ms で位相が 0.778 と 0 になる。
++ */
++function phase(ms: number, span: number): number {
++  return (((ms % span) + span) % span) / span;
++}
++
++function trackPhase(track: Track, elapsedMs: number, motionMs: number): number {
++  return phase(elapsedMs, track.durationMs ?? motionMs);
++}
++
++function transformOf(node: MascotNode & { kind: 'g' }, elapsedMs: number, motionMs: number): string | undefined {
++  const parts: string[] = [];
++  const translate = node.tracks?.translate;
++  if (translate) {
++    const [x, y] = valueAt(translate, trackPhase(translate, elapsedMs, motionMs));
++    parts.push(`translate(${round(x)} ${round(y)})`);
++  }
++  const rotate = node.tracks?.rotate;
++  if (rotate) {
++    const value = valueAt(rotate, trackPhase(rotate, elapsedMs, motionMs));
++    parts.push(
++      value.length === 3
++        ? `rotate(${round(value[0])} ${round(value[1])} ${round(value[2])})`
++        : `rotate(${round(value[0])})`,
++    );
++  }
++  const scale = node.tracks?.scale;
++  if (scale) {
++    const [x, y] = valueAt(scale, trackPhase(scale, elapsedMs, motionMs));
++    parts.push(`scale(${round(x)} ${round(y)})`);
++  }
++  if (parts.length > 0) return parts.join(' ');
++  return node.transform;
++}
++
++function fadeOf(node: MascotNode & { kind: 'g' }, elapsedMs: number, motionMs: number): number | undefined {
++  const fade = node.tracks?.fade;
++  if (!fade) return undefined;
++  return valueAt(fade, trackPhase(fade, elapsedMs, motionMs))[0];
++}
++
++function poseFaces(node: Faces, elapsedMs: number, motionMs: number): PosedFaces {
++  const progress = phase(elapsedMs, motionMs);
++  return {
++    kind: 'faces',
++    layers: node.layers.map((layer) => ({
++      face: layer.face.map((child) => poseNode(child, elapsedMs, motionMs)),
++      opacity: round(
++        valueAt(
++          {
++            keyTimes: node.keyTimes,
++            values: layer.weights.map((weight) => [weight]),
++            easing: node.easing,
++          },
++          progress,
++        )[0],
++      ),
++    })),
++  };
++}
++
++function poseNode(node: MascotNode, elapsedMs: number, motionMs: number): PosedNode {
++  if (node.kind === 'faces') return poseFaces(node, elapsedMs, motionMs);
++  if (node.kind === 'g') {
++    return {
++      kind: 'g',
++      transform: transformOf(node, elapsedMs, motionMs),
++      opacity: fadeOf(node, elapsedMs, motionMs),
++      children: node.children.map((child) => poseNode(child, elapsedMs, motionMs)),
++    };
++  }
++  return node;
++}
++
++/**
++ * 動きの `elapsedMs` 時点の姿。折り返しはトラックごとの `phase` が行うので、ここでは
++ * 経過時刻をそのまま渡す。09 の手は 0.9 秒、本体は 3.4 秒で、互いに素な別の時計を持つ。
++ */
++export function poseAt(motion: Motion, elapsedMs: number): readonly PosedNode[] {
++  return motion.nodes.map((node) => poseNode(node, elapsedMs, motion.durationMs));
++}
+diff --git a/src/mascot/schedule.test.ts b/src/mascot/schedule.test.ts
+new file mode 100644
+index 0000000..6f4e55b
+--- /dev/null
++++ b/src/mascot/schedule.test.ts
+@@ -0,0 +1,47 @@
++import { describe, expect, it } from 'vitest';
++
++import { MOTION_IDS } from './motions';
++import { MOTION_BY_HOUR, motionIdAt } from './schedule';
++
++/** 指定した曜日・時刻の Date。2026-01-01 は木曜日。 */
++function at(dayOffset: number, hour: number): Date {
++  const date = new Date(2026, 0, 1, hour, 0, 0);
++  date.setDate(date.getDate() + dayOffset);
++  return date;
++}
++
++describe('動きの割り当て表', () => {
++  it('0 時から 23 時まで 1 行ずつある', () => {
++    expect(MOTION_BY_HOUR).toHaveLength(24);
++  });
++
++  it('10 種すべてが表のどこかで使われている', () => {
++    const used = new Set(MOTION_BY_HOUR.flat());
++    for (const id of MOTION_IDS) expect(used, id).toContain(id);
++  });
++
++  it('時刻と曜日から動きが決まる', () => {
++    // 木曜(平日)
++    expect(motionIdAt(at(0, 3))).toBe('rest');
++    expect(motionIdAt(at(0, 6))).toBe('peek');
++    expect(motionIdAt(at(0, 9))).toBe('blink');
++    expect(motionIdAt(at(0, 12))).toBe('laugh');
++    expect(motionIdAt(at(0, 15))).toBe('yawn');
++    expect(motionIdAt(at(0, 18))).toBe('letter');
++    expect(motionIdAt(at(0, 20))).toBe('tip');
++    expect(motionIdAt(at(0, 22))).toBe('wave');
++    // 土曜(週末)
++    expect(motionIdAt(at(2, 9))).toBe('spin');
++    expect(motionIdAt(at(2, 12))).toBe('hop');
++    expect(motionIdAt(at(2, 15))).toBe('wave');
++    expect(motionIdAt(at(2, 18))).toBe('letter');
++    expect(motionIdAt(at(2, 23))).toBe('spin');
++    // 日曜も週末として同じ
++    expect(motionIdAt(at(3, 12))).toBe('hop');
++  });
++
++  it('同じ時刻なら何度呼んでも同じ動き', () => {
++    const date = at(0, 12);
++    expect(motionIdAt(date)).toBe(motionIdAt(new Date(date.getTime())));
++  });
++});
+diff --git a/src/mascot/schedule.ts b/src/mascot/schedule.ts
+new file mode 100644
+index 0000000..1eaa84b
+--- /dev/null
++++ b/src/mascot/schedule.ts
+@@ -0,0 +1,50 @@
++/**
++ * どの動きをいつ再生するかの割り当て表。
++ *
++ * ホームのトップカードは開いた時刻の行を再生し、その動きを繰り返す。時刻で選ぶのは、
++ * カードが「いま何時か」を文字で言わないぶんをマスコットの仕草で補うため。土日は
++ * 平日と別の行にして、週末にしか出ない動き(くるっとまわる)を作っている。
++ *
++ * 0 時から 23 時まで 1 行ずつ、[平日, 土日] の順。行を足すときは 24 行を保つこと
++ * (添字が時刻そのもの)。
++ */
++import type { MotionId } from './motions';
++
++export const MOTION_BY_HOUR = [
++  ['rest', 'rest'], // 0-4時 眠る
++  ['rest', 'rest'],
++  ['rest', 'rest'],
++  ['rest', 'rest'],
++  ['rest', 'rest'],
++  ['peek', 'peek'], // 5-8時 起きて、のぞく
++  ['peek', 'peek'],
++  ['peek', 'peek'],
++  ['peek', 'peek'],
++  ['blink', 'spin'], // 9-10時 平日はまばたき、土日はごきげんに回る
++  ['blink', 'spin'],
++  ['laugh', 'hop'], // 11-13時 昼。平日は笑い、土日は跳ねる
++  ['laugh', 'hop'],
++  ['laugh', 'hop'],
++  ['yawn', 'wave'], // 14-16時 午後。平日はあくび、土日は手をふる
++  ['yawn', 'wave'],
++  ['yawn', 'wave'],
++  ['letter', 'letter'], // 17-19時 夕方。今夜のぶんを差し出す
++  ['letter', 'letter'],
++  ['letter', 'letter'],
++  ['tip', 'hop'], // 20-21時 食後。平日はお椀をたおし、土日はまた跳ねる
++  ['tip', 'hop'],
++  ['wave', 'spin'], // 22-23時 夜。見送るか、回ってから眠る
++  ['wave', 'spin'],
++] as const satisfies readonly (readonly [MotionId, MotionId])[];
++
++/** 土日か。日曜(0)と土曜(6)。 */
++function isWeekend(date: Date): boolean {
++  const day = date.getDay();
++  return day === 0 || day === 6;
++}
++
++/** その時刻に再生する動き。 */
++export function motionIdAt(date: Date): MotionId {
++  const [weekday, weekend] = MOTION_BY_HOUR[date.getHours()];
++  return isWeekend(date) ? weekend : weekday;
++}
+diff --git a/src/mascot/types.ts b/src/mascot/types.ts
+new file mode 100644
+index 0000000..0b83b0d
+--- /dev/null
++++ b/src/mascot/types.ts
+@@ -0,0 +1,124 @@
++/**
++ * マスコットの動きを表すデータの形。
++ *
++ * designs/130 の `12-mascot-anim.svg` は SMIL(要素の中に `<animate>` を書く方式)で
++ * 書かれている。react-native-svg は SMIL を再生しないので、キーフレームだけをこの形に
++ * 写し、`pose.ts` が毎フレーム評価して props に落とす。図形は SVG の要素をそのまま
++ * 1 対 1 で持つ(写すときに形を解釈し直すと、designs とのずれがどこで生まれたか
++ * 分からなくなる)。
++ */
++
++/** cubic-bezier(x1, y1, x2, y2)。SMIL の `keySplines` と同じ意味。 */
++export type Easing = readonly [number, number, number, number];
++
++/**
++ * SMIL のキーフレーム 1 本分。
++ *
++ * `values` の各要素は属性ごとの値の組。translate と scale は `[x, y]`、rotate は
++ * 中心を持つとき `[角度, cx, cy]`、opacity は `[不透明度]`。
++ */
++export type Track = {
++  /** 0〜1 の時刻。`values` と同じ長さ。 */
++  readonly keyTimes: readonly number[];
++  readonly values: readonly (readonly number[])[];
++  /**
++   * 区間ごとの easing。要素が 1 つならすべての区間に同じものを掛ける
++   * (designs/130 の `keySplines` は、1 本を除いて全区間が同じ値だった)。
++   */
++  readonly easing: readonly (Easing | 'linear')[];
++  /**
++   * このトラックだけの周期。省くと動き全体の長さを使う。
++   * designs の 09(てをふる)の手だけが 0.9 秒で別に回っている。
++   */
++  readonly durationMs?: number;
++};
++
++/** 図形。動きの対象にはならない(動くのは親の `g` の変換と不透明度だけ)。 */
++export type Shape =
++  | {
++      readonly kind: 'path';
++      readonly d: string;
++      readonly fill?: string;
++      readonly stroke?: string;
++      readonly strokeWidth?: number;
++      readonly strokeLinecap?: 'round';
++      readonly transform?: string;
++    }
++  | {
++      readonly kind: 'circle';
++      readonly cx: number;
++      readonly cy: number;
++      readonly r: number;
++      readonly fill?: string;
++      readonly stroke?: string;
++      readonly strokeWidth?: number;
++      readonly opacity?: number;
++      readonly transform?: string;
++    }
++  | {
++      readonly kind: 'ellipse';
++      readonly cx: number;
++      readonly cy: number;
++      readonly rx: number;
++      readonly ry: number;
++      readonly fill: string;
++      readonly transform?: string;
++    }
++  | {
++      readonly kind: 'rect';
++      readonly x: number;
++      readonly y: number;
++      readonly width: number;
++      readonly height: number;
++      readonly rx?: number;
++      readonly fill: string;
++      readonly transform?: string;
++    }
++  | {
++      readonly kind: 'text';
++      readonly x: number;
++      readonly y: number;
++      readonly text: string;
++      readonly fontSize: number;
++      readonly fontWeight: '600';
++      readonly fill: string;
++      readonly transform?: string;
++    };
++
++/**
++ * 表情の切り替え。designs では表情を何枚か重ねておき、opacity で見せる 1 枚を
++ * 選んでいる。その構造をそのまま持つ: `keyTimes` は 1 本で、表情ごとに重みだけが違う。
++ */
++export type Faces = {
++  readonly kind: 'faces';
++  readonly keyTimes: readonly number[];
++  readonly easing: readonly (Easing | 'linear')[];
++  readonly layers: readonly {
++    readonly face: readonly MascotNode[];
++    /** `keyTimes` に対する不透明度。0 のところは画面に出ていない。 */
++    readonly weights: readonly number[];
++  }[];
++};
++
++/** 変換と不透明度をまとめて持つ入れ物。SMIL の `<g>` に対応する。 */
++export type Group = {
++  readonly kind: 'g';
++  /** 静的な変換。同じ種類のトラックがあれば、そちらが上書きする(SMIL と同じ)。 */
++  readonly transform?: string;
++  readonly tracks?: {
++    readonly translate?: Track;
++    readonly rotate?: Track;
++    readonly scale?: Track;
++    readonly fade?: Track;
++  };
++  readonly children: readonly MascotNode[];
++};
++
++export type MascotNode = Shape | Group | Faces;
++
++export type Motion = {
++  /** 画面に出す名前(designs/130 の見出しと同じ)。 */
++  readonly label: string;
++  readonly durationMs: number;
++  readonly nodes: readonly MascotNode[];
++};

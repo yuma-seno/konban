@@ -1,0 +1,3815 @@
+diff --git a/package.json b/package.json
+index 56cd0fb3..1a13b19d 100644
+--- a/package.json
++++ b/package.json
+@@ -10,15 +10,16 @@
+     "preandroid": "npm run db:recipes",
+     "android": "expo start --android",
+     "ios": "expo start --ios",
+-    "db:validate": "node scripts/validate-recipes.mjs",
+-    "db:recipes": "node scripts/build-recipes-db.mjs",
++    "db:validate": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/validate-recipes.mjs",
++    "db:recipes": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/build-recipes-db.mjs",
+     "pretest": "npm run db:recipes",
+     "preexport": "npm run db:recipes",
+     "export": "expo export",
+     "eas-build-post-install": "npm run db:recipes",
+     "typecheck": "tsc --noEmit",
+     "lint": "eslint .",
+-    "test": "vitest run"
++    "test": "vitest run",
++    "screenshots": "node scripts/screenshots.mjs"
+   },
+   "dependencies": {
+     "drizzle-orm": "^0.45.4",
+diff --git a/scripts/build-recipes-db.mjs b/scripts/build-recipes-db.mjs
+index 1c8a3dd4..120397ac 100644
+--- a/scripts/build-recipes-db.mjs
++++ b/scripts/build-recipes-db.mjs
+@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
+ import { dirname, join } from 'node:path';
+ import { fileURLToPath } from 'node:url';
+ 
++import { COMPOSITION_NUTRIENTS, nutrientsOfIngredients } from '../src/nutrition/composition.ts';
+ import { loadRecipes } from './validate-recipes.mjs';
+ 
+ const root = dirname(dirname(fileURLToPath(import.meta.url)));
+@@ -26,6 +27,20 @@ if (errors.length > 0) {
+   process.exit(1);
+ }
+ 
++/**
++ * レシピのビタミン・ミネラル(#135)。食材のグラムから食品群の代表値を積み上げる。
++ * 食塩は `salt_g` が持つので、ここには入れない(二重に数えない)。
++ */
++function nutrientsJson(data) {
++  const amounts = nutrientsOfIngredients(data.ingredients);
++  const stored = {};
++  for (const nutrient of COMPOSITION_NUTRIENTS) {
++    // 小数第2位まで。µg の小さい値が 0 に丸まらない程度に残す。
++    stored[nutrient] = Math.round(amounts[nutrient] * 100) / 100;
++  }
++  return JSON.stringify(stored);
++}
++
+ /** SQL 文字列として安全な形にする。数値は YAML 検証で型を見ている。 */
+ function sqlValue(value) {
+   if (value === null) return 'NULL';
+@@ -54,7 +69,8 @@ function emitSql(recipes, version) {
+     '  prep_min INTEGER NOT NULL,',
+     '  fiber_g REAL,',
+     '  salt_g REAL,',
+-    '  tags TEXT NOT NULL',
++    '  tags TEXT NOT NULL,',
++    '  nutrients TEXT NOT NULL',
+     ');',
+     '',
+     'CREATE TABLE ingredients (',
+@@ -70,7 +86,7 @@ function emitSql(recipes, version) {
+     '  text TEXT NOT NULL',
+     ');',
+     '',
+-    'INSERT INTO recipes (id, name, kcal, protein_g, fat_g, carbs_g, meal_type, prep_min, fiber_g, salt_g, tags) VALUES',
++    'INSERT INTO recipes (id, name, kcal, protein_g, fat_g, carbs_g, meal_type, prep_min, fiber_g, salt_g, tags, nutrients) VALUES',
+     sorted
+       .map(({ data }) => {
+         const optional = (key) => (data[key] === undefined ? 'NULL' : sqlValue(data[key]));
+@@ -86,6 +102,7 @@ function emitSql(recipes, version) {
+           optional('fiberG'),
+           optional('saltG'),
+           sqlValue(JSON.stringify(data.tags)),
++          sqlValue(nutrientsJson(data)),
+         ].join(', ')})`;
+       })
+       .join(',\n'),
+diff --git a/scripts/screenshots.mjs b/scripts/screenshots.mjs
+new file mode 100644
+index 00000000..7a6004ab
+--- /dev/null
++++ b/scripts/screenshots.mjs
+@@ -0,0 +1,195 @@
++/**
++ * 栄養画面のスクリーンショットを作る(#135)。
++ *
++ * 実装した画面と `designs/130` の PNG を並べて確かめるための道具。実機や
++ * シミュレータを使わず、画面の部品(`src/nutrition/screens.tsx`)を
++ * react-native-web で同じ見た目に描き、chromium で撮る。
++ *
++ * ## 何を描いているか
++ *
++ * 画面の部品そのもので、データは同梱の `assets/db/recipes.db`(実際のレシピ56品と、
++ * 食材から計算したビタミン・ミネラル)から作る。DB を読む処理と expo-router は
++ * 画面の外(ルート)にあるので、ここでは通らない。
++ *
++ * ## 走らせ方
++ *
++ *   npm run db:recipes           # 先にレシピDBを作る(pretest でも走る)
++ *   node scripts/screenshots.mjs # /tmp/konban-screenshots に PNG を書く
++ *
++ * 必要なもの: `react-native-web` と `esbuild`(どちらもこのスクリプトのためだけ)、
++ * `chromium`。日本語のフォントは `--font` で指定する(既定は
++ * /tmp/konban-fonts/NotoSansJP-Regular.ttf)。
++ */
++import { execFileSync } from 'node:child_process';
++import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
++import { DatabaseSync } from 'node:sqlite';
++import { join } from 'node:path';
++
++const root = new URL('..', import.meta.url).pathname;
++const outDir = process.env.SCREENSHOT_DIR ?? '/tmp/konban-screenshots';
++const fontPath = process.env.SCREENSHOT_FONT ?? '/tmp/konban-fonts/NotoSansJP-Regular.ttf';
++
++/** 画面の大きさ。デザインの PNG と同じ比率(390 × 844)。 */
++const WIDTH = 390;
++const HEIGHT = 844;
++
++/** 撮る画面。`entry.tsx` がこの名前で描き分ける。 */
++const SCREENS = ['today', 'week', 'month', 'result'];
++
++/**
++ * 画面に映す「今日」。デザインが12月なので、月の見出しを突き合わせられるよう
++ * 12月12日にする(年は月の表示に効かない)。
++ */
++const TODAY = '2025-12-12';
++
++/** 献立に使うレシピ。朝・昼・夕の3食。 */
++const MEALS = [
++  { mealType: 'breakfast', ids: ['natto-egg-breakfast', 'egg-toast-plate', 'banana-yogurt'] },
++  { mealType: 'lunch', ids: ['natto-egg-rice-lunch', 'chicken-tomato-pasta', 'taco-rice'] },
++  { mealType: 'dinner', ids: ['teriyaki-chicken-set', 'saba-misoni-set', 'pork-ginger-set'] },
++];
++
++/** 基準値を引く人の設定。デザインの「30代・女性」に合わせる。 */
++const PROFILE = { sex: 'female', age: 34, kcal: 1900, proteinG: 93, fatG: 42, carbsG: 254 };
++
++function readRecipes() {
++  const db = new DatabaseSync(join(root, 'assets/db/recipes.db'), { readOnly: true });
++  try {
++    const rows = db
++      .prepare(
++        'SELECT id, name, kcal, protein_g, fat_g, carbs_g, fiber_g, salt_g, nutrients FROM recipes',
++      )
++      .all();
++    return new Map(rows.map((row) => [row.id, row]));
++  } finally {
++    db.close();
++  }
++}
++
++/** 12月1日から12月28日までの献立。今日(12日)までを実績として数える。 */
++function buildPlan(recipes) {
++  const slots = [];
++  for (let day = 1; day <= 28; day += 1) {
++    const date = `2025-12-${String(day).padStart(2, '0')}`;
++    for (const meal of MEALS) {
++      const id = meal.ids[(day - 1) % meal.ids.length];
++      const recipe = recipes.get(id);
++      if (!recipe) throw new Error(`レシピ ${id} がありません(先に npm run db:recipes)`);
++      slots.push({
++        date,
++        mealType: meal.mealType,
++        recipeId: id,
++        name: recipe.name,
++        nutrition: {
++          kcal: recipe.kcal,
++          proteinG: recipe.protein_g,
++          fatG: recipe.fat_g,
++          carbsG: recipe.carbs_g,
++        },
++        fixed: false,
++        label: null,
++      });
++    }
++  }
++  return { id: 1, profileId: 1, startDate: '2025-12-01', days: 28, createdAt: '2025-12-01T00:00:00Z', slots };
++}
++
++/** 画面が使うレシピの束。栄養素は DB の JSON に食塩を足したもの。 */
++function buildRecipeMap(recipes) {
++  const used = new Set(MEALS.flatMap((meal) => meal.ids));
++  return [...used].map((id) => {
++    const row = recipes.get(id);
++    return {
++      id,
++      name: row.name,
++      mealType: 'dinner',
++      kcal: row.kcal,
++      proteinG: row.protein_g,
++      fatG: row.fat_g,
++      carbsG: row.carbs_g,
++      prepMin: 20,
++      fiberG: row.fiber_g,
++      saltG: row.salt_g,
++      tags: [],
++      ingredients: [],
++      nutrients: { ...JSON.parse(row.nutrients), salt: row.salt_g ?? 0 },
++    };
++  });
++}
++
++function fontFace() {
++  try {
++    readFileSync(fontPath);
++  } catch {
++    console.warn(`日本語フォントがありません: ${fontPath}(文字が豆腐になります)`);
++    return '';
++  }
++  return `@font-face { font-family: 'NotoJP'; src: url('file://${fontPath}') format('truetype'); }`;
++}
++
++function bundle(entryPath, outPath) {
++  execFileSync(
++    join(root, 'node_modules/.bin/esbuild'),
++    [
++      entryPath,
++      '--bundle',
++      `--outfile=${outPath}`,
++      '--alias:react-native=react-native-web',
++      '--jsx=automatic',
++      '--loader:.tsx=tsx',
++      '--define:process.env.NODE_ENV="production"',
++      '--define:__DEV__=false',
++      '--log-level=warning',
++    ],
++    { cwd: root, stdio: 'inherit' },
++  );
++}
++
++/** 1画面ぶんの HTML。フィクスチャはページに埋め込む(file:// では fetch できない)。 */
++function html(fixture, screen) {
++  return `<!doctype html>
++<html lang="ja"><head><meta charset="utf-8">
++<style>
++  html, body { margin: 0; padding: 0; background: #ffffff; }
++  * { box-sizing: border-box; } #root, #root * { font-family: 'NotoJP', sans-serif !important; }
++  #root { width: ${WIDTH}px; min-height: ${HEIGHT}px; }
++  ${fontFace()}
++</style></head>
++<body><div id="root"></div>
++<script>window.__SCREEN__ = ${JSON.stringify(screen)}; window.__FIXTURE__ = ${JSON.stringify(fixture)};</script>
++<script src="bundle.js"></script></body></html>`;
++}
++
++const recipes = readRecipes();
++const fixture = {
++  plan: buildPlan(recipes),
++  recipes: buildRecipeMap(recipes),
++  profile: PROFILE,
++  today: TODAY,
++};
++
++mkdirSync(outDir, { recursive: true });
++const entry = join(root, 'scripts/screenshots/entry.tsx');
++bundle(entry, join(outDir, 'bundle.js'));
++
++for (const screen of SCREENS) {
++  const page = join(outDir, `${screen}.html`);
++  writeFileSync(page, html(fixture, screen));
++  execFileSync(
++    process.env.CHROMIUM ?? 'chromium',
++    [
++      '--headless',
++      '--no-sandbox',
++      '--disable-gpu',
++      '--hide-scrollbars',
++      // file:// のページから同じ file:// のフォントを読むため。
++      '--allow-file-access-from-files',
++      `--window-size=${WIDTH},${HEIGHT}`,
++      `--screenshot=${join(outDir, `${screen}.png`)}`,
++      '--virtual-time-budget=3000',
++      `file://${page}`,
++    ],
++    { stdio: 'ignore' },
++  );
++  console.log(`wrote ${join(outDir, `${screen}.png`)}`);
++}
+diff --git a/scripts/screenshots/entry.tsx b/scripts/screenshots/entry.tsx
+new file mode 100644
+index 00000000..07aeef19
+--- /dev/null
++++ b/scripts/screenshots/entry.tsx
+@@ -0,0 +1,101 @@
++/**
++ * スクリーンショットのための入口(#135)。`scripts/screenshots.mjs` が
++ * react-native-web で束ね、chromium で撮る。
++ *
++ * 画面の部品(`src/nutrition/screens.tsx`)は props だけで描けるので、DB も
++ * expo-router も通さずに、実際のレシピから作ったデータで同じ見た目になる。
++ */
++import { AppRegistry, View } from 'react-native';
++
++import { fiberTargetG, referenceIntakes } from '../../src/nutrition/reference';
++import {
++  MonthResultScreen,
++  NutritionHeader,
++  NutritionScreen,
++  NutritionTabs,
++  captionOf,
++  type Tab,
++} from '../../src/nutrition/screens';
++import type { EngineRecipe } from '../../src/solver/types';
++import type { NutritionInput } from '../../src/nutrition/view';
++import { colors } from '../../src/theme';
++
++/**
++ * ページに埋め込まれたフィクスチャ。`scripts/screenshots.mjs` が書く。
++ * ブラウザの型はこのプロジェクトの型には入っていないので、ここで最小限だけ宣言する。
++ */
++declare const window: { __SCREEN__: string; __FIXTURE__: Fixture };
++declare const document: { getElementById(id: string): never };
++
++interface Fixture {
++  plan: NutritionInput['plan'];
++  recipes: EngineRecipe[];
++  profile: { sex: 'male' | 'female'; age: number; kcal: number; proteinG: number; fatG: number; carbsG: number };
++  today: string;
++}
++
++/** フィクスチャから、画面が受け取る入力を組み立てる。 */
++function getInput(fixture: Fixture): NutritionInput {
++  const reference = referenceIntakes(fixture.profile.sex, fixture.profile.age);
++  return {
++    plan: fixture.plan,
++    recipes: new Map(fixture.recipes.map((recipe) => [recipe.id, recipe])),
++    targets: {
++      kcal: fixture.profile.kcal,
++      proteinG: fixture.profile.proteinG,
++      fatG: fixture.profile.fatG,
++      carbsG: fixture.profile.carbsG,
++    },
++    fiberG: fiberTargetG(fixture.profile.sex, fixture.profile.age),
++    saltG: reference.salt.amount,
++    reference,
++  };
++}
++
++/** 画面ごとの見た目。デザインの PNG と同じ幅に置く。 */
++function Screen({ name }: { name: string }) {
++  const fixture = window.__FIXTURE__;
++  const input = getInput(fixture);
++
++  if (name === 'result') {
++    return (
++      <View style={{ width: 390, minHeight: 844, backgroundColor: colors.background }}>
++        <MonthResultScreen
++          input={input}
++          date={fixture.today}
++          onBack={() => {}}
++          onGoHome={() => {}}
++        />
++      </View>
++    );
++  }
++
++  const tab: Tab = name === 'week' ? 'week' : name === 'month' ? 'month' : 'today';
++  return (
++    <View style={{ width: 390, minHeight: 844, backgroundColor: colors.background }}>
++      <NutritionHeader onBack={() => {}} onChangeTargets={() => {}} />
++      <NutritionTabs value={tab} onChange={() => {}} />
++      <NutritionScreen
++        tab={tab}
++        input={input}
++        today={fixture.today}
++        caption={captionOf(fixture.profile)}
++        onOpenMonthResult={() => {}}
++      />
++    </View>
++  );
++}
++
++/**
++ * react-native-web の `AppRegistry` で描く。react-dom を直接使うと、ブラウザ用の
++ * 依存がこのリポジトリの package.json に無いまま型検査だけが通らなくなる。
++ */
++function App() {
++  return <Screen name={window.__SCREEN__} />;
++}
++
++AppRegistry.registerComponent('KonbanScreenshots', () => App);
++AppRegistry.runApplication('KonbanScreenshots', {
++  rootTag: document.getElementById('root'),
++  initialProps: {},
++});
+diff --git a/scripts/validate-recipes.mjs b/scripts/validate-recipes.mjs
+index a952f9c6..6f15c635 100644
+--- a/scripts/validate-recipes.mjs
++++ b/scripts/validate-recipes.mjs
+@@ -18,6 +18,8 @@ import { relative } from 'node:path';
+ import { fileURLToPath } from 'node:url';
+ import { parse } from 'yaml';
+ 
++import { INGREDIENT_GROUP } from '../src/nutrition/composition.ts';
++
+ export const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'];
+ 
+ const RECIPE_KEYS = [
+@@ -185,6 +187,15 @@ function validateIngredients(ingredients, file, errors) {
+       } else {
+         seen.set(ingredient.name, label);
+       }
++      // ビタミン・ミネラルは食材から積み上げる(#135)。食品群に無い食材は
++      // 栄養価 0 として黙って通ってしまうので、ここで落として表に足させる。
++      if (!(ingredient.name in INGREDIENT_GROUP)) {
++        fail(
++          errors,
++          file,
++          `${label} の食材「${ingredient.name}」が src/nutrition/composition.ts の食品群にありません(足すか、既存の群に寄せてください)`,
++        );
++      }
+     }
+   }
+ }
+diff --git a/src/app/index.tsx b/src/app/index.tsx
+index ac9ccfa2..6f073a6d 100644
+--- a/src/app/index.tsx
++++ b/src/app/index.tsx
+@@ -8,7 +8,7 @@
+  * 日次の乖離は淡い表現で示す。達成感が先の画面なので、警告色も「未達」の強調も
+  * 置かない(親 Issue §3.2)。
+  *
+- * ここが画面群の入口でもある。買い物リスト(§3.4)とプロフィールの編集(§3.1)へは、
++ * ここが画面群の入口でもある。買い物リスト(§3.4)と栄養(#135)、プロフィールの編集(§3.1)へは、
+  * この画面の上端の導線から入る。プロフィールは未保存なら `Redirect` で初期設定へ送るが、
+  * 保存済みだとその `Redirect` は走らないので、編集に戻る道はこの導線だけになる。
+  */
+@@ -67,6 +67,14 @@ function NavLinks() {
+       >
+         <Text style={styles.navText}>買い物リスト</Text>
+       </Pressable>
++      <Pressable
++        accessibilityRole="button"
++        accessibilityLabel="栄養を見る"
++        onPress={() => router.push('/nutrition')}
++        style={({ pressed }) => [styles.nav, pressed && styles.pressed]}
++      >
++        <Text style={styles.navText}>栄養</Text>
++      </Pressable>
+       <Pressable
+         accessibilityRole="button"
+         accessibilityLabel="プロフィールを編集する"
+diff --git a/src/app/month-result.tsx b/src/app/month-result.tsx
+new file mode 100644
+index 00000000..84d24776
+--- /dev/null
++++ b/src/app/month-result.tsx
+@@ -0,0 +1,42 @@
++/**
++ * 月末のリザルト(#135、デザイン designs/130/09-month-result)。
++ *
++ * 月のタブから開く。表示は `src/nutrition/screens.tsx` の `MonthResultScreen` が持つ。
++ */
++import { router, useLocalSearchParams } from 'expo-router';
++import { StyleSheet } from 'react-native';
++import { SafeAreaView } from 'react-native-safe-area-context';
++
++import { MissingBodyNotice, MonthResultScreen, Notice } from '../nutrition/screens';
++import { nutritionInput, todayDate } from '../nutrition/view';
++import { usePlanView } from '../plan/usePlanView';
++import { colors } from '../theme';
++
++export default function MonthResultRoute() {
++  const date = useLocalSearchParams<{ date?: string }>().date ?? todayDate();
++  const view = usePlanView();
++  const input = view.kind === 'ready' ? nutritionInput(view.data) : null;
++
++  return (
++    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
++      {view.kind === 'loading' && <Notice text="集計しています" busy />}
++      {view.kind === 'failed' && <Notice text={view.message} />}
++      {view.kind === 'no-profile' && <Notice text="からだのことを入れると、リザルトが出ます。" />}
++      {view.kind === 'ready' &&
++        (input === null ? (
++          <MissingBodyNotice onChangeTargets={() => router.push('/profile')} />
++        ) : (
++          <MonthResultScreen
++            input={input}
++            date={date}
++            onBack={() => router.back()}
++            onGoHome={() => router.replace('/')}
++          />
++        ))}
++    </SafeAreaView>
++  );
++}
++
++const styles = StyleSheet.create({
++  screen: { flex: 1, backgroundColor: colors.background },
++});
+diff --git a/src/app/nutrition.tsx b/src/app/nutrition.tsx
+new file mode 100644
+index 00000000..a5b39066
+--- /dev/null
++++ b/src/app/nutrition.tsx
+@@ -0,0 +1,61 @@
++/**
++ * 栄養の画面(#135、デザイン designs/130/05-nutrition)。
++ *
++ * データの読み込みとタブの状態だけを持ち、描画は `src/nutrition/screens.tsx` が持つ。
++ * 画面の部品を画面ファイルから出しておくと、スクリーンショットの比較
++ * (`scripts/screenshots.mjs`)が DB を通さずに同じ部品を描いて確かめられる。
++ */
++import { router } from 'expo-router';
++import { useState } from 'react';
++import { StyleSheet } from 'react-native';
++import { SafeAreaView } from 'react-native-safe-area-context';
++
++import {
++  MissingBodyNotice,
++  Notice,
++  NutritionHeader,
++  NutritionScreen,
++  NutritionTabs,
++  captionOf,
++  type Tab,
++} from '../nutrition/screens';
++import { nutritionInput, todayDate } from '../nutrition/view';
++import { usePlanView } from '../plan/usePlanView';
++import { colors } from '../theme';
++
++export default function NutritionRoute() {
++  const view = usePlanView();
++  const [tab, setTab] = useState<Tab>('today');
++  const today = todayDate();
++
++  const openTargets = () => router.push('/profile');
++  const input = view.kind === 'ready' ? nutritionInput(view.data) : null;
++
++  return (
++    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
++      <NutritionHeader onBack={() => router.back()} onChangeTargets={openTargets} />
++      <NutritionTabs value={tab} onChange={setTab} />
++      {view.kind === 'loading' && <Notice text="栄養を集計しています" busy />}
++      {view.kind === 'failed' && <Notice text={view.message} />}
++      {view.kind === 'no-profile' && <Notice text="からだのことを入れると、栄養が出ます。" />}
++      {view.kind === 'ready' &&
++        (input === null ? (
++          <MissingBodyNotice onChangeTargets={openTargets} />
++        ) : (
++          <NutritionScreen
++            tab={tab}
++            input={input}
++            today={today}
++            caption={captionOf(view.data.profile)}
++            onOpenMonthResult={() =>
++              router.push({ pathname: '/month-result', params: { date: today } })
++            }
++          />
++        ))}
++    </SafeAreaView>
++  );
++}
++
++const styles = StyleSheet.create({
++  screen: { flex: 1, backgroundColor: colors.background },
++});
+diff --git a/src/app/profile/index.tsx b/src/app/profile/index.tsx
+index 50349526..0028b87f 100644
+--- a/src/app/profile/index.tsx
++++ b/src/app/profile/index.tsx
+@@ -39,7 +39,7 @@ const ACTIVITIES: readonly { value: Activity; label: string }[] = [
+ /**
+  * プロフィールの初期設定と編集(親 Issue §3.1)。
+  *
+- * 保存は名前・目標 PFC・避けたいタグ・調理時間の上限の4つ。はじめの1回は
++ * 保存は名前・目標 PFC・年齢と性別・避けたいタグ・調理時間の上限。はじめの1回は
+  * `saveProfile` で行を作り、2回目以降は `updateProfile` で同じ行を書き換える
+  * (編集で行を増やさないと決めてある)。
+  *
+@@ -53,7 +53,10 @@ export default function ProfileScreen() {
+   const [profileId, setProfileId] = useState<number | null>(null);
+   const [name, setName] = useState('');
+   const [mode, setMode] = useState<Mode>('beginner');
+-  const [sex, setSex] = useState<Sex>('male');
++  // 未選択は null のまま保存する。既定を male にすると、選んでいない性別が
++  // 事実として保存され、栄養の基準値がその人のものでなくなる(#135)。
++  const [sex, setSex] = useState<Sex | null>(null);
++  const [age, setAge] = useState('');
+   const [weight, setWeight] = useState('60');
+   const [activity, setActivity] = useState<Activity>('normal');
+   const [typed, setTyped] = useState({ kcal: '', proteinG: '', fatG: '', carbsG: '' });
+@@ -84,6 +87,8 @@ export default function ProfileScreen() {
+           fatG: String(existing.targets.fatG),
+           carbsG: String(existing.targets.carbsG),
+         });
++        setSex(existing.sex);
++        setAge(existing.age === null ? '' : String(existing.age));
+         setAvoidTags(existing.avoidTags);
+         setMaxPrepMin(existing.maxPrepMin === null ? '' : String(existing.maxPrepMin));
+       }
+@@ -103,7 +108,9 @@ export default function ProfileScreen() {
+ 
+   const weightKg = parsePositive(weight);
+   const estimated =
+-    mode === 'beginner' && weightKg !== null ? estimateTargets({ sex, weightKg, activity }) : null;
++    mode === 'beginner' && sex !== null && weightKg !== null
++      ? estimateTargets({ sex, weightKg, activity })
++      : null;
+   // レシピDBのタグに、自分で足したタグを足して並べる(選択中のものは全部出す)。
+   const shownTags = [...tagOptions, ...avoidTags.filter((tag) => !tagOptions.includes(tag))];
+ 
+@@ -114,6 +121,11 @@ export default function ProfileScreen() {
+       return;
+     }
+ 
++    if (mode === 'beginner' && sex === null) {
++      setNotice('性別を選ぶと、目安を計算できます。');
++      return;
++    }
++
+     const targets = mode === 'beginner' ? estimated : typedTargets();
+     if (targets === null) {
+       setNotice(
+@@ -124,6 +136,14 @@ export default function ProfileScreen() {
+       return;
+     }
+ 
++    // 年齢は任意入力。空なら null で保存し、栄養画面が入力を促す。
++    const ageText = age.trim();
++    const ageYears = ageText === '' ? undefined : parseAge(ageText);
++    if (ageText !== '' && ageYears === undefined) {
++      setNotice('年齢は 15〜120 の整数で入れてください。');
++      return;
++    }
++
+     const prepText = maxPrepMin.trim();
+     const limited = prepText === '' ? undefined : (parsePositive(prepText) ?? undefined);
+     if (prepText !== '' && limited === undefined) {
+@@ -139,6 +159,8 @@ export default function ProfileScreen() {
+         name: trimmedName,
+         targets,
+         avoidTags,
++        ...(sex === null ? {} : { sex }),
++        ...(ageYears === undefined ? {} : { age: ageYears }),
+         ...(limited === undefined ? {} : { maxPrepMin: limited }),
+       };
+ 
+@@ -210,12 +232,19 @@ export default function ProfileScreen() {
+             />
+           </Section>
+ 
++          <Section
++            title="年齢と性別"
++            note="ビタミン・ミネラルの基準値(日本人の食事摂取基準 2025)を引くのに使います。"
++          >
++            <NumberField label="年齢" unit="歳" value={age} onChangeText={setAge} />
++            <Choice label="性別" options={SEXES} value={sex} onChange={setSex} />
++          </Section>
++
+           <Section title="目標の決め方" note="身体情報から目安を出すか、数値を直接入れるかを選べます。">
+             <Choice label="入力のしかた" options={MODES} value={mode} onChange={setMode} />
+ 
+             {mode === 'beginner' ? (
+               <>
+-                <Choice label="性別" options={SEXES} value={sex} onChange={setSex} />
+                 <NumberField label="体重" unit="kg" value={weight} onChangeText={setWeight} />
+                 <Choice label="運動量" options={ACTIVITIES} value={activity} onChange={setActivity} />
+                 <Text style={styles.note}>低い=座り中心 / ふつう=週2〜3回 / 高い=週4回以上</Text>
+@@ -318,7 +347,8 @@ function Choice<T extends string>({
+ }: {
+   label: string;
+   options: readonly { value: T; label: string }[];
+-  value: T;
++  /** 未選択を許すため null も受ける(選ばれていない選択肢はどれも強調しない)。 */
++  value: T | null;
+   onChange: (value: T) => void;
+ }) {
+   return (
+@@ -396,6 +426,13 @@ function parsePositive(text: string): number | null {
+   return Number.isFinite(value) && value > 0 ? value : null;
+ }
+ 
++/** 年齢(歳)。整数のみ。食事摂取基準の区分(18〜75歳以上)に載る範囲だけ受ける。 */
++function parseAge(text: string): number | undefined {
++  const value = Number(text.trim());
++  if (!Number.isInteger(value) || value < 15 || value > 120) return undefined;
++  return value;
++}
++
+ const styles = StyleSheet.create({
+   screen: {
+     flex: 1,
+diff --git a/src/db/app/migrations.ts b/src/db/app/migrations.ts
+index f01c79ba..ab56b3a4 100644
+--- a/src/db/app/migrations.ts
++++ b/src/db/app/migrations.ts
+@@ -72,6 +72,17 @@ export const appMigrations: readonly Migration[] = [
+       CREATE UNIQUE INDEX meal_slots_position ON meal_slots (plan_id, date, meal_type);
+     `,
+   },
++  {
++    // ビタミン・ミネラルの基準値(食事摂取基準)を引くための年齢と性別(#135)。
++    // からだの情報のうち、保存するのはこの2つだけ。身長・体重・活動量は目標 kcal を
++    // 出すための入力で、出した目標そのものを保存しているので持たない。
++    // 既にある行は null のまま(基準値が出せないので、画面が入力を促す)。
++    version: 3,
++    sql: `
++      ALTER TABLE profiles ADD COLUMN sex TEXT;
++      ALTER TABLE profiles ADD COLUMN age INTEGER;
++    `,
++  },
+ ];
+ 
+ /**
+diff --git a/src/db/app/profiles.test.ts b/src/db/app/profiles.test.ts
+index 532fa0e9..e5f2f0da 100644
+--- a/src/db/app/profiles.test.ts
++++ b/src/db/app/profiles.test.ts
+@@ -19,18 +19,50 @@ describe('profiles', () => {
+     });
+ 
+     expect(await listProfiles(db)).toEqual([
+-      { id: first, name: 'ゆうま', targets: TARGETS, avoidTags: [], maxPrepMin: null, createdAt: expect.any(String) },
++      {
++        id: first,
++        name: 'ゆうま',
++        targets: TARGETS,
++        avoidTags: [],
++        maxPrepMin: null,
++        sex: null,
++        age: null,
++        createdAt: expect.any(String),
++      },
+       {
+         id: second,
+         name: '妹',
+         targets: { kcal: 1800, proteinG: 55, fatG: 55, carbsG: 250 },
+         avoidTags: ['卵', '乳'],
+         maxPrepMin: 20,
++        sex: null,
++        age: null,
+         createdAt: expect.any(String),
+       },
+     ]);
+   });
+ 
++  it('年齢と性別を保存して読み出せる(#135 の基準値に使う)', async () => {
++    const { db } = await openTestAppDb();
++    const id = await saveProfile(db, { name: 'ゆうま', targets: TARGETS, sex: 'female', age: 34 });
++
++    expect(await loadProfile(db, id)).toMatchObject({ sex: 'female', age: 34 });
++
++    await updateProfile(db, id, { name: 'ゆうま', targets: TARGETS, sex: 'male', age: 35 });
++    expect(await loadProfile(db, id)).toMatchObject({ sex: 'male', age: 35 });
++  });
++
++  it('性別を渡さなければ null のまま。あとから入れた値で上書きされない(#135)', async () => {
++    const { db } = await openTestAppDb();
++    const id = await saveProfile(db, { name: 'ゆうま', targets: TARGETS });
++
++    expect(await loadProfile(db, id)).toMatchObject({ sex: null, age: null });
++
++    // 画面から性別を選ばずに保存し直しても、既定値で埋まらない。
++    await updateProfile(db, id, { name: 'ゆうま', targets: TARGETS, age: 34 });
++    expect(await loadProfile(db, id)).toMatchObject({ sex: null, age: 34 });
++  });
++
+   it('1件ずつ読み出せる。無い id は null', async () => {
+     const { db } = await openTestAppDb();
+     const id = await saveProfile(db, { name: 'ゆうま', targets: TARGETS, avoidTags: ['えび'] });
+@@ -74,6 +106,8 @@ describe('profiles', () => {
+         targets: { kcal: 1500, proteinG: 90, fatG: 40, carbsG: 150 },
+         avoidTags: ['えび', '卵'],
+         maxPrepMin: 15,
++        sex: null,
++        age: null,
+         createdAt: before.createdAt,
+       },
+     ]);
+diff --git a/src/db/app/profiles.ts b/src/db/app/profiles.ts
+index 3e0681e7..11885828 100644
+--- a/src/db/app/profiles.ts
++++ b/src/db/app/profiles.ts
+@@ -8,6 +8,7 @@
+  */
+ import { asc, eq } from 'drizzle-orm';
+ 
++import type { Sex } from '../../profile/estimate';
+ import type { NutritionProfile, NutritionTargets } from '../../solver/types';
+ import type { AppDatabase } from './driver';
+ import { profiles, type Profile } from './schema';
+@@ -21,6 +22,9 @@ export interface ProfileInput {
+   avoidTags?: readonly string[];
+   /** 1食の調理時間の上限(分)。省略時は制限なし。 */
+   maxPrepMin?: number;
++  /** 性別と年齢。ビタミン・ミネラルの基準値を引くのに使う(#135)。 */
++  sex?: Sex;
++  age?: number;
+ }
+ 
+ /** 保存済みのプロフィール。 */
+@@ -30,6 +34,9 @@ export interface StoredProfile {
+   targets: NutritionTargets;
+   avoidTags: string[];
+   maxPrepMin: number | null;
++  /** 未入力なら null(基準値を引けない)。 */
++  sex: Sex | null;
++  age: number | null;
+   createdAt: string;
+ }
+ 
+@@ -45,6 +52,8 @@ export async function saveProfile(db: AppDatabase, input: ProfileInput): Promise
+       carbsG: input.targets.carbsG,
+       avoidTags: [...(input.avoidTags ?? [])],
+       maxPrepMin: input.maxPrepMin ?? null,
++      sex: input.sex ?? null,
++      age: input.age ?? null,
+       createdAt: new Date().toISOString(),
+     })
+     .returning({ id: profiles.id });
+@@ -73,6 +82,8 @@ export async function updateProfile(
+       carbsG: input.targets.carbsG,
+       avoidTags: [...(input.avoidTags ?? [])],
+       maxPrepMin: input.maxPrepMin ?? null,
++      sex: input.sex ?? null,
++      age: input.age ?? null,
+     })
+     .where(eq(profiles.id, profileId));
+ }
+@@ -111,6 +122,8 @@ function toStoredProfile(row: Profile): StoredProfile {
+     },
+     avoidTags: row.avoidTags,
+     maxPrepMin: row.maxPrepMin,
++    sex: row.sex,
++    age: row.age,
+     createdAt: row.createdAt,
+   };
+ }
+diff --git a/src/db/app/schema.ts b/src/db/app/schema.ts
+index 6e57b580..03cdf882 100644
+--- a/src/db/app/schema.ts
++++ b/src/db/app/schema.ts
+@@ -28,6 +28,15 @@ export const profiles = sqliteTable('profiles', {
+   avoidTags: text('avoid_tags', { mode: 'json' }).$type<string[]>().notNull(),
+   /** 1食の調理時間の上限(分)。制限しないときは null。 */
+   maxPrepMin: integer('max_prep_min'),
++  /**
++   * 性別と年齢(#135)。ビタミン・ミネラルの基準値(食事摂取基準)を引くのに要る。
++   *
++   * この2つだけを保存する。身長・体重・活動量は目標 kcal を出すための入力で、
++   * 出した目標(`kcalTarget` など)を保存しているので持たない。
++   * 列を足す前に保存された行は null のまま。
++   */
++  sex: text('sex', { enum: ['male', 'female'] }),
++  age: integer('age'),
+   createdAt: text('created_at').notNull(),
+ });
+ 
+diff --git a/src/db/recipes/load.test.ts b/src/db/recipes/load.test.ts
+index ef14a7a0..25b5e558 100644
+--- a/src/db/recipes/load.test.ts
++++ b/src/db/recipes/load.test.ts
+@@ -38,13 +38,14 @@ function insertRecipe(
+     fiberG?: number;
+     saltG?: number;
+     tags: string[];
++    nutrients?: Record<string, number>;
+     ingredients: { name: string; g: number }[];
+   },
+ ): void {
+   sqlite
+     .prepare(
+-      `INSERT INTO recipes (id, name, kcal, protein_g, fat_g, carbs_g, meal_type, prep_min, fiber_g, salt_g, tags)
+-       VALUES (?, ?, 500, 20, 10, 60, ?, 10, ?, ?, ?)`,
++      `INSERT INTO recipes (id, name, kcal, protein_g, fat_g, carbs_g, meal_type, prep_min, fiber_g, salt_g, tags, nutrients)
++       VALUES (?, ?, 500, 20, 10, 60, ?, 10, ?, ?, ?, ?)`,
+     )
+     .run(
+       recipe.id,
+@@ -53,6 +54,7 @@ function insertRecipe(
+       recipe.fiberG ?? null,
+       recipe.saltG ?? null,
+       JSON.stringify(recipe.tags),
++      JSON.stringify(recipe.nutrients ?? {}),
+     );
+   recipe.ingredients.forEach((ingredient, index) => {
+     sqlite
+@@ -114,6 +116,35 @@ describe('loadEngineRecipes', () => {
+     ]);
+   });
+ 
++  it('ビタミン・ミネラルは食材から計算され、食塩は saltG から入る(#135)', async () => {
++    const { db } = openBundledDb();
++
++    const omurice = byId(await loadEngineRecipes(db), 'omurice');
++
++    // 白米・鶏ひき肉・玉ねぎ・卵・牛乳が入っているので、カルシウムもビタミンB12も 0 ではない。
++    expect(omurice.nutrients?.calcium).toBeGreaterThan(20);
++    expect(omurice.nutrients?.vitaminB12).toBeGreaterThan(0.5);
++    // 食塩は栄養素の JSON ではなく YAML の saltG が正。
++    expect(omurice.nutrients?.salt).toBeCloseTo(2.2);
++  });
++
++  it('栄養素の JSON が空でも、食塩と 0 だけの形で返す(欠測で画面が壊れない)', async () => {
++    const { db, sqlite } = openFixtureDb();
++    insertRecipe(sqlite, {
++      id: 'no-nutrients',
++      mealType: 'lunch',
++      saltG: 1.5,
++      tags: ['和食'],
++      ingredients: [{ name: '白米', g: 150 }],
++    });
++
++    const [recipe] = await loadEngineRecipes(db);
++
++    expect(recipe?.nutrients?.salt).toBeCloseTo(1.5);
++    expect(recipe?.nutrients?.vitaminA).toBe(0);
++    expect(Object.keys(recipe?.nutrients ?? {})).toHaveLength(21);
++  });
++
+   it('任意の栄養素が無いレシピは null で返す', async () => {
+     const { db, sqlite } = openFixtureDb();
+     insertRecipe(sqlite, {
+diff --git a/src/db/recipes/load.ts b/src/db/recipes/load.ts
+index 2035aead..87d352bf 100644
+--- a/src/db/recipes/load.ts
++++ b/src/db/recipes/load.ts
+@@ -9,6 +9,7 @@
+  */
+ import { asc, eq } from 'drizzle-orm';
+ 
++import { fillAmounts } from '../../nutrition/nutrients';
+ import type { EngineRecipe, RecipeIngredient } from '../../solver/types';
+ import type { RecipesDatabase } from './driver';
+ import { ingredients, recipes, steps } from './schema';
+@@ -36,6 +37,7 @@ export async function loadEngineRecipes(db: RecipesDatabase): Promise<EngineReci
+       fiberG: recipes.fiberG,
+       saltG: recipes.saltG,
+       tags: recipes.tags,
++      nutrients: recipes.nutrients,
+       ingredientName: ingredients.name,
+       ingredientG: ingredients.g,
+     })
+@@ -59,6 +61,7 @@ export async function loadEngineRecipes(db: RecipesDatabase): Promise<EngineReci
+         fiberG: row.fiberG,
+         saltG: row.saltG,
+         tags: parseTags(row.tags),
++        nutrients: withSalt(row.nutrients, row.saltG),
+         ingredients: [],
+       };
+       byId.set(row.id, recipe);
+@@ -105,6 +108,20 @@ export async function loadTags(db: RecipesDatabase): Promise<string[]> {
+   return [...new Set(rows.flatMap((row) => parseTags(row.tags)))].sort();
+ }
+ 
++/**
++ * ビタミン・ミネラルに、レシピの食塩相当量を足して全項目の形にする。
++ *
++ * 食塩はレシピの `salt_g` が正で、生成側は栄養素の JSON に入れていない(二重に
++ * 数えないため)。画面は食塩も他のミネラルと同じ表に並べるので、読むときに1か所で
++ * 合流させる。
++ */
++function withSalt(
++  nutrients: Partial<Record<string, number>>,
++  saltG: number | null,
++): EngineRecipe['nutrients'] {
++  return fillAmounts({ ...nutrients, salt: saltG ?? 0 });
++}
++
+ /** `tags` 列は YAML の検証を通した配列を JSON にしたもの。 */
+ function parseTags(json: string): string[] {
+   return JSON.parse(json) as string[];
+diff --git a/src/db/recipes/schema.ts b/src/db/recipes/schema.ts
+index 2ea91fb3..36b65cec 100644
+--- a/src/db/recipes/schema.ts
++++ b/src/db/recipes/schema.ts
+@@ -1,5 +1,7 @@
+ import { integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+ 
++import type { Micronutrient } from '../../nutrition/nutrients';
++
+ /**
+  * 同梱レシピDBのレシピ。1食ぶんの栄養素を持つ。
+  *
+@@ -25,6 +27,17 @@ export const recipes = sqliteTable('recipes', {
+   saltG: real('salt_g'),
+   /** JSON 配列。食べたい/避けたい食材フィルターや絞り込みはタグでやる。 */
+   tags: text('tags').notNull(),
++  /**
++   * ビタミン・ミネラル(#135)。JSON オブジェクトで、食塩は含まない(`saltG` が正)。
++   *
++   * 21項目を列にすると、栄養素を足すたびにマイグレーションと SELECT が増える。
++   * 値は充足率でしか使わず、栄養素で検索もしないので、1列の JSON で足りる。
++   * 中身はレシピの食材から `src/nutrition/composition.ts` の食品群代表値を
++   * 積み上げたもの(生成側 `scripts/build-recipes-db.mjs` が計算する)。
++   */
++  nutrients: text('nutrients', { mode: 'json' })
++    .$type<Partial<Record<Micronutrient, number>>>()
++    .notNull(),
+ });
+ 
+ /**
+diff --git a/src/db/recipes/version.ts b/src/db/recipes/version.ts
+index b4544f61..8b3aa013 100644
+--- a/src/db/recipes/version.ts
++++ b/src/db/recipes/version.ts
+@@ -7,4 +7,4 @@
+  * 端末には `recipes-<版>.db` として置き、版が上がると新しいファイルを展開して
+  * 古い版を消す。
+  */
+-export const RECIPES_DB_VERSION = 4;
++export const RECIPES_DB_VERSION = 5;
+diff --git a/src/nutrition/adequacy.test.ts b/src/nutrition/adequacy.test.ts
+new file mode 100644
+index 00000000..2a20f023
+--- /dev/null
++++ b/src/nutrition/adequacy.test.ts
+@@ -0,0 +1,106 @@
++import { describe, expect, it } from 'vitest';
++
++import {
++  bandOf,
++  dayAdequacy,
++  formatAmount,
++  formatIntake,
++  formatReference,
++  percentText,
++  ratioOf,
++  shortfalls,
++} from './adequacy';
++import { fillAmounts, zeroAmounts } from './nutrients';
++import { referenceAmounts, referenceIntakes } from './reference';
++
++const INTAKES = referenceIntakes('female', 34);
++
++describe('ratioOf', () => {
++  it('基準に対する割合を返す', () => {
++    expect(ratioOf(86, 100)).toBeCloseTo(0.86);
++    expect(ratioOf(100, 100)).toBe(1);
++  });
++
++  it('基準が 0 のときは 0 除算せず、満たしている扱いにする', () => {
++    expect(ratioOf(10, 0)).toBe(1);
++  });
++});
++
++describe('dayAdequacy', () => {
++  const actual = fillAmounts({ vitaminC: 86, iron: 7.5, salt: 6.4 });
++  const rows = dayAdequacy(actual, INTAKES);
++
++  it('ビタミン8・ミネラル13の順に、基準値と実績を返す', () => {
++    expect(rows).toHaveLength(21);
++    expect(rows[0]).toMatchObject({ nutrient: 'vitaminA', label: 'ビタミンA', reference: 700, unit: 'µg' });
++    expect(rows[21 - 13]).toMatchObject({ nutrient: 'calcium' });
++    expect(rows.at(-1)).toMatchObject({ nutrient: 'molybdenum' });
++  });
++
++  it('デザイン 05 と同じ「実績 / 基準 単位」の文字になる', () => {
++    expect(formatIntake(rows[3])).toBe('86 / 100 mg');
++    expect(formatIntake(rows.find((r) => r.nutrient === 'iron')!)).toBe('7.5 / 10.5 mg');
++  });
++
++  it('値を持たない栄養素は 0 として足りない側に出る', () => {
++    const empty = dayAdequacy(zeroAmounts(), INTAKES);
++    expect(empty.every((row) => row.actual === 0 && row.ratio === 0)).toBe(true);
++  });
++});
++
++describe('formatAmount', () => {
++  it('整数は整数のまま、小数のある値は小数第1位まで出し、桁を区切る', () => {
++    expect(formatAmount(520)).toBe('520');
++    expect(formatAmount(1700)).toBe('1,700');
++    expect(formatAmount(4.2)).toBe('4.2');
++    expect(formatAmount(10.5)).toBe('10.5');
++  });
++});
++
++describe('formatReference', () => {
++  it('食塩の目標量には「未満」を添える(等号に見せない)', () => {
++    const [salt] = dayAdequacy(fillAmounts({ salt: 6.4 }), INTAKES).filter((r) => r.nutrient === 'salt');
++    expect(formatReference(salt)).toBe('6.5 g未満');
++  });
++
++  it('それ以外は値だけ', () => {
++    const [vitaminC] = dayAdequacy(fillAmounts({}), INTAKES).filter((r) => r.nutrient === 'vitaminC');
++    expect(formatReference(vitaminC)).toBe('100 mg');
++  });
++});
++
++describe('percentText', () => {
++  it('整数の割合にする', () => {
++    expect(percentText(0.86)).toBe('86%');
++    expect(percentText(1.036)).toBe('104%');
++  });
++});
++
++describe('bandOf', () => {
++  it('8割未満は short、8割以上は near、100%以上は met', () => {
++    const rows = dayAdequacy(fillAmounts({ vitaminA: 520, vitaminC: 86, iron: 10.5 }), INTAKES);
++    const byNutrient = Object.fromEntries(rows.map((row) => [row.nutrient, row]));
++    expect(bandOf(byNutrient.vitaminA)).toBe('short');
++    expect(bandOf(byNutrient.vitaminC)).toBe('near');
++    expect(bandOf(byNutrient.iron)).toBe('met');
++  });
++
++  it('食塩は上限を超えたときだけ over(赤ではなく琥珀で出す目印)', () => {
++    const [under] = dayAdequacy(fillAmounts({ salt: 6.4 }), INTAKES).filter((r) => r.nutrient === 'salt');
++    const [over] = dayAdequacy(fillAmounts({ salt: 7.1 }), INTAKES).filter((r) => r.nutrient === 'salt');
++    expect(bandOf(under)).toBe('met');
++    expect(bandOf(over)).toBe('over');
++  });
++});
++
++describe('shortfalls', () => {
++  it('足りない順に、上限の項目(食塩)を除いて返す', () => {
++    // 基準どおりに食べた日を土台にして、足りない項目だけを差し替える。
++    const reference = referenceAmounts(INTAKES);
++    const rows = dayAdequacy(
++      { ...reference, vitaminD: 5.3, iron: 7.5, calcium: 480, salt: 7.1 },
++      INTAKES,
++    );
++    expect(shortfalls(rows, 3).map((row) => row.label)).toEqual(['ビタミンD', '鉄', 'カルシウム']);
++  });
++});
+diff --git a/src/nutrition/adequacy.ts b/src/nutrition/adequacy.ts
+new file mode 100644
+index 00000000..42ca97be
+--- /dev/null
++++ b/src/nutrition/adequacy.ts
+@@ -0,0 +1,118 @@
++/**
++ * 充足率の計算と、画面に出す文字(#135)。
++ *
++ * 栄養の画面は量ではなく充足率で見る(#130 のデザイン 05)。ビタミン・ミネラルは
++ * 摂取量そのものの大小に意味が読み取りにくく、足りているかどうかだけが判断材料に
++ * なるため。食塩だけは「未満」の目標量なので、充足率ではなく上限に対する割合として
++ * 扱い、超えたら琥珀(`theme.colors.notice`)で示す。赤は使わない。
++ */
++import type { ReferenceIntake, ReferenceIntakes } from './reference';
++import {
++  MICRONUTRIENTS,
++  MICRONUTRIENT_LABELS,
++  type Micronutrient,
++  type NutrientAmounts,
++} from './nutrients';
++
++/** 1項目ぶんの充足率。 */
++export interface Adequacy {
++  nutrient: Micronutrient;
++  /** 画面に出す名前。 */
++  label: string;
++  /** 実績。 */
++  actual: number;
++  /** 基準値。 */
++  reference: number;
++  unit: string;
++  kind: ReferenceIntake['kind'];
++  /** 基準に対する割合。基準が 0 のときは 1(満たしている扱い)。 */
++  ratio: number;
++}
++
++/**
++ * 基準値に対する割合。
++ *
++ * 基準が 0 になることはこの表ではないが、0 除算で `Infinity` を画面に出さないため
++ * 1 に寄せる(基準が無いものは満たしている扱い)。
++ */
++export function ratioOf(actual: number, reference: number): number {
++  if (reference <= 0) return 1;
++  return actual / reference;
++}
++
++/** 1日ぶんの栄養素の充足率。並びは `MICRONUTRIENTS` のまま。 */
++export function dayAdequacy(actual: NutrientAmounts, intakes: ReferenceIntakes): Adequacy[] {
++  return MICRONUTRIENTS.map((nutrient) => {
++    const intake = intakes[nutrient];
++    return {
++      nutrient,
++      label: MICRONUTRIENT_LABELS[nutrient],
++      actual: actual[nutrient],
++      reference: intake.amount,
++      unit: intake.unit,
++      kind: intake.kind,
++      ratio: ratioOf(actual[nutrient], intake.amount),
++    };
++  });
++}
++
++/** 割合を画面の整数%にする。四捨五入。 */
++export function percentText(ratio: number): string {
++  return `${Math.round(ratio * 100)}%`;
++}
++
++/**
++ * 数値を画面に出す形にする。
++ *
++ * 100 未満は小数第1位まで、それ以上は整数(520 は「520」、10.5 は「10.5」、
++ * 1,700 は「1,700」)。ビタミン・ミネラルの基準値は 10.5 のような端数を持つが、
++ * 月の合計のような大きい値では小数が読み取りの邪魔になる。
++ * 3桁ごとに区切るのは `plan/view.ts` の `formatKcal` と同じ表記にするため。
++ */
++export function formatAmount(value: number): string {
++  const rounded = Math.abs(value) >= 100 ? Math.round(value) : Math.round(value * 10) / 10;
++  const [whole, fraction] = String(rounded).split('.');
++  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
++  return fraction === undefined ? grouped : `${grouped}.${fraction}`;
++}
++
++/** 「実績 / 基準 単位」。デザイン 05 の「96 / 110 g」の形。 */
++export function formatIntake(adequacy: Adequacy): string {
++  return `${formatAmount(adequacy.actual)} / ${formatAmount(adequacy.reference)} ${adequacy.unit}`;
++}
++
++/**
++ * 食塩の基準は「未満」なので、そのまま「6.5 g」と書くと等号に見える。
++ * 目標量の項目だけ「未満」を添える。
++ */
++export function formatReference(adequacy: Adequacy): string {
++  const value = `${formatAmount(adequacy.reference)} ${adequacy.unit}`;
++  return adequacy.kind === 'limit' ? `${value}未満` : value;
++}
++
++/**
++ * 足りていない順。月のリザルトで「足りなかったのは」に並べる3項目に使う。
++ * 上限の項目(食塩)は足りていなくても問題にならないので除く。
++ */
++export function shortfalls(adequacies: readonly Adequacy[], count: number): Adequacy[] {
++  return adequacies
++    .filter((adequacy) => adequacy.kind === 'target' && adequacy.ratio < 1)
++    .sort((a, b) => a.ratio - b.ratio)
++    .slice(0, count);
++}
++
++/**
++ * 充足率の帯。画面の色分けに使う。
++ *
++ * - `met`: 基準を満たしている(100%以上)。
++ * - `near`: 8割以上。数字は出すが、注意としては扱わない。
++ * - `short`: 8割未満。月のリザルトで名指しする。
++ * - `over`: 上限の項目(食塩)が基準を超えた。琥珀で出す。
++ */
++export type AdequacyBand = 'met' | 'near' | 'short' | 'over';
++
++export function bandOf(adequacy: Adequacy): AdequacyBand {
++  if (adequacy.kind === 'limit') return adequacy.ratio > 1 ? 'over' : 'met';
++  if (adequacy.ratio >= 1) return 'met';
++  return adequacy.ratio >= 0.8 ? 'near' : 'short';
++}
+diff --git a/src/nutrition/composition.test.ts b/src/nutrition/composition.test.ts
+new file mode 100644
+index 00000000..36937249
+--- /dev/null
++++ b/src/nutrition/composition.test.ts
+@@ -0,0 +1,69 @@
++import { readdirSync, readFileSync } from 'node:fs';
++
++import { describe, expect, it } from 'vitest';
++import { parse } from 'yaml';
++
++import { MICRONUTRIENTS, MICRONUTRIENT_UNITS } from './nutrients';
++import { COMPOSITION_NUTRIENTS, INGREDIENT_GROUP, nutrientsOfIngredients } from './composition';
++
++const recipesDir = new URL('../../recipes', import.meta.url).pathname;
++
++/** `recipes/*.yaml` をそのまま読む(検証は scripts 側の仕事なので、ここは素読み)。 */
++function readRecipes(): { id: string; ingredients: { name: string; g: number }[] }[] {
++  return readdirSync(recipesDir)
++    .filter((name) => name.endsWith('.yaml'))
++    .map((name) => parse(readFileSync(`${recipesDir}/${name}`, 'utf8')));
++}
++
++describe('COMPOSITION_NUTRIENTS', () => {
++  it('画面の栄養素から食塩を除いた並びと一致する(食塩はレシピの saltG が持つ)', () => {
++    const withoutSalt = MICRONUTRIENTS.filter((nutrient) => nutrient !== 'salt');
++    expect([...COMPOSITION_NUTRIENTS]).toEqual(withoutSalt);
++  });
++});
++
++describe('INGREDIENT_GROUP', () => {
++  it('レシピに出てくる食材はすべて食品群に割り当ててある', () => {
++    const names = new Set(readRecipes().flatMap((recipe) => recipe.ingredients.map((i) => i.name)));
++    const missing = [...names].filter((name) => !(name in INGREDIENT_GROUP));
++    expect(missing).toEqual([]);
++  });
++
++  it('群の値はすべて非負で、単位に合った桁にある', () => {
++    // 100g あたりの値。桁の取り違え(µg と mg の混同)を落とすのが目的。
++    for (const name of Object.keys(INGREDIENT_GROUP)) {
++      const amounts = nutrientsOfIngredients([{ name, g: 100 }]);
++      for (const nutrient of COMPOSITION_NUTRIENTS) {
++        const unit = MICRONUTRIENT_UNITS[nutrient];
++        const value = amounts[nutrient];
++        expect(value, `${name} の ${nutrient}`).toBeGreaterThanOrEqual(0);
++        expect(value, `${name} の ${nutrient}(${unit})`).toBeLessThan(unit === 'µg' ? 5000 : 3000);
++      }
++      // 食塩は食品群が持たない(レシピの saltG が正)。
++      expect(amounts.salt).toBe(0);
++    }
++  });
++});
++
++describe('nutrientsOfIngredients', () => {
++  it('水だけのレシピは 0', () => {
++    const amounts = nutrientsOfIngredients([{ name: '水', g: 400 }]);
++    for (const nutrient of COMPOSITION_NUTRIENTS) expect(amounts[nutrient]).toBe(0);
++  });
++
++  it('グラムに比例して増える', () => {
++    const one = nutrientsOfIngredients([{ name: 'ほうれん草', g: 50 }]);
++    const two = nutrientsOfIngredients([{ name: 'ほうれん草', g: 100 }]);
++    expect(two.vitaminA).toBeCloseTo(one.vitaminA * 2);
++    expect(two.iron).toBeCloseTo(one.iron * 2);
++  });
++
++  it('食材をまたいで足し合わせる(卵と牛乳のカルシウムは両方から来る)', () => {
++    const amounts = nutrientsOfIngredients([
++      { name: '卵', g: 100 },
++      { name: '牛乳', g: 100 },
++    ]);
++    expect(amounts.calcium).toBeCloseTo(50 + 110);
++    expect(amounts.vitaminB12).toBeCloseTo(1.1 + 0.3);
++  });
++});
+diff --git a/src/nutrition/composition.ts b/src/nutrition/composition.ts
+new file mode 100644
+index 00000000..612566e1
+--- /dev/null
++++ b/src/nutrition/composition.ts
+@@ -0,0 +1,229 @@
++/**
++ * レシピのビタミン・ミネラルを、食材から計算するための表(#135)。
++ *
++ * レシピの YAML は PFC と食物繊維・食塩を人が書いている。ビタミン・ミネラルは
++ * 21項目あり、52品ぶんを YAML に手で書くと、レシピの食材を直すたびに値が古くなる。
++ * そこで、食材を「食品群」に分けた代表値(100g あたり)だけを持ち、レシピの値は
++ * `scripts/build-recipes-db.mjs` が食材のグラムから積み上げる。
++ *
++ * ## 代表値の作り方
++ *
++ * 日本食品標準成分表(八訂)の値を、食品群ごとに代表1件へ丸めたもの。同じ群の
++ * 食材は同じ値になる(鶏むね肉と鶏もも肉は同じ)。1食の充足率を見る用途では、
++ * 個々の食材の違いより「野菜が入っているか」「魚か肉か」の差のほうが大きい。
++ * 食品群に落とせない食材が増えたら、群を足すか、`INGREDIENT_GROUP` に1行足す。
++ *
++ * 食塩はここに入れない。レシピの `saltG` が既に正で、二重に数えないため
++ * (`NutrientAmounts` に寄せるときに `saltG` から入れる)。
++ *
++ * 値の並びは `COMPOSITION_NUTRIENTS` の順(このファイルの直後に定義)。
++ */
++import type { Micronutrient, NutrientAmounts } from './nutrients';
++
++/**
++ * 表が持つ栄養素。食塩はレシピの `saltG` から入れるので除く。
++ *
++ * このファイルは `scripts/validate-recipes.mjs` と `scripts/build-recipes-db.mjs` が
++ * Node から直接 import する。Node の型ストリップは拡張子なしの import を解決しない
++ * ので、ここでは値を import せず、並びをこのファイルに持つ。`MICRONUTRIENTS` と
++ * ずれると列が栄養素と取り違わるので、`composition.test.ts` が並びの一致を見ている。
++ */
++export const COMPOSITION_NUTRIENTS = [
++  'vitaminA',
++  'vitaminB1',
++  'vitaminB2',
++  'vitaminC',
++  'vitaminD',
++  'vitaminE',
++  'folate',
++  'vitaminB12',
++  'calcium',
++  'iron',
++  'zinc',
++  'potassium',
++  'magnesium',
++  'phosphorus',
++  'copper',
++  'manganese',
++  'iodine',
++  'selenium',
++  'chromium',
++  'molybdenum',
++] as const satisfies readonly Exclude<Micronutrient, 'salt'>[];
++
++/** 食品群ごとの、100g あたりの値。`COMPOSITION_NUTRIENTS` の順。 */
++const GROUPS = {
++  greenVegetable: [3500, 0.08, 0.15, 45, 0, 1.5, 120, 0, 55, 1.5, 0.6, 450, 25, 50, 0.08, 0.4, 2, 1, 1, 5],
++  paleVegetable: [40, 0.04, 0.03, 20, 0, 0.3, 40, 0, 20, 0.4, 0.2, 200, 12, 25, 0.05, 0.12, 1, 0.5, 1, 3],
++  mushroom: [0, 0.15, 0.2, 0, 2, 0, 20, 0, 1, 0.5, 0.5, 300, 10, 80, 0.1, 0.1, 0, 2, 0, 2],
++  seaweed: [300, 0.1, 0.3, 0, 0, 1, 200, 0, 800, 2, 1, 2500, 500, 150, 0.2, 1, 2000, 1, 3, 10],
++  potato: [5, 0.08, 0.03, 25, 0, 0.5, 30, 0, 15, 0.5, 0.2, 400, 20, 40, 0.1, 0.2, 1, 0.5, 1, 3],
++  fruit: [30, 0.05, 0.04, 15, 0, 1, 25, 0, 10, 0.3, 0.3, 350, 25, 25, 0.1, 0.2, 1, 0.5, 1, 3],
++  poultry: [40, 0.1, 0.12, 0, 0.1, 0.3, 5, 0.3, 5, 0.5, 1, 300, 25, 200, 0.05, 0, 1, 15, 1, 2],
++  pork: [10, 0.6, 0.15, 0, 0.2, 0.3, 2, 0.3, 5, 0.7, 1.5, 300, 22, 180, 0.06, 0, 1, 12, 1, 2],
++  beef: [5, 0.08, 0.15, 0, 0.1, 0.5, 5, 1, 5, 1.5, 3.5, 280, 20, 170, 0.07, 0, 2, 15, 1, 2],
++  fishBlue: [30, 0.15, 0.25, 0, 15, 1.5, 5, 8, 20, 0.8, 0.6, 320, 30, 240, 0.07, 0, 30, 35, 1, 3],
++  fishWhite: [10, 0.1, 0.15, 0, 20, 1, 5, 5, 15, 0.3, 0.4, 350, 30, 250, 0.05, 0, 15, 30, 1, 3],
++  egg: [210, 0.06, 0.4, 0, 2.6, 1.3, 40, 1.1, 50, 1.5, 1.3, 130, 11, 180, 0.08, 0.02, 25, 22, 0, 4],
++  milk: [40, 0.04, 0.15, 1, 0.3, 0.1, 5, 0.3, 110, 0.02, 0.4, 150, 10, 90, 0.01, 0, 15, 3, 0, 4],
++  cheese: [260, 0.03, 0.4, 0, 0.5, 0.6, 20, 1, 700, 0.3, 4, 80, 20, 550, 0.03, 0, 30, 15, 0, 5],
++  yogurt: [30, 0.04, 0.14, 1, 0, 0.1, 5, 0.1, 120, 0.1, 0.5, 170, 12, 100, 0.01, 0, 10, 2, 0, 4],
++  soy: [0, 0.1, 0.05, 0, 0, 0.3, 25, 0, 90, 1.5, 0.6, 200, 55, 90, 0.15, 0.6, 5, 2, 2, 30],
++  riceWhite: [0, 0.02, 0.01, 0, 0, 0.1, 3, 0, 5, 0.1, 0.6, 30, 6, 35, 0.1, 0.3, 0, 1, 0, 10],
++  riceBrown: [0, 0.16, 0.02, 0, 0, 0.4, 10, 0, 10, 0.6, 1.2, 100, 50, 130, 0.2, 1, 0, 2, 1, 30],
++  bread: [0, 0.07, 0.05, 0, 0, 0.3, 20, 0, 20, 0.6, 0.6, 90, 20, 60, 0.06, 0.2, 2, 10, 1, 10],
++  noodle: [0, 0.05, 0.03, 0, 0, 0.2, 8, 0, 10, 0.4, 0.4, 40, 10, 40, 0.05, 0.2, 1, 5, 1, 5],
++  oats: [0, 0.2, 0.05, 0, 0, 0.5, 30, 0, 50, 3.5, 2.5, 250, 100, 300, 0.4, 3, 1, 5, 2, 20],
++  cereal: [100, 0.15, 0.15, 0, 0, 1, 40, 0, 60, 2, 1.2, 200, 60, 150, 0.2, 1, 3, 5, 2, 10],
++  nuts: [5, 0.3, 0.15, 0, 0, 5, 60, 0, 100, 3, 2.5, 500, 200, 350, 0.9, 1.5, 3, 5, 3, 20],
++  oil: [0, 0, 0, 0, 0, 3.5, 0, 0, 2, 0, 0, 2, 1, 2, 0, 0, 0, 0, 0, 0],
++  butter: [400, 0, 0, 0, 0.5, 2, 1, 0.1, 15, 0.2, 0.1, 20, 2, 15, 0, 0, 5, 1, 0, 1],
++  sugar: [0, 0, 0, 0, 0, 0, 0, 0, 2, 0.1, 0, 5, 1, 1, 0.01, 0, 0, 0, 0, 0],
++  seasoning: [5, 0.02, 0.05, 0, 0, 0.2, 10, 0, 20, 0.5, 0.4, 150, 30, 60, 0.05, 0.2, 5, 2, 1, 10],
++  pickle: [10, 0.02, 0.05, 0, 0, 1, 5, 0, 30, 1.5, 0.3, 900, 30, 20, 0.1, 0.3, 2, 0.5, 1, 2],
++  starch: [0, 0.05, 0.02, 0, 0, 0.1, 8, 0, 10, 0.5, 0.4, 30, 8, 30, 0.05, 0.2, 1, 3, 1, 5],
++  water: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
++  // こんにゃく。ほぼ水分で、ビタミン・ミネラルはごく僅か。
++  konjac: [0, 0, 0, 0, 0, 0, 0, 0, 45, 0.5, 0.1, 10, 5, 10, 0.02, 0.02, 0, 0.2, 0, 1],
++} as const satisfies Record<string, readonly number[]>;
++
++/** 食品群の名前。 */
++export type FoodGroup = keyof typeof GROUPS;
++
++/**
++ * 食材名 → 食品群。
++ *
++ * `recipes/*.yaml` に出てくる食材をすべて載せる。載っていない食材があると
++ * `scripts/validate-recipes.mjs` が落ちる(値を勝手に 0 にしない)。
++ */
++export const INGREDIENT_GROUP: Record<string, FoodGroup> = {
++  水: 'water',
++  // 野菜
++  ほうれん草: 'greenVegetable',
++  小松菜: 'greenVegetable',
++  にら: 'greenVegetable',
++  大葉: 'greenVegetable',
++  ブロッコリー: 'greenVegetable',
++  ピーマン: 'greenVegetable',
++  にんじん: 'greenVegetable',
++  ねぎ: 'paleVegetable',
++  キャベツ: 'paleVegetable',
++  レタス: 'paleVegetable',
++  玉ねぎ: 'paleVegetable',
++  もやし: 'paleVegetable',
++  なす: 'paleVegetable',
++  きゅうり: 'paleVegetable',
++  白菜: 'paleVegetable',
++  トマト: 'paleVegetable',
++  とうもろこし: 'paleVegetable',
++  しめじ: 'mushroom',
++  'わかめ(乾燥)': 'seaweed',
++  焼きのり: 'seaweed',
++  青のり: 'seaweed',
++  じゃがいも: 'potato',
++  さつまいも: 'potato',
++  アボカド: 'fruit',
++  バナナ: 'fruit',
++  りんご: 'fruit',
++  // 肉・魚・卵・乳
++  鶏むね肉: 'poultry',
++  鶏もも肉: 'poultry',
++  鶏ささみ: 'poultry',
++  鶏ひき肉: 'poultry',
++  豚こま切れ肉: 'pork',
++  豚バラ薄切り肉: 'pork',
++  豚ロース薄切り肉: 'pork',
++  豚ひき肉: 'pork',
++  牛こま切れ肉: 'beef',
++  牛豚合挽肉: 'beef',
++  さば: 'fishBlue',
++  生鮭: 'fishWhite',
++  'ツナ缶(水煮)': 'fishWhite',
++  ベーコン: 'pork',
++  卵: 'egg',
++  牛乳: 'milk',
++  スライスチーズ: 'cheese',
++  粉チーズ: 'cheese',
++  無糖ヨーグルト: 'yogurt',
++  // 豆・穀物
++  木綿豆腐: 'soy',
++  絹ごし豆腐: 'soy',
++  納豆: 'soy',
++  白米: 'riceWhite',
++  玄米ごはん: 'riceBrown',
++  切り餅: 'riceWhite',
++  食パン: 'bread',
++  パン粉: 'bread',
++  ホットケーキミックス: 'cereal',
++  グラノーラ: 'cereal',
++  オートミール: 'oats',
++  ゆでうどん: 'noodle',
++  ゆで中華麺: 'noodle',
++  乾パスタ: 'noodle',
++  しらたき: 'konjac',
++  片栗粉: 'starch',
++  小麦粉: 'starch',
++  // 果物・ナッツ・菓子
++  ミックスナッツ: 'nuts',
++  白ごま: 'nuts',
++  きなこ: 'nuts',
++  こしあん: 'sugar',
++  はちみつ: 'sugar',
++  砂糖: 'sugar',
++  // 油脂・調味料
++  サラダ油: 'oil',
++  オリーブオイル: 'oil',
++  ごま油: 'oil',
++  バター: 'butter',
++  しょうゆ: 'seasoning',
++  味噌: 'seasoning',
++  塩: 'seasoning',
++  塩こしょう: 'seasoning',
++  ケチャップ: 'seasoning',
++  マヨネーズ: 'oil',
++  中濃ソース: 'seasoning',
++  ウスターソース: 'seasoning',
++  ポン酢: 'seasoning',
++  顆粒だし: 'seasoning',
++  鶏ガラスープの素: 'seasoning',
++  カレールー: 'seasoning',
++  豆板醤: 'seasoning',
++  酒: 'seasoning',
++  みりん: 'seasoning',
++  'しょうが(チューブ)': 'seasoning',
++  'にんにく(チューブ)': 'seasoning',
++  梅干し: 'pickle',
++};
++
++/** すべて 0。食塩も含めて返す(呼び出し側が `saltG` で埋める)。 */
++function zeros(): NutrientAmounts {
++  const amounts = { salt: 0 } as NutrientAmounts;
++  for (const nutrient of COMPOSITION_NUTRIENTS) amounts[nutrient] = 0;
++  return amounts;
++}
++
++/** 食材100gあたりの値。表に無い食材は undefined。 */
++export function compositionOf(ingredientName: string): NutrientAmounts | undefined {
++  const group = INGREDIENT_GROUP[ingredientName];
++  if (group === undefined) return undefined;
++  const values = GROUPS[group];
++  const amounts = zeros();
++  COMPOSITION_NUTRIENTS.forEach((nutrient, index) => {
++    amounts[nutrient] = values[index];
++  });
++  return amounts;
++}
++
++/** レシピ1食ぶんのビタミン・ミネラル。食塩は含まない(`saltG` が正)。 */
++export function nutrientsOfIngredients(
++  ingredients: readonly { name: string; g: number }[],
++): NutrientAmounts {
++  const total = zeros();
++  for (const ingredient of ingredients) {
++    const composition = compositionOf(ingredient.name);
++    if (!composition) continue;
++    const ratio = ingredient.g / 100;
++    for (const nutrient of COMPOSITION_NUTRIENTS) total[nutrient] += composition[nutrient] * ratio;
++  }
++  return total;
++}
+diff --git a/src/nutrition/intake.test.ts b/src/nutrition/intake.test.ts
+new file mode 100644
+index 00000000..6abaee0b
+--- /dev/null
++++ b/src/nutrition/intake.test.ts
+@@ -0,0 +1,111 @@
++import { describe, expect, it } from 'vitest';
++
++import { fillAmounts, zeroAmounts } from './nutrients';
++import {
++  dailyReferenceOf,
++  dailySummary,
++  dayIntake,
++  emptyDayIntake,
++  microPeriod,
++  periodSummary,
++  periodTotals,
++  projectedPercent,
++  type DayIntake,
++  type SummaryAmounts,
++} from './intake';
++import { referenceIntakes } from './reference';
++
++const INTAKES = referenceIntakes('female', 34);
++const DAILY = dailySummary({ targets: { kcal: 1900, proteinG: 93, fatG: 42, carbsG: 254 }, fiberG: 18, saltG: 6.5 });
++
++/** 同じ値を `days` 日ぶん並べた集計。 */
++function repeated(amounts: SummaryAmounts, days: number, micros = zeroAmounts()): DayIntake[] {
++  return Array.from({ length: days }, (_, index) =>
++    dayIntake(`2025-12-${String(index + 1).padStart(2, '0')}`, amounts, micros),
++  );
++}
++
++describe('periodSummary', () => {
++  it('月の合計は、実績と31日分の目標を並べる(デザイン 09 の「12月の合計」)', () => {
++    const days = repeated(DAILY, 12);
++    const summary = periodSummary(days, DAILY, 31);
++
++    expect(summary.days).toBe(12);
++    expect(summary.totals.kcal).toBe(1900 * 12);
++    expect(summary.targets.kcal).toBe(1900 * 31);
++    expect(summary.ratios.kcal).toBeCloseTo(12 / 31);
++  });
++
++  it('「このペースなら、月末に 93%」は経過日数の目標で見る', () => {
++    // 12日で 36% の進み方なら、月末には 36% × 31/12 ≒ 93%。
++    const days = repeated(DAILY, 12).map((day) => ({
++      ...day,
++      summary: { ...day.summary, kcal: 1900 * 0.93 },
++    }));
++    const summary = periodSummary(days, DAILY, 31);
++
++    expect(summary.ratios.kcal).toBeCloseTo((12 * 0.93) / 31);
++    expect(projectedPercent(summary.paceRatios.kcal)).toBe(93);
++  });
++
++  it('週は7日ぶんの目標で見る', () => {
++    const days = repeated(DAILY, 7);
++    const summary = periodSummary(days, DAILY, 7);
++    expect(summary.ratios.kcal).toBeCloseTo(1);
++  });
++
++  it('実績の無い日は合計に入らない(献立は今日までしか無い)', () => {
++    const days = [dayIntake('2025-12-01', DAILY, zeroAmounts()), emptyDayIntake('2025-12-02')];
++    const summary = periodSummary(days.slice(0, 1), DAILY, 31);
++    expect(summary.days).toBe(1);
++    expect(summary.totals.kcal).toBe(1900);
++  });
++
++  it('繰り越しはしない。前の日に足りなくても、次の日の目標は減らない', () => {
++    const short = { ...DAILY, kcal: 1000 };
++    const days = [dayIntake('2025-12-01', short, zeroAmounts()), dayIntake('2025-12-02', DAILY, zeroAmounts())];
++    const summary = periodSummary(days, DAILY, 2);
++
++    expect(summary.paceTargets.kcal).toBe(DAILY.kcal * 2);
++    expect(summary.paceRatios.kcal).toBeCloseTo((1000 + 1900) / (1900 * 2));
++  });
++});
++
++describe('periodTotals', () => {
++  it('食物繊維と食塩も一緒に足す', () => {
++    const day = { ...DAILY, fiberG: 18.2, saltG: 6.4 };
++    const total = periodTotals([dayIntake('2025-12-01', day, zeroAmounts())]);
++    expect(total.fiberG).toBeCloseTo(18.2);
++    expect(total.saltG).toBeCloseTo(6.4);
++  });
++});
++
++describe('microPeriod', () => {
++  const reference = dailyReferenceOf(INTAKES);
++
++  it('ビタミン・ミネラルの月合計は、基準値を31日ぶんに増やして比べる', () => {
++    const micros = fillAmounts({ vitaminA: 350, iron: 5.25, calcium: 325 });
++    const period = microPeriod(repeated(DAILY, 12, micros), reference, 31);
++
++    expect(period.totals.vitaminA).toBeCloseTo(4200);
++    expect(period.targets.vitaminA).toBeCloseTo(700 * 31);
++    expect(period.ratios.vitaminA).toBeCloseTo(4200 / (700 * 31));
++  });
++
++  it('経過日数で見ると「足りていない栄養素」が分かる', () => {
++    const micros = fillAmounts({ vitaminD: 4.2, iron: 7.5, calcium: 480 });
++    const period = microPeriod(repeated(DAILY, 12, micros), reference, 31);
++
++    expect(period.paceRatios.vitaminD).toBeCloseTo(4.2 / 8.5);
++    expect(period.paceRatios.iron).toBeCloseTo(7.5 / 10.5);
++    expect(period.paceRatios.calcium).toBeCloseTo(480 / 650);
++    // 期間の目標(31日分)では、同じ実績でもっと小さい割合になる。
++    expect(period.ratios.iron).toBeLessThan(period.paceRatios.iron);
++  });
++
++  it('集計する日が無ければ 0 のままで、割合も 0(0除算しない)', () => {
++    const period = microPeriod([], reference, 31);
++    expect(period.totals.vitaminA).toBe(0);
++    expect(period.ratios.vitaminA).toBe(0);
++  });
++});
+diff --git a/src/nutrition/intake.ts b/src/nutrition/intake.ts
+new file mode 100644
+index 00000000..33b78595
+--- /dev/null
++++ b/src/nutrition/intake.ts
+@@ -0,0 +1,205 @@
++/**
++ * 日・週・月の集計(#135)。
++ *
++ * 画面は3つの単位で栄養を見る(#130 のデザイン 05「今日・今週・今月」と 09)。
++ * どの単位でも「実績の合計」と「その期間ぶんの目標」を並べる、という同じ形にして
++ * あるので、計算はここ1か所に置いて画面は結果を並べるだけにする。
++ *
++ * 分母の取り方が2つある。混ぜると数字の意味が読めなくなるので、名前を分けてある。
++ *
++ * - **期間の目標**(`targets`): 1日の目標 × 期間の日数。月のタブの「31日分の目標
++ *   58,900 kcal」がこれ。実績は経過した日ぶんなので、月の途中では必ず小さく出る。
++ * - **経過日数の目標**(`paceTargets`): 1日の目標 × 経過日数。同じ期間の実績と
++ *   比べれば「このペースで足りているか」になる。月のタブの「このペースなら、
++ *   月末に 93%」と「少なめのもの」の%はこちら。
++ *
++ * 繰り越しはしない(#130)。前月の不足は翌月の献立で返すので、月をまたぐ補正は
++ * ここに無い。
++ */
++import type { NutritionTargets } from '../solver/types';
++import { ratioOf } from './adequacy';
++import { MICRONUTRIENTS, sumAmounts, zeroAmounts, type NutrientAmounts } from './nutrients';
++import type { ReferenceIntakes } from './reference';
++
++/**
++ * 週・月の表に並べる項目。エネルギーと PFC、食物繊維、食塩。
++ * ビタミン・ミネラルは `micros` 側で別に集計する。
++ */
++export const SUMMARY_NUTRIENTS = ['kcal', 'proteinG', 'fatG', 'carbsG', 'fiberG', 'saltG'] as const;
++export type SummaryNutrient = (typeof SUMMARY_NUTRIENTS)[number];
++export type SummaryAmounts = Record<SummaryNutrient, number>;
++
++/** 1日ぶんの集計対象。 */
++export interface DayIntake {
++  /** `YYYY-MM-DD`。 */
++  date: string;
++  summary: SummaryAmounts;
++  micros: NutrientAmounts;
++}
++
++/** 1日の目標。食物繊維と食塩は PFC と同じ `NutritionTargets` には入っていない。 */
++export interface DailyTargets {
++  /** 献立エンジンの日次目標(kcal と PFC)。 */
++  targets: NutritionTargets;
++  /** 食物繊維の目標量(g)。 */
++  fiberG: number;
++  /** 食塩相当量の目標量(g)。「未満」の上限。 */
++  saltG: number;
++}
++
++/** 1日の目標を、集計と同じ形にする。 */
++export function dailySummary({ targets, fiberG, saltG }: DailyTargets): SummaryAmounts {
++  return {
++    kcal: targets.kcal,
++    proteinG: targets.proteinG,
++    fatG: targets.fatG,
++    carbsG: targets.carbsG,
++    fiberG,
++    saltG,
++  };
++}
++
++/** 期間の合計。 */
++export function periodTotals(days: readonly DayIntake[]): SummaryAmounts {
++  const total = Object.fromEntries(SUMMARY_NUTRIENTS.map((n) => [n, 0])) as SummaryAmounts;
++  for (const day of days) {
++    for (const nutrient of SUMMARY_NUTRIENTS) total[nutrient] += day.summary[nutrient];
++  }
++  return total;
++}
++
++/** 期間のビタミン・ミネラルの合計。 */
++export function periodMicroTotals(days: readonly DayIntake[]): NutrientAmounts {
++  return sumAmounts(days.map((day) => day.micros));
++}
++
++/** エネルギーと PFC・食物繊維・食塩の、期間ぶんの集計。 */
++export interface PeriodSummary {
++  /** 集計に使った日数(実績のある日)。 */
++  days: number;
++  totals: SummaryAmounts;
++  /** 期間の日数ぶんの目標。 */
++  targets: SummaryAmounts;
++  /** 経過日数ぶんの目標。 */
++  paceTargets: SummaryAmounts;
++  /** 期間の目標に対する割合。 */
++  ratios: Record<SummaryNutrient, number>;
++  /** 経過日数の目標に対する割合。月末の見込みにも使う。 */
++  paceRatios: Record<SummaryNutrient, number>;
++}
++
++/**
++ * 期間の集計。
++ *
++ * `periodDays` は週なら7、月ならその月の日数。`days` は実績のある日数で、
++ * 経過日数でもある(献立は今日までしか無い)。
++ */
++export function periodSummary(
++  days: readonly DayIntake[],
++  daily: SummaryAmounts,
++  periodDays: number,
++): PeriodSummary {
++  const totals = periodTotals(days);
++  const elapsed = days.length;
++  const targets = scale(daily, periodDays);
++  const paceTargets = scale(daily, elapsed);
++  return {
++    days: elapsed,
++    totals,
++    targets,
++    paceTargets,
++    ratios: ratiosOf(totals, targets),
++    paceRatios: ratiosOf(totals, paceTargets),
++  };
++}
++
++/** ビタミン・ミネラルの、期間ぶんの集計。 */
++export interface MicroPeriod {
++  /** 集計に使った日数(経過日数)。 */
++  days: number;
++  totals: NutrientAmounts;
++  /** 期間の日数ぶんの目標。 */
++  targets: NutrientAmounts;
++  /** 経過日数ぶんの目標。 */
++  paceTargets: NutrientAmounts;
++  ratios: NutrientAmounts;
++  paceRatios: NutrientAmounts;
++}
++
++/**
++ * ビタミン・ミネラルの期間集計。基準値は1日ぶんなので、日数を掛けて期間に直す。
++ */
++export function microPeriod(
++  days: readonly DayIntake[],
++  dailyReference: NutrientAmounts,
++  periodDays: number,
++): MicroPeriod {
++  const totals = periodMicroTotals(days);
++  const elapsed = days.length;
++  const targets = scaleMicro(dailyReference, periodDays);
++  const paceTargets = scaleMicro(dailyReference, elapsed);
++  return {
++    days: elapsed,
++    totals,
++    targets,
++    paceTargets,
++    ratios: microRatios(totals, targets),
++    paceRatios: microRatios(totals, paceTargets),
++  };
++}
++
++/** 1日ぶんの集計から、その日の `DayIntake` を作る。 */
++export function dayIntake(date: string, summary: SummaryAmounts, micros: NutrientAmounts): DayIntake {
++  return { date, summary, micros };
++}
++
++/** 空の集計(献立の無い日)。 */
++export function emptyDayIntake(date: string): DayIntake {
++  return {
++    date,
++    summary: Object.fromEntries(SUMMARY_NUTRIENTS.map((n) => [n, 0])) as SummaryAmounts,
++    micros: zeroAmounts(),
++  };
++}
++
++/** `amounts` を `days` 日ぶんに増やす。 */
++function scale(amounts: SummaryAmounts, days: number): SummaryAmounts {
++  const scaled = {} as SummaryAmounts;
++  for (const nutrient of SUMMARY_NUTRIENTS) scaled[nutrient] = amounts[nutrient] * days;
++  return scaled;
++}
++
++function scaleMicro(amounts: NutrientAmounts, days: number): NutrientAmounts {
++  const scaled = {} as NutrientAmounts;
++  for (const nutrient of MICRONUTRIENTS) scaled[nutrient] = amounts[nutrient] * days;
++  return scaled;
++}
++
++function ratiosOf(totals: SummaryAmounts, targets: SummaryAmounts): Record<SummaryNutrient, number> {
++  const ratios = {} as Record<SummaryNutrient, number>;
++  for (const nutrient of SUMMARY_NUTRIENTS) ratios[nutrient] = ratioOf(totals[nutrient], targets[nutrient]);
++  return ratios;
++}
++
++function microRatios(totals: NutrientAmounts, targets: NutrientAmounts): NutrientAmounts {
++  const ratios = {} as NutrientAmounts;
++  for (const nutrient of MICRONUTRIENTS) ratios[nutrient] = ratioOf(totals[nutrient], targets[nutrient]);
++  return ratios;
++}
++
++/** ビタミン・ミネラルの基準値だけを、日次目標の型に寄せる。 */
++export function dailyReferenceOf(intakes: ReferenceIntakes): NutrientAmounts {
++  const amounts = {} as NutrientAmounts;
++  for (const nutrient of MICRONUTRIENTS) amounts[nutrient] = intakes[nutrient].amount;
++  return amounts;
++}
++
++/**
++ * 「このペースなら、月末に 93%」。
++ *
++ * 経過日数の目標に対する割合(`paceRatio`)は、そのまま月末までの見込みになる。
++ * 1日ぶんの実績も無いときは 0 を返す(0除算を画面に出さない)。
++ */
++export function projectedPercent(paceRatio: number): number {
++  return Math.round(paceRatio * 100);
++}
+diff --git a/src/nutrition/nutrients.ts b/src/nutrition/nutrients.ts
+new file mode 100644
+index 00000000..c1808d51
+--- /dev/null
++++ b/src/nutrition/nutrients.ts
+@@ -0,0 +1,146 @@
++/**
++ * 画面が扱う栄養素の名前・単位・並び(#135)。
++ *
++ * 献立エンジン(`solver`)が最適化するのはエネルギーと PFC の4つだけ
++ * (`src/solver/types.ts` の `NUTRIENTS`)。ここで扱うのは、その上に重ねる
++ * ビタミン8・ミネラル13の「充足率で見る」ための栄養素で、献立の計算には使わない。
++ *
++ * レシピごとの値は、レシピの食材を食品群の代表値(`src/nutrition/composition.ts`)に
++ * 当てて `scripts/build-recipes-db.mjs` が積み上げ、`recipes.db` の
++ * `recipes.nutrients`(JSON)に入る。`recipes/*.yaml` には書かない — 食材を直した
++ * ときに栄養だけ古いまま残るのを避けるため。食塩は既存の `saltG` が正。
++ * 食塩だけ別枠なのは、量(g)で見せ、赤ではなく琥珀と数字で扱うと決まっている
++ * (#130 のデザイン 05)ため、他のミネラルと表示の作りが違うから。
++ */
++
++/** ビタミン8項目。デザイン 05 の左列の並び。 */
++export const VITAMINS = [
++  'vitaminA',
++  'vitaminB1',
++  'vitaminB2',
++  'vitaminC',
++  'vitaminD',
++  'vitaminE',
++  'folate',
++  'vitaminB12',
++] as const;
++
++/** ミネラル13項目。食塩相当量を含む(目標量が上限なので充足率の扱いが違う)。 */
++export const MINERALS = [
++  'calcium',
++  'iron',
++  'zinc',
++  'potassium',
++  'magnesium',
++  'salt',
++  'phosphorus',
++  'copper',
++  'manganese',
++  'iodine',
++  'selenium',
++  'chromium',
++  'molybdenum',
++] as const;
++
++/**
++ * 画面が並べる順そのまま。ビタミンを先、ミネラルを後に置く。
++ * デザイン 05 はビタミンとミネラルを左右2列に並べるので、この順を列に切り分ける。
++ */
++export const MICRONUTRIENTS = [...VITAMINS, ...MINERALS] as const;
++export type Micronutrient = (typeof MICRONUTRIENTS)[number];
++
++/** ビタミンかミネラルか。2列に分けるときの境目に使う。 */
++export type MicronutrientGroup = 'vitamin' | 'mineral';
++
++export function groupOf(nutrient: Micronutrient): MicronutrientGroup {
++  return (VITAMINS as readonly string[]).includes(nutrient) ? 'vitamin' : 'mineral';
++}
++
++/** 画面に出す名前。 */
++export const MICRONUTRIENT_LABELS: Record<Micronutrient, string> = {
++  vitaminA: 'ビタミンA',
++  vitaminB1: 'ビタミンB1',
++  vitaminB2: 'ビタミンB2',
++  vitaminC: 'ビタミンC',
++  vitaminD: 'ビタミンD',
++  vitaminE: 'ビタミンE',
++  folate: '葉酸',
++  vitaminB12: 'ビタミンB12',
++  calcium: 'カルシウム',
++  iron: '鉄',
++  zinc: '亜鉛',
++  potassium: 'カリウム',
++  magnesium: 'マグネシウム',
++  salt: '食塩相当量',
++  phosphorus: 'リン',
++  copper: '銅',
++  manganese: 'マンガン',
++  iodine: 'ヨウ素',
++  selenium: 'セレン',
++  chromium: 'クロム',
++  molybdenum: 'モリブデン',
++};
++
++/** 単位。µg はマイクログラム(画面では µg と書く)。 */
++export type NutrientUnit = 'mg' | 'µg' | 'g';
++
++export const MICRONUTRIENT_UNITS: Record<Micronutrient, NutrientUnit> = {
++  vitaminA: 'µg',
++  vitaminB1: 'mg',
++  vitaminB2: 'mg',
++  vitaminC: 'mg',
++  vitaminD: 'µg',
++  vitaminE: 'mg',
++  folate: 'µg',
++  vitaminB12: 'µg',
++  calcium: 'mg',
++  iron: 'mg',
++  zinc: 'mg',
++  potassium: 'mg',
++  magnesium: 'mg',
++  salt: 'g',
++  phosphorus: 'mg',
++  copper: 'mg',
++  manganese: 'mg',
++  iodine: 'µg',
++  selenium: 'µg',
++  chromium: 'µg',
++  molybdenum: 'µg',
++};
++
++/** 栄養素ごとの量。レシピ1食ぶんにも、1日ぶんの合計にも使う。 */
++export type NutrientAmounts = Record<Micronutrient, number>;
++
++/** すべて 0。合計の初期値。 */
++export function zeroAmounts(): NutrientAmounts {
++  return Object.fromEntries(MICRONUTRIENTS.map((nutrient) => [nutrient, 0])) as NutrientAmounts;
++}
++
++/** `into` に `amounts` を足す。合計を組み立てるときに使う。 */
++export function addAmounts(into: NutrientAmounts, amounts: NutrientAmounts): NutrientAmounts {
++  for (const nutrient of MICRONUTRIENTS) into[nutrient] += amounts[nutrient];
++  return into;
++}
++
++/** 複数の合計。空ならすべて 0。 */
++export function sumAmounts(list: readonly NutrientAmounts[]): NutrientAmounts {
++  const total = zeroAmounts();
++  for (const amounts of list) addAmounts(total, amounts);
++  return total;
++}
++
++/**
++ * レシピの `nutrients`(JSON)に無い栄養素を 0 で埋める。
++ *
++ * JSON は書かなかった項目を持たないので、型の上では全項目が要る `NutrientAmounts`
++ * に寄せるときにここを通す。0 は「その食品に含まれない」ではなく「値を持たない」
++ * だが、画面は充足率で見るので、欠測は不足側に倒れる(過大に見せない)。
++ */
++export function fillAmounts(partial: Partial<Record<Micronutrient, number>>): NutrientAmounts {
++  const amounts = zeroAmounts();
++  for (const nutrient of MICRONUTRIENTS) {
++    const value = partial[nutrient];
++    if (typeof value === 'number' && Number.isFinite(value)) amounts[nutrient] = value;
++  }
++  return amounts;
++}
+diff --git a/src/nutrition/reference.test.ts b/src/nutrition/reference.test.ts
+new file mode 100644
+index 00000000..ad066880
+--- /dev/null
++++ b/src/nutrition/reference.test.ts
+@@ -0,0 +1,68 @@
++import { describe, expect, it } from 'vitest';
++
++import { MICRONUTRIENTS } from './nutrients';
++import { ageBand, fiberTargetG, referenceAmounts, referenceIntakes } from './reference';
++
++describe('referenceIntakes', () => {
++  it('30代の女性は、デザイン 05 に出ている基準値になる', () => {
++    const intakes = referenceIntakes('female', 34);
++    expect(intakes.vitaminA.amount).toBe(700);
++    expect(intakes.vitaminB1.amount).toBe(1.2);
++    expect(intakes.vitaminB2.amount).toBe(1.2);
++    expect(intakes.vitaminC.amount).toBe(100);
++    expect(intakes.vitaminD.amount).toBe(8.5);
++    expect(intakes.vitaminE.amount).toBe(5.5);
++    expect(intakes.folate.amount).toBe(240);
++    expect(intakes.vitaminB12.amount).toBe(2.4);
++    expect(intakes.calcium.amount).toBe(650);
++    expect(intakes.iron.amount).toBe(10.5);
++    expect(intakes.zinc.amount).toBe(8);
++    expect(intakes.potassium.amount).toBe(2000);
++    expect(intakes.magnesium.amount).toBe(290);
++  });
++
++  it('食塩だけが上限(未満)の目標で、他は充足率の目標', () => {
++    const intakes = referenceIntakes('female', 34);
++    expect(intakes.salt).toMatchObject({ amount: 6.5, unit: 'g', kind: 'limit' });
++    for (const nutrient of MICRONUTRIENTS.filter((n) => n !== 'salt')) {
++      expect(intakes[nutrient].kind).toBe('target');
++    }
++  });
++
++  it('ビタミン8・ミネラル13のすべてに基準値がある', () => {
++    const intakes = referenceIntakes('male', 40);
++    expect(Object.keys(intakes)).toHaveLength(21);
++    for (const nutrient of MICRONUTRIENTS) {
++      expect(intakes[nutrient].amount).toBeGreaterThan(0);
++    }
++  });
++
++  it('性別で値が変わる(鉄は月経のある女性のほうが多い)', () => {
++    expect(referenceIntakes('female', 30).iron.amount).toBe(10.5);
++    expect(referenceIntakes('male', 30).iron.amount).toBe(7.5);
++  });
++
++  it('年齢の区分の境目で値が切り替わる', () => {
++    expect(ageBand(29)).toBe('18-29');
++    expect(ageBand(30)).toBe('30-49');
++    expect(referenceIntakes('female', 29).calcium.amount).toBe(650);
++    expect(referenceIntakes('male', 29).calcium.amount).toBe(800);
++  });
++
++  it('基準値だけを取り出せる', () => {
++    const amounts = referenceAmounts(referenceIntakes('female', 34));
++    expect(amounts).toMatchObject({ vitaminA: 700, salt: 6.5, iron: 10.5 });
++  });
++});
++
++describe('fiberTargetG', () => {
++  it('18〜64歳は男性21g・女性18g', () => {
++    expect(fiberTargetG('male', 40)).toBe(21);
++    expect(fiberTargetG('female', 34)).toBe(18);
++  });
++
++  it('65歳以上は少し下がる', () => {
++    expect(fiberTargetG('male', 70)).toBe(20);
++    expect(fiberTargetG('female', 70)).toBe(17);
++  });
++});
+diff --git a/src/nutrition/reference.ts b/src/nutrition/reference.ts
+new file mode 100644
+index 00000000..d06fd2b1
+--- /dev/null
++++ b/src/nutrition/reference.ts
+@@ -0,0 +1,141 @@
++/**
++ * ビタミン・ミネラルの1日の基準値(#135)。
++ *
++ * 出典は「日本人の食事摂取基準(2025年版)」(厚生労働省)。画面の注記
++ * 「目標は『日本人の食事摂取基準 2025』」がこの表を指す。
++ *
++ * ## どの値を採ったか
++ *
++ * - 多くの項目は**推奨量**(不足の危険がほぼない摂取量)。推奨量のない項目
++ *   (カリウム・リン・マンガン・クロム)は**目安量**(typical な摂取量)を使う。
++ * - 食塩相当量だけは**目標量**で、値が「未満」の上限。だから `kind: 'limit'` を
++ *   持ち、充足率ではなく「上限に対して何%か」として見せる(デザイン 05 の週表示で
++ *   「96% 目標内」と出ているのがこれ)。
++ * - 出典が諸説ある項目は、版によって値が動く。以下はこの実装で決めた値:
++ *   - ビタミンD 8.5µg: 2020年版の目安量(8.5)を採る。2025年版は血中濃度の
++ *     議論で表現が変わり、複数の案が併記されているため、画面の数値を1つに
++ *     決められる 2020年版の値を据えた。
++ *   - セレン 30µg・クロム 10µg: 2020年版の推奨量・目安量。2025年版は
++ *     ヨウ素・セレン・クロムの扱いが再検討されているが、確定値が読めないため
++ *     2020年版を据える(画面の数値が版の違いで動かないようにするため)。
++ *   - ヨウ素 130µg: 推奨量。日本人の摂取は食品由来で大きく振れるが、
++ *     画面は充足率で見るので推奨量を基準にする。
++ * - 年齢は5区分。プロフィールが年齢を持つので、その区分に落として引く。
++ *
++ * 値は成人のみ。未成年・妊娠・授乳は扱わない(プロフィールの年齢は成人を想定)。
++ */
++import type { Sex } from '../profile/estimate';
++import {
++  MICRONUTRIENTS,
++  MICRONUTRIENT_UNITS,
++  type Micronutrient,
++  type NutrientAmounts,
++} from './nutrients';
++
++/** 年齢の区分。食事摂取基準の成人の区切りに合わせる。 */
++export const AGE_BANDS = ['18-29', '30-49', '50-64', '65-74', '75+'] as const;
++export type AgeBand = (typeof AGE_BANDS)[number];
++
++/** 年齢(歳)を区分に落とす。18歳未満と75歳以上は端の区分に寄せる。 */
++export function ageBand(ageYears: number): AgeBand {
++  if (ageYears < 30) return '18-29';
++  if (ageYears < 50) return '30-49';
++  if (ageYears < 65) return '50-64';
++  if (ageYears < 75) return '65-74';
++  return '75+';
++}
++
++/**
++ * 基準値の種類。
++ *
++ * - `target`: 推奨量・目安量。充足率(実績/基準)で見る。
++ * - `limit`: 目標量(食塩のみ)。基準を超えないことが目標なので、上限比で見る。
++ */
++export type ReferenceKind = 'target' | 'limit';
++
++/** 1つの栄養素の1日の基準値。 */
++export interface ReferenceIntake {
++  nutrient: Micronutrient;
++  /** 基準値そのもの。 */
++  amount: number;
++  unit: string;
++  kind: ReferenceKind;
++}
++
++/** 栄養素ごとの基準値。 */
++export type ReferenceIntakes = Record<Micronutrient, ReferenceIntake>;
++
++/** 区分ごとの値。`[男, 女]`。 */
++type BySex = readonly [number, number];
++
++/**
++ * 栄養素ごとの基準値(区分・性別)。食塩だけは `limit` なので別に書く。
++ * 数値の出典はファイル冒頭のコメント。
++ */
++const TABLE: Record<Exclude<Micronutrient, 'salt'>, Record<AgeBand, BySex>> = {
++  vitaminA: { '18-29': [850, 650], '30-49': [900, 700], '50-64': [900, 700], '65-74': [850, 650], '75+': [780, 600] },
++  vitaminB1: { '18-29': [1.4, 1.1], '30-49': [1.4, 1.2], '50-64': [1.4, 1.1], '65-74': [1.3, 1.1], '75+': [1.3, 1.1] },
++  vitaminB2: { '18-29': [1.6, 1.2], '30-49': [1.6, 1.2], '50-64': [1.6, 1.2], '65-74': [1.5, 1.2], '75+': [1.5, 1.2] },
++  vitaminC: { '18-29': [100, 100], '30-49': [100, 100], '50-64': [100, 100], '65-74': [100, 100], '75+': [100, 100] },
++  vitaminD: { '18-29': [8.5, 8.5], '30-49': [8.5, 8.5], '50-64': [8.5, 8.5], '65-74': [8.5, 8.5], '75+': [8.5, 8.5] },
++  vitaminE: { '18-29': [6, 5.5], '30-49': [6, 5.5], '50-64': [6, 5.5], '65-74': [6, 5.5], '75+': [6, 5.5] },
++  folate: { '18-29': [240, 240], '30-49': [240, 240], '50-64': [240, 240], '65-74': [240, 240], '75+': [240, 240] },
++  vitaminB12: { '18-29': [2.4, 2.4], '30-49': [2.4, 2.4], '50-64': [2.4, 2.4], '65-74': [2.4, 2.4], '75+': [2.4, 2.4] },
++  calcium: { '18-29': [800, 650], '30-49': [650, 650], '50-64': [650, 650], '65-74': [700, 650], '75+': [700, 650] },
++  iron: { '18-29': [7.5, 10.5], '30-49': [7.5, 10.5], '50-64': [7.5, 10.5], '65-74': [7.5, 6], '75+': [7.5, 6] },
++  zinc: { '18-29': [11, 8], '30-49': [11, 8], '50-64': [11, 8], '65-74': [10, 8], '75+': [10, 8] },
++  potassium: { '18-29': [2500, 2000], '30-49': [2500, 2000], '50-64': [2500, 2000], '65-74': [2500, 2000], '75+': [2400, 2000] },
++  magnesium: { '18-29': [340, 270], '30-49': [370, 290], '50-64': [370, 290], '65-74': [350, 280], '75+': [330, 270] },
++  phosphorus: { '18-29': [1000, 800], '30-49': [1000, 800], '50-64': [1000, 800], '65-74': [1000, 800], '75+': [1000, 800] },
++  copper: { '18-29': [0.8, 0.7], '30-49': [0.9, 0.7], '50-64': [0.9, 0.7], '65-74': [0.9, 0.7], '75+': [0.9, 0.7] },
++  manganese: { '18-29': [4, 3.5], '30-49': [4, 3.5], '50-64': [4, 3.5], '65-74': [4, 3.5], '75+': [4, 3.5] },
++  iodine: { '18-29': [130, 130], '30-49': [130, 130], '50-64': [130, 130], '65-74': [130, 130], '75+': [130, 130] },
++  selenium: { '18-29': [30, 30], '30-49': [30, 30], '50-64': [30, 30], '65-74': [30, 30], '75+': [30, 30] },
++  chromium: { '18-29': [10, 10], '30-49': [10, 10], '50-64': [10, 10], '65-74': [10, 10], '75+': [10, 10] },
++  molybdenum: { '18-29': [30, 25], '30-49': [30, 25], '50-64': [30, 25], '65-74': [30, 25], '75+': [30, 25] },
++};
++
++/** 食塩相当量の目標量(g/日)。「未満」なので `limit`。 */
++const SALT_LIMIT: Record<AgeBand, BySex> = {
++  '18-29': [7.5, 6.5],
++  '30-49': [7.5, 6.5],
++  '50-64': [7.5, 6.5],
++  '65-74': [7.5, 6.5],
++  '75+': [7.5, 6.5],
++};
++
++/** その人の1日の基準値。 */
++export function referenceIntakes(sex: Sex, ageYears: number): ReferenceIntakes {  const band = ageBand(ageYears);
++  const column = sex === 'male' ? 0 : 1;
++  const intakes = {} as ReferenceIntakes;
++  for (const nutrient of MICRONUTRIENTS) {
++    const amount = nutrient === 'salt' ? SALT_LIMIT[band][column] : TABLE[nutrient][band][column];
++    intakes[nutrient] = {
++      nutrient,
++      amount,
++      unit: MICRONUTRIENT_UNITS[nutrient],
++      kind: nutrient === 'salt' ? 'limit' : 'target',
++    };
++  }
++  return intakes;
++}
++
++/** 基準値だけを取り出したもの。日ぶんの合計と比べるときに使う。 */
++export function referenceAmounts(intakes: ReferenceIntakes): NutrientAmounts {
++  const amounts = {} as NutrientAmounts;
++  for (const nutrient of MICRONUTRIENTS) amounts[nutrient] = intakes[nutrient].amount;
++  return amounts;
++}
++
++/**
++ * 食物繊維の目標量(g/日)。デザイン 05 の「18.2 / 18 g」の分母。
++ *
++ * 食事摂取基準の目標量(18〜64歳 男性21・女性18、65歳以上 男性20・女性17)。
++ * ビタミン・ミネラルの表と違い「以上」の目標なので、充足率で見てよい。
++ */
++export function fiberTargetG(sex: Sex, ageYears: number): number {
++  const band = ageBand(ageYears);
++  const older = band === '65-74' || band === '75+';
++  if (sex === 'male') return older ? 20 : 21;
++  return older ? 17 : 18;
++}
+diff --git a/src/nutrition/screens.tsx b/src/nutrition/screens.tsx
+new file mode 100644
+index 00000000..a287f71b
+--- /dev/null
++++ b/src/nutrition/screens.tsx
+@@ -0,0 +1,862 @@
++/**
++ * 栄養の画面(#135、デザイン designs/130/05-nutrition)。
++ *
++ * 「今日・今週・今月」の3つを切り替え、量ではなく充足率で見せる。ビタミン・
++ * ミネラルは摂取量そのものに意味が読み取りにくく、足りているかどうかだけが
++ * 判断材料になるため。食塩だけは「未満」の上限なので、赤ではなく琥珀と数字で扱う。
++ *
++ * 数字の組み立ては `src/nutrition/view.ts` が持つ。この画面は並べるだけにして、
++ * 週・月の分母(期間の目標か、経過日数の目標か)を取り違えないようにする。
++ *
++ * データの読み込みはルート(`src/app/nutrition.tsx`)が持ち、ここは入力と選択中の
++ * タブだけを受け取る。スクリーンショットの比較(`scripts/screenshots.mjs`)が、
++ * 同じ部品をフィクスチャで描いて確かめるため。
++ */
++import { useState, type ReactNode } from 'react';
++import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
++
++import { colors, radius, spacing, typography } from '../theme';
++import { formatAmount, formatIntake, percentText } from './adequacy';
++import {
++  monthResultView,
++  monthView,
++  todayView,
++  weekView,
++  type NutrientRow,
++  type NutritionInput,
++} from './view';
++
++/** 表示するタブ。 */
++export type Tab = 'today' | 'week' | 'month';
++
++/**
++ * 栄養の画面。入力と選択中のタブを受け取って、タブの中身だけを描く。
++ * 見出しとタブはルートが置くので、ここには含めない。
++ */
++export function NutritionScreen({
++  tab,
++  input,
++  today,
++  caption,
++  onOpenMonthResult,
++}: {
++  tab: Tab;
++  input: NutritionInput;
++  today: string;
++  caption: string;
++  onOpenMonthResult: () => void;
++}) {
++  return <Content tab={tab} input={input} today={today} caption={caption} onOpenMonthResult={onOpenMonthResult} />;
++}
++
++/** 画面の見出し。「目標を変える」はプロフィールへ。 */
++export function NutritionHeader({
++  onBack,
++  onChangeTargets,
++}: {
++  onBack: () => void;
++  onChangeTargets: () => void;
++}) {
++  return (
++    <View style={styles.header}>
++      <Pressable
++        accessibilityRole="button"
++        accessibilityLabel="戻る"
++        onPress={onBack}
++        style={styles.backButton}
++      >
++        <Text style={styles.backLabel}>‹</Text>
++      </Pressable>
++      <Text style={styles.title}>栄養</Text>
++      <Pressable accessibilityRole="button" onPress={onChangeTargets} style={styles.headerLink}>
++        <Text style={styles.headerLinkLabel}>目標を変える</Text>
++      </Pressable>
++    </View>
++  );
++}
++
++/** 今日 / 今週 / 今月 の切り替え。 */
++export function NutritionTabs({ value, onChange }: { value: Tab; onChange: (tab: Tab) => void }) {
++  return <Tabs value={value} onChange={onChange} />;
++}
++
++const TABS: readonly { value: Tab; label: string }[] = [
++  { value: 'today', label: '今日' },
++  { value: 'week', label: '今週' },
++  { value: 'month', label: '今月' },
++];
++
++function Content({
++  tab,
++  input,
++  today,
++  caption,
++  onOpenMonthResult,
++}: {
++  tab: Tab;
++  input: NutritionInput;
++  today: string;
++  caption: string;
++  onOpenMonthResult: () => void;
++}) {
++  if (tab === 'today') return <TodayTab view={todayView(input, today)} caption={caption} />;
++  if (tab === 'week') return <WeekTab view={weekView(input, today)} />;
++  return <MonthTab view={monthView(input, today)} onOpenMonthResult={onOpenMonthResult} />;
++}
++
++function TodayTab({ view, caption }: { view: ReturnType<typeof todayView>; caption: string }) {
++  const ratio = view.energy.actual / view.energy.target;
++  return (
++    <ScrollView contentContainerStyle={styles.content}>
++      <View style={styles.ringWrap}>
++        <Ring ratio={ratio} size={168} thickness={10}>
++          <Text style={styles.ringNumber}>{formatAmount(view.energy.actual)}</Text>
++          <Text style={styles.ringUnit}>kcal</Text>
++          <Text style={styles.ringTarget}>目標 {formatAmount(view.energy.target)}</Text>
++        </Ring>
++        <Text style={styles.remaining}>あと {formatAmount(view.energy.remaining)} kcal</Text>
++      </View>
++
++      <Text style={styles.caption}>{caption}</Text>
++
++      {view.macros.map((row) => (
++        <BarRow key={row.key} row={row} />
++      ))}
++
++      <View style={styles.pairCard}>
++        {view.pair.map((row) => (
++          <View key={row.key} style={styles.pairColumn}>
++            <Text style={styles.pairLabel}>{row.label}</Text>
++            <Text style={styles.pairValue}>
++              {formatAmount(row.actual)} / {formatAmount(row.target)} {row.unit}
++              {row.kind === 'limit' ? '未満' : ''}
++            </Text>
++            <Bar ratio={row.ratio} tone={row.kind === 'limit' && row.ratio > 1 ? 'amber' : 'accent'} />
++          </View>
++        ))}
++      </View>
++
++      <View style={styles.microColumns}>
++        <MicroColumn title="ビタミン" rows={view.vitamins} />
++        <MicroColumn title="ミネラル" rows={view.minerals} />
++      </View>
++
++      <Text style={styles.footnote}>目標は「日本人の食事摂取基準 2025」。{caption}。</Text>
++    </ScrollView>
++  );
++}
++
++function WeekTab({ view }: { view: ReturnType<typeof weekView> }) {
++  // 棒の高さは「その日の目標」と実績の大きいほうを目一杯にする。目標の線を
++  // 同じ物差しに載せるため、目標より大きい日があっても線が枠の外に出ない。
++  const target = view.summary.days === 0 ? 0 : view.summary.paceTargets.kcal / view.summary.days;
++  const max = Math.max(target, ...view.days.map((day) => day.energy), 1);
++  return (
++    <ScrollView contentContainerStyle={styles.content}>
++      <View style={styles.periodRow}>
++        <Text style={styles.period}>{periodText(view.start, view.end)}</Text>
++        <Text style={styles.periodNote}>残り{view.remainingDays}日</Text>
++      </View>
++
++      <View style={styles.card}>
++        <View style={styles.chartHeader}>
++          <Text style={styles.chartTitle}>1日の kcal</Text>
++          <Text style={styles.chartGoal}>目標 {formatAmount(Math.round(target))}</Text>
++        </View>
++        <View style={styles.chart}>
++          <View style={styles.chartTargetRow}>
++            <View style={styles.chartTargetLine} />
++          </View>
++          {view.days.map((day) => (
++            <View key={day.date} style={styles.chartColumn}>
++              <View style={styles.chartTrack}>
++                <View
++                  style={[
++                    styles.chartBar,
++                    { height: `${Math.min(100, (day.energy / max) * 100)}%` },
++                    day.future && styles.chartBarFuture,
++                  ]}
++                />
++              </View>
++              <Text style={styles.chartLabel}>{day.label}</Text>
++            </View>
++          ))}
++        </View>
++      </View>
++
++      <Text style={styles.sectionTitle}>充足率</Text>
++      {view.rows.map((row) => (
++        <BarRow key={row.key} row={row} showPercent />
++      ))}
++
++      <View style={styles.gapCard}>
++        <View style={styles.gapHeader}>
++          <Text style={styles.gapLabel}>7日の合計</Text>
++          <Text style={styles.gapValue}>{formatSigned(view.totalGapKcal)} kcal</Text>
++        </View>
++        <Bar ratio={view.rows[0].ratio} />
++      </View>
++    </ScrollView>
++  );
++}
++
++function MonthTab({
++  view,
++  onOpenMonthResult,
++}: {
++  view: ReturnType<typeof monthView>;
++  onOpenMonthResult: () => void;
++}) {
++  const percent = Math.round(view.summary.ratios.kcal * 100);
++  return (
++    <ScrollView contentContainerStyle={styles.content}>
++      <View style={styles.periodRow}>
++        <Text style={styles.period}>{periodText(view.first, view.last)}</Text>
++        <Text style={styles.periodNote}>{view.elapsedDays}日経過</Text>
++      </View>
++
++      <View style={styles.monthCard}>
++        <Text style={styles.monthCardLabel}>
++          {view.month}月の合計（{view.elapsedDays}日分）
++        </Text>
++        <Text style={styles.monthCardValue}>{formatAmount(view.summary.totals.kcal)} kcal</Text>
++        <Text style={styles.monthCardMeta}>
++          {view.daysInMonth}日分の目標 {formatAmount(view.summary.targets.kcal)} kcal・{percent}%
++        </Text>
++        <Text style={styles.monthCardPace}>
++          このペースなら、月末に {view.projectionPercent}%
++        </Text>
++      </View>
++
++      <Text style={styles.sectionTitle}>栄養素ごと</Text>
++      {view.summaryRows.map((row) => (
++        <BarRow key={row.key} row={row} />
++      ))}
++
++      <MicroDetails rows={view.microRows} />
++
++      {view.lowRows.length === 0 ? null : (
++        <>
++          <Text style={styles.sectionTitle}>少なめのもの</Text>
++          {view.lowRows.map((row) => (
++            <BarRow key={row.key} row={row} showPercent tone="amber" />
++          ))}
++        </>
++      )}
++
++      <Pressable
++        accessibilityRole="button"
++        onPress={onOpenMonthResult}
++        style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
++      >
++        <Text style={styles.primaryButtonLabel}>月末のリザルトを見る</Text>
++      </Pressable>
++    </ScrollView>
++  );
++}
++
++/**
++ * ビタミン・ミネラルの月合計。21項目を開いたまま並べると、月のタブが長くなり
++ * すぎて「少なめのもの」に届かない。閉じておいて、必要なら開く(デザイン 05 の
++ * 「ほか 7項目 ▾」と同じ扱い)。
++ */
++function MicroDetails({ rows }: { rows: NutrientRow[] }) {
++  const [open, setOpen] = useState(false);
++  return (
++    <View style={styles.microDetails}>
++      <Pressable accessibilityRole="button" onPress={() => setOpen((current) => !current)}>
++        <Text style={styles.microDetailsLabel}>
++          ほか {rows.length}項目 {open ? '▴' : '▾'}
++        </Text>
++      </Pressable>
++      {open &&
++        rows.map((row) => <BarRow key={row.key} row={row} />)}
++    </View>
++  );
++}
++
++/** ビタミン・ミネラルの2列。デザイン 05 の「名前 実績 / 基準 単位」の並び。 */
++function MicroColumn({ title, rows }: { title: string; rows: ReturnType<typeof todayView>['vitamins'] }) {
++  return (
++    <View style={styles.microColumn}>
++      <Text style={styles.microTitle}>{title}</Text>
++      {rows.map((row) => (
++        <View key={row.nutrient} style={styles.microRow}>
++          <Text style={styles.microName}>{row.label}</Text>
++          <Text style={styles.microValue}>{formatIntake(row)}</Text>
++        </View>
++      ))}
++    </View>
++  );
++}
++
++/** 見出しの左にラベル、右に実績 / 目標、下に棒。 */
++function BarRow({ row, showPercent = false, tone }: { row: NutrientRow; showPercent?: boolean; tone?: 'accent' | 'amber' }) {
++  const amber = tone === 'amber' || (row.kind === 'limit' && row.ratio > 1);
++  return (
++    <View style={styles.barRow}>
++      <View style={styles.barHeader}>
++        <Text style={styles.barLabel}>{row.label}</Text>
++        <Text style={[styles.barValue, amber && styles.amberText]}>
++          {showPercent
++            ? percentText(row.ratio)
++            : `${formatAmount(row.actual)} / ${formatAmount(row.target)} ${row.unit}${
++                row.kind === 'limit' ? '未満' : ''
++              }`}
++        </Text>
++      </View>
++      <Bar ratio={row.ratio} tone={amber ? 'amber' : 'accent'} />
++    </View>
++  );
++}
++
++/** 充足率の棒。100% を超えた分は満タンで止める(上限の食塩だけは超過を色で示す)。 */
++function Bar({ ratio, tone = 'accent' }: { ratio: number; tone?: 'accent' | 'amber' }) {
++  const width = `${Math.min(100, Math.max(0, ratio * 100))}%` as const;
++  return (
++    <View style={styles.barTrack}>
++      <View
++        style={[
++          styles.barFill,
++          { width },
++          tone === 'amber' ? styles.barAmber : styles.barAccent,
++        ]}
++      />
++    </View>
++  );
++}
++
++/**
++ * エネルギーの円。SVG を使わず、円周を等分した目盛りで描く。
++ *
++ * 塗る目盛りの数 = `round(ratio × 目盛り数)` なので、弧の長さは比率に比例する
++ * (0%で0個、50%で半分、100%で全部)。角度を計算して1本の弧を回す作りは、
++ * クリップした半円の中で回すことになって回転角と見える長さが比例しない。
++ *
++ * 目盛りは少し重ねてあるので、120個並べると継ぎ目の無いリングに見える。
++ */
++const RING_SEGMENTS = 120;
++
++function Ring({
++  ratio,
++  size,
++  thickness,
++  children,
++}: {
++  ratio: number;
++  size: number;
++  thickness: number;
++  children: ReactNode;
++}) {
++  const filled = Math.round(Math.min(1, Math.max(0, ratio)) * RING_SEGMENTS);
++  // 1目盛りぶんの弧の長さに少し足して、目盛りの間を埋める。
++  const segmentWidth = (Math.PI * (size - thickness)) / RING_SEGMENTS + 1;
++
++  return (
++    <View style={{ width: size, height: size }}>
++      {Array.from({ length: RING_SEGMENTS }, (_, index) => (
++        <View
++          key={index}
++          pointerEvents="none"
++          style={{
++            position: 'absolute',
++            left: 0,
++            top: 0,
++            width: size,
++            height: size,
++            alignItems: 'center',
++            transform: [{ rotate: `${(index / RING_SEGMENTS) * 360}deg` }],
++          }}
++        >
++          <View
++            style={{
++              width: segmentWidth,
++              height: thickness,
++              borderRadius: thickness / 2,
++              backgroundColor: index < filled ? colors.accent : colors.accentSoft,
++            }}
++          />
++        </View>
++      ))}
++      <View style={[styles.ringCenter, { width: size, height: size }]}>{children}</View>
++    </View>
++  );
++}
++
++/** 年齢・性別が未入力のときの案内。基準値を作れないので、数字を出さない。 */
++export function MissingBodyNotice({ onChangeTargets }: { onChangeTargets: () => void }) {
++  return (
++    <Notice text="ビタミン・ミネラルの充足率は、年齢と性別で基準値が変わります。">
++      <Pressable accessibilityRole="button" onPress={onChangeTargets} style={styles.primaryButton}>
++        <Text style={styles.primaryButtonLabel}>からだのことを入れる</Text>
++      </Pressable>
++    </Notice>
++  );
++}
++
++function Tabs({ value, onChange }: { value: Tab; onChange: (tab: Tab) => void }) {
++  return (
++    <View style={styles.tabs}>
++      {TABS.map((tab) => {
++        const selected = tab.value === value;
++        return (
++          <Pressable
++            key={tab.value}
++            accessibilityRole="button"
++            accessibilityState={{ selected }}
++            onPress={() => onChange(tab.value)}
++            style={[styles.tab, selected && styles.tabSelected]}
++          >
++            <Text style={[styles.tabLabel, selected && styles.tabLabelSelected]}>{tab.label}</Text>
++          </Pressable>
++        );
++      })}
++    </View>
++  );
++}
++
++/** 読み込み中・失敗・入力待ちの共通の見た目。 */
++export function Notice({
++  text,
++  busy = false,
++  children,
++}: {
++  text: string;
++  busy?: boolean;
++  children?: ReactNode;
++}) {
++  return (
++    <View style={styles.notice}>
++      {busy && <ActivityIndicator color={colors.accent} />}
++      <Text style={styles.noticeText}>{text}</Text>
++      {children}
++    </View>
++  );
++}
++
++/**
++ * 「30代・女性」。基準値をどの区分で引いたかを注記に出す。
++ * 活動量は保存していない(目標 kcal にだけ効く入力なので)ので、ここには出さない。
++ */
++export function captionOf(profile: { sex: 'male' | 'female' | null; age: number | null }): string {
++  const age = profile.age ?? 30;
++  const decade = age >= 75 ? '70代以上' : `${Math.floor(age / 10) * 10}代`;
++  return `${decade}・${profile.sex === 'male' ? '男性' : '女性'}`;
++}
++
++/** 「12月8日〜12月14日」。年は省く(今週・今月しか出さない)。 */
++export function periodText(start: string, end: string): string {
++  const [, sm, sd] = start.split('-').map(Number);
++  const [, em, ed] = end.split('-').map(Number);
++  return `${sm}月${sd}日〜${em}月${ed}日`;
++}
++
++/** 符号つきの kcal。合計の差であることを読み取れるようにする。 */
++function formatSigned(value: number): string {
++  if (value === 0) return '±0';
++  return `${value > 0 ? '+' : '-'}${formatAmount(Math.abs(value))}`;
++}
++
++const styles = StyleSheet.create({
++  screen: { flex: 1, backgroundColor: colors.background },
++  content: { padding: spacing.lg, paddingBottom: spacing.xxl },
++  header: {
++    flexDirection: 'row',
++    alignItems: 'center',
++    paddingHorizontal: spacing.lg,
++    paddingTop: spacing.md,
++    gap: spacing.sm,
++  },
++  backButton: { paddingRight: spacing.sm },
++  backLabel: { fontSize: typography.size.heading, lineHeight: typography.lineHeight.heading, color: colors.text },
++  title: {
++    flex: 1,
++    fontSize: typography.size.title,
++    lineHeight: typography.lineHeight.title,
++    fontWeight: typography.weight.semibold,
++    color: colors.text,
++  },
++  headerLink: { paddingVertical: spacing.xs },
++  headerLinkLabel: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  tabs: {
++    flexDirection: 'row',
++    marginHorizontal: spacing.lg,
++    marginTop: spacing.md,
++    padding: spacing.xs,
++    borderRadius: radius.full,
++    backgroundColor: colors.accentSoft,
++    gap: spacing.xs,
++  },
++  tab: { flex: 1, paddingVertical: spacing.sm, borderRadius: radius.full, alignItems: 'center' },
++  tabSelected: { backgroundColor: colors.surface },
++  tabLabel: {
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.textMuted,
++  },
++  tabLabelSelected: { color: colors.text, fontWeight: typography.weight.semibold },
++  ringWrap: { alignItems: 'center', marginTop: spacing.xl },
++  ringCenter: { position: 'absolute', top: 0, alignItems: 'center', justifyContent: 'center' },
++  ringNumber: {
++    fontSize: typography.size.display,
++    lineHeight: typography.lineHeight.display,
++    fontWeight: typography.weight.bold,
++    color: colors.number,
++  },
++  ringUnit: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  ringTarget: {
++    marginTop: spacing.xs,
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  remaining: {
++    marginTop: spacing.md,
++    fontSize: typography.size.subtitle,
++    lineHeight: typography.lineHeight.subtitle,
++    fontWeight: typography.weight.semibold,
++    color: colors.text,
++  },
++  caption: {
++    marginTop: spacing.xs,
++    alignSelf: 'center',
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  barRow: { marginTop: spacing.md },
++  barHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
++  barLabel: {
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.text,
++  },
++  barValue: {
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.number,
++  },
++  amberText: { color: colors.notice },
++  barTrack: {
++    marginTop: spacing.xs,
++    height: 8,
++    borderRadius: radius.full,
++    backgroundColor: colors.border,
++    overflow: 'hidden',
++  },
++  barFill: { height: 8, borderRadius: radius.full },
++  barAccent: { backgroundColor: colors.accent },
++  barAmber: { backgroundColor: colors.notice },
++  pairCard: {
++    flexDirection: 'row',
++    gap: spacing.md,
++    marginTop: spacing.lg,
++    padding: spacing.md,
++    borderRadius: radius.lg,
++    backgroundColor: colors.surface,
++  },
++  pairColumn: { flex: 1 },
++  pairLabel: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  pairValue: {
++    marginTop: spacing.xs,
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.number,
++  },
++  microColumns: { flexDirection: 'row', gap: spacing.lg, marginTop: spacing.xl },
++  microColumn: { flex: 1 },
++  microTitle: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    fontWeight: typography.weight.semibold,
++    color: colors.textMuted,
++    marginBottom: spacing.sm,
++  },
++  microRow: {
++    flexDirection: 'row',
++    justifyContent: 'space-between',
++    paddingVertical: spacing.xs,
++    gap: spacing.xs,
++  },
++  microName: {
++    flexShrink: 1,
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.body,
++    color: colors.textMuted,
++  },
++  microValue: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.body,
++    color: colors.text,
++  },
++  footnote: {
++    marginTop: spacing.lg,
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  microDetails: { marginTop: spacing.md },
++  microDetailsLabel: {
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.textMuted,
++  },
++  periodRow: {
++    flexDirection: 'row',
++    justifyContent: 'space-between',
++    alignItems: 'baseline',
++    marginTop: spacing.sm,
++  },
++  period: { fontSize: typography.size.body, lineHeight: typography.lineHeight.body, color: colors.textMuted },
++  periodNote: { fontSize: typography.size.caption, lineHeight: typography.lineHeight.caption, color: colors.textMuted },
++  card: { marginTop: spacing.md, padding: spacing.md, borderRadius: radius.lg, backgroundColor: colors.surface },
++  chartHeader: { flexDirection: 'row', justifyContent: 'space-between' },
++  chartTitle: { fontSize: typography.size.caption, lineHeight: typography.lineHeight.caption, color: colors.textMuted },
++  chartGoal: { fontSize: typography.size.caption, lineHeight: typography.lineHeight.caption, color: colors.textMuted },
++  chart: {
++    flexDirection: 'row',
++    alignItems: 'flex-end',
++    gap: spacing.sm,
++    height: 150,
++    marginTop: spacing.md,
++    paddingTop: spacing.md,
++  },
++  chartColumn: { flex: 1, alignItems: 'center', height: '100%', justifyContent: 'flex-end' },
++  chartTrack: { width: '100%', height: 120, justifyContent: 'flex-end' },
++  chartTargetRow: { position: 'absolute', left: 0, right: 0, top: spacing.md + 120 * 0.05, alignItems: 'center' },
++  chartTargetLine: { width: '100%', borderTopWidth: 1, borderStyle: 'dashed', borderColor: colors.textMuted },
++  chartBar: { width: '100%', borderTopLeftRadius: radius.sm, borderTopRightRadius: radius.sm, backgroundColor: colors.accent },
++  chartBarFuture: { backgroundColor: colors.accentSoft },
++  chartLabel: {
++    marginTop: spacing.xs,
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  sectionTitle: {
++    marginTop: spacing.xl,
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    fontWeight: typography.weight.semibold,
++    color: colors.text,
++  },
++  gapCard: { marginTop: spacing.xl, padding: spacing.md, borderRadius: radius.lg, backgroundColor: colors.surface },
++  gapHeader: { flexDirection: 'row', justifyContent: 'space-between' },
++  gapLabel: { fontSize: typography.size.body, lineHeight: typography.lineHeight.body, color: colors.text },
++  gapValue: { fontSize: typography.size.body, lineHeight: typography.lineHeight.body, color: colors.number },
++  monthCard: { marginTop: spacing.md, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.accentSoft },
++  monthCardLabel: { fontSize: typography.size.caption, lineHeight: typography.lineHeight.caption, color: colors.textMuted },
++  monthCardValue: {
++    marginTop: spacing.xs,
++    fontSize: typography.size.heading,
++    lineHeight: typography.lineHeight.heading,
++    fontWeight: typography.weight.bold,
++    color: colors.number,
++  },
++  monthCardMeta: { marginTop: spacing.sm, fontSize: typography.size.caption, lineHeight: typography.lineHeight.caption, color: colors.text },
++  monthCardPace: { marginTop: spacing.xs, fontSize: typography.size.body, lineHeight: typography.lineHeight.body, color: colors.text },
++  primaryButton: {
++    marginTop: spacing.xl,
++    paddingVertical: spacing.md,
++    borderRadius: radius.lg,
++    backgroundColor: colors.accent,
++    alignItems: 'center',
++  },
++  primaryButtonLabel: {
++    fontSize: typography.size.subtitle,
++    lineHeight: typography.lineHeight.subtitle,
++    fontWeight: typography.weight.semibold,
++    color: colors.surface,
++  },
++  pressed: { opacity: 0.7 },
++  notice: { padding: spacing.lg, gap: spacing.md },
++  noticeText: {
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.textMuted,
++  },
++});
++
++/**
++ * 月末のリザルト。月を通した充足率を1画面に畳む。日ごとに見せないのは、
++ * 日々の細かい上下より「1か月で足りていたか」が次の月の献立に効くから。
++ * 繰り越しはしない(#130)ので、ここは振り返りだけを出す。
++ */
++export function MonthResultScreen({
++  input,
++  date,
++  onBack,
++  onGoHome,
++}: {
++  input: NutritionInput;
++  date: string;
++  onBack: () => void;
++  onGoHome: () => void;
++}) {
++  const view = monthResultView(input, date);
++  const names = view.shortfalls.map((row) => row.label);
++  return (
++    <>
++      <ResultHeader month={view.month} onBack={onBack} />
++      <ScrollView contentContainerStyle={resultStyles.content}>
++      <View style={resultStyles.hero}>
++        <Text style={resultStyles.heroLabel}>
++          {view.month}月、{view.basisDays}日分の
++        </Text>
++        <Text style={resultStyles.heroPercent}>{percentText(view.percent / 100)}</Text>
++        <Text style={resultStyles.heroRange}>
++          {periodText(view.first, view.last)}
++        </Text>
++      </View>
++
++      <View style={resultStyles.grid}>
++        {view.rows.map((row) => (
++          <View key={row.key} style={resultStyles.gridCell}>
++            <Text style={resultStyles.gridLabel}>{row.label}</Text>
++            <Text style={resultStyles.gridValue}>{percentText(row.ratio)}</Text>
++          </View>
++        ))}
++      </View>
++
++      <View style={resultStyles.card}>
++        <Text style={resultStyles.cardLabel}>足りなかったのは</Text>
++        <Text style={resultStyles.cardTitle}>
++          {names.length === 0 ? 'とくにありません。' : names.join(' と ')}
++        </Text>
++        <Text style={resultStyles.cardNote}>足りなかった分は、翌月の献立で返します。繰り越しはしません。</Text>
++      </View>
++
++      <Pressable
++        accessibilityRole="button"
++        onPress={onGoHome}
++        style={({ pressed }) => [resultStyles.primaryButton, pressed && resultStyles.pressed]}
++      >
++        <Text style={resultStyles.primaryButtonLabel}>翌月の献立へ</Text>
++      </Pressable>
++
++        <Text style={resultStyles.footnote}>
++          {view.elapsedDays}日分の実績を、{view.elapsedDays}日分の目標と比べています。
++        </Text>
++      </ScrollView>
++    </>
++  );
++}
++
++function ResultHeader({ month, onBack }: { month: number; onBack: () => void }) {
++  return (
++    <View style={resultStyles.header}>
++      <Pressable
++        accessibilityRole="button"
++        accessibilityLabel="戻る"
++        onPress={onBack}
++        style={resultStyles.backButton}
++      >
++        <Text style={resultStyles.backLabel}>‹</Text>
++      </Pressable>
++      <Text style={resultStyles.title}>{month}月のリザルト</Text>
++    </View>
++  );
++}
++
++const resultStyles = StyleSheet.create({
++  screen: { flex: 1, backgroundColor: colors.background },
++  content: { padding: spacing.lg, paddingBottom: spacing.xxl },
++  header: {
++    flexDirection: 'row',
++    alignItems: 'center',
++    paddingHorizontal: spacing.lg,
++    paddingTop: spacing.md,
++    gap: spacing.sm,
++  },
++  backButton: { paddingRight: spacing.sm },
++  backLabel: { fontSize: typography.size.heading, lineHeight: typography.lineHeight.heading, color: colors.text },
++  title: {
++    fontSize: typography.size.title,
++    lineHeight: typography.lineHeight.title,
++    fontWeight: typography.weight.semibold,
++    color: colors.text,
++  },
++  hero: {
++    marginTop: spacing.lg,
++    padding: spacing.xl,
++    borderRadius: radius.lg,
++    backgroundColor: colors.accent,
++  },
++  heroLabel: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.accentSoft,
++  },
++  heroPercent: {
++    marginTop: spacing.sm,
++    fontSize: 56,
++    lineHeight: 64,
++    fontWeight: typography.weight.bold,
++    color: colors.surface,
++  },
++  heroRange: {
++    marginTop: spacing.lg,
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.accentSoft,
++  },
++  grid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: spacing.lg, gap: spacing.md },
++  gridCell: { width: '46%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
++  gridLabel: { fontSize: typography.size.body, lineHeight: typography.lineHeight.body, color: colors.textMuted },
++  gridValue: {
++    fontSize: typography.size.subtitle,
++    lineHeight: typography.lineHeight.subtitle,
++    fontWeight: typography.weight.semibold,
++    color: colors.number,
++  },
++  card: {
++    marginTop: spacing.xl,
++    padding: spacing.lg,
++    borderRadius: radius.lg,
++    backgroundColor: colors.surface,
++    gap: spacing.sm,
++  },
++  cardLabel: { fontSize: typography.size.caption, lineHeight: typography.lineHeight.caption, color: colors.textMuted },
++  cardTitle: {
++    fontSize: typography.size.title,
++    lineHeight: typography.lineHeight.title,
++    fontWeight: typography.weight.semibold,
++    color: colors.text,
++  },
++  cardBody: { fontSize: typography.size.body, lineHeight: typography.lineHeight.body, color: colors.text },
++  cardNote: { fontSize: typography.size.caption, lineHeight: typography.lineHeight.caption, color: colors.textMuted },
++  primaryButton: {
++    marginTop: spacing.xl,
++    paddingVertical: spacing.md,
++    borderRadius: radius.lg,
++    backgroundColor: colors.accent,
++    alignItems: 'center',
++  },
++  primaryButtonLabel: {
++    fontSize: typography.size.subtitle,
++    lineHeight: typography.lineHeight.subtitle,
++    fontWeight: typography.weight.semibold,
++    color: colors.surface,
++  },
++  pressed: { opacity: 0.7 },
++  footnote: {
++    marginTop: spacing.md,
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  notice: { padding: spacing.lg, gap: spacing.md },
++  noticeText: { fontSize: typography.size.body, lineHeight: typography.lineHeight.body, color: colors.textMuted },
++});
+diff --git a/src/nutrition/view.test.ts b/src/nutrition/view.test.ts
+new file mode 100644
+index 00000000..1e3684b2
+--- /dev/null
++++ b/src/nutrition/view.test.ts
+@@ -0,0 +1,218 @@
++import { describe, expect, it } from 'vitest';
++
++import type { StoredMealSlot, StoredPlan } from '../db/app/plans';
++import type { EngineRecipe } from '../solver/types';
++import { fillAmounts } from './nutrients';
++import { fiberTargetG, referenceIntakes } from './reference';
++import {
++  monthResultView,
++  monthView,
++  nutritionInput,
++  todayDate,
++  todayView,
++  weekRange,
++  weekView,
++  type NutritionInput,
++} from './view';
++
++const TARGETS = { kcal: 1900, proteinG: 93, fatG: 42, carbsG: 254 };
++
++/** レシピ1品。栄養素は「1食で 1/3 日ぶん」程度の値にしてある。 */
++function recipe(id: string, overrides: Partial<EngineRecipe> = {}): EngineRecipe {
++  return {
++    id,
++    name: id,
++    mealType: 'dinner',
++    kcal: 633,
++    proteinG: 31,
++    fatG: 14,
++    carbsG: 85,
++    prepMin: 20,
++    fiberG: 6,
++    saltG: 2.1,
++    tags: [],
++    ingredients: [],
++    ...overrides,
++  };
++}
++
++const RECIPES = new Map<string, EngineRecipe>([
++  ['r1', recipe('r1', { nutrients: fillAmounts({ vitaminA: 350, iron: 5, calcium: 300, salt: 2.1 }) })],
++  ['r2', recipe('r2', { nutrients: fillAmounts({ vitaminA: 350, iron: 5, calcium: 300, salt: 2.1 }) })],
++  ['r3', recipe('r3', { nutrients: fillAmounts({ vitaminA: 350, iron: 5, calcium: 300, salt: 2.1 }) })],
++]);
++
++/** 1日3食。申告(`recipeId: null`)を混ぜられる。 */
++function daySlots(date: string, declaredNutrition = false): StoredMealSlot[] {
++  const mealTypes = ['breakfast', 'lunch', 'dinner'] as const;
++  return mealTypes.map((mealType, index) => ({
++    date,
++    mealType,
++    recipeId: declaredNutrition ? null : `r${index + 1}`,
++    name: declaredNutrition ? '外食' : `r${index + 1}`,
++    nutrition: { kcal: 633, proteinG: 31, fatG: 14, carbsG: 85 },
++    fixed: false,
++    label: declaredNutrition ? '外食' : null,
++  }));
++}
++
++/** 今日を 12月12日(木)とした献立。1日から今日まで。 */
++function plan(days: number, options: { declaredDays?: number[] } = {}): StoredPlan {
++  const slots: StoredMealSlot[] = [];
++  for (let day = 1; day <= days; day += 1) {
++    const date = `2025-12-${String(day).padStart(2, '0')}`;
++    slots.push(...daySlots(date, options.declaredDays?.includes(day) ?? false));
++  }
++  return { id: 1, profileId: 1, startDate: '2025-12-01', days, createdAt: '2025-12-01T00:00:00Z', slots };
++}
++
++const TODAY = '2025-12-12';
++
++function input(options: { declaredDays?: number[] } = {}): NutritionInput {
++  return {
++    plan: plan(28, options),
++    recipes: RECIPES,
++    targets: TARGETS,
++    fiberG: fiberTargetG('female', 34),
++    saltG: 6.5,
++    reference: referenceIntakes('female', 34),
++  };
++}
++
++describe('nutritionInput', () => {
++  const profile = { sex: 'female' as const, age: 34, targets: TARGETS };
++
++  it('年齢と性別がそろっていれば、基準値を引いた入力を返す', () => {
++    const built = nutritionInput({ profile, plan: plan(3), recipes: RECIPES });
++
++    expect(built).not.toBeNull();
++    expect(built?.reference.iron.amount).toBe(10.5);
++    expect(built?.saltG).toBe(6.5);
++    expect(built?.fiberG).toBe(fiberTargetG('female', 34));
++  });
++
++  it('性別か年齢が無ければ null(既定値で基準値を偽らない)', () => {
++    expect(nutritionInput({ profile: { ...profile, sex: null }, plan: plan(3), recipes: RECIPES })).toBeNull();
++    expect(nutritionInput({ profile: { ...profile, age: null }, plan: plan(3), recipes: RECIPES })).toBeNull();
++  });
++});
++
++describe('todayDate', () => {
++  it('端末の年月日を YYYY-MM-DD で返す(UTC に寄せない)', () => {
++    expect(todayDate(new Date(2025, 11, 12, 23, 30))).toBe('2025-12-12');
++  });
++});
++
++describe('todayView', () => {
++  it('その日の3食を合計し、目標との差を残りとして出す', () => {
++    const view = todayView(input(), TODAY);
++
++    expect(view.energy).toEqual({ actual: 633 * 3, target: 1900, remaining: 1900 - 633 * 3 });
++    expect(view.macros.map((row) => row.label)).toEqual(['たんぱく質', '脂質', '炭水化物']);
++    expect(view.macros[0]).toMatchObject({ actual: 93, target: 93 });
++  });
++
++  it('ビタミンとミネラルは充足率の行になり、食塩は上限として扱う', () => {
++    const view = todayView(input(), TODAY);
++
++    expect(view.vitamins).toHaveLength(8);
++    expect(view.minerals).toHaveLength(13);
++    const calcium = view.minerals.find((row) => row.nutrient === 'calcium');
++    expect(calcium).toMatchObject({ actual: 900, reference: 650 });
++    expect(view.minerals.find((row) => row.nutrient === 'salt')?.kind).toBe('limit');
++  });
++
++  it('申告した食事はビタミン・ミネラルが 0 として足される(PFC だけ数える)', () => {
++    const declared = todayView(input({ declaredDays: [12] }), TODAY);
++
++    expect(declared.energy.actual).toBe(633 * 3);
++    expect(declared.vitamins[0].actual).toBe(0);
++  });
++});
++
++describe('weekRange', () => {
++  it('月曜始まりの週を返す(デザイン 05 の棒グラフの並び)', () => {
++    // 2025-12-12 は金曜。
++    expect(weekRange('2025-12-12')).toEqual({ start: '2025-12-08', end: '2025-12-14' });
++    expect(weekRange('2025-12-08')).toEqual({ start: '2025-12-08', end: '2025-12-14' });
++    // 日曜は前の週の月曜から。
++    expect(weekRange('2025-12-14')).toEqual({ start: '2025-12-08', end: '2025-12-14' });
++  });
++});
++
++describe('weekView', () => {
++  const view = weekView(input(), TODAY);
++
++  it('月〜日の7本の棒を、今日までの実績と先の日の空きで返す', () => {
++    expect(view.days.map((day) => day.label)).toEqual(['月', '火', '水', '木', '金', '土', '日']);
++    expect(view.remainingDays).toBe(2);
++    expect(view.days.filter((day) => !day.future)).toHaveLength(5);
++  });
++
++  it('充足率は今日までの実績と、その日数ぶんの目標で見る', () => {
++    // 12月8日〜12日までの5日ぶん。1日 1,899 kcal に対して目標 1,900 kcal。
++    expect(view.summary.days).toBe(5);
++    expect(view.rows[0]).toMatchObject({ label: 'エネルギー', actual: 633 * 3 * 5 });
++    expect(view.rows[0].ratio).toBeCloseTo((633 * 3 * 5) / (1900 * 5));
++  });
++
++  it('7日の合計は、経過日数の目標との差を kcal で出す', () => {
++    expect(view.totalGapKcal).toBe(633 * 3 * 5 - 1900 * 5);
++  });
++});
++
++describe('monthView', () => {
++  const view = monthView(input(), TODAY);
++
++  it('月の合計は、実績と31日分の目標を並べる', () => {
++    expect(view.daysInMonth).toBe(31);
++    expect(view.elapsedDays).toBe(12);
++    expect(view.summary.totals.kcal).toBe(633 * 3 * 12);
++    expect(view.summary.targets.kcal).toBe(1900 * 31);
++    expect(view.summary.ratios.kcal).toBeCloseTo((633 * 3 * 12) / (1900 * 31));
++  });
++
++  it('このペースなら月末に何%かを出す', () => {
++    expect(view.projectionPercent).toBe(Math.round(((633 * 3) / 1900) * 100));
++  });
++
++  it('ビタミン・ミネラルも31日分の目標で並べる', () => {
++    const calcium = view.microRows.find((row) => row.key === 'calcium');
++    expect(calcium).toMatchObject({ target: 650 * 31 });
++    expect(calcium?.actual).toBeCloseTo(900 * 12);
++  });
++
++  it('少なめのものは、経過日数の目標に対して足りない順に3つ', () => {
++    // この献立の栄養素はビタミンA・鉄・カルシウムしか値を持たない。残りは 0 なので、
++    // 足りない側に並ぶ。割合が小さい順で、8割未満だけが3つまで出る。
++    expect(view.lowRows).toHaveLength(3);
++    for (const row of view.lowRows) {
++      expect(row.ratio).toBeLessThan(0.8);
++    }
++    const ratios = view.lowRows.map((row) => row.ratio);
++    expect(ratios).toEqual([...ratios].sort((a, b) => a - b));
++  });
++});
++
++describe('monthResultView', () => {
++  it('月を通した割合を出し、足りない栄養素を名指しする', () => {
++    const result = monthResultView(input(), TODAY);
++
++    // 12日分の実績を12日分の目標で割る(月末に開けば31日分どうしになる)。
++    expect(result.percent).toBe(Math.round(((633 * 3) / 1900) * 100));
++    expect(result.basisDays).toBe(12);
++    expect(result.rows.map((row) => row.label)).toEqual([
++      'エネルギー',
++      'たんぱく質',
++      '脂質',
++      '炭水化物',
++      '食物繊維',
++      '食塩相当量',
++    ]);
++    expect(result.shortfalls).toHaveLength(3);
++    for (const row of result.shortfalls) {
++      expect(row.kind).toBe('target');
++      expect(row.ratio).toBeLessThan(0.8);
++    }
++  });
++});
+diff --git a/src/nutrition/view.ts b/src/nutrition/view.ts
+new file mode 100644
+index 00000000..9243decf
+--- /dev/null
++++ b/src/nutrition/view.ts
+@@ -0,0 +1,427 @@
++/**
++ * 栄養画面(今日・今週・今月・月末リザルト)が並べる形を作る(#135)。
++ *
++ * 献立は `StoredPlan`(保存した1食の集まり)、栄養素は `recipes.db` のレシピが持つ。
++ * 画面はこの2つと基準値を受け取り、行や数字の並びだけを描く。
++ *
++ * ## 申告した食事の栄養素
++ *
++ * 献立の1食は PFC までしか持たない(`app.db` の `meal_slots`)。ビタミン・ミネラルは
++ * レシピIDから `recipes.db` を引いて足すので、レシピに無い食事(外食の申告)は
++ * 0 として数える。申告の栄養素を聞く画面が無い以上、0 以外の値を置くと画面が嘘を
++ * つく。申告の栄養素を持つ設計(#132 のデータ層)が入ったら、ここを差し替える。
++ *
++ * ## 今日より先の日
++ *
++ * 献立は今日から先の日も持っている。週と月の集計は今日までを実績として数える
++ * (デザイン 05 の「残り2日」「12日経過」)。先の日は棒グラフにだけ薄く出す。
++ */
++import type { StoredPlan } from '../db/app/plans';
++import type { EngineRecipe, NutritionTargets } from '../solver/types';
++import { dayAdequacy, ratioOf, shortfalls, type Adequacy } from './adequacy';
++import {
++  dayIntake,
++  microPeriod,
++  periodSummary,
++  type DayIntake,
++  type MicroPeriod,
++  type PeriodSummary,
++  type SummaryAmounts,
++  type SummaryNutrient,
++} from './intake';
++import {
++  MICRONUTRIENT_LABELS,
++  addAmounts,
++  groupOf,
++  zeroAmounts,
++  type Micronutrient,
++  type NutrientAmounts,
++} from './nutrients';
++import { fiberTargetG, referenceIntakes, type ReferenceIntakes } from './reference';
++
++/** 画面が使う入力。プロフィールとレシピの束から1回だけ組み立てる。 */
++export interface NutritionInput {
++  plan: StoredPlan;
++  recipes: ReadonlyMap<string, EngineRecipe>;
++  /** 1日の目標 kcal / PFC。 */
++  targets: NutritionTargets;
++  /** 食物繊維の目標量(g/日)。 */
++  fiberG: number;
++  /** 食塩相当量の目標量(g/日)。「未満」の上限。 */
++  saltG: number;
++  reference: ReferenceIntakes;
++}
++
++/**
++ * 保存済みプロフィールと献立から、栄養画面の入力を組み立てる。
++ *
++ * 年齢と性別が無いと基準値を引けないので `null` を返す。既定値(female / 30歳)で
++ * 埋めると、その人の基準値ではない数字を事実として出すことになる。呼ぶ側は
++ * 「からだのことを入れる」を出して、数字を出さない。
++ */
++export function nutritionInput(data: {
++  profile: { sex: 'male' | 'female' | null; age: number | null; targets: NutritionTargets };
++  plan: StoredPlan;
++  recipes: ReadonlyMap<string, EngineRecipe>;
++}): NutritionInput | null {
++  const { sex, age } = data.profile;
++  if (sex === null || age === null) return null;
++  const reference = referenceIntakes(sex, age);
++  return {
++    plan: data.plan,
++    recipes: data.recipes,
++    targets: data.profile.targets,
++    fiberG: fiberTargetG(sex, age),
++    saltG: reference.salt.amount,
++    reference,
++  };
++}
++
++/** 端末の「今日」。UTC ずれを避けるため、ローカルの年月日を組み立てる。 */
++export function todayDate(now = new Date()): string {
++  const month = String(now.getMonth() + 1).padStart(2, '0');
++  const day = String(now.getDate()).padStart(2, '0');
++  return `${now.getFullYear()}-${month}-${day}`;
++}
++
++/** 画面に並べる1行。 */
++export interface NutrientRow {
++  key: string;
++  label: string;
++  actual: number;
++  target: number;
++  unit: string;
++  /** `limit` は「未満」の上限(食塩)。 */
++  kind: 'target' | 'limit';
++  ratio: number;
++}
++
++const WEEKDAY = ['日', '月', '火', '水', '木', '金', '土'] as const;
++
++function weekdayOf(date: string): number {
++  return new Date(`${date}T00:00:00Z`).getUTCDay();
++}
++
++/** 日付を `days` 日ずらす。 */
++function shiftDate(date: string, days: number): string {
++  const shifted = new Date(`${date}T00:00:00Z`);
++  shifted.setUTCDate(shifted.getUTCDate() + days);
++  return shifted.toISOString().slice(0, 10);
++}
++
++function parseDate(date: string): { year: number; month: number; day: number } {
++  const [year, month, day] = date.split('-').map(Number);
++  return { year, month, day };
++}
++
++/** その月の日数。 */
++function daysInMonth(year: number, month: number): number {
++  return new Date(Date.UTC(year, month, 0)).getUTCDate();
++}
++
++/** 献立に載っている日付。日付順。 */
++export function planDates(plan: StoredPlan): string[] {
++  return [...new Set(plan.slots.map((slot) => slot.date))].sort();
++}
++
++/**
++ * その1日の栄養。PFC は保存した1食から、ビタミン・ミネラル・食物繊維・食塩は
++ * レシピから足す。レシピに無い食事(申告)はビタミン・ミネラルが 0 になる。
++ */
++export function intakeOf(input: NutritionInput, date: string): DayIntake {
++  const macros: SummaryAmounts = { kcal: 0, proteinG: 0, fatG: 0, carbsG: 0, fiberG: 0, saltG: 0 };
++  const micros: NutrientAmounts = zeroAmounts();
++
++  for (const slot of input.plan.slots) {
++    if (slot.date !== date) continue;
++    macros.kcal += slot.nutrition.kcal;
++    macros.proteinG += slot.nutrition.proteinG;
++    macros.fatG += slot.nutrition.fatG;
++    macros.carbsG += slot.nutrition.carbsG;
++
++    const recipe = slot.recipeId === null ? undefined : input.recipes.get(slot.recipeId);
++    if (!recipe) continue;
++    macros.fiberG += recipe.fiberG ?? 0;
++    macros.saltG += recipe.saltG ?? 0;
++    if (recipe.nutrients) addAmounts(micros, recipe.nutrients);
++  }
++
++  return dayIntake(date, macros, micros);
++}
++
++/** 1日の目標を、集計と同じ形にする。 */
++export function dailyTargetsOf(input: NutritionInput): SummaryAmounts {
++  return {
++    kcal: input.targets.kcal,
++    proteinG: input.targets.proteinG,
++    fatG: input.targets.fatG,
++    carbsG: input.targets.carbsG,
++    fiberG: input.fiberG,
++    saltG: input.saltG,
++  };
++}
++
++/** 6つの行の見出し。今日・週・月で同じ並びにする。 */
++const SUMMARY_LABELS: Record<SummaryNutrient, string> = {
++  kcal: 'エネルギー',
++  proteinG: 'たんぱく質',
++  fatG: '脂質',
++  carbsG: '炭水化物',
++  fiberG: '食物繊維',
++  saltG: '食塩相当量',
++};
++
++function summaryRow(
++  key: SummaryNutrient,
++  actual: number,
++  target: number,
++): NutrientRow {
++  return {
++    key,
++    label: SUMMARY_LABELS[key],
++    actual,
++    target,
++    unit: key === 'kcal' ? 'kcal' : 'g',
++    kind: key === 'saltG' ? 'limit' : 'target',
++    ratio: ratioOf(actual, target),
++  };
++}
++
++/** 今日のタブ。 */
++export interface TodayView {
++  date: string;
++  energy: { actual: number; target: number; remaining: number };
++  /** たんぱく質・脂質・炭水化物。 */
++  macros: NutrientRow[];
++  /** 食物繊維と食塩の対。 */
++  pair: NutrientRow[];
++  vitamins: Adequacy[];
++  minerals: Adequacy[];
++}
++
++/** 今日のタブの値。 */
++export function todayView(input: NutritionInput, date: string): TodayView {
++  const intake = intakeOf(input, date);
++  const daily = dailyTargetsOf(input);
++  const rows = dayAdequacy(intake.micros, input.reference);
++
++  return {
++    date,
++    energy: {
++      actual: intake.summary.kcal,
++      target: daily.kcal,
++      remaining: Math.max(0, Math.round(daily.kcal - intake.summary.kcal)),
++    },
++    macros: (['proteinG', 'fatG', 'carbsG'] as const).map((key) =>
++      summaryRow(key, intake.summary[key], daily[key]),
++    ),
++    pair: (['fiberG', 'saltG'] as const).map((key) =>
++      summaryRow(key, intake.summary[key], daily[key]),
++    ),
++    vitamins: rows.filter((row) => groupOf(row.nutrient) === 'vitamin'),
++    minerals: rows.filter((row) => groupOf(row.nutrient) === 'mineral'),
++  };
++}
++
++/** 週の1日ぶんの棒。 */
++export interface WeekDay {
++  date: string;
++  /** 月〜日の1文字。 */
++  label: string;
++  energy: number;
++  /** 今日より先の日。棒を薄く出す。 */
++  future: boolean;
++}
++
++/** 今週のタブ。 */
++export interface WeekView {
++  /** 月曜始まりの週の初日と最終日。 */
++  start: string;
++  end: string;
++  /** 今日より後の日数。 */
++  remainingDays: number;
++  days: WeekDay[];
++  summary: PeriodSummary;
++  rows: NutrientRow[];
++  /** 7日の合計 − 7日分の目標(kcal)。 */
++  totalGapKcal: number;
++}
++
++/**
++ * 月曜始まりの今週。デザイン 05 の棒グラフが月〜日の並びなので、
++ * 献立のカレンダー(日曜始まり)とは別に、ここは月曜を先頭にする。
++ */
++export function weekRange(today: string): { start: string; end: string } {
++  const offset = (weekdayOf(today) + 6) % 7; // 月曜=0
++  const start = shiftDate(today, -offset);
++  return { start, end: shiftDate(start, 6) };
++}
++
++/** 今週のタブの値。 */
++export function weekView(input: NutritionInput, today: string): WeekView {
++  const { start, end } = weekRange(today);
++  const dates = Array.from({ length: 7 }, (_, index) => shiftDate(start, index));
++  const elapsed = dates.filter((date) => date <= today);
++  const intakes = elapsed.map((date) => intakeOf(input, date));
++  const daily = dailyTargetsOf(input);
++  const summary = periodSummary(intakes, daily, 7);
++
++  return {
++    start,
++    end,
++    remainingDays: dates.filter((date) => date > today).length,
++    days: dates.map((date) => ({
++      date,
++      label: WEEKDAY[weekdayOf(date)],
++      energy: intakeOf(input, date).summary.kcal,
++      future: date > today,
++    })),
++    summary,
++    rows: (['kcal', 'proteinG', 'fatG', 'carbsG', 'fiberG', 'saltG'] as const).map((key) =>
++      summaryRow(key, summary.totals[key], summary.paceTargets[key]),
++    ),
++    totalGapKcal: Math.round(summary.totals.kcal - summary.paceTargets.kcal),
++  };
++}
++
++/** 今月のタブ。 */
++export interface MonthView {
++  year: number;
++  month: number;
++  first: string;
++  last: string;
++  daysInMonth: number;
++  elapsedDays: number;
++  summary: PeriodSummary;
++  micros: MicroPeriod;
++  /** エネルギー・PFC・食物繊維・食塩を、31日分の目標と比べた行。 */
++  summaryRows: NutrientRow[];
++  /** ビタミン・ミネラルを、31日分の目標と比べた行。 */
++  microRows: NutrientRow[];
++  /** 少なめのもの(経過日数の目標に対して 8割未満)。 */
++  lowRows: NutrientRow[];
++  /** このペースで行くと月末に何%か(エネルギー)。 */
++  projectionPercent: number;
++}
++
++/** 今月のタブの値。 */
++export function monthView(input: NutritionInput, today: string): MonthView {
++  const { year, month } = parseDate(today);
++  const total = daysInMonth(year, month);
++  const first = `${year}-${String(month).padStart(2, '0')}-01`;
++  const last = `${year}-${String(month).padStart(2, '0')}-${String(total).padStart(2, '0')}`;
++  const days = planDates(input.plan).filter((date) => date >= first && date <= today);
++  const intakes = days.map((date) => intakeOf(input, date));
++  const daily = dailyTargetsOf(input);
++  const summary = periodSummary(intakes, daily, total);
++  const micros = microPeriod(intakes, referenceAmountsOf(input), total);
++
++  const microRows: NutrientRow[] = (Object.keys(micros.totals) as Micronutrient[]).map((nutrient) => ({
++    key: nutrient,
++    label: labelOf(nutrient),
++    actual: micros.totals[nutrient],
++    target: micros.targets[nutrient],
++    unit: input.reference[nutrient].unit,
++    kind: input.reference[nutrient].kind,
++    ratio: micros.ratios[nutrient],
++  }));
++
++  const lowRows = microRows
++    .filter((row) => row.kind === 'target' && micros.paceRatios[row.key as Micronutrient] < 0.8)
++    .sort((a, b) => micros.paceRatios[a.key as Micronutrient] - micros.paceRatios[b.key as Micronutrient])
++    .slice(0, 3)
++    .map((row) => ({
++      ...row,
++      ratio: micros.paceRatios[row.key as Micronutrient],
++    }));
++
++  return {
++    year,
++    month,
++    first,
++    last,
++    daysInMonth: total,
++    elapsedDays: intakes.length,
++    summary,
++    micros,
++    summaryRows: (['kcal', 'proteinG', 'fatG', 'carbsG', 'fiberG', 'saltG'] as const).map((key) =>
++      summaryRow(key, summary.totals[key], summary.targets[key]),
++    ),
++    microRows,
++    lowRows,
++    projectionPercent: Math.round(summary.paceRatios.kcal * 100),
++  };
++}
++
++/** 月末のリザルト。 */
++export interface MonthResultView {
++  year: number;
++  month: number;
++  first: string;
++  last: string;
++  daysInMonth: number;
++  elapsedDays: number;
++  /** 実績と目標を並べた日数(開いた時点で経過した日数)。 */
++  basisDays: number;
++  /** 大きい数字。エネルギーの充足率。 */
++  percent: number;
++  rows: NutrientRow[];
++  /** 足りなかった栄養素(上位3つまで)。 */
++  shortfalls: Adequacy[];
++}
++
++/**
++ * 月末のリザルト。
++ *
++ * 割合は「実績 ÷ 経過日数ぶんの目標」で出す(月のタブの「少なめのもの」と同じ)。
++ * 31日分の目標で割ると、月の途中で開いたときにどの栄養素も 2〜3割に見え、
++ * 「足りなかったのは」が光の速さで並ぶだけになる。月末に開けば経過日数が
++ * 31日になるので、31日分の目標で割った値と同じになる。
++ *
++ * この画面は月末に1回出るものなので、途中で開いたときは「{n}日分の実績」と
++ * 断って出す(月末にしか開けない画面にすると、確かめられない)。
++ */
++export function monthResultView(input: NutritionInput, today: string): MonthResultView {
++  const month = monthView(input, today);
++  const rows = (['kcal', 'proteinG', 'fatG', 'carbsG', 'fiberG', 'saltG'] as const).map((key) =>
++    summaryRow(key, month.summary.totals[key], month.summary.paceTargets[key]),
++  );
++  const adequacies = dayAdequacy(month.micros.totals, scaledReference(input, month.elapsedDays));
++
++  return {
++    year: month.year,
++    month: month.month,
++    first: month.first,
++    last: month.last,
++    daysInMonth: month.daysInMonth,
++    elapsedDays: month.elapsedDays,
++    basisDays: month.elapsedDays,
++    percent: Math.round(month.summary.paceRatios.kcal * 100),
++    rows,
++    shortfalls: shortfalls(adequacies, 3),
++  };
++}
++
++/** 基準値を日数ぶんに増やす(月の合計と比べるため)。 */
++function scaledReference(input: NutritionInput, days: number): ReferenceIntakes {
++  const scaled = {} as ReferenceIntakes;
++  for (const nutrient of Object.keys(input.reference) as Micronutrient[]) {
++    const intake = input.reference[nutrient];
++    scaled[nutrient] = { ...intake, amount: intake.amount * days };
++  }
++  return scaled;
++}
++
++/** 基準値だけを集計の形に寄せる。 */
++function referenceAmountsOf(input: NutritionInput): NutrientAmounts {
++  const amounts = zeroAmounts();
++  for (const nutrient of Object.keys(input.reference) as Micronutrient[]) {
++    amounts[nutrient] = input.reference[nutrient].amount;
++  }
++  return amounts;
++}
++
++/** 栄養素の名前。 */
++function labelOf(nutrient: Micronutrient): string {
++  return MICRONUTRIENT_LABELS[nutrient];
++}
+diff --git a/src/solver/types.ts b/src/solver/types.ts
+index 9a389f26..02fcfec9 100644
+--- a/src/solver/types.ts
++++ b/src/solver/types.ts
+@@ -1,3 +1,5 @@
++import type { NutrientAmounts } from '../nutrition/nutrients';
++
+ /**
+  * 献立生成エンジンの入出力型。
+  *
+@@ -27,7 +29,12 @@ export interface RecipeIngredient {
+   g: number;
+ }
+ 
+-/** エンジンが受け取るレシピ。`src/db/recipes/schema.ts` の行と同じ項目。 */
++/**
++ * エンジンが受け取るレシピ。`src/db/recipes/schema.ts` の行と同じ項目。
++ *
++ * `nutrients` はビタミン・ミネラル(#135)。エンジンは最適化に使わないが、栄養画面が
++ * 同じレシピの束から充足率を出すので、ここに載せて DB からの読み出しを1回で済ませる。
++ */
+ export interface EngineRecipe {
+   id: string;
+   name: string;
+@@ -41,6 +48,8 @@ export interface EngineRecipe {
+   prepMin: number;
+   fiberG?: number | null;
+   saltG?: number | null;
++  /** ビタミン・ミネラル。食塩は `saltG` が持つのでこちらには入らない。 */
++  nutrients?: NutrientAmounts;
+   tags: readonly string[];
+   ingredients: readonly RecipeIngredient[];
+ }
