@@ -163,7 +163,7 @@ export default function StartRoute() {
   };
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right', 'bottom']}>
       <View style={styles.inner}>
         {step === 'welcome' && (
           <WelcomeScreen onStart={start} onContinue={signIn} busy={busy} />

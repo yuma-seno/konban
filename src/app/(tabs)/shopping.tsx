@@ -12,7 +12,7 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useState, type ReactNode } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { BackHandler, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { openDatabases } from '../../db';
@@ -91,6 +91,18 @@ export default function ShoppingRoute() {
     }, [planId]),
   );
 
+  // 範囲を選ぶ画面は画面の中の状態。Android の戻るでタブごと離れず、選択だけを閉じる。
+  // タブは開いたまま残るので、見ている間だけ受け取る。
+  useFocusEffect(
+    useCallback(() => {
+      if (!picking) return;
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        setPicking(false);
+        return true;
+      });
+      return () => subscription.remove();
+    }, [picking]),
+  );
 
   if (load.status !== 'ready') {
     return (

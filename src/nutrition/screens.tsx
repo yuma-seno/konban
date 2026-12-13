@@ -63,12 +63,18 @@ export function NutritionHeader({
         accessibilityRole="button"
         accessibilityLabel="戻る"
         onPress={onBack}
-        style={styles.backButton}
+        hitSlop={8}
+        style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
       >
         <Text style={styles.backLabel}>‹</Text>
       </Pressable>
       <Text style={styles.title}>栄養</Text>
-      <Pressable accessibilityRole="button" onPress={onChangeTargets} style={styles.headerLink}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onChangeTargets}
+        hitSlop={8}
+        style={({ pressed }) => [styles.headerLink, pressed && styles.pressed]}
+      >
         <Text style={styles.headerLinkLabel}>目標を変える</Text>
       </Pressable>
     </View>
@@ -264,7 +270,11 @@ function MicroDetails({ rows }: { rows: NutrientRow[] }) {
   const [open, setOpen] = useState(false);
   return (
     <View style={styles.microDetails}>
-      <Pressable accessibilityRole="button" onPress={() => setOpen((current) => !current)}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => setOpen((current) => !current)}
+        style={({ pressed }) => pressed && styles.pressed}
+      >
         <Text style={styles.microDetailsLabel}>
           ほか {rows.length}項目 {open ? '▴' : '▾'}
         </Text>
@@ -387,7 +397,11 @@ function Ring({
 export function MissingBodyNotice({ onChangeTargets }: { onChangeTargets: () => void }) {
   return (
     <Notice text="ビタミン・ミネラルの充足率は、年齢と性別で基準値が変わります。">
-      <Pressable accessibilityRole="button" onPress={onChangeTargets} style={styles.primaryButton}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onChangeTargets}
+        style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
+      >
         <Text style={styles.primaryButtonLabel}>からだのことを入れる</Text>
       </Pressable>
     </Notice>
@@ -405,7 +419,7 @@ function Tabs({ value, onChange }: { value: Tab; onChange: (tab: Tab) => void })
             accessibilityRole="button"
             accessibilityState={{ selected }}
             onPress={() => onChange(tab.value)}
-            style={[styles.tab, selected && styles.tabSelected]}
+            style={({ pressed }) => [styles.tab, selected && styles.tabSelected, pressed && styles.pressed]}
           >
             <Text style={[styles.tabLabel, selected && styles.tabLabelSelected]}>{tab.label}</Text>
           </Pressable>
@@ -761,7 +775,8 @@ function ResultHeader({ month, onBack }: { month: number; onBack: () => void }) 
         accessibilityRole="button"
         accessibilityLabel="戻る"
         onPress={onBack}
-        style={resultStyles.backButton}
+        hitSlop={8}
+        style={({ pressed }) => [resultStyles.backButton, pressed && resultStyles.pressed]}
       >
         <Text style={resultStyles.backLabel}>‹</Text>
       </Pressable>

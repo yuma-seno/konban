@@ -5,7 +5,7 @@
  * 記録した直後は、上に帯を出して「何をしたか」と「買い物の済んだ分はそのまま」の
  * 2行だけを伝える。目標も残りも出さない。
  */
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { MealType } from '../solver/types';
 import { colors, typography } from '../theme';
@@ -50,14 +50,15 @@ export function DayView({
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <View style={styles.header}>
-        <Text
+        <Pressable
           accessibilityRole="button"
           accessibilityLabel="戻る"
           onPress={onBack}
-          style={styles.back}
+          hitSlop={12}
+          style={({ pressed }) => pressed && styles.pressed}
         >
-          ‹
-        </Text>
+          <Text style={styles.back}>‹</Text>
+        </Pressable>
         <Text style={styles.date}>{dateLabel}</Text>
       </View>
 
@@ -91,14 +92,23 @@ export function DayView({
         ))}
       </View>
 
-      <Text accessibilityRole="button" onPress={onOpenShopping} style={styles.shopping}>
-        この日の買い物を見る ›
-      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="この日の買い物を見る"
+        onPress={onOpenShopping}
+        hitSlop={8}
+        style={({ pressed }) => pressed && styles.pressed}
+      >
+        <Text style={styles.shopping}>この日の買い物を見る ›</Text>
+      </Pressable>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  pressed: {
+    opacity: 0.55,
+  },
   content: {
     paddingHorizontal: 24,
     paddingTop: 22,

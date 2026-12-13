@@ -8,7 +8,7 @@
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet } from 'react-native';
+import { BackHandler, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
@@ -24,13 +24,16 @@ import { pantryGroups } from '../pantry/view';
 import { AddItemSheet } from '../screens/pantry/AddItemSheet';
 import { PantryScreen } from '../screens/pantry/PantryScreen';
 import { todayIso } from '../shopping/range';
-import { colors, spacing } from '../theme';
+import { colors } from '../theme';
+import { Notice } from '../ui/Shell';
 
 export default function PantryRoute() {
   const today = todayIso(new Date());
   const [items, setItems] = useState<PantryItem[] | null>(null);
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
+  /** 読み込みに失敗した理由。空の一覧を出すと、消えたように見える。 */
+  const [failure, setFailure] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -40,18 +43,34 @@ export default function PantryRoute() {
       })
       .catch((error: unknown) => {
         console.error('家にあるものを読み込めませんでした', error);
-        if (alive) setItems([]);
+        if (alive) {
+          setFailure('家にあるものを読み込めませんでした。もう一度開き直してください。');
+          setItems([]);
+        }
       });
     return () => {
       alive = false;
     };
   }, []);
 
+  // 「食材を追加」は画面の中の状態。Android の戻るで画面ごと閉じると入力が消えるので、
+  // 開いている間は、戻るでシートだけを閉じる。
+  useEffect(() => {
+    if (!adding) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setAdding(false);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [adding]);
+
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right', 'bottom']}>
       <StatusBar style="auto" />
       {items === null ? (
-        <ActivityIndicator style={styles.loading} color={colors.accent} />
+        <Notice text="家にあるものを読み込んでいます" busy />
+      ) : failure !== null ? (
+        <Notice text={failure} />
       ) : adding ? (
         <AddItemSheet
           existing={items.map((item) => item.name)}
@@ -114,8 +133,5 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
-  },
-  loading: {
-    marginTop: spacing.xxl,
   },
 });

@@ -1,7 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -9,6 +8,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { openDatabases } from '../../db';
 import { listProfiles, openAppData, saveProfile, updateProfile } from '../../data';
@@ -17,6 +17,7 @@ import { carriedBody } from '../../onboarding/body';
 import { estimateTargets, type Activity, type Goal, type Sex } from '../../profile/estimate';
 import type { NutritionTargets } from '../../solver/types';
 import { colors, radius, spacing, typography } from '../../theme';
+import { Notice } from '../../ui/Shell';
 
 /** 入力のしかた。初心者は身体情報から目安を出し、玄人は数値を直接入れる。 */
 type Mode = 'beginner' | 'expert';
@@ -261,17 +262,37 @@ function parseId(value: string | string[] | undefined): string | null {
     };
   }
 
+  // 設定・プロフィール一覧・栄養画面から開く。深いリンクで直接開くと戻り先が無いので、
+  // 押しても何も起きない状態にせず、ホームへ移る。
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  const insets = useSafeAreaInsets();
+
   return (
     <ScrollView
       style={styles.screen}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[
+        styles.content,
+        { paddingTop: spacing.lg + insets.top, paddingBottom: spacing.xxl + insets.bottom },
+      ]}
       keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
     >
-      <Text style={styles.heading}>{adding ? '家族を追加' : 'プロフィール'}</Text>
+      <View style={styles.header}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="戻る"
+          onPress={back}
+          hitSlop={12}
+          style={({ pressed }) => pressed && styles.pressed}
+        >
+          <Text style={styles.back}>‹</Text>
+        </Pressable>
+        <Text style={styles.heading}>{adding ? '家族を追加' : 'プロフィール'}</Text>
+      </View>
       <Text style={styles.lead}>1日の目標を決めます。あとから何度でも変えられます。</Text>
 
       {loading ? (
-        <ActivityIndicator style={styles.loading} color={colors.accent} />
+        <Notice text="プロフィールを読み込んでいます" busy />
       ) : (
         <>
           <Section title="名前">
@@ -351,7 +372,7 @@ function parseId(value: string | string[] | undefined): string | null {
               <Pressable
                 accessibilityRole="button"
                 onPress={addCustomTag}
-                style={styles.addButton}
+                style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}
               >
                 <Text style={styles.addButtonLabel}>追加</Text>
               </Pressable>
@@ -367,7 +388,7 @@ function parseId(value: string | string[] | undefined): string | null {
             accessibilityState={{ disabled: saving }}
             disabled={saving}
             onPress={onSave}
-            style={styles.saveButton}
+            style={({ pressed }) => [styles.saveButton, pressed && styles.pressed]}
           >
             <Text style={styles.saveButtonLabel}>{saving ? '保存しています…' : '保存する'}</Text>
           </Pressable>
@@ -415,7 +436,11 @@ function Choice<T extends string>({
               accessibilityRole="button"
               accessibilityState={{ selected }}
               onPress={() => onChange(option.value)}
-              style={[styles.choice, selected && styles.choiceSelected]}
+              style={({ pressed }) => [
+                styles.choice,
+                selected && styles.choiceSelected,
+                pressed && styles.pressed,
+              ]}
             >
               <Text style={[styles.choiceLabel, selected && styles.choiceLabelSelected]}>
                 {option.label}
@@ -465,7 +490,7 @@ function Tag({ label, selected, onPress }: { label: string; selected: boolean; o
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={onPress}
-      style={[styles.tag, selected && styles.tagSelected]}
+      style={({ pressed }) => [styles.tag, selected && styles.tagSelected, pressed && styles.pressed]}
     >
       <Text style={[styles.tagLabel, selected && styles.tagLabelSelected]}>{label}</Text>
     </Pressable>
@@ -501,13 +526,23 @@ const styles = StyleSheet.create({
     fontWeight: typography.weight.bold,
     color: colors.text,
   },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  back: {
+    fontSize: typography.size.heading,
+    lineHeight: typography.lineHeight.heading,
+    color: colors.textMuted,
+  },
+  pressed: {
+    opacity: 0.55,
+  },
   lead: {
     fontSize: typography.size.body,
     lineHeight: typography.lineHeight.body,
     color: colors.textMuted,
-  },
-  loading: {
-    marginTop: spacing.xl,
   },
   section: {
     backgroundColor: colors.surface,

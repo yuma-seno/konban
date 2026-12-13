@@ -29,11 +29,14 @@ export default function NutritionRoute() {
   const today = todayDate();
 
   const openTargets = () => router.push('/profile');
+  // 深いリンクで直接開いたときは戻り先が無い。押しても何も起きないと壊れて見えるので、
+  // タブの献立へ移る。
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/month'));
   const input = view.kind === 'ready' ? nutritionInput(view.data) : null;
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
-      <NutritionHeader onBack={() => router.back()} onChangeTargets={openTargets} />
+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right', 'bottom']}>
+      <NutritionHeader onBack={back} onChangeTargets={openTargets} />
       <NutritionTabs value={tab} onChange={setTab} />
       {view.kind === 'loading' && <Notice text="栄養を集計しています" busy />}
       {view.kind === 'failed' && <Notice text={view.message} />}
