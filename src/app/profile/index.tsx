@@ -13,7 +13,8 @@ import {
 import { openDatabases } from '../../db';
 import { listProfiles, saveProfile, updateProfile } from '../../db/app/profiles';
 import { loadTags } from '../../db/recipes/load';
-import { estimateTargets, type Activity, type Sex } from '../../profile/estimate';
+import { carriedBody } from '../../onboarding/body';
+import { estimateTargets, type Activity, type Goal, type Sex } from '../../profile/estimate';
 import type { NutritionTargets } from '../../solver/types';
 import { colors, radius, spacing, typography } from '../../theme';
 
@@ -62,6 +63,20 @@ export default function ProfileScreen() {
   // 事実として保存され、栄養の基準値がその人のものでなくなる(#135)。
   const [sex, setSex] = useState<Sex | null>(null);
   const [age, setAge] = useState('');
+  // 目的(#135)。この画面では変えないが、保存で消えないよう読み戻して書き戻す。
+  const [goal, setGoal] = useState<Goal | null>(null);
+  /**
+   * この画面が聞かない「からだのこと」(#135)。からだのこと画面が保存するので、
+   * ここで保存し直すときに消さないよう読み戻して書き戻す。
+   *
+   * `updateProfile` は渡さなかった列を null にするので、引き継がないと
+   * 初期設定で入れた身長・体重・活動量が /profile の保存で消える。
+   */
+  const [body, setBody] = useState<{
+    heightCm: number | null;
+    weightKg: number | null;
+    activity: Activity | null;
+  }>({ heightCm: null, weightKg: null, activity: null });
   const [weight, setWeight] = useState('60');
   const [activity, setActivity] = useState<Activity>('normal');
   const [typed, setTyped] = useState({ kcal: '', proteinG: '', fatG: '', carbsG: '' });
@@ -97,6 +112,15 @@ export default function ProfileScreen() {
           carbsG: String(existing.targets.carbsG),
         });
         setSex(existing.sex);
+        setGoal(existing.goal);
+        setBody({
+          heightCm: existing.heightCm,
+          weightKg: existing.weightKg,
+          activity: existing.activity,
+        });
+        // かんたんモードに切り替えたときに、既定の 60kg で計算し直さないよう読み戻す。
+        if (existing.weightKg !== null) setWeight(String(existing.weightKg));
+        if (existing.activity !== null) setActivity(existing.activity);
         setAge(existing.age === null ? '' : String(existing.age));
         setAvoidTags(existing.avoidTags);
         setMaxPrepMin(existing.maxPrepMin === null ? '' : String(existing.maxPrepMin));
@@ -118,7 +142,7 @@ export default function ProfileScreen() {
   const weightKg = parsePositive(weight);
   const estimated =
     mode === 'beginner' && sex !== null && weightKg !== null
-      ? estimateTargets({ sex, weightKg, activity })
+      ? estimateTargets({ sex, weightKg, activity, ...(goal === null ? {} : { goal }) })
       : null;
   // レシピDBのタグに、自分で足したタグを足して並べる(選択中のものは全部出す)。
   const shownTags = [...tagOptions, ...avoidTags.filter((tag) => !tagOptions.includes(tag))];
@@ -169,6 +193,10 @@ export default function ProfileScreen() {
         targets,
         avoidTags,
         ...(sex === null ? {} : { sex }),
+        ...(goal === null ? {} : { goal }),
+        // からだのこと(#135)。かんたんモードで入れた値があればそれ、無ければ
+        // 読み込んだ値をそのまま書き戻す(この画面は身長を聞かない)。
+        ...carriedBody(body, mode, weightKg, activity),
         ...(ageYears === undefined ? {} : { age: ageYears }),
         ...(limited === undefined ? {} : { maxPrepMin: limited }),
       };

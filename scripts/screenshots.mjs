@@ -1,8 +1,10 @@
 /**
- * 栄養画面のスクリーンショットを作る(#135)。
+ * 画面のスクリーンショットを作る(#135)。栄養の3タブと月のリザルト、ようこそ画面と
+ * はじめの設定、設定の画面。
  *
  * 実装した画面と `designs/130` の PNG を並べて確かめるための道具。実機や
- * シミュレータを使わず、画面の部品(`src/nutrition/screens.tsx`)を
+ * シミュレータを使わず、画面の部品(`src/nutrition/screens.tsx`,
+ * `src/onboarding/screens.tsx`, `src/settings/screens.tsx`)を
  * react-native-web で同じ見た目に描き、chromium で撮る。
  *
  * ## 何を描いているか
@@ -34,7 +36,17 @@ const WIDTH = 390;
 const HEIGHT = 844;
 
 /** 撮る画面。`entry.tsx` がこの名前で描き分ける。 */
-const SCREENS = ['today', 'week', 'month', 'result'];
+const SCREENS = [
+  'today',
+  'week',
+  'month',
+  'result',
+  'welcome',
+  'goal',
+  'body',
+  'body-numbers',
+  'settings',
+];
 
 /**
  * 画面に映す「今日」。デザインが12月なので、月の見出しを突き合わせられるよう
@@ -136,6 +148,8 @@ function bundle(entryPath, outPath) {
       `--outfile=${outPath}`,
       '--alias:react-native=react-native-web',
       '--jsx=automatic',
+      // アイコン(assets/icon.png)を1枚の束に埋め込む。
+      '--loader:.png=dataurl',
       '--loader:.tsx=tsx',
       '--define:process.env.NODE_ENV="production"',
       '--define:__DEV__=false',

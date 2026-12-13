@@ -1,7 +1,7 @@
 /**
  * 今日のホーム(designs/130/03-today-calendar の ④)。
  *
- * プロフィールがまだ無ければ初期設定へ送る。献立が無い(または今日が期間の外)ときは、
+ * プロフィールがまだ無ければようこそ画面(#135)へ送る。献立が無い(または今日が期間の外)ときは、
  * この画面を開いた時点で今日から28日を組んで保存する(`usePlanView` →
  * `ensurePlanForDate`)。
  *
@@ -25,7 +25,8 @@ export default function HomeScreen() {
   const view = usePlanView();
   // プロフィールを保存した直後だけ `saved=1` が付いてくる。ホームは帯で知らせる。
   const { saved } = useLocalSearchParams<{ saved?: string }>();
-  if (view.kind === 'no-profile') return <Redirect href="/profile" />;
+  // プロフィールが無いのは初回。ようこそ画面(Google で続ける)から始める。
+  if (view.kind === 'no-profile') return <Redirect href="/start" />;
 
   return (
     <Shell>
