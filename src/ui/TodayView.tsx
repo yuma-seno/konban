@@ -5,7 +5,7 @@
  * 目標も残り kcal も出さない——決めるのはアプリで、利用者が読む数字ではない
  * (親 Issue #130)。
  */
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { MealType } from '../solver/types';
 import { colors, typography } from '../theme';
@@ -64,9 +64,14 @@ export function TodayView({
 
         <View style={styles.sectionRow}>
           <Text style={styles.section}>今日の3食</Text>
-          <Text accessibilityRole="button" onPress={onOpenPlan} style={styles.link}>
-            献立を見る ›
-          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={onOpenPlan}
+            hitSlop={10}
+            style={({ pressed }) => pressed && styles.pressed}
+          >
+            <Text style={styles.link}>献立を見る ›</Text>
+          </Pressable>
         </View>
 
         <View style={styles.meals}>
@@ -89,6 +94,9 @@ export function TodayView({
 }
 
 const styles = StyleSheet.create({
+  pressed: {
+    opacity: 0.55,
+  },
   screen: {
     flex: 1,
     backgroundColor: colors.background,

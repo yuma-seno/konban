@@ -66,20 +66,37 @@ export function MonthView({
             {year}年{month}月
           </Text>
           <View style={styles.arrows}>
-            <Text accessibilityRole="button" accessibilityLabel="前の月" onPress={onPrevMonth} style={styles.arrow}>
-              ‹
-            </Text>
-            <Text accessibilityRole="button" accessibilityLabel="次の月" onPress={onNextMonth} style={styles.arrow}>
-              ›
-            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="前の月"
+              onPress={onPrevMonth}
+              hitSlop={12}
+              style={({ pressed }) => pressed && styles.pressed}
+            >
+              <Text style={styles.arrow}>‹</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="次の月"
+              onPress={onNextMonth}
+              hitSlop={12}
+              style={({ pressed }) => pressed && styles.pressed}
+            >
+              <Text style={styles.arrow}>›</Text>
+            </Pressable>
           </View>
         </View>
 
         <View style={styles.captionRow}>
           <Text style={styles.caption}>今月の献立</Text>
-          <Text accessibilityRole="button" onPress={onOpenNutrition} style={styles.captionLink}>
-            今月の栄養 ›
-          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={onOpenNutrition}
+            hitSlop={10}
+            style={({ pressed }) => pressed && styles.pressed}
+          >
+            <Text style={styles.captionLink}>今月の栄養 ›</Text>
+          </Pressable>
         </View>
 
         <View style={styles.weekRow}>
@@ -112,13 +129,15 @@ export function MonthView({
           <View style={styles.card}>
             <View style={styles.cardHead}>
               <Text style={styles.cardDate}>{summary.dateLabel}</Text>
-              <Text
+              <Pressable
                 accessibilityRole="button"
+                accessibilityLabel={`${summary.dateLabel}を開く`}
                 onPress={() => onOpenDay(summary.date)}
-                style={styles.cardOpen}
+                hitSlop={10}
+                style={({ pressed }) => pressed && styles.pressed}
               >
-                開く ›
-              </Text>
+                <Text style={styles.cardOpen}>開く ›</Text>
+              </Pressable>
             </View>
             <Text style={styles.cardNote}>{summary.mealCount}食</Text>
             <View style={styles.chips}>

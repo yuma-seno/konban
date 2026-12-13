@@ -3,6 +3,10 @@
  *
  * 読み込み中に白い画面を出さないことと、失敗したときに理由を画面に残すことを、
  * 3画面で同じ形にする。献立を組めないときでもタブは動くので、行き止まりにならない。
+ *
+ * タブの画面は下にタブバーが来るので下端は空けない。タブの外の画面(1日詳細など)は
+ * `bottom` を付けて、Android のナビゲーションバーや iPhone のホームバーに中身が
+ * 潜らないようにする。
  */
 import { StatusBar } from 'expo-status-bar';
 import type { ReactNode } from 'react';
@@ -11,9 +15,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { colors, typography } from '../theme';
 
-export function Shell({ children }: { children: ReactNode }) {
+export function Shell({ children, bottom = false }: { children: ReactNode; bottom?: boolean }) {
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+    <SafeAreaView
+      style={styles.screen}
+      edges={bottom ? ['top', 'left', 'right', 'bottom'] : ['top', 'left', 'right']}
+    >
       <StatusBar style="auto" />
       {children}
     </SafeAreaView>

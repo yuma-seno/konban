@@ -9,8 +9,8 @@
  * この1行に乗っている。
  */
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { BackHandler, StyleSheet, View } from 'react-native';
 
 import { openAppData } from '../../data';
 import {
@@ -39,7 +39,7 @@ export default function DayScreen() {
   if (view.kind === 'no-profile') return <Redirect href="/profile" />;
 
   return (
-    <Shell>
+    <Shell bottom>
       {view.kind === 'loading' && <Notice text="献立を用意しています" busy />}
       {view.kind === 'failed' && <Notice text={view.message} />}
       {view.kind === 'ready' && <Day data={view.data} date={date} declare={params.declare} />}
@@ -72,6 +72,17 @@ function Day({
   /** 記録した直後の帯。次に記録するまで出す。 */
   const [banner, setBanner] = useState<{ title: string; mealType: MealType } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+
+  // 申告シートは画面の中の状態なので、Android の戻るで画面ごと閉じると記録の途中で
+  // 消える。シートが開いている間は、戻るでシートだけを閉じる。
+  useEffect(() => {
+    if (sheetFor === null) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setSheetFor(null);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [sheetFor]);
 
   const open = (mealType: MealType) => {
     setSheetFor(mealType);

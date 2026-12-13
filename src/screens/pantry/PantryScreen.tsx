@@ -85,7 +85,7 @@ export function PantryScreen({
                       accessibilityRole="button"
                       accessibilityLabel={`${row.item.name}の残りを減らす`}
                       onPress={() => onStep(row.item, -1)}
-                      style={styles.step}
+                      style={({ pressed }) => [styles.step, pressed && styles.pressed]}
                     >
                       <Text style={styles.stepText}>−</Text>
                     </Pressable>
@@ -94,7 +94,7 @@ export function PantryScreen({
                       accessibilityRole="button"
                       accessibilityLabel={`${row.item.name}の残りを増やす`}
                       onPress={() => onStep(row.item, 1)}
-                      style={styles.step}
+                      style={({ pressed }) => [styles.step, pressed && styles.pressed]}
                     >
                       <Text style={styles.stepText}>+</Text>
                     </Pressable>

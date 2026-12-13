@@ -108,7 +108,13 @@ export function GoalScreen({
   return (
     <View style={styles.screen}>
       <View style={styles.topRow}>
-        <Pressable accessibilityRole="button" accessibilityLabel="もどる" onPress={onBack} hitSlop={12}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="もどる"
+          onPress={onBack}
+          hitSlop={12}
+          style={({ pressed }) => pressed && styles.pressed}
+        >
           <Text style={styles.backMark}>‹</Text>
         </Pressable>
         <Text style={styles.step}>はじめに ・ 1/2</Text>
@@ -127,7 +133,11 @@ export function GoalScreen({
               accessibilityRole="button"
               accessibilityState={{ selected }}
               onPress={() => onChangeGoal(option.value)}
-              style={[styles.goalCard, selected && styles.goalCardSelected]}
+              style={({ pressed }) => [
+                styles.goalCard,
+                selected && styles.goalCardSelected,
+                pressed && styles.pressed,
+              ]}
             >
               <View style={styles.goalText}>
                 <Text style={styles.goalLabel}>{option.label}</Text>
@@ -194,9 +204,16 @@ export function BodyScreen({
       style={styles.scroll}
       contentContainerStyle={styles.screen}
       keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
     >
       <View style={styles.topRow}>
-        <Pressable accessibilityRole="button" accessibilityLabel="もどる" onPress={onBack} hitSlop={12}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="もどる"
+          onPress={onBack}
+          hitSlop={12}
+          style={({ pressed }) => pressed && styles.pressed}
+        >
           <Text style={styles.backMark}>‹</Text>
         </Pressable>
         <Text style={styles.headingSmall}>からだのこと</Text>
@@ -214,7 +231,7 @@ export function BodyScreen({
             accessibilityRole="button"
             accessibilityState={{ selected: option.value === mode }}
             onPress={() => onChangeMode(option.value)}
-            style={[styles.mode, option.value === mode && styles.modeSelected]}
+            style={({ pressed }) => [styles.mode, option.value === mode && styles.modeSelected, pressed && styles.pressed]}
           >
             <Text style={[styles.modeLabel, option.value === mode && styles.modeLabelSelected]}>
               {option.label}
@@ -285,7 +302,11 @@ export function BodyScreen({
                 accessibilityRole="button"
                 accessibilityState={{ selected: option.value === values.sex }}
                 onPress={() => set('sex', option.value)}
-                style={[styles.segment, option.value === values.sex && styles.segmentSelected]}
+                style={({ pressed }) => [
+                  styles.segment,
+                  option.value === values.sex && styles.segmentSelected,
+                  pressed && styles.pressed,
+                ]}
               >
                 <Text
                   style={[
@@ -441,7 +462,7 @@ function Chip({
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={onPress}
-      style={[styles.chip, selected && styles.chipSelected]}
+      style={({ pressed }) => [styles.chip, selected && styles.chipSelected, pressed && styles.pressed]}
     >
       <Text style={[styles.chipLabel, selected && styles.chipLabelSelected]}>{label}</Text>
     </Pressable>
