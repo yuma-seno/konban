@@ -5,21 +5,16 @@
  * 描き、Chromium で 390x844 の枠ごと撮る。撮っているのは実装そのもので、違うのは
  * 描画先(ネイティブ → ブラウザ)とデータ(fixture)だけ。
  *
- * CJK のフォントは実行環境に無いので、Noto Sans JP を別に用意する。
- *
- *   npm pack @expo-google-fonts/noto-sans-jp
- *   tar xf expo-google-fonts-noto-sans-jp-*.tgz
- *   cp package/400Regular/NotoSansJP_400Regular.ttf /tmp/screen-fonts/NotoSansJP-Regular.ttf
- *   cp package/500Medium/NotoSansJP_500Medium.ttf    /tmp/screen-fonts/NotoSansJP-Medium.ttf
- *   cp package/600SemiBold/NotoSansJP_600SemiBold.ttf /tmp/screen-fonts/NotoSansJP-SemiBold.ttf
- *   cp package/700Bold/NotoSansJP_700Bold.ttf        /tmp/screen-fonts/NotoSansJP-Bold.ttf
+ * CJK のフォントは実行環境に無いので、Noto Sans JP を npm から取り寄せる。
+ * `/tmp` は実行ごとに消えるので、無ければこのスクリプトが自分で用意する
+ * (`SCREEN_FONT_DIR` を置けば、そこに在るものを使う)。
  *
  *   npm run screens            # /tmp/konban-screens/screens.png
  *   npm run screens out.png    # 出力先を指定する
  */
 import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
-import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import path from 'node:path';
@@ -40,13 +35,38 @@ const FONTS = [
   ['NotoSansJP-Bold.ttf', 700],
 ];
 
-for (const [file] of FONTS) {
-  if (!existsSync(path.join(fontDir, file))) {
-    console.error(`フォントがありません: ${path.join(fontDir, file)}`);
-    console.error('このファイルの先頭に、Noto Sans JP の用意のしかたが書いてあります。');
+/** フォントの元。`npm pack` で取れる tgz の中の、ウェイトごとのファイル。 */
+const FONT_PACKAGE = '@expo-google-fonts/noto-sans-jp';
+const FONT_SOURCES = [
+  ['400Regular/NotoSansJP_400Regular.ttf', 'NotoSansJP-Regular.ttf'],
+  ['500Medium/NotoSansJP_500Medium.ttf', 'NotoSansJP-Medium.ttf'],
+  ['600SemiBold/NotoSansJP_600SemiBold.ttf', 'NotoSansJP-SemiBold.ttf'],
+  ['700Bold/NotoSansJP_700Bold.ttf', 'NotoSansJP-Bold.ttf'],
+];
+
+/** 足りないフォントを `npm pack` から用意する。2回目以降は何もしない。 */
+function ensureFonts() {
+  if (FONTS.every(([file]) => existsSync(path.join(fontDir, file)))) return;
+  console.log(`${FONT_PACKAGE} からフォントを用意します`);
+  const work = path.join(outDir.replace(/\/dist$/, ''), 'font-pack');
+  rmSync(work, { recursive: true, force: true });
+  mkdirSync(work, { recursive: true });
+  // `npm pack` は tgz をカレントに置くので、作業ディレクトリで走らせる。
+  execFileSync('npm', ['pack', FONT_PACKAGE], { cwd: work, stdio: 'ignore' });
+  const archive = readdirSync(work).find((name) => name.endsWith('.tgz'));
+  if (archive === undefined) {
+    console.error(`${FONT_PACKAGE} を取ってこられませんでした。`);
     process.exit(1);
   }
+  execFileSync('tar', ['-xzf', path.join(work, archive), '-C', work], { stdio: 'ignore' });
+  mkdirSync(fontDir, { recursive: true });
+  for (const [source, target] of FONT_SOURCES) {
+    copyFileSync(path.join(work, 'package', source), path.join(fontDir, target));
+  }
+  rmSync(work, { recursive: true, force: true });
 }
+
+ensureFonts();
 
 rmSync(outDir, { recursive: true, force: true });
 
@@ -80,6 +100,12 @@ const server = createServer(async (request, response) => {
   const { pathname } = new URL(request.url ?? '/', 'http://127.0.0.1');
   const name = path.normalize(decodeURIComponent(pathname)).replace(/^\/+/, '');
   const file = path.join(outDir, name === '' ? 'index.html' : name);
+  // `..` で dist の外を配らない。127.0.0.1 の開発用スクリプトだが、閉じられるなら閉じる。
+  if (!file.startsWith(outDir + path.sep)) {
+    response.writeHead(403);
+    response.end('forbidden');
+    return;
+  }
   try {
     const body = await readFile(file);
     response.writeHead(200, {

@@ -68,7 +68,8 @@ function Month({ data, requested }: { data: PlanScreenData; requested?: string }
       onNextMonth={() => setShown(shiftMonth(shown, 1))}
       onSelectDay={setSelected}
       onOpenDay={(date) => router.push(`/day/${date}`)}
-      onSelectTab={(tab) => router.push(tabRoute(tab))}
+      // タブは切り替えなので積まない(ホームと同じ)。
+      onSelectTab={(tab) => router.replace(tabRoute(tab))}
     />
   );
 }

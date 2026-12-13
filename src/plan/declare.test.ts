@@ -380,6 +380,32 @@ describe('recomputeAndSave', () => {
     });
   });
 
+  it('「追加で食べた」は、その日の間食を置き換える(枠は日付と食タイプで1つ)', async () => {
+    const { db, profile, stored } = await savedPlan();
+    const date = addDays(START, 1);
+    const planned = mealOn(stored, date, 'snack');
+    expect(planned.recipeId).not.toBeNull();
+
+    const result = await recomputeAndSave({
+      app: db,
+      recipes: RECIPES,
+      profile,
+      plan: stored,
+      declarations: [declare('ラーメン（醤油）', date, declareTarget('add', 'dinner').mealType)],
+    });
+
+    // 組んであった間食は献立から消え、申告したものだけがその枠に残る。
+    // 足す形にするには1つの枠に複数の食べものが要るので、いまは置き換えで通している。
+    expect(mealOn(result.plan, date, 'snack')).toMatchObject({
+      recipeId: null,
+      name: 'ラーメン（醤油）',
+      fixed: true,
+    });
+    expect(mealOn(result.plan, date, 'snack').nutrition.kcal).toBe(
+      foodNamed('ラーメン（醤油）').nutrition.kcal,
+    );
+  });
+
   it('献立にない食タイプの申告は弾かれ、保存してある献立は変わらない', async () => {
     const { db, profile, stored } = await savedPlan(THREE_MEALS);
 

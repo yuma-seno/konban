@@ -23,6 +23,7 @@ export function TodayView({
   dateLabel,
   greeting,
   initial,
+  notice,
   meals,
   onOpenMeal,
   onRecord,
@@ -35,6 +36,8 @@ export function TodayView({
   greeting: string;
   /** プロフィール名の1文字目。丸に入れる。 */
   initial: string;
+  /** 一時的な知らせ(プロフィールを保存しました)。無いときは帯を出さない。 */
+  notice?: string;
   meals: readonly TodayMeal[];
   onOpenMeal: (mealType: MealType) => void;
   onRecord: () => void;
@@ -44,6 +47,12 @@ export function TodayView({
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
+        {notice !== undefined && (
+          <View style={styles.notice}>
+            <Text style={styles.noticeText}>{notice}</Text>
+          </View>
+        )}
+
         <View style={styles.header}>
           <View style={styles.greeting}>
             <Text style={styles.date}>{dateLabel}</Text>
@@ -92,6 +101,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingTop: 22,
     paddingBottom: 24,
+  },
+  notice: {
+    marginBottom: 16,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: colors.accentSoft,
+  },
+  noticeText: {
+    fontSize: typography.size.caption,
+    lineHeight: typography.lineHeight.caption,
+    color: colors.accent,
   },
   header: {
     flexDirection: 'row',

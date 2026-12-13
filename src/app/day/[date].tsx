@@ -131,7 +131,7 @@ function Day({
         failure={failure}
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/month'))}
         onOpenMeal={open}
-        onOpenShopping={() => router.push('/shopping')}
+        onOpenShopping={() => router.push({ pathname: '/shopping', params: { from: date } })}
       />
 
       {sheetFor !== null && (
