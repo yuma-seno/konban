@@ -56,6 +56,13 @@ export function createUserDataStore(options: {
   auth: GoogleAuth;
   /** 現在時刻(epoch ミリ秒)。文書には ISO 8601 で入れる。 */
   now: () => number;
+  /**
+   * 文書に置く id を1つ作る(UUID)。
+   *
+   * 端末にしか無いものなので、時刻と同じく注入する。`expo-modules-core` の UUID 生成は
+   * vitest では呼ぶと例外になるため、この層のモジュールから直接は呼ばない(`Id` の説明)。
+   */
+  newId: () => string;
 }): UserDataStore {
   /**
    * 読み書きを1本の鎖に通す。

@@ -6,6 +6,7 @@
  * 置く。画面は `openUserDataStore` に Google サインインの実装を渡すだけでよい。
  */
 import { File, Paths } from 'expo-file-system';
+import { uuid } from 'expo-modules-core';
 import * as SecureStore from 'expo-secure-store';
 
 import { createGoogleAuth, type GoogleAuthProvider, type TokenStorage } from './auth';
@@ -74,5 +75,8 @@ function create(options: { provider: GoogleAuthProvider }): UserDataStore {
     remote: createDriveFileStore({ fetch: globalThis.fetch, accessToken: () => auth.accessToken() }),
     auth,
     now: () => Date.now(),
+    // 文書の id は端末が採番する。`expo-modules-core` の UUID は development build で
+    // ネイティブの生成器を使う。
+    newId: () => uuid.v4(),
   });
 }

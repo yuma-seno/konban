@@ -9,7 +9,7 @@ import {
   serializeUserData,
   updateSection,
 } from './document';
-import { LATER, samplePantry, sampleProfile } from './testing';
+import { LATER, samplePantry, samplePlans, sampleProfile } from './testing';
 
 describe('document', () => {
   it('空の文書は4つのセクションを持ち、どれも最古の更新時刻', () => {
@@ -32,9 +32,27 @@ describe('document', () => {
   });
 
   it('書き出した文書をそのまま読み戻せる', () => {
-    const data = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま'), LATER);
+    const data = updateSection(
+      updateSection(
+        updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま'), LATER),
+        'plans',
+        samplePlans('2026-01-05'),
+        LATER,
+      ),
+      'pantry',
+      { items: samplePantry('卵') },
+      LATER,
+    );
 
     expect(parseUserData(serializeUserData(data))).toEqual(data);
+  });
+
+  it('版 1 の文書は読まない', () => {
+    const data = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま'), LATER);
+    const previous = JSON.parse(serializeUserData(data));
+    previous.version = 1;
+
+    expect(parseUserData(JSON.stringify(previous))).toBeNull();
   });
 
   it('読めない文書は null', () => {

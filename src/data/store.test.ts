@@ -12,6 +12,7 @@ import {
   memoryTokenStorage,
   samplePantry,
   sampleProfile,
+  sequentialIds,
 } from './testing';
 
 const NOW = Date.parse('2026-01-02T00:00:00.000Z');
@@ -45,7 +46,13 @@ function setup(
     ...options.provider,
   };
   const auth = createGoogleAuth({ provider, storage: tokens, now });
-  const store = createUserDataStore({ local: createLocalCache(file), remote: drive, auth, now });
+  const store = createUserDataStore({
+    local: createLocalCache(file),
+    remote: drive,
+    auth,
+    now,
+    newId: sequentialIds(),
+  });
   return { store, file, drive, tokens };
 }
 
@@ -178,7 +185,7 @@ describe('userDataStore', () => {
   });
 
   it('Drive のファイルが読めないときは、上書きしない', async () => {
-    const broken = '{"version":1,"sections":';
+    const broken = '{"version":2,"sections":';
     const { store, drive } = setup({ remote: broken });
 
     expect(await store.load()).toEqual({
@@ -193,6 +200,22 @@ describe('userDataStore', () => {
     });
     expect(drive.content).toBe(broken);
     expect(drive.writes).toEqual([]);
+  });
+
+  it('版 1 の文書は読めないものとして扱い、上書きしない', async () => {
+    const previous = JSON.parse(
+      serializeUserData(updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま'), LATER)),
+    );
+    previous.version = 1;
+    const { store, drive } = setup({ remote: JSON.stringify(previous) });
+
+    expect(await store.load()).toEqual({
+      status: 'local',
+      data: emptyUserData(),
+      reason: 'corrupt',
+    });
+    expect(drive.writes).toEqual([]);
+    expect(drive.content).toBe(JSON.stringify(previous));
   });
 
   it('サインインすると Drive から復元する', async () => {
