@@ -27,6 +27,7 @@ const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 /** 撮るもの。`?screen=` の値と、出力するファイル名。 */
 const SCREENS = [
   { screen: 'shopping', file: '06-shopping.png' },
+  { screen: 'shopping-tabs', file: '06-shopping-tabs.png' },
   { screen: 'shopping-checked', file: '06-shopping-checked.png' },
   { screen: 'range', file: '06-range.png' },
   { screen: 'pantry', file: '07-pantry.png' },

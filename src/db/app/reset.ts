@@ -7,11 +7,12 @@
  * 消すのはアプリのデータだけ。レシピDB(`assets/db/recipes.db`)は同梱物なので触らない。
  */
 import type { AppDatabase } from './driver';
-import { mealSlots, plans, profiles } from './schema';
+import { mealSlots, pantryItems, plans, profiles } from './schema';
 
-/** 献立・食事・プロフィールを全部消す。消したあとは初期設定からやり直しになる。 */
+/** 献立・食事・プロフィール・家にあるものを全部消す。消したあとは初期設定からやり直しになる。 */
 export async function clearAppData(db: AppDatabase): Promise<void> {
   await db.delete(mealSlots);
   await db.delete(plans);
+  await db.delete(pantryItems);
   await db.delete(profiles);
 }

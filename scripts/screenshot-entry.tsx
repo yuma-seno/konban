@@ -20,6 +20,7 @@ import { ShoppingScreen } from '../src/screens/shopping/ShoppingScreen';
 import type { StoredPantryItem } from '../src/db/app/pantry';
 import { pantryGroups } from '../src/pantry/view';
 import { colors } from '../src/theme';
+import { TabBar } from '../src/ui/TabBar';
 
 const TODAY = '2025-12-12';
 
@@ -30,7 +31,6 @@ const SHOPPING = {
   usePantry: true,
   onTogglePantry: () => undefined,
   onChangeRange: () => undefined,
-  onBack: () => undefined,
   onOpenPantry: () => undefined,
   notice: null,
   checked: new Set<string>(),
@@ -155,6 +155,15 @@ function Screen({ name }: { name: string }) {
     case 'shopping-checked':
       // 買ったしるしを付けた行は、消えずにその場に残る(もう一度押すと取り消せる)。
       return <ShoppingScreen {...SHOPPING} checked={new Set(['玉ねぎ', '鶏むね肉'])} />;
+    case 'shopping-tabs':
+      // 買い物タブの画面。ルート(`src/app/shopping.tsx`)が組むのと同じ並び
+      // (リストの下に共通の TabBar)を、画面の部品だけで再現する。
+      return (
+        <View style={{ flex: 1 }}>
+          <ShoppingScreen {...SHOPPING} />
+          <TabBar active="shopping" onSelect={noop} />
+        </View>
+      );
     default:
       return <ShoppingScreen {...SHOPPING} />;
   }

@@ -30,6 +30,8 @@ import { shoppingSummary } from '../shopping/summary';
 import { shoppingView } from '../shopping/view';
 import type { EngineRecipe } from '../solver/types';
 import { colors, spacing } from '../theme';
+import { TabBar, type TabKey } from '../ui/TabBar';
+import { tabRoute } from '../ui/tabs';
 
 /** 画面が読む献立とレシピ。範囲を動かすたびに読み直さないよう、まとめて1回だけ読む。 */
 type Source = {
@@ -56,6 +58,9 @@ export default function ShoppingRoute() {
   /** 買ったしるし。名前 → パントリーの行の id(しるしを外したら行も消す)。 */
   const [bought, setBought] = useState<Record<string, number>>({});
 
+  // タブは切り替えなので、積まずに置き換える(献立・今日の画面と同じ)。
+  const selectTab = (tab: TabKey) => router.replace(tabRoute(tab));
+
   useEffect(() => {
     let active = true;
     readSource(planId).then(
@@ -75,11 +80,14 @@ export default function ShoppingRoute() {
   if (load.status !== 'ready') {
     return (
       <Shell>
-        <Text style={styles.loading}>
-          {load.status === 'failed'
-            ? '買い物リストを読み込めませんでした。少し時間をおいて、もう一度お試しください。'
-            : '読み込んでいます…'}
-        </Text>
+        <View style={styles.fill}>
+          <Text style={styles.loading}>
+            {load.status === 'failed'
+              ? '買い物リストを読み込めませんでした。少し時間をおいて、もう一度お試しください。'
+              : '読み込んでいます…'}
+          </Text>
+          <TabBar active="shopping" onSelect={selectTab} />
+        </View>
       </Shell>
     );
   }
@@ -146,7 +154,7 @@ export default function ShoppingRoute() {
 
   return (
     <Shell>
-      <View style={styles.fallback}>
+      <View style={styles.fill}>
         <ShoppingScreen
           rangeLabel={summary.rangeLabel}
           summary={summary.summary}
@@ -155,7 +163,6 @@ export default function ShoppingRoute() {
           onTogglePantry={() => setUsePantry((current) => !current)}
           onChangeRange={() => setPicking(true)}
           notice={noticeOf(view)}
-          onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
           onOpenPantry={() => router.push('/pantry')}
           groups={view.kind === 'items' ? view.groups : []}
           condiments={view.kind === 'items' ? view.condiments : []}
@@ -164,6 +171,7 @@ export default function ShoppingRoute() {
             void onCheck(name);
           }}
         />
+        <TabBar active="shopping" onSelect={selectTab} />
       </View>
     </Shell>
   );
@@ -256,7 +264,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  fallback: {
+  fill: {
     flex: 1,
   },
   loading: {

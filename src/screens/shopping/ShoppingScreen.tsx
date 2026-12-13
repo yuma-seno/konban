@@ -29,9 +29,7 @@ export interface ShoppingScreenProps {
   condiments: Purchase[];
   checked: ReadonlySet<string>;
   onCheck: (name: string) => void;
-  /** 献立へ戻る。タブができたら要らなくなる。 */
-  onBack: () => void;
-  /** 家にあるものへ。タブができたら導線はそちらへ移す。 */
+  /** 家にあるものへ。 */
   onOpenPantry: () => void;
 }
 
@@ -47,7 +45,6 @@ export function ShoppingScreen({
   condiments,
   checked,
   onCheck,
-  onBack,
   onOpenPantry,
 }: ShoppingScreenProps) {
   const [showCondiments, setShowCondiments] = useState(false);
@@ -55,14 +52,6 @@ export function ShoppingScreen({
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="献立に戻る"
-          onPress={onBack}
-          style={({ pressed }) => [styles.back, pressed && styles.pressed]}
-        >
-          <Text style={styles.backText}>‹</Text>
-        </Pressable>
         <Text style={styles.title}>買い物</Text>
         <Pressable
           accessibilityRole="button"
@@ -200,14 +189,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     paddingTop: spacing.sm,
-  },
-  back: {
-    paddingRight: spacing.xs,
-  },
-  backText: {
-    fontSize: typography.size.title,
-    lineHeight: typography.lineHeight.title,
-    color: colors.textMuted,
   },
   pantryLink: {
     fontSize: typography.size.caption,

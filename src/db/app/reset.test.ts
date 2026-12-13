@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { MealPlan, MealSlot, NutritionTargets } from '../../solver/types';
 import { openTestAppDb } from '../testing';
+import { addPantryItem, listPantry } from './pantry';
 import { listPlans, savePlan } from './plans';
 import { listProfiles, saveProfile } from './profiles';
 import { clearAppData } from './reset';
@@ -30,18 +31,28 @@ function planOf(meals: MealSlot[]): MealPlan {
 }
 
 describe('clearAppData', () => {
-  it('献立・食事・プロフィールを全部消す(初期設定からやり直せる状態にする)', async () => {
+  it('献立・食事・プロフィール・家にあるものを全部消す(初期設定からやり直せる状態にする)', async () => {
     const { db } = await openTestAppDb();
     const profileId = await saveProfile(db, { name: 'ゆうま', targets: TARGETS, goal: 'lose' });
     await savePlan(db, {
       profileId,
       plan: planOf([slot('2025-12-01', 'teriyaki-chicken-set', 600)]),
     });
+    // パントリーはプロフィールを外部キーで参照しない。消し忘れても制約に当たらず、
+    // 次にプロフィールを作ると買った食材と期限がそのまま並ぶ。
+    await addPantryItem(db, {
+      name: 'しょうゆ',
+      quantity: 90,
+      purchased: 500,
+      unit: 'mL',
+      expiresAt: '2026-03-31',
+    });
 
     await clearAppData(db);
 
     expect(await listProfiles(db)).toEqual([]);
     expect(await listPlans(db, profileId)).toEqual([]);
+    expect(await listPantry(db)).toEqual([]);
   });
 
   it('何も無い状態でも落ちない', async () => {

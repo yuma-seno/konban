@@ -64,7 +64,7 @@ export function DeclareSheet({
         <PathOption
           selected={path === 'add'}
           title="献立にないものを追加で食べた"
-          note="間食・もう一品"
+          note="間食と置き換わります"
           onPress={() => onSelectPath('add')}
         />
 
