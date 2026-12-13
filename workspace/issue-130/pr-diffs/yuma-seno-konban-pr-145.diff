@@ -1,0 +1,2034 @@
+diff --git a/scripts/screenshots.mjs b/scripts/screenshots.mjs
+index 7a6004ab..7ace09bf 100644
+--- a/scripts/screenshots.mjs
++++ b/scripts/screenshots.mjs
+@@ -1,8 +1,10 @@
+ /**
+- * 栄養画面のスクリーンショットを作る(#135)。
++ * 画面のスクリーンショットを作る(#135)。栄養の3タブと月のリザルト、ようこそ画面と
++ * はじめの設定、設定の画面。
+  *
+  * 実装した画面と `designs/130` の PNG を並べて確かめるための道具。実機や
+- * シミュレータを使わず、画面の部品(`src/nutrition/screens.tsx`)を
++ * シミュレータを使わず、画面の部品(`src/nutrition/screens.tsx`,
++ * `src/onboarding/screens.tsx`, `src/settings/screens.tsx`)を
+  * react-native-web で同じ見た目に描き、chromium で撮る。
+  *
+  * ## 何を描いているか
+@@ -34,7 +36,7 @@ const WIDTH = 390;
+ const HEIGHT = 844;
+ 
+ /** 撮る画面。`entry.tsx` がこの名前で描き分ける。 */
+-const SCREENS = ['today', 'week', 'month', 'result'];
++const SCREENS = ['today', 'week', 'month', 'result', 'welcome', 'goal', 'body', 'settings'];
+ 
+ /**
+  * 画面に映す「今日」。デザインが12月なので、月の見出しを突き合わせられるよう
+@@ -136,6 +138,8 @@ function bundle(entryPath, outPath) {
+       `--outfile=${outPath}`,
+       '--alias:react-native=react-native-web',
+       '--jsx=automatic',
++      // アイコン(assets/icon.png)を1枚の束に埋め込む。
++      '--loader:.png=dataurl',
+       '--loader:.tsx=tsx',
+       '--define:process.env.NODE_ENV="production"',
+       '--define:__DEV__=false',
+diff --git a/scripts/screenshots/entry.tsx b/scripts/screenshots/entry.tsx
+index 07aeef19..70c38566 100644
+--- a/scripts/screenshots/entry.tsx
++++ b/scripts/screenshots/entry.tsx
+@@ -2,8 +2,9 @@
+  * スクリーンショットのための入口(#135)。`scripts/screenshots.mjs` が
+  * react-native-web で束ね、chromium で撮る。
+  *
+- * 画面の部品(`src/nutrition/screens.tsx`)は props だけで描けるので、DB も
+- * expo-router も通さずに、実際のレシピから作ったデータで同じ見た目になる。
++ * 画面の部品(`src/nutrition/screens.tsx`, `src/onboarding/screens.tsx`,
++ * `src/settings/screens.tsx`)は props だけで描けるので、DB も expo-router も
++ * 通さずに、実際のレシピから作ったデータで同じ見た目になる。
+  */
+ import { AppRegistry, View } from 'react-native';
+ 
+@@ -16,6 +17,13 @@ import {
+   captionOf,
+   type Tab,
+ } from '../../src/nutrition/screens';
++import { BodyScreen, GoalScreen, WelcomeScreen } from '../../src/onboarding/screens';
++import {
++  DEFAULT_BODY,
++  targetsFor,
++  typedFrom,
++} from '../../src/onboarding/body';
++import { SettingsScreen } from '../../src/settings/screens';
+ import type { EngineRecipe } from '../../src/solver/types';
+ import type { NutritionInput } from '../../src/nutrition/view';
+ import { colors } from '../../src/theme';
+@@ -57,6 +65,58 @@ function Screen({ name }: { name: string }) {
+   const fixture = window.__FIXTURE__;
+   const input = getInput(fixture);
+ 
++  if (name === 'welcome') {
++    return (
++      <View style={{ width: 390, minHeight: 844, backgroundColor: colors.background }}>
++        <WelcomeScreen onContinue={() => {}} />
++      </View>
++    );
++  }
++
++  if (name === 'goal') {
++    return (
++      <View style={{ width: 390, minHeight: 844, backgroundColor: colors.background }}>
++        <GoalScreen goal="maintain" onChangeGoal={() => {}} onNext={() => {}} onBack={() => {}} />
++      </View>
++    );
++  }
++
++  if (name === 'body') {
++    return (
++      <View style={{ width: 390, minHeight: 844, backgroundColor: colors.background }}>
++        <BodyScreen
++          values={DEFAULT_BODY}
++          goal="maintain"
++          mode="easy"
++          typed={typedFrom(targetsFor(DEFAULT_BODY, 'maintain'))}
++          onChangeValues={() => {}}
++          onChangeGoal={() => {}}
++          onChangeMode={() => {}}
++          onChangeTyped={() => {}}
++          onSave={() => {}}
++          onBack={() => {}}
++        />
++      </View>
++    );
++  }
++
++  if (name === 'settings') {
++    return (
++      <View style={{ width: 390, minHeight: 844, backgroundColor: colors.background }}>
++        <SettingsScreen
++          account={{ name: 'ゆうま', email: 'yuma@example.com' }}
++          profileCount={2}
++          bodyReady
++          onOpenAccount={() => {}}
++          onOpenBody={() => {}}
++          onOpenProfiles={() => {}}
++          onDelete={() => {}}
++          onBack={() => {}}
++        />
++      </View>
++    );
++  }
++
+   if (name === 'result') {
+     return (
+       <View style={{ width: 390, minHeight: 844, backgroundColor: colors.background }}>
+diff --git a/src/app/index.tsx b/src/app/index.tsx
+index 6f073a6d..72815203 100644
+--- a/src/app/index.tsx
++++ b/src/app/index.tsx
+@@ -8,9 +8,10 @@
+  * 日次の乖離は淡い表現で示す。達成感が先の画面なので、警告色も「未達」の強調も
+  * 置かない(親 Issue §3.2)。
+  *
+- * ここが画面群の入口でもある。買い物リスト(§3.4)と栄養(#135)、プロフィールの編集(§3.1)へは、
+- * この画面の上端の導線から入る。プロフィールは未保存なら `Redirect` で初期設定へ送るが、
+- * 保存済みだとその `Redirect` は走らないので、編集に戻る道はこの導線だけになる。
++ * ここが画面群の入口でもある。買い物リスト(§3.4)と栄養(#135)、プロフィールの編集(§3.1)、
++ * 設定(#135)へは、この画面の上端の導線から入る。プロフィールは未保存なら `Redirect` で
++ * ようこそ画面(#135)へ送るが、保存済みだとその `Redirect` は走らないので、編集に戻る道は
++ * この導線だけになる。
+  */
+ import { Redirect, router, useLocalSearchParams } from 'expo-router';
+ import { StatusBar } from 'expo-status-bar';
+@@ -38,7 +39,8 @@ export default function HomeScreen() {
+   // 保存できたことが分かるよう、そのときだけ知らせを出す。
+   const justSaved = useLocalSearchParams<{ saved?: string }>().saved === '1';
+ 
+-  if (view.kind === 'no-profile') return <Redirect href="/profile" />;
++  // プロフィールが無いのは初回。ようこそ画面(Google で続ける)から始める。
++  if (view.kind === 'no-profile') return <Redirect href="/start" />;
+ 
+   return (
+     <Shell>
+@@ -83,6 +85,14 @@ function NavLinks() {
+       >
+         <Text style={styles.navText}>プロフィール</Text>
+       </Pressable>
++      <Pressable
++        accessibilityRole="button"
++        accessibilityLabel="設定を開く"
++        onPress={() => router.push('/settings')}
++        style={({ pressed }) => [styles.nav, pressed && styles.pressed]}
++      >
++        <Text style={styles.navText}>設定</Text>
++      </Pressable>
+     </View>
+   );
+ }
+diff --git a/src/app/profile/index.tsx b/src/app/profile/index.tsx
+index 0028b87f..02d01c4d 100644
+--- a/src/app/profile/index.tsx
++++ b/src/app/profile/index.tsx
+@@ -13,7 +13,7 @@ import {
+ import { openDatabases } from '../../db';
+ import { listProfiles, saveProfile, updateProfile } from '../../db/app/profiles';
+ import { loadTags } from '../../db/recipes/load';
+-import { estimateTargets, type Activity, type Sex } from '../../profile/estimate';
++import { estimateTargets, type Activity, type Goal, type Sex } from '../../profile/estimate';
+ import type { NutritionTargets } from '../../solver/types';
+ import { colors, radius, spacing, typography } from '../../theme';
+ 
+@@ -57,6 +57,8 @@ export default function ProfileScreen() {
+   // 事実として保存され、栄養の基準値がその人のものでなくなる(#135)。
+   const [sex, setSex] = useState<Sex | null>(null);
+   const [age, setAge] = useState('');
++  // 目的(#135)。この画面では変えないが、保存で消えないよう読み戻して書き戻す。
++  const [goal, setGoal] = useState<Goal | null>(null);
+   const [weight, setWeight] = useState('60');
+   const [activity, setActivity] = useState<Activity>('normal');
+   const [typed, setTyped] = useState({ kcal: '', proteinG: '', fatG: '', carbsG: '' });
+@@ -88,6 +90,7 @@ export default function ProfileScreen() {
+           carbsG: String(existing.targets.carbsG),
+         });
+         setSex(existing.sex);
++        setGoal(existing.goal);
+         setAge(existing.age === null ? '' : String(existing.age));
+         setAvoidTags(existing.avoidTags);
+         setMaxPrepMin(existing.maxPrepMin === null ? '' : String(existing.maxPrepMin));
+@@ -109,7 +112,7 @@ export default function ProfileScreen() {
+   const weightKg = parsePositive(weight);
+   const estimated =
+     mode === 'beginner' && sex !== null && weightKg !== null
+-      ? estimateTargets({ sex, weightKg, activity })
++      ? estimateTargets({ sex, weightKg, activity, ...(goal === null ? {} : { goal }) })
+       : null;
+   // レシピDBのタグに、自分で足したタグを足して並べる(選択中のものは全部出す)。
+   const shownTags = [...tagOptions, ...avoidTags.filter((tag) => !tagOptions.includes(tag))];
+@@ -160,6 +163,7 @@ export default function ProfileScreen() {
+         targets,
+         avoidTags,
+         ...(sex === null ? {} : { sex }),
++        ...(goal === null ? {} : { goal }),
+         ...(ageYears === undefined ? {} : { age: ageYears }),
+         ...(limited === undefined ? {} : { maxPrepMin: limited }),
+       };
+diff --git a/src/app/settings.tsx b/src/app/settings.tsx
+new file mode 100644
+index 00000000..156ee91d
+--- /dev/null
++++ b/src/app/settings.tsx
+@@ -0,0 +1,87 @@
++/**
++ * 設定(#135、デザイン designs/130/08-targets-settings の右)。
++ *
++ * 出すのはアカウント・からだのこと・プロフィール・データ削除だけ。同期や保存先の
++ * 設定は、親 Issue で決まっていないので作らない。画面の部品は
++ * `src/settings/screens.tsx` が持つ。
++ */
++import { router, useFocusEffect } from 'expo-router';
++import { useCallback, useState } from 'react';
++import { Alert, StyleSheet } from 'react-native';
++import { SafeAreaView } from 'react-native-safe-area-context';
++
++import { currentAccount, signInWithGoogle, signOutOfGoogle, type GoogleAccount } from '../auth/google';
++import { openDatabases } from '../db';
++import { listProfiles, type StoredProfile } from '../db/app/profiles';
++import { clearAppData } from '../db/app/reset';
++import { SettingsScreen } from '../settings/screens';
++import { colors } from '../theme';
++
++export default function SettingsRoute() {
++  const [account, setAccount] = useState<GoogleAccount | null>(currentAccount());
++  const [profiles, setProfiles] = useState<StoredProfile[]>([]);
++
++  // からだのことの入力状況と人数は、編集から戻るたびに変わる。開くたびに読み直す。
++  useFocusEffect(
++    useCallback(() => {
++      let alive = true;
++      openDatabases()
++        .then(async ({ app }) => {
++          const stored = await listProfiles(app);
++          if (alive) setProfiles(stored);
++        })
++        .catch(() => {
++          if (alive) setProfiles([]);
++        });
++      return () => {
++        alive = false;
++      };
++    }, []),
++  );
++
++  const openAccount = () => {
++    // サインアウトの道はまだ作っていない(データ層 #132 待ち)。サインイン済みなら何もしない。
++    if (account === null) void signInWithGoogle().then(setAccount);
++  };
++
++  const remove = () => {
++    Alert.alert('データを削除しますか?', 'アプリのデータと、この端末から消えます。', [
++      { text: 'やめる', style: 'cancel' },
++      {
++        text: '削除する',
++        style: 'destructive',
++        onPress: () => {
++          void (async () => {
++            const { app } = await openDatabases();
++            await clearAppData(app);
++            signOutOfGoogle();
++            setAccount(null);
++            router.replace('/start');
++          })();
++        },
++      },
++    ]);
++  };
++
++  const body = profiles[0];
++  const bodyReady = body !== undefined && body.sex !== null && body.age !== null;
++
++  return (
++    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
++      <SettingsScreen
++        account={account}
++        profileCount={profiles.length}
++        bodyReady={bodyReady}
++        onOpenAccount={openAccount}
++        onOpenBody={() => router.push({ pathname: '/start', params: { step: 'body' } })}
++        onOpenProfiles={() => router.push('/profile')}
++        onDelete={remove}
++        onBack={() => router.back()}
++      />
++    </SafeAreaView>
++  );
++}
++
++const styles = StyleSheet.create({
++  screen: { flex: 1, backgroundColor: colors.background },
++});
+diff --git a/src/app/start.tsx b/src/app/start.tsx
+new file mode 100644
+index 00000000..1d3b8f50
+--- /dev/null
++++ b/src/app/start.tsx
+@@ -0,0 +1,182 @@
++/**
++ * ようこそ・はじめの設定(#135、デザイン designs/130/02-start)。
++ *
++ * 1. ようこそ → Google でサインイン(スタブ。#132 のデータ層が入るまで通信しない)
++ * 2. 何を目指しますか(3択)
++ * 3. からだのこと(5つ) → 保存して献立の画面へ
++ *
++ * 保存は既存の `saveProfile` / `updateProfile`。プロフィールが既にある人が
++ * `?step=body` で開いたときは、設定の「からだのこと」として3だけを出す。
++ */
++import { router, useLocalSearchParams } from 'expo-router';
++import { useEffect, useState } from 'react';
++import { StyleSheet, View } from 'react-native';
++import { SafeAreaView } from 'react-native-safe-area-context';
++
++import { currentAccount, signInWithGoogle, type GoogleAccount } from '../auth/google';
++import { openDatabases } from '../db';
++import { listProfiles, saveProfile, updateProfile, type StoredProfile } from '../db/app/profiles';
++import {
++  DEFAULT_BODY,
++  LIMITS,
++  inRange,
++  targetsFor,
++  typedFrom,
++  type BodyMode,
++  type BodyValues,
++} from '../onboarding/body';
++import { BodyScreen, GoalScreen, WelcomeScreen } from '../onboarding/screens';
++import type { Goal } from '../profile/estimate';
++import type { NutritionTargets } from '../solver/types';
++import { colors } from '../theme';
++
++type Step = 'welcome' | 'goal' | 'body';
++
++export default function StartRoute() {
++  const { step: stepParam } = useLocalSearchParams<{ step?: string }>();
++  const [step, setStep] = useState<Step>(stepParam === 'body' ? 'body' : 'welcome');
++  const [goal, setGoal] = useState<Goal>('maintain');
++  const [values, setValues] = useState<BodyValues>(DEFAULT_BODY);
++  const [mode, setMode] = useState<BodyMode>('easy');
++  const [typed, setTyped] = useState<NutritionTargets>(typedFrom(targetsFor(DEFAULT_BODY, 'maintain')));
++  const [existing, setExisting] = useState<StoredProfile | null>(null);
++  const [account, setAccount] = useState<GoogleAccount | null>(currentAccount());
++  const [busy, setBusy] = useState(false);
++  const [notice, setNotice] = useState<string | null>(null);
++
++  // 既にプロフィールがあるかを読む。無ければようこそから、あれば指定の段から。
++  useEffect(() => {
++    let alive = true;
++    openDatabases()
++      .then(async ({ app }) => {
++        const [profile] = await listProfiles(app);
++        if (!alive) return;
++        if (!profile) return;
++        setExisting(profile);
++        setGoal(profile.goal ?? 'maintain');
++        setValues({
++          ...DEFAULT_BODY,
++          age: profile.age ?? DEFAULT_BODY.age,
++          sex: profile.sex ?? DEFAULT_BODY.sex,
++        });
++        setTyped(typedFrom(profile.targets));
++        // ようこそと3択は初回だけ。設定からからだのことを開いたときは3段目だけ出す。
++        if (stepParam !== 'body') router.replace('/');
++      })
++      .catch((error: unknown) => setNotice(messageOf(error)));
++    return () => {
++      alive = false;
++    };
++  }, [stepParam]);
++
++  const signIn = async () => {
++    setBusy(true);
++    try {
++      const next = await signInWithGoogle();
++      setAccount(next);
++      setStep('goal');
++    } catch (error: unknown) {
++      setNotice(messageOf(error));
++    } finally {
++      setBusy(false);
++    }
++  };
++
++  const save = async () => {
++    const message = check(values, mode, typed);
++    if (message !== null) {
++      setNotice(message);
++      return;
++    }
++
++    setBusy(true);
++    const targets = mode === 'easy' ? targetsFor(values, goal) : typed;
++    const input = {
++      name: existing?.name ?? account?.name ?? 'ゲスト',
++      targets,
++      // 編集のときは、この画面が聞かない項目をそのまま残す。
++      ...(existing === null
++        ? {}
++        : { avoidTags: existing.avoidTags, ...(existing.maxPrepMin === null ? {} : { maxPrepMin: existing.maxPrepMin }) }),
++      sex: values.sex,
++      age: values.age,
++      goal,
++    };
++
++    try {
++      const { app } = await openDatabases();
++      if (existing === null) {
++        await saveProfile(app, input);
++      } else {
++        await updateProfile(app, existing.id, input);
++      }
++      // 初回設定はそのまま献立の画面へ。設定から開いたときは設定に戻す。
++      if (stepParam === 'body') router.back();
++      else router.replace('/');
++    } catch (error: unknown) {
++      setNotice(messageOf(error));
++      setBusy(false);
++    }
++  };
++
++  return (
++    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
++      <View style={styles.inner}>
++        {step === 'welcome' && <WelcomeScreen onContinue={signIn} busy={busy} />}
++        {step === 'goal' && (
++          <GoalScreen
++            goal={goal}
++            onChangeGoal={setGoal}
++            onNext={() => setStep('body')}
++            onBack={() => setStep('welcome')}
++          />
++        )}
++        {step === 'body' && (
++          <BodyScreen
++            values={values}
++            goal={goal}
++            mode={mode}
++            typed={typed}
++            onChangeValues={setValues}
++            onChangeGoal={setGoal}
++            onChangeMode={setMode}
++            onChangeTyped={setTyped}
++            onSave={save}
++            onBack={() => (existing === null ? setStep('goal') : router.back())}
++            busy={busy}
++            notice={notice}
++          />
++        )}
++      </View>
++    </SafeAreaView>
++  );
++}
++
++/** 保存前の確認。問題があればその理由を返す。 */
++function check(values: BodyValues, mode: BodyMode, typed: NutritionTargets): string | null {
++  if (mode === 'numbers') {
++    if (typed.kcal <= 0 || typed.proteinG < 0 || typed.fatG < 0 || typed.carbsG < 0) {
++      return '目標の数値を入れてください。';
++    }
++    return null;
++  }
++  if (!inRange('age', values.age)) {
++    return `年齢は ${LIMITS.age.min}〜${LIMITS.age.max} 歳で入れてください。`;
++  }
++  if (!inRange('heightCm', values.heightCm)) {
++    return `身長は ${LIMITS.heightCm.min}〜${LIMITS.heightCm.max} cm で入れてください。`;
++  }
++  if (!inRange('weightKg', values.weightKg)) {
++    return `体重は ${LIMITS.weightKg.min}〜${LIMITS.weightKg.max} kg で入れてください。`;
++  }
++  return null;
++}
++
++function messageOf(error: unknown): string {
++  return error instanceof Error ? error.message : String(error);
++}
++
++const styles = StyleSheet.create({
++  screen: { flex: 1, backgroundColor: colors.background },
++  inner: { flex: 1 },
++});
+diff --git a/src/auth/google.test.ts b/src/auth/google.test.ts
+new file mode 100644
+index 00000000..ccca6dca
+--- /dev/null
++++ b/src/auth/google.test.ts
+@@ -0,0 +1,20 @@
++import { describe, expect, it, beforeEach } from 'vitest';
++
++import { currentAccount, signInWithGoogle, signOutOfGoogle } from './google';
++
++describe('google(スタブ)', () => {
++  beforeEach(() => {
++    signOutOfGoogle();
++  });
++
++  it('サインインするとアカウントが入り、サインアウトで消える', async () => {
++    expect(currentAccount()).toBeNull();
++
++    const account = await signInWithGoogle();
++    expect(account.name).not.toBe('');
++    expect(currentAccount()).toEqual(account);
++
++    signOutOfGoogle();
++    expect(currentAccount()).toBeNull();
++  });
++});
+diff --git a/src/auth/google.ts b/src/auth/google.ts
+new file mode 100644
+index 00000000..edd6b9df
+--- /dev/null
++++ b/src/auth/google.ts
+@@ -0,0 +1,38 @@
++/**
++ * Google サインイン(#135、ようこそ画面の「Googleで続ける」)。
++ *
++ * **これはスタブです。** データ層(#132)が入るまで、通信もトークンの保存もせず、
++ * 固定のアカウントを返す。画面はこのインターフェース越しにしか触らないので、
++ * 本物を入れるときに差し替えるのはこのファイルだけで済む。
++ *
++ * スタブが返すアカウントは端末のメモリにしか無い。アプリを終了すると消える。
++ */
++export interface GoogleAccount {
++  /** 表示に使う名前。プロフィールの初期値になる。 */
++  name: string;
++  email: string;
++}
++
++/** 本物が入るまでの仮のアカウント。名前はデザイン 02-start に合わせてある。 */
++const STUB_ACCOUNT: GoogleAccount = { name: 'ゆうま', email: 'yuma@example.com' };
++
++let signedIn: GoogleAccount | null = null;
++
++/**
++ * サインインする。本物では Google の同意画面を開き、取り消されたら null を返す。
++ * スタブは常に成功するので、画面の「取り消し」の道はまだ通らない。
++ */
++export async function signInWithGoogle(): Promise<GoogleAccount> {
++  signedIn = STUB_ACCOUNT;
++  return STUB_ACCOUNT;
++}
++
++/** いまサインインしているアカウント。まだなら null。 */
++export function currentAccount(): GoogleAccount | null {
++  return signedIn;
++}
++
++/** サインアウト。スタブはメモリを消すだけ。 */
++export function signOutOfGoogle(): void {
++  signedIn = null;
++}
+diff --git a/src/db/app/migrations.ts b/src/db/app/migrations.ts
+index ab56b3a4..2685359e 100644
+--- a/src/db/app/migrations.ts
++++ b/src/db/app/migrations.ts
+@@ -83,6 +83,15 @@ export const appMigrations: readonly Migration[] = [
+       ALTER TABLE profiles ADD COLUMN age INTEGER;
+     `,
+   },
++  {
++    // 目的(ようこそ画面の3択。#135)。目標 kcal を出すための入力だが、出した目標を
++    // 保存しているだけでは「何を目指していたか」が読み戻せない。からだのこと画面を
++    // 開き直したときに3択の選択が失われ、保存し直すと目標が黙って変わるのを避ける。
++    version: 4,
++    sql: `
++      ALTER TABLE profiles ADD COLUMN goal TEXT;
++    `,
++  },
+ ];
+ 
+ /**
+diff --git a/src/db/app/profiles.test.ts b/src/db/app/profiles.test.ts
+index e5f2f0da..12e789bf 100644
+--- a/src/db/app/profiles.test.ts
++++ b/src/db/app/profiles.test.ts
+@@ -27,6 +27,7 @@ describe('profiles', () => {
+         maxPrepMin: null,
+         sex: null,
+         age: null,
++        goal: null,
+         createdAt: expect.any(String),
+       },
+       {
+@@ -37,6 +38,7 @@ describe('profiles', () => {
+         maxPrepMin: 20,
+         sex: null,
+         age: null,
++        goal: null,
+         createdAt: expect.any(String),
+       },
+     ]);
+@@ -63,6 +65,16 @@ describe('profiles', () => {
+     expect(await loadProfile(db, id)).toMatchObject({ sex: null, age: 34 });
+   });
+ 
++  it('目的(3択)を保存して読み出せる(#135 の初期設定)', async () => {
++    const { db } = await openTestAppDb();
++    const id = await saveProfile(db, { name: 'ゆうま', targets: TARGETS, goal: 'build' });
++
++    expect(await loadProfile(db, id)).toMatchObject({ goal: 'build' });
++
++    await updateProfile(db, id, { name: 'ゆうま', targets: TARGETS, goal: 'lose' });
++    expect(await loadProfile(db, id)).toMatchObject({ goal: 'lose' });
++  });
++
+   it('1件ずつ読み出せる。無い id は null', async () => {
+     const { db } = await openTestAppDb();
+     const id = await saveProfile(db, { name: 'ゆうま', targets: TARGETS, avoidTags: ['えび'] });
+@@ -108,6 +120,7 @@ describe('profiles', () => {
+         maxPrepMin: 15,
+         sex: null,
+         age: null,
++        goal: null,
+         createdAt: before.createdAt,
+       },
+     ]);
+diff --git a/src/db/app/profiles.ts b/src/db/app/profiles.ts
+index 11885828..b211745d 100644
+--- a/src/db/app/profiles.ts
++++ b/src/db/app/profiles.ts
+@@ -8,7 +8,7 @@
+  */
+ import { asc, eq } from 'drizzle-orm';
+ 
+-import type { Sex } from '../../profile/estimate';
++import type { Goal, Sex } from '../../profile/estimate';
+ import type { NutritionProfile, NutritionTargets } from '../../solver/types';
+ import type { AppDatabase } from './driver';
+ import { profiles, type Profile } from './schema';
+@@ -25,6 +25,8 @@ export interface ProfileInput {
+   /** 性別と年齢。ビタミン・ミネラルの基準値を引くのに使う(#135)。 */
+   sex?: Sex;
+   age?: number;
++  /** 目的。省略時は null(目標は渡された値をそのまま使う)。 */
++  goal?: Goal;
+ }
+ 
+ /** 保存済みのプロフィール。 */
+@@ -37,6 +39,7 @@ export interface StoredProfile {
+   /** 未入力なら null(基準値を引けない)。 */
+   sex: Sex | null;
+   age: number | null;
++  goal: Goal | null;
+   createdAt: string;
+ }
+ 
+@@ -54,6 +57,7 @@ export async function saveProfile(db: AppDatabase, input: ProfileInput): Promise
+       maxPrepMin: input.maxPrepMin ?? null,
+       sex: input.sex ?? null,
+       age: input.age ?? null,
++      goal: input.goal ?? null,
+       createdAt: new Date().toISOString(),
+     })
+     .returning({ id: profiles.id });
+@@ -84,6 +88,7 @@ export async function updateProfile(
+       maxPrepMin: input.maxPrepMin ?? null,
+       sex: input.sex ?? null,
+       age: input.age ?? null,
++      goal: input.goal ?? null,
+     })
+     .where(eq(profiles.id, profileId));
+ }
+@@ -124,6 +129,7 @@ function toStoredProfile(row: Profile): StoredProfile {
+     maxPrepMin: row.maxPrepMin,
+     sex: row.sex,
+     age: row.age,
++    goal: row.goal,
+     createdAt: row.createdAt,
+   };
+ }
+diff --git a/src/db/app/reset.test.ts b/src/db/app/reset.test.ts
+new file mode 100644
+index 00000000..833ee5b5
+--- /dev/null
++++ b/src/db/app/reset.test.ts
+@@ -0,0 +1,51 @@
++import { describe, expect, it } from 'vitest';
++
++import type { MealPlan, MealSlot, NutritionTargets } from '../../solver/types';
++import { openTestAppDb } from '../testing';
++import { listPlans, savePlan } from './plans';
++import { listProfiles, saveProfile } from './profiles';
++import { clearAppData } from './reset';
++
++const TARGETS: NutritionTargets = { kcal: 1900, proteinG: 90, fatG: 40, carbsG: 250 };
++
++function slot(date: string, recipeId: string | null, kcal: number): MealSlot {
++  return {
++    date,
++    mealType: 'dinner',
++    recipeId,
++    name: recipeId ?? '外食(ラーメン)',
++    nutrition: { kcal, proteinG: 20, fatG: 10, carbsG: 40 },
++    fixed: recipeId === null,
++  };
++}
++
++/** 保存が読むのは `date` と `meals` だけ。合計は解き直しで決まる値なので置かない。 */
++function planOf(meals: MealSlot[]): MealPlan {
++  const zero: NutritionTargets = { kcal: 0, proteinG: 0, fatG: 0, carbsG: 0 };
++  return {
++    days: [{ date: meals[0].date, meals, actual: zero, target: zero, deviation: zero }],
++    totals: { target: zero, actual: zero, deviation: zero },
++    warnings: [],
++  };
++}
++
++describe('clearAppData', () => {
++  it('献立・食事・プロフィールを全部消す(初期設定からやり直せる状態にする)', async () => {
++    const { db } = await openTestAppDb();
++    const profileId = await saveProfile(db, { name: 'ゆうま', targets: TARGETS, goal: 'lose' });
++    await savePlan(db, {
++      profileId,
++      plan: planOf([slot('2025-12-01', 'teriyaki-chicken-set', 600)]),
++    });
++
++    await clearAppData(db);
++
++    expect(await listProfiles(db)).toEqual([]);
++    expect(await listPlans(db, profileId)).toEqual([]);
++  });
++
++  it('何も無い状態でも落ちない', async () => {
++    const { db } = await openTestAppDb();
++    await expect(clearAppData(db)).resolves.toBeUndefined();
++  });
++});
+diff --git a/src/db/app/reset.ts b/src/db/app/reset.ts
+new file mode 100644
+index 00000000..3c92abfd
+--- /dev/null
++++ b/src/db/app/reset.ts
+@@ -0,0 +1,17 @@
++/**
++ * 保存したデータを全部消す(#135、設定の「データを削除」)。
++ *
++ * 消す順は子から親へ。`meal_slots` は `plans` を、`plans` は `profiles` を外部キーで
++ * 参照しているので、逆順に消すと外部キー制約に当たる。
++ *
++ * 消すのはアプリのデータだけ。レシピDB(`assets/db/recipes.db`)は同梱物なので触らない。
++ */
++import type { AppDatabase } from './driver';
++import { mealSlots, plans, profiles } from './schema';
++
++/** 献立・食事・プロフィールを全部消す。消したあとは初期設定からやり直しになる。 */
++export async function clearAppData(db: AppDatabase): Promise<void> {
++  await db.delete(mealSlots);
++  await db.delete(plans);
++  await db.delete(profiles);
++}
+diff --git a/src/db/app/schema.ts b/src/db/app/schema.ts
+index 03cdf882..83d887ca 100644
+--- a/src/db/app/schema.ts
++++ b/src/db/app/schema.ts
+@@ -37,6 +37,12 @@ export const profiles = sqliteTable('profiles', {
+    */
+   sex: text('sex', { enum: ['male', 'female'] }),
+   age: integer('age'),
++  /**
++   * 目的(#135)。目標 kcal を出すための入力だが、3択の選択そのものも残す。
++   * 保存しないと、からだのこと画面を開き直したときに選択が失われ、保存し直した
++   * ときに目標が黙って変わる。列を足す前に保存された行は null。
++   */
++  goal: text('goal', { enum: ['lose', 'maintain', 'build'] }),
+   createdAt: text('created_at').notNull(),
+ });
+ 
+diff --git a/src/onboarding/body.test.ts b/src/onboarding/body.test.ts
+new file mode 100644
+index 00000000..b5e08169
+--- /dev/null
++++ b/src/onboarding/body.test.ts
+@@ -0,0 +1,78 @@
++import { describe, expect, it } from 'vitest';
++
++import { estimateTargets } from '../profile/estimate';
++import {
++  DEFAULT_BODY,
++  GOALS,
++  LIMITS,
++  goalDelta,
++  goalLabel,
++  inRange,
++  targetsFor,
++  typedFrom,
++  weightFromX,
++  weightRatio,
++} from './body';
++
++describe('からだのこと(初期設定の2段目)', () => {
++  it('目的はデザインの3択(痩せたい / 健康でいたい / 体を鍛えたい)の順', () => {
++    expect(GOALS.map((goal) => goal.label)).toEqual(['痩せたい', '健康でいたい', '体を鍛えたい']);
++    expect(goalLabel('maintain')).toBe('健康でいたい');
++  });
++
++  it('3択は維持からの増減で見せる(体重を聞く前に絶対の kcal を出さない)', () => {
++    expect(goalDelta('lose')).toBe('1日 −250 kcal');
++    expect(goalDelta('maintain')).toBe('1日 そのまま');
++    expect(goalDelta('build')).toBe('1日 +300 kcal');
++  });
++
++  it('5つの値から1日の目安を出す(目的が目標に効く)', () => {
++    const maintain = targetsFor(DEFAULT_BODY, 'maintain');
++    expect(maintain).toEqual(
++      estimateTargets({
++        sex: DEFAULT_BODY.sex,
++        weightKg: DEFAULT_BODY.weightKg,
++        activity: DEFAULT_BODY.activity,
++        goal: 'maintain',
++      }),
++    );
++    expect(targetsFor(DEFAULT_BODY, 'lose').kcal).toBe(maintain.kcal - 250);
++  });
++
++  it('体重スライダーは押した位置を 0.5kg 刻みに丸め、端で止まる', () => {
++    // 幅 320px で 35〜120kg。
++    expect(weightFromX(0, 320)).toBe(LIMITS.weightKg.min);
++    expect(weightFromX(320, 320)).toBe(LIMITS.weightKg.max);
++    expect(weightFromX(-50, 320)).toBe(LIMITS.weightKg.min);
++    expect(weightFromX(9999, 320)).toBe(LIMITS.weightKg.max);
++    expect(weightFromX(160, 320)).toBe(77.5);
++    // 0.5kg 単位なので、その間の位置は近い方に寄る。
++    expect(weightFromX(1, 320) % 0.5).toBe(0);
++  });
++
++  it('横幅がまだ測れていなければ最小値(0除算しない)', () => {
++    expect(weightFromX(10, 0)).toBe(LIMITS.weightKg.min);
++  });
++
++  it('体重の位置と値は互いに戻せる', () => {
++    for (const weight of [35, 58, 77.5, 120]) {
++      expect(weightFromX(weightRatio(weight) * 320, 320)).toBe(weight);
++    }
++  });
++
++  it('入力できる範囲の外は受け付けない', () => {
++    expect(inRange('age', 34)).toBe(true);
++    expect(inRange('age', 14)).toBe(false);
++    expect(inRange('heightCm', 165)).toBe(true);
++    expect(inRange('heightCm', 250)).toBe(false);
++    expect(inRange('weightKg', 58)).toBe(true);
++    expect(inRange('weightKg', Number.NaN)).toBe(false);
++  });
++
++  it('数値で入力に切り替えたときは、見積りをそのまま出発点にする', () => {
++    const targets = targetsFor(DEFAULT_BODY, 'build');
++    const typed = typedFrom(targets);
++    expect(typed).toEqual(targets);
++    expect(typed).not.toBe(targets);
++  });
++});
+diff --git a/src/onboarding/body.ts b/src/onboarding/body.ts
+new file mode 100644
+index 00000000..93db2f0b
+--- /dev/null
++++ b/src/onboarding/body.ts
+@@ -0,0 +1,105 @@
++/**
++ * からだのこと画面(デザイン 08 の左、02 の 2/2)が扱う値と、その目安(#135)。
++ *
++ * 画面の部品(`screens.tsx`)から計算を出しておくのは、DOM もナビゲータも無しで
++ * 単体テストを書けるようにするため。スライダーの当たり判定もここに置く。
++ */
++import type { Activity, Goal, Sex } from '../profile/estimate';
++import { estimateTargets, goalAdjust } from '../profile/estimate';
++import type { NutritionTargets } from '../solver/types';
++
++/** 画面が聞く5つ。身長は目安には効かないが、設計(デザイン 08)が聞いている。 */
++export interface BodyValues {
++  age: number;
++  sex: Sex;
++  heightCm: number;
++  weightKg: number;
++  activity: Activity;
++}
++
++/**
++ * 画面を開いたときの初期値。デザインの例(34歳・女性・165cm・58kg・ふつう)に
++ * 合わせてある。0 や空から始めると、目安が意味の無い数字になる。
++ */
++export const DEFAULT_BODY: BodyValues = {
++  age: 34,
++  sex: 'female',
++  heightCm: 165,
++  weightKg: 58,
++  activity: 'normal',
++};
++
++/** 入力できる範囲。外は受け付けない(画面が理由を出して止める)。 */
++export const LIMITS = {
++  age: { min: 15, max: 120 },
++  heightCm: { min: 120, max: 220 },
++  weightKg: { min: 35, max: 120 },
++} as const;
++
++/**
++ * 目安の出し方。デザイン 08 の「かんたん」「数値で入力」の2つ。
++ * 数値で入力は、見積りを信じない人が kcal と PFC を直接入れる道。
++ */
++export type BodyMode = 'easy' | 'numbers';
++
++/** 数値で入力に切り替えたときの初期値。見積りを出発点にする。 */
++export function typedFrom(targets: NutritionTargets): NutritionTargets {
++  return { ...targets };
++}
++
++/** 目的の3択。並びはデザイン 02 のとおり。 */
++export const GOALS: readonly { value: Goal; label: string; detail: string }[] = [
++  { value: 'lose', label: '痩せたい', detail: '少しずつ体重を落とす' },
++  { value: 'maintain', label: '健康でいたい', detail: 'いまの体をたもつ' },
++  { value: 'build', label: '体を鍛えたい', detail: 'たんぱく質を多めに' },
++];
++
++/** 目的の見出し。 */
++export function goalLabel(goal: Goal): string {
++  return GOALS.find((option) => option.value === goal)?.label ?? '健康でいたい';
++}
++
++/**
++ * 目的ごとの目安の増減。ようこそ画面の3択は、からだのことを聞く前に選ぶので、
++ * 絶対の kcal ではなく維持からの増減で見せる(体重を知らない時点で kcal を出すと、
++ * その数字はその人のものではない)。
++ */
++export function goalDelta(goal: Goal): string {
++  const { kcal } = goalAdjust(goal);
++  if (kcal === 0) return '1日 そのまま';
++  return `1日 ${kcal > 0 ? '+' : '−'}${Math.abs(kcal)} kcal`;
++}
++
++/** 5つの値から1日の目安を出す。 */
++export function targetsFor(values: BodyValues, goal: Goal): NutritionTargets {
++  return estimateTargets({
++    sex: values.sex,
++    weightKg: values.weightKg,
++    activity: values.activity,
++    goal,
++  });
++}
++
++/**
++ * スライダーの当たり判定。トラックの幅 `width` のうち `x` の位置が指す体重。
++ * 範囲の外は端に寄せ、0.5kg 単位に丸める。
++ */
++export function weightFromX(x: number, width: number): number {
++  if (width <= 0) return LIMITS.weightKg.min;
++  const ratio = Math.min(1, Math.max(0, x / width));
++  const raw = LIMITS.weightKg.min + ratio * (LIMITS.weightKg.max - LIMITS.weightKg.min);
++  const snapped = Math.round(raw * 2) / 2;
++  return Math.min(LIMITS.weightKg.max, Math.max(LIMITS.weightKg.min, snapped));
++}
++
++/** `value` がスライダーのどこに置かれるか(0〜1)。 */
++export function weightRatio(value: number): number {
++  const { min, max } = LIMITS.weightKg;
++  return Math.min(1, Math.max(0, (value - min) / (max - min)));
++}
++
++/** 範囲内か。画面は false のとき保存せず、理由を出す。 */
++export function inRange(key: keyof typeof LIMITS, value: number): boolean {
++  const { min, max } = LIMITS[key];
++  return Number.isFinite(value) && value >= min && value <= max;
++}
+diff --git a/src/onboarding/screens.tsx b/src/onboarding/screens.tsx
+new file mode 100644
+index 00000000..612d42ae
+--- /dev/null
++++ b/src/onboarding/screens.tsx
+@@ -0,0 +1,731 @@
++/**
++ * ようこそ画面と、はじめの設定の2段(#135、デザイン designs/130/02-start)。
++ *
++ * 画面の部品だけをここに置き、DB と expo-router は `src/app/start.tsx` が持つ。
++ * 栄養の画面(`src/nutrition/screens.tsx`)と同じ作りで、スクリーンショットの
++ * 比較(`scripts/screenshots.mjs`)がナビゲータを通さずに同じ部品を描ける。
++ */
++import { useState } from 'react';
++import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
++
++import type { Activity, Goal, Sex } from '../profile/estimate';
++import type { NutritionTargets } from '../solver/types';
++import { colors, radius, spacing, typography } from '../theme';
++import {
++  GOALS,
++  LIMITS,
++  goalDelta,
++  goalLabel,
++  targetsFor,
++  weightFromX,
++  weightRatio,
++  type BodyMode,
++  type BodyValues,
++} from './body';
++
++const SEXES: readonly { value: Sex; label: string }[] = [
++  { value: 'female', label: '女性' },
++  { value: 'male', label: '男性' },
++];
++
++const ACTIVITIES: readonly { value: Activity; label: string }[] = [
++  { value: 'low', label: '低い' },
++  { value: 'normal', label: 'ふつう' },
++  { value: 'high', label: '高い' },
++];
++
++/** アプリのアイコン。デザインの食器の代わりに、実際に入っている資産を使う。 */
++const ICON = require('../../assets/icon.png');
++
++/** 1. ようこそ。主ボタンは「Googleで続ける」の1つだけ。 */
++export function WelcomeScreen({
++  onContinue,
++  busy = false,
++}: {
++  onContinue: () => void;
++  busy?: boolean;
++}) {
++  return (
++    <View style={styles.centered}>
++      <Image source={ICON} style={styles.appIcon} accessibilityIgnoresInvertColors />
++      <Text style={styles.appName}>コンバン</Text>
++      <Text style={styles.tagline}>献立も、買い物も、栄養から。</Text>
++      <View style={styles.lead}>
++        <Text style={styles.leadLine}>作って、食べるだけ。</Text>
++        <Text style={styles.leadLine}>毎日の記録も、カロリー計算もいりません。</Text>
++      </View>
++      <Pressable
++        accessibilityRole="button"
++        accessibilityLabel="Googleで続ける"
++        onPress={onContinue}
++        disabled={busy}
++        style={({ pressed }) => [styles.googleButton, pressed && styles.pressed]}
++      >
++        <Text style={styles.googleMark}>G</Text>
++        <Text style={styles.googleLabel}>{busy ? 'サインインしています' : 'Googleで続ける'}</Text>
++      </Pressable>
++      <Text style={styles.caption}>アカウントで入れば、どの端末でも続きから始まります。</Text>
++    </View>
++  );
++}
++
++/** 2. 何を目指すか。3択だけ。 */
++export function GoalScreen({
++  goal,
++  onChangeGoal,
++  onNext,
++  onBack,
++}: {
++  goal: Goal;
++  onChangeGoal: (goal: Goal) => void;
++  onNext: () => void;
++  onBack: () => void;
++}) {
++  return (
++    <View style={styles.screen}>
++      <View style={styles.topRow}>
++        <Pressable accessibilityRole="button" accessibilityLabel="もどる" onPress={onBack} hitSlop={12}>
++          <Text style={styles.backMark}>‹</Text>
++        </Pressable>
++        <Text style={styles.step}>はじめに ・ 1/2</Text>
++      </View>
++
++      <Text style={styles.heading}>何を目指しますか</Text>
++      <Text style={styles.note}>あとから変えられます。</Text>
++
++      <View style={styles.goalList}>
++        {GOALS.map((option) => {
++          const selected = option.value === goal;
++          return (
++            <Pressable
++              key={option.value}
++              accessibilityRole="button"
++              accessibilityState={{ selected }}
++              onPress={() => onChangeGoal(option.value)}
++              style={[styles.goalCard, selected && styles.goalCardSelected]}
++            >
++              <View style={styles.goalText}>
++                <Text style={styles.goalLabel}>{option.label}</Text>
++                <Text style={styles.goalDetail}>{option.detail}</Text>
++                <Text style={styles.goalValue}>{goalDelta(option.value)}</Text>
++              </View>
++              <View style={[styles.radio, selected && styles.radioSelected]}>
++                {selected && <Text style={styles.radioCheck}>✓</Text>}
++              </View>
++            </Pressable>
++          );
++        })}
++      </View>
++
++      <Pressable
++        accessibilityRole="button"
++        onPress={onNext}
++        style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
++      >
++        <Text style={styles.primaryLabel}>次へ</Text>
++      </Pressable>
++      <Text style={styles.caption}>つづきは、からだのこと。{'\n'}5つだけ聞きます。</Text>
++    </View>
++  );
++}
++
++/** 3. からだのこと(2/2)。設定から開いたときも同じ画面を使う。 */
++export function BodyScreen({
++  values,
++  goal,
++  mode,
++  typed,
++  onChangeValues,
++  onChangeGoal,
++  onChangeMode,
++  onChangeTyped,
++  onSave,
++  onBack,
++  busy = false,
++  notice = null,
++}: {
++  values: BodyValues;
++  goal: Goal;
++  mode: BodyMode;
++  typed: NutritionTargets;
++  onChangeValues: (values: BodyValues) => void;
++  onChangeGoal: (goal: Goal) => void;
++  onChangeMode: (mode: BodyMode) => void;
++  onChangeTyped: (targets: NutritionTargets) => void;
++  onSave: () => void;
++  onBack: () => void;
++  busy?: boolean;
++  notice?: string | null;
++}) {
++  const targets = mode === 'easy' ? targetsFor(values, goal) : typed;
++  const set = <K extends keyof BodyValues>(key: K, value: BodyValues[K]) =>
++    onChangeValues({ ...values, [key]: value });
++
++  return (
++    <ScrollView
++      style={styles.scroll}
++      contentContainerStyle={styles.screen}
++      keyboardShouldPersistTaps="handled"
++    >
++      <View style={styles.topRow}>
++        <Pressable accessibilityRole="button" accessibilityLabel="もどる" onPress={onBack} hitSlop={12}>
++          <Text style={styles.backMark}>‹</Text>
++        </Pressable>
++        <Text style={styles.headingSmall}>からだのこと</Text>
++      </View>
++
++      <View style={styles.modeRow}>
++        {(
++          [
++            { value: 'easy', label: 'かんたん' },
++            { value: 'numbers', label: '数値で入力' },
++          ] as const
++        ).map((option) => (
++          <Pressable
++            key={option.value}
++            accessibilityRole="button"
++            accessibilityState={{ selected: option.value === mode }}
++            onPress={() => onChangeMode(option.value)}
++            style={[styles.mode, option.value === mode && styles.modeSelected]}
++          >
++            <Text style={[styles.modeLabel, option.value === mode && styles.modeLabelSelected]}>
++              {option.label}
++            </Text>
++          </Pressable>
++        ))}
++      </View>
++
++      {mode === 'numbers' && (
++        <View style={styles.card}>
++          <Text style={styles.cardLabel}>1日の目標を直接入れる</Text>
++          <NumberRow
++            label="エネルギー"
++            unit="kcal"
++            value={typed.kcal}
++            onChange={(kcal) => onChangeTyped({ ...typed, kcal })}
++          />
++          <NumberRow
++            label="たんぱく質"
++            unit="g"
++            value={typed.proteinG}
++            onChange={(proteinG) => onChangeTyped({ ...typed, proteinG })}
++          />
++          <NumberRow
++            label="脂質"
++            unit="g"
++            value={typed.fatG}
++            onChange={(fatG) => onChangeTyped({ ...typed, fatG })}
++          />
++          <NumberRow
++            label="炭水化物"
++            unit="g"
++            value={typed.carbsG}
++            onChange={(carbsG) => onChangeTyped({ ...typed, carbsG })}
++          />
++        </View>
++      )}
++
++      <View style={styles.card}>
++        <Text style={styles.cardLabel}>目標</Text>
++        <View style={styles.chipRow}>
++          {GOALS.map((option) => (
++            <Chip
++              key={option.value}
++              label={option.label}
++              selected={option.value === goal}
++              onPress={() => onChangeGoal(option.value)}
++            />
++          ))}
++        </View>
++        <Text style={styles.cardNote}>
++          「{goalLabel(goal)}」は、
++          {goal === 'maintain' ? 'いまの体重をたもつ' : goal === 'lose' ? '減らす' : '増やす'}
++          目安で計算します。
++        </Text>
++      </View>
++
++      <View style={styles.card}>
++        <Text style={styles.cardLabel}>からだのこと</Text>
++        <NumberRow label="年齢" unit="歳" value={values.age} onChange={(age) => set('age', age)} />
++        <View style={styles.sexRow}>
++          <Text style={styles.rowLabel}>性別</Text>
++          <View style={styles.segmented}>
++            {SEXES.map((option) => (
++              <Pressable
++                key={option.value}
++                accessibilityRole="button"
++                accessibilityState={{ selected: option.value === values.sex }}
++                onPress={() => set('sex', option.value)}
++                style={[styles.segment, option.value === values.sex && styles.segmentSelected]}
++              >
++                <Text
++                  style={[
++                    styles.segmentLabel,
++                    option.value === values.sex && styles.segmentLabelSelected,
++                  ]}
++                >
++                  {option.label}
++                </Text>
++              </Pressable>
++            ))}
++          </View>
++        </View>
++        <NumberRow
++          label="身長"
++          unit="cm"
++          value={values.heightCm}
++          onChange={(heightCm) => set('heightCm', heightCm)}
++        />
++        <WeightSlider value={values.weightKg} onChange={(weightKg) => set('weightKg', weightKg)} />
++      </View>
++
++      <View style={styles.card}>
++        <Text style={styles.cardLabel}>活動量</Text>
++        <View style={styles.chipRow}>
++          {ACTIVITIES.map((option) => (
++            <Chip
++              key={option.value}
++              label={option.label}
++              selected={option.value === values.activity}
++              onPress={() => set('activity', option.value)}
++            />
++          ))}
++        </View>
++      </View>
++
++      <View style={styles.targetCard}>
++        <Text style={styles.cardLabel}>1日の目安</Text>
++        <Text style={styles.targetKcal}>{targets.kcal.toLocaleString('ja-JP')} kcal</Text>
++        <Text style={styles.targetPfc}>{targetsLine(targets)}</Text>
++        <Text style={styles.cardNote}>
++          {mode === 'easy' ? `「${goalLabel(goal)}」から計算しています。` : '入力した数値です。'}
++        </Text>
++      </View>
++
++      {notice !== null && <Text style={styles.notice}>{notice}</Text>}
++
++      <Pressable
++        accessibilityRole="button"
++        onPress={onSave}
++        disabled={busy}
++        style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
++      >
++        <Text style={styles.primaryLabel}>{busy ? '保存しています' : 'この内容で保存'}</Text>
++      </Pressable>
++      <Text style={styles.caption}>保存すると、この人の献立を組み直します。</Text>
++    </ScrollView>
++  );
++}
++
++/** 数値1行。右側が入力欄。 */
++function NumberRow({
++  label,
++  unit,
++  value,
++  onChange,
++}: {
++  label: string;
++  unit: string;
++  value: number;
++  onChange: (value: number) => void;
++}) {
++  return (
++    <View style={styles.numberRow}>
++      <Text style={styles.rowLabel}>{label}</Text>
++      <View style={styles.numberValue}>
++        <TextInput
++          accessibilityLabel={`${label}(${unit})`}
++          value={String(value)}
++          onChangeText={(text) => {
++            const next = Number(text.replace(/[^0-9]/g, ''));
++            if (Number.isFinite(next) && text.trim() !== '') onChange(next);
++          }}
++          keyboardType="number-pad"
++          maxLength={3}
++          style={styles.numberInput}
++        />
++        <Text style={styles.unit}>{unit}</Text>
++      </View>
++    </View>
++  );
++}
++
++/**
++ * 体重のスライダー。ドラッグではなく、トラックを押した位置に動く
++ * (ジェスチャのライブラリを足さないため)。読み上げでは増減の操作として出す。
++ */
++function WeightSlider({ value, onChange }: { value: number; onChange: (value: number) => void }) {
++  const [width, setWidth] = useState(0);
++  const ratio = weightRatio(value);
++
++  return (
++    <View style={styles.sliderBlock}>
++      <View style={styles.numberRow}>
++        <Text style={styles.rowLabel}>体重</Text>
++        <View style={styles.numberValue}>
++          <Text style={styles.weightValue}>{value}</Text>
++          <Text style={styles.unit}>kg</Text>
++        </View>
++      </View>
++      <Pressable
++        accessibilityRole="adjustable"
++        accessibilityLabel="体重"
++        accessibilityValue={{ min: LIMITS.weightKg.min, max: LIMITS.weightKg.max, now: value }}
++        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
++        onAccessibilityAction={(event) =>
++          onChange(
++            Math.min(
++              LIMITS.weightKg.max,
++              Math.max(
++                LIMITS.weightKg.min,
++                value + (event.nativeEvent.actionName === 'increment' ? 0.5 : -0.5),
++              ),
++            ),
++          )
++        }
++        onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
++        onPress={(event) => onChange(weightFromX(event.nativeEvent.locationX, width))}
++        style={styles.sliderTrack}
++      >
++        <View style={[styles.sliderFill, { width: `${ratio * 100}%` }]} />
++        <View style={[styles.sliderKnob, { left: `${ratio * 100}%` }]} />
++      </Pressable>
++    </View>
++  );
++}
++
++/** 選択肢の丸いチップ。 */
++function Chip({
++  label,
++  selected,
++  onPress,
++}: {
++  label: string;
++  selected: boolean;
++  onPress: () => void;
++}) {
++  return (
++    <Pressable
++      accessibilityRole="button"
++      accessibilityState={{ selected }}
++      onPress={onPress}
++      style={[styles.chip, selected && styles.chipSelected]}
++    >
++      <Text style={[styles.chipLabel, selected && styles.chipLabelSelected]}>{label}</Text>
++    </Pressable>
++  );
++}
++
++/** 目安の1行。デザインの「P 93 g ・ F 42 g ・ C 254 g」。 */
++export function targetsLine(targets: NutritionTargets): string {
++  return `P ${targets.proteinG} g ・ F ${targets.fatG} g ・ C ${targets.carbsG} g`;
++}
++
++const styles = StyleSheet.create({
++  screen: {
++    flexGrow: 1,
++    backgroundColor: colors.background,
++    paddingHorizontal: spacing.xl,
++    paddingTop: spacing.md,
++    paddingBottom: spacing.lg,
++  },
++  scroll: { flex: 1, backgroundColor: colors.background },
++  centered: {
++    flex: 1,
++    backgroundColor: colors.background,
++    alignItems: 'center',
++    justifyContent: 'center',
++    paddingHorizontal: spacing.xl,
++  },
++  appIcon: { width: 108, height: 108, borderRadius: 24 },
++  appName: {
++    marginTop: spacing.xl,
++    fontSize: typography.size.heading,
++    lineHeight: typography.lineHeight.heading,
++    fontWeight: '600',
++    color: colors.text,
++    letterSpacing: 2,
++  },
++  tagline: {
++    marginTop: spacing.sm,
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.textMuted,
++  },
++  lead: { marginTop: spacing.xxl, alignItems: 'center' },
++  leadLine: {
++    fontSize: typography.size.subtitle,
++    lineHeight: typography.lineHeight.subtitle + 4,
++    fontWeight: '600',
++    color: colors.text,
++  },
++  googleButton: {
++    marginTop: spacing.xxl,
++    flexDirection: 'row',
++    alignItems: 'center',
++    justifyContent: 'center',
++    alignSelf: 'stretch',
++    height: 52,
++    borderRadius: radius.lg,
++    borderWidth: 1,
++    borderColor: colors.border,
++    backgroundColor: colors.surface,
++  },
++  googleMark: {
++    position: 'absolute',
++    left: spacing.lg,
++    fontSize: typography.size.subtitle,
++    fontWeight: '700',
++    color: '#4285f4',
++  },
++  googleLabel: {
++    fontSize: typography.size.subtitle,
++    lineHeight: typography.lineHeight.subtitle,
++    fontWeight: '600',
++    color: colors.accent,
++  },
++  caption: {
++    marginTop: spacing.lg,
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption + 4,
++    color: colors.textMuted,
++    textAlign: 'center',
++  },
++  topRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 32 },
++  backMark: {
++    fontSize: typography.size.title,
++    lineHeight: typography.lineHeight.title,
++    color: colors.text,
++  },
++  step: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  heading: {
++    marginTop: spacing.xl,
++    fontSize: typography.size.heading,
++    lineHeight: typography.lineHeight.heading,
++    fontWeight: '600',
++    color: colors.text,
++  },
++  headingSmall: {
++    fontSize: typography.size.title,
++    lineHeight: typography.lineHeight.title,
++    fontWeight: '600',
++    color: colors.text,
++  },
++  note: {
++    marginTop: spacing.sm,
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  modeRow: {
++    marginTop: spacing.lg,
++    flexDirection: 'row',
++    backgroundColor: colors.surface,
++    borderRadius: radius.full,
++    padding: 2,
++  },
++  mode: { flex: 1, paddingVertical: spacing.sm, borderRadius: radius.full, alignItems: 'center' },
++  modeSelected: { backgroundColor: colors.accentSoft },
++  modeLabel: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  modeLabelSelected: { color: colors.text, fontWeight: '600' },
++  goalList: { marginTop: spacing.lg, gap: spacing.md },
++  goalCard: {
++    flexDirection: 'row',
++    alignItems: 'center',
++    justifyContent: 'space-between',
++    padding: spacing.lg,
++    borderRadius: radius.lg,
++    borderWidth: 1,
++    borderColor: colors.border,
++    backgroundColor: colors.surface,
++  },
++  goalCardSelected: {
++    borderColor: colors.accent,
++    backgroundColor: colors.accentSoft,
++  },
++  goalText: { gap: spacing.xs },
++  goalLabel: {
++    fontSize: typography.size.subtitle,
++    lineHeight: typography.lineHeight.subtitle,
++    fontWeight: '600',
++    color: colors.text,
++  },
++  goalDetail: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  goalValue: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  radio: {
++    width: 24,
++    height: 24,
++    borderRadius: radius.full,
++    borderWidth: 1,
++    borderColor: colors.border,
++    alignItems: 'center',
++    justifyContent: 'center',
++  },
++  radioSelected: { backgroundColor: colors.accent, borderColor: colors.accent },
++  radioCheck: { color: colors.surface, fontSize: typography.size.caption, fontWeight: '700' },
++  primaryButton: {
++    marginTop: spacing.lg,
++    height: 52,
++    borderRadius: radius.lg,
++    backgroundColor: colors.accent,
++    alignItems: 'center',
++    justifyContent: 'center',
++  },
++  primaryLabel: {
++    fontSize: typography.size.subtitle,
++    lineHeight: typography.lineHeight.subtitle,
++    fontWeight: '600',
++    color: colors.surface,
++  },
++  pressed: { opacity: 0.85 },
++  card: {
++    marginTop: spacing.md,
++    padding: spacing.lg,
++    borderRadius: radius.lg,
++    backgroundColor: colors.surface,
++    gap: spacing.sm,
++  },
++  cardLabel: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    fontWeight: '600',
++    color: colors.textMuted,
++  },
++  cardNote: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  chipRow: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
++  chip: {
++    paddingHorizontal: spacing.lg,
++    paddingVertical: spacing.sm,
++    borderRadius: radius.full,
++    backgroundColor: colors.background,
++  },
++  chipSelected: { backgroundColor: colors.accent },
++  chipLabel: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.text,
++  },
++  chipLabelSelected: { color: colors.surface, fontWeight: '600' },
++  numberRow: {
++    flexDirection: 'row',
++    alignItems: 'center',
++    justifyContent: 'space-between',
++    minHeight: 32,
++  },
++  rowLabel: {
++    // 横並びの行で、文字が1字ずつ縦に折り返されるのを防ぐ。
++    flexShrink: 0,
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.text,
++  },
++  numberValue: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs },
++  numberInput: {
++    width: 64,
++    height: 26,
++    padding: 0,
++    fontSize: typography.size.subtitle,
++    lineHeight: typography.lineHeight.subtitle,
++    fontWeight: '600',
++    color: colors.number,
++    textAlign: 'right',
++  },
++  weightValue: {
++    fontSize: typography.size.subtitle,
++    lineHeight: typography.lineHeight.subtitle,
++    fontWeight: '600',
++    color: colors.number,
++  },
++  unit: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  sexRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
++  segmented: {
++    flexDirection: 'row',
++    backgroundColor: colors.background,
++    borderRadius: radius.full,
++    padding: 2,
++  },
++  segment: {
++    paddingHorizontal: spacing.lg,
++    paddingVertical: spacing.xs,
++    borderRadius: radius.full,
++  },
++  segmentSelected: { backgroundColor: colors.surface },
++  segmentLabel: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  segmentLabelSelected: { color: colors.text, fontWeight: '600' },
++  sliderBlock: { gap: spacing.sm },
++  sliderTrack: {
++    height: 24,
++    justifyContent: 'center',
++    borderRadius: radius.full,
++  },
++  sliderFill: {
++    position: 'absolute',
++    left: 0,
++    height: 4,
++    borderRadius: radius.full,
++    backgroundColor: colors.accent,
++  },
++  sliderKnob: {
++    position: 'absolute',
++    width: 20,
++    height: 20,
++    borderRadius: radius.full,
++    borderWidth: 2,
++    borderColor: colors.accent,
++    backgroundColor: colors.surface,
++    marginLeft: -10,
++  },
++  targetCard: {
++    marginTop: spacing.md,
++    padding: spacing.md,
++    paddingHorizontal: spacing.lg,
++    borderRadius: radius.lg,
++    backgroundColor: colors.accentSoft,
++    gap: spacing.xs,
++  },
++  targetKcal: {
++    fontSize: typography.size.heading,
++    lineHeight: typography.lineHeight.heading,
++    fontWeight: '700',
++    color: colors.number,
++  },
++  targetPfc: {
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.text,
++  },
++  notice: {
++    marginTop: spacing.md,
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.notice,
++  },
++});
+diff --git a/src/profile/estimate.test.ts b/src/profile/estimate.test.ts
+index 3f755c97..183a5eb4 100644
+--- a/src/profile/estimate.test.ts
++++ b/src/profile/estimate.test.ts
+@@ -69,4 +69,25 @@ describe('estimateTargets', () => {
+       expect(Math.abs(fromMacros - targets.kcal)).toBeLessThanOrEqual(10);
+     }
+   });
++
++  it('目的で kcal とたんぱく質が変わる(ようこそ画面の3択)', () => {
++    const base = { sex: 'female' as const, weightKg: 58, activity: 'normal' as const };
++    const maintain = estimateTargets(base);
++    const lose = estimateTargets({ ...base, goal: 'lose' });
++    const build = estimateTargets({ ...base, goal: 'build' });
++
++    expect(maintain.kcal - lose.kcal).toBe(250);
++    expect(build.kcal - maintain.kcal).toBe(300);
++    expect(build.proteinG).toBeCloseTo(1.8 * 58, 0);
++    expect(lose.proteinG).toBeCloseTo(maintain.proteinG);
++  });
++
++  it('目的を渡さなければ維持と同じ', () => {
++    const base = { sex: 'male' as const, weightKg: 60, activity: 'normal' as const };
++    expect(estimateTargets(base)).toEqual(estimateTargets({ ...base, goal: 'maintain' }));
++  });
++
++  it('kcal は 1,000 を下回らない(極端に軽い体重でも食事の目安として成立させる)', () => {
++    expect(estimateTargets({ sex: 'female', weightKg: 30, activity: 'low', goal: 'lose' }).kcal).toBe(1160);
++  });
+ });
+diff --git a/src/profile/estimate.ts b/src/profile/estimate.ts
+index 43b2ed8f..d6608c4c 100644
+--- a/src/profile/estimate.ts
++++ b/src/profile/estimate.ts
+@@ -25,11 +25,21 @@ export type Sex = 'male' | 'female';
+ /** 身体活動レベル。値そのものではなく、どのくらい動くかの3段階。 */
+ export type Activity = 'low' | 'normal' | 'high';
+ 
++/**
++ * 目的。ようこそ画面の3択(デザイン 02-start)。
++ *
++ * 目的は目標 kcal の増減と、たんぱく質の量に効く。維持の見積りに幅を足すだけなので、
++ * 「何kcalにするか」を人に決めさせずに済む。
++ */
++export type Goal = 'lose' | 'maintain' | 'build';
++
+ export interface EstimateInput {
+   sex: Sex;
+   /** 体重(kg)。正の数を渡す。 */
+   weightKg: number;
+   activity: Activity;
++  /** 省略時は維持。 */
++  goal?: Goal;
+ }
+ 
+ /** 身体活動レベル。1日の消費は RMR にこれを掛けたもの。 */
+@@ -44,8 +54,19 @@ function restingEnergy(sex: Sex, weightKg: number): number {
+   return sex === 'male' ? 879 + 10.2 * weightKg : 795 + 7.18 * weightKg;
+ }
+ 
+-/** 体重 1kg あたりのたんぱく質(g)。 */
+-const PROTEIN_PER_KG = 1.6;
++/** 目的ごとの、維持の見積りからの増減(kcal)とたんぱく質の係数(g/kg)。 */
++const GOAL_ADJUST: Record<Goal, { kcal: number; proteinPerKg: number }> = {
++  // 減量は 1日 250kcal 減。0.5kg/週 のペースに近い。
++  lose: { kcal: -250, proteinPerKg: 1.6 },
++  maintain: { kcal: 0, proteinPerKg: 1.6 },
++  // 増量は 1日 300kcal 増。たんぱく質も体づくり寄りに上げる。
++  build: { kcal: 300, proteinPerKg: 1.8 },
++};
++
++/** 目的ごとの増減。画面が「1日 −250 kcal」と見せるのにも使う。 */
++export function goalAdjust(goal: Goal): { kcal: number; proteinPerKg: number } {
++  return GOAL_ADJUST[goal];
++}
+ 
+ /** 脂質に充てる kcal の割合。 */
+ const FAT_ENERGY_SHARE = 0.2;
+@@ -54,9 +75,18 @@ const FAT_ENERGY_SHARE = 0.2;
+ const KCAL_PER_GRAM = { proteinG: 4, fatG: 9, carbsG: 4 } as const;
+ 
+ /** 1日の目標 kcal / PFC の近傍値。 */
+-export function estimateTargets({ sex, weightKg, activity }: EstimateInput): NutritionTargets {
+-  const kcal = roundTo(restingEnergy(sex, weightKg) * ACTIVITY_LEVEL[activity], 10);
+-  const proteinG = roundTo(PROTEIN_PER_KG * weightKg, 1);
++export function estimateTargets({
++  sex,
++  weightKg,
++  activity,
++  goal = 'maintain',
++}: EstimateInput): NutritionTargets {
++  const adjust = GOAL_ADJUST[goal];
++  const kcal = Math.max(
++    1000,
++    roundTo(restingEnergy(sex, weightKg) * ACTIVITY_LEVEL[activity] + adjust.kcal, 10),
++  );
++  const proteinG = roundTo(adjust.proteinPerKg * weightKg, 1);
+   const fatG = roundTo((kcal * FAT_ENERGY_SHARE) / KCAL_PER_GRAM.fatG, 1);
+   // 炭水化物は残り。たんぱく質と脂質だけで kcal を超える体重では 0 にする。
+   const carbsKcal = kcal - proteinG * KCAL_PER_GRAM.proteinG - fatG * KCAL_PER_GRAM.fatG;
+diff --git a/src/settings/screens.tsx b/src/settings/screens.tsx
+new file mode 100644
+index 00000000..dcc05fd7
+--- /dev/null
++++ b/src/settings/screens.tsx
+@@ -0,0 +1,215 @@
++/**
++ * 設定の画面(#135、デザイン designs/130/08-targets-settings の右)。
++ *
++ * 並べるのは、アカウント・からだのこと・プロフィール・データ削除だけ。
++ * 同期や保存先の設定は作らない(親 Issue で決まっていない)。
++ */
++import { Pressable, StyleSheet, Text, View } from 'react-native';
++
++import type { GoogleAccount } from '../auth/google';
++import { colors, radius, spacing, typography } from '../theme';
++
++export function SettingsScreen({
++  account,
++  profileCount,
++  bodyReady,
++  onOpenAccount,
++  onOpenBody,
++  onOpenProfiles,
++  onDelete,
++  onBack,
++}: {
++  account: GoogleAccount | null;
++  /** 保存済みプロフィールの人数。 */
++  profileCount: number;
++  /** 年齢と性別が入っていれば、目安を出せている。 */
++  bodyReady: boolean;
++  onOpenAccount: () => void;
++  onOpenBody: () => void;
++  onOpenProfiles: () => void;
++  onDelete: () => void;
++  onBack: () => void;
++}) {
++  const name = account?.name ?? 'ゲスト';
++
++  return (
++    <View style={styles.screen}>
++      <View style={styles.topRow}>
++        <Pressable accessibilityRole="button" accessibilityLabel="もどる" onPress={onBack} hitSlop={12}>
++          <Text style={styles.backMark}>‹</Text>
++        </Pressable>
++        <Text style={styles.heading}>設定</Text>
++      </View>
++
++      <Pressable
++        accessibilityRole="button"
++        accessibilityLabel={`アカウント(${name})`}
++        onPress={onOpenAccount}
++        style={({ pressed }) => [styles.accountCard, pressed && styles.pressed]}
++      >
++        <View style={styles.avatar}>
++          <Text style={styles.avatarMark}>{name.slice(0, 1)}</Text>
++        </View>
++        <View style={styles.accountText}>
++          <Text style={styles.accountName}>{name}</Text>
++          <Text style={styles.accountCaption}>
++            {account === null ? 'Google アカウントでログイン' : 'Google アカウントでログイン中'}
++          </Text>
++        </View>
++        <Text style={styles.chevron}>›</Text>
++      </Pressable>
++
++      <Text style={styles.lead}>アカウントで入れば、{'\n'}どの端末でも続きから始まります。</Text>
++
++      <Text style={styles.sectionLabel}>あなたの設定</Text>
++      <Row
++        label="からだのこと"
++        value={bodyReady ? '目安を計算済み' : '未入力'}
++        onPress={onOpenBody}
++      />
++      <Row label="プロフィール" value={`${profileCount}人`} onPress={onOpenProfiles} />
++
++      <Text style={styles.sectionLabel}>データ</Text>
++      <Row
++        label="データを削除"
++        note="アプリのデータと、この端末から消えます"
++        tone="notice"
++        onPress={onDelete}
++      />
++    </View>
++  );
++}
++
++/** 1行。右側に今の値と矢印。 */
++function Row({
++  label,
++  value,
++  note,
++  tone = 'normal',
++  onPress,
++}: {
++  label: string;
++  value?: string;
++  note?: string;
++  tone?: 'normal' | 'notice';
++  onPress: () => void;
++}) {
++  return (
++    <Pressable
++      accessibilityRole="button"
++      accessibilityLabel={value === undefined ? label : `${label}(${value})`}
++      onPress={onPress}
++      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
++    >
++      <View style={styles.rowText}>
++        <Text style={[styles.rowLabel, tone === 'notice' && styles.rowLabelNotice]}>{label}</Text>
++        {note !== undefined && <Text style={styles.rowNote}>{note}</Text>}
++      </View>
++      {value !== undefined && <Text style={styles.rowValue}>{value}</Text>}
++      <Text style={styles.chevron}>›</Text>
++    </Pressable>
++  );
++}
++
++const styles = StyleSheet.create({
++  screen: {
++    flex: 1,
++    backgroundColor: colors.background,
++    paddingHorizontal: spacing.xl,
++    paddingTop: spacing.lg,
++  },
++  topRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 32 },
++  backMark: {
++    fontSize: typography.size.title,
++    lineHeight: typography.lineHeight.title,
++    color: colors.text,
++  },
++  heading: {
++    fontSize: typography.size.heading,
++    lineHeight: typography.lineHeight.heading,
++    fontWeight: '600',
++    color: colors.text,
++  },
++  accountCard: {
++    marginTop: spacing.xl,
++    flexDirection: 'row',
++    alignItems: 'center',
++    gap: spacing.md,
++    padding: spacing.lg,
++    borderRadius: radius.lg,
++    backgroundColor: colors.surface,
++  },
++  avatar: {
++    width: 44,
++    height: 44,
++    borderRadius: radius.full,
++    backgroundColor: colors.accentSoft,
++    alignItems: 'center',
++    justifyContent: 'center',
++  },
++  avatarMark: {
++    fontSize: typography.size.subtitle,
++    lineHeight: typography.lineHeight.subtitle,
++    fontWeight: '600',
++    color: colors.accent,
++  },
++  accountText: { flex: 1, gap: spacing.xs },
++  accountName: {
++    fontSize: typography.size.subtitle,
++    lineHeight: typography.lineHeight.subtitle,
++    fontWeight: '600',
++    color: colors.text,
++  },
++  accountCaption: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  lead: {
++    marginTop: spacing.lg,
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption + 4,
++    color: colors.textMuted,
++  },
++  sectionLabel: {
++    marginTop: spacing.xl,
++    marginBottom: spacing.sm,
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  row: {
++    flexDirection: 'row',
++    alignItems: 'center',
++    gap: spacing.md,
++    paddingHorizontal: spacing.lg,
++    paddingVertical: spacing.lg,
++    marginBottom: spacing.sm,
++    borderRadius: radius.lg,
++    backgroundColor: colors.surface,
++    minHeight: 56,
++  },
++  rowText: { flex: 1, gap: spacing.xs },
++  rowLabel: {
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.text,
++  },
++  rowLabelNotice: { color: colors.notice },
++  rowNote: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  rowValue: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.textMuted,
++  },
++  chevron: {
++    fontSize: typography.size.subtitle,
++    lineHeight: typography.lineHeight.subtitle,
++    color: colors.textMuted,
++  },
++  pressed: { opacity: 0.85 },
++});
