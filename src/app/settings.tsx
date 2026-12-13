@@ -7,15 +7,15 @@
  */
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Alert } from 'react-native';
 
 import { currentAccount, signInWithGoogle, signOutOfGoogle, type GoogleAccount } from '../auth/google';
 import { openDatabases } from '../db';
 import { listProfiles, type StoredProfile } from '../db/app/profiles';
 import { clearAppData } from '../db/app/reset';
 import { SettingsScreen } from '../settings/screens';
-import { colors } from '../theme';
+import { Shell } from '../ui/Shell';
+import { tabRoute } from '../ui/tabs';
 
 export default function SettingsRoute() {
   const [account, setAccount] = useState<GoogleAccount | null>(currentAccount());
@@ -67,7 +67,7 @@ export default function SettingsRoute() {
   const bodyReady = body !== undefined && body.sex !== null && body.age !== null;
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+    <Shell>
       <SettingsScreen
         account={account}
         profileCount={profiles.length}
@@ -75,13 +75,9 @@ export default function SettingsRoute() {
         onOpenAccount={openAccount}
         onOpenBody={() => router.push({ pathname: '/start', params: { step: 'body' } })}
         onOpenProfiles={() => router.push('/profile')}
+        onSelectTab={(tab) => router.replace(tabRoute(tab))}
         onDelete={remove}
-        onBack={() => router.back()}
       />
-    </SafeAreaView>
+    </Shell>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-});

@@ -8,6 +8,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { GoogleAccount } from '../auth/google';
 import { colors, radius, spacing, typography } from '../theme';
+import { TabBar, type TabKey } from '../ui/TabBar';
 
 export function SettingsScreen({
   account,
@@ -16,8 +17,8 @@ export function SettingsScreen({
   onOpenAccount,
   onOpenBody,
   onOpenProfiles,
+  onSelectTab,
   onDelete,
-  onBack,
 }: {
   account: GoogleAccount | null;
   /** 保存済みプロフィールの人数。 */
@@ -27,19 +28,15 @@ export function SettingsScreen({
   onOpenAccount: () => void;
   onOpenBody: () => void;
   onOpenProfiles: () => void;
+  /** 下のタブ。設定はタブの1つなので、戻る矢印ではなくここから移る。 */
+  onSelectTab: (tab: TabKey) => void;
   onDelete: () => void;
-  onBack: () => void;
 }) {
   const name = account?.name ?? 'ゲスト';
 
   return (
     <View style={styles.screen}>
-      <View style={styles.topRow}>
-        <Pressable accessibilityRole="button" accessibilityLabel="もどる" onPress={onBack} hitSlop={12}>
-          <Text style={styles.backMark}>‹</Text>
-        </Pressable>
-        <Text style={styles.heading}>設定</Text>
-      </View>
+      <Text style={styles.heading}>設定</Text>
 
       <Pressable
         accessibilityRole="button"
@@ -76,6 +73,8 @@ export function SettingsScreen({
         tone="notice"
         onPress={onDelete}
       />
+
+      <TabBar active="settings" onSelect={onSelectTab} />
     </View>
   );
 }
@@ -117,12 +116,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.lg,
-  },
-  topRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 32 },
-  backMark: {
-    fontSize: typography.size.title,
-    lineHeight: typography.lineHeight.title,
-    color: colors.text,
+    paddingBottom: spacing.sm,
   },
   heading: {
     fontSize: typography.size.heading,

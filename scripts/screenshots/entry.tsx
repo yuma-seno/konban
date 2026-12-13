@@ -133,8 +133,8 @@ function Screen({ name }: { name: string }) {
           onOpenAccount={() => {}}
           onOpenBody={() => {}}
           onOpenProfiles={() => {}}
+          onSelectTab={() => {}}
           onDelete={() => {}}
-          onBack={() => {}}
         />
       </View>
     );
