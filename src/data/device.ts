@@ -95,25 +95,22 @@ const unavailableSignIn: GoogleAuthProvider = {
  * モジュールがあるので、本物が使われる。クライアント ID が設定されていない場合も
  * stub に落ちる(設定手順は README の「Google サインインの設定」)。
  */
-const GOOGLE_SIGNIN_MODULE = '@react-native-google-signin/google-signin';
-
 function loadGoogleSignin(): typeof GoogleSignin | null {
   try {
     // 静的な import にしない理由: ネイティブモジュールが無い環境で import が落ちると
     // データ層ごと開けなくなる。require なら捕まえて stub に落とせる。
+    // **引数は文字列リテラルにする。** Metro は build 時に require の引数を
+    // リテラルとして読んで依存グラフに入れる。変数だと解決されずバンドルに入らず、
+    // 実行時の require が unknown module で例外になり、 silently に stub に落ちる。
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const mod = require(GOOGLE_SIGNIN_MODULE) as { GoogleSignin: typeof GoogleSignin };
+    const mod = require('@react-native-google-signin/google-signin') as {
+      GoogleSignin: typeof GoogleSignin;
+    };
     return mod.GoogleSignin;
   } catch {
     return null;
   }
 }
-
-/**
- * クライアント ID。`app.json` の `extra` は空でコミットしてあり、build 時に環境変数
- * (`GOOGLE_WEB_CLIENT_ID` / `GOOGLE_IOS_CLIENT_ID`)から写す(`app.config.js`)。
- * 無ければ空文字のまま残り、`googleSignInProvider` が stub に落とす。
- */
 
 /**
  * `GoogleSignin.getTokens()` は期限を教えてくれないので、短めに見積もる。切れていたら
