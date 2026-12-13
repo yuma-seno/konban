@@ -1,0 +1,32 @@
+{
+  "messages": [
+    {
+      "role": "user",
+      "content": "Issue #135: 画面実装③：栄養（今日・今週・今月・月末リザルト）・設定・ようこそ\n**Labels:** atomaton/sub-issue, atomaton/launched\n**Sub-issue of:** #130\n\n# コンバン 画面実装③（#130 設計に基づく）\n\n親: #130。デザインの正本は business-docs ブランチ `designs/130/` の SVG と PNG。\n\n## スコープ\n- 05-nutrition：栄養の今日・今週。PFC・食物繊維・食塩・ビタミン8項目・ミネラル13項目。量ではなく充足率で見る。ビタミン・ミネラルは `recipes/*.yaml` に値を追加して実値を出す（基準値は食事摂取基準2025。出典が諸説ある項目は実装時に決めてコメントに書く）。食塩は赤にせず琥珀と数字。\n- 09-month-result：月単位の栄養（31日分の目標合計と実績合計）と月末リザルト。繰り越しはしない（前月の不足は翌月の献立で返す）。リザルト画面は月末に1回。\n- 02-start：ようこそ。実装済み `assets/icon.png` を使い、「Googleで続ける」1ボタン＋「アカウントで入れば、どの端末でも続きから始まります。」の1文だけ。初回設定は目標3択（痩せたい／健康でいたい／体を鍛えたい）→ 年齢・性別・身長・体重・活動量の2段。\n- 08-targets-settings：設定。アカウント1文・からだのこと・プロフィール・データ削除。同期・保存先の項目は作らない。\n- 保存した献立（designs/130/09 の旧案）は画面として作らない。過去の献立はカレンダーの日付から開く。\n\n## 制約\n- テーマAトークンをそのまま使う。\n- GoogleサインインのAPIはデータ層issueのインターフェースに合わせる。スタブでも画面フローは完成させる。\n- 補助文字のコントラストは 4.6:1 以上。\n\n## 受け入れ基準\n- 栄養計算（充足率・月合計）にユニットテストがある。\n- スクリーンショットを designs/130 の対応 PNG と並べてPR本文に載せ、構成・階層・余白が一致していること。\n\n## 検証\n- 既存のテスト/型チェックが通ること。\n\n## 完了条件（close condition）\n- PR がこのissueのブランチにマージされ、テストとスクリーンショット比較がPR上で確認できること。\n\n## 依存\n- データ層issueとは並行（インターフェースのみ合わせる）。レシピのビタミン・ミネラル値追加はこのissue内で行う。",
+      "atoma_metadata": {
+        "source": "github",
+        "layer": "github-context",
+        "event_type": "issue_opened",
+        "id": "issue-135",
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-13T01:50:51Z"
+      }
+    },
+    {
+      "role": "user",
+      "content": "The people you may call in your closing message: @yuma-seno. @yuma-seno is the one this work belongs to.\n\nA closing message calls at most one thing: one agent, as a line holding nothing but `/name`; or one of those people, as a single `@login`; or nobody, and the machinery tells the person this work belongs to. A mention of one of them is a call — write one only when you are handing the work to them. Two calls, an agent and a person or two of either, are refused: the message is posted with its mentions left as text, nothing in it is started, and the machinery makes the call itself."
+    },
+    {
+      "role": "user",
+      "content": "This run was started by the `atomaton` agent, which is waiting on your result. When you finish, report back to it: end your response with a line holding nothing but `/atomaton`, followed by what you concluded and what it should do next. Do not end with a plain comment and no such line -- the agent that started you would never be told the work is done."
+    }
+  ],
+  "metadata": {
+    "github_context": {
+      "version": 1,
+      "snapshot_hash": "571bc710c9b1dfef249eabbe0dd3723cec44ee573373f875bc6c36a53456abf6",
+      "event_count": 1,
+      "agent": "engineer"
+    }
+  }
+}
