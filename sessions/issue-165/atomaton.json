@@ -517,7 +517,7 @@
     },
     {
       "role": "user",
-      "content": "```diff\ndiff --git a/scripts/screenshots/entry.tsx b/scripts/screenshots/entry.tsx\nindex 92bb397..a9582f4 100644\n--- a/scripts/screenshots/entry.tsx\n+++ b/scripts/screenshots/entry.tsx\n@@ -68,7 +68,7 @@ function Screen({ name }: { name: string }) {\n   if (name === 'welcome') {\n     return (\n       <View style={{ width: 390, minHeight: 844, backgroundColor: colors.background }}>\n-        <WelcomeScreen onContinue={() => {}} />\n+        <WelcomeScreen onStart={() => {}} onContinue={() => {}} />\n       </View>\n     );\n   }\ndiff --git a/src/app/index.tsx b/src/app/index.tsx\nindex 15d9c39..a9f3a91 100644\n--- a/src/app/index.tsx\n+++ b/src/app/index.tsx\n@@ -25,7 +25,7 @@ export default function HomeScreen() {\n   const view = usePlanView();\n   // プロフィールを保存した直後だけ `saved=1` が付いてくる。ホームは帯で知らせる。\n   const { saved } = useLocalSearchParams<{ saved?: string }>();\n-  // プロフィールが無いのは初回。ようこそ画面(Google で続ける)から始める。\n+  // プロフィールが無いのは初回。ようこそ画面から始める。\n   if (view.kind === 'no-profile') return <Redirect href=\"/start\" />;\n \n   return (\ndiff --git a/src/app/start.tsx b/src/app/start.tsx\nindex d7c9fe9..68b6fe7 100644\n--- a/src/app/start.tsx\n+++ b/src/app/start.tsx\n@@ -1,11 +1,15 @@\n /**\n  * ようこそ・はじめの設定(#135、デザイン designs/130/02-start)。\n  *\n- * 1. ようこそ → Google でサインイン(`store.signIn()`。この端末ではまだ使えないので、\n- *    結果を出して端末の中だけで先に進む)\n+ * 1. ようこそ → アカウントを作らずに「はじめる」(端末の中だけに保存)、または\n+ *    Google でサインイン(`store.signIn()`。この端末ではまだ使えないので、結果を\n+ *    出して端末の中だけで先に進む)\n  * 2. 何を目指しますか(3択)\n  * 3. からだのこと(5つ) → 保存して献立の画面へ\n  *\n+ * アカウントなしでも使えることが App Store の審査条件なので、主の道はサインイン\n+ * しないほうで、サインインは副に置く。データ層はどちらでも同じように動く。\n+ *\n  * サインインの実装(同意画面)はデータ層の `GoogleAuthProvider` が持つ。この画面が\n  * 触るのは `openAppData().signIn()` だけで、差し替え口を知らない。\n  *\n@@ -90,6 +94,9 @@ export default function StartRoute() {\n     edited,\n   });\n \n+  // アカウントを作らずに始める道。サインインも通信も呼ばない。\n+  const start = () => setStep('goal');\n+\n   const signIn = async () => {\n     setBusy(true);\n     try {\n@@ -97,7 +104,7 @@ export default function StartRoute() {\n       // 取り消しは利用者の意思なので何も出さない。この端末ではまだ使えないときと、\n       // 実装が失敗したときだけ理由を出す — どちらの場合も端末の中だけで先に進める。\n       if (result.status === 'unavailable') {\n-        setNotice('この端末ではまだ Google サインインを使えません。端末の中だけに保存して続けます。');\n+        setNotice('この端末ではまだ Google サインインを使えません。データは端末の中だけに保存して、そのまま続けます。');\n       } else if (result.status === 'failed') {\n         setNotice(messageOf(result.error));\n       }\n@@ -158,7 +165,9 @@ export default function StartRoute() {\n   return (\n     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>\n       <View style={styles.inner}>\n-        {step === 'welcome' && <WelcomeScreen onContinue={signIn} busy={busy} />}\n+        {step === 'welcome' && (\n+          <WelcomeScreen onStart={start} onContinue={signIn} busy={busy} />\n+        )}\n         {step === 'goal' && (\n           <GoalScreen\n             goal={goal}\ndiff --git a/src/onboarding/screens.tsx b/src/onboarding/screens.tsx\nindex 9c938f0..420714f 100644\n--- a/src/onboarding/screens.tsx\n+++ b/src/onboarding/screens.tsx\n@@ -36,11 +36,21 @@ const ACTIVITIES: readonly { value: Activity; label: string }[] = [\n /** アプリのアイコン。デザインの食器の代わりに、実際に入っている資産を使う。 */\n const ICON = require('../../assets/icon.png');\n \n-/** 1. ようこそ。主ボタンは「Googleで続ける」の1つだけ。 */\n+/**\n+ * 1. ようこそ。アカウントを作らずに始める「はじめる」が主で、Google で入る道は副。\n+ *\n+ * App Store の審査では、アカウントが無いと使えないアプリは弾かれる。データ層は\n+ * サインインしなくても端末の中だけで動き、サインインしたときに手元のデータを\n+ * 引き継ぐ(`src/data/store.ts`)ので、画面もそれを主の道として出す。\n+ */\n export function WelcomeScreen({\n+  onStart,\n   onContinue,\n   busy = false,\n }: {\n+  /** アカウントを作らず、端末の中だけに保存して始める。 */\n+  onStart: () => void;\n+  /** Google でサインインして始める。 */\n   onContinue: () => void;\n   busy?: boolean;\n }) {\n@@ -55,15 +65,26 @@ export function WelcomeScreen({\n       </View>\n       <Pressable\n         accessibilityRole=\"button\"\n-        accessibilityLabel=\"Googleで続ける\"\n+        accessibilityLabel=\"はじめる\"\n+        onPress={onStart}\n+        disabled={busy}\n+        style={({ pressed }) => [styles.primaryButton, styles.startButton, pressed && styles.pressed]}\n+      >\n+        <Text style={styles.primaryLabel}>はじめる</Text>\n+      </Pressable>\n+      <Text style={styles.caption}>\n+        データはこの端末に保存されます。{'\\n'}Googleで入れると、どの端末でも続きから。\n+      </Text>\n+      <Pressable\n+        accessibilityRole=\"button\"\n+        accessibilityLabel=\"Googleでつづける\"\n         onPress={onContinue}\n         disabled={busy}\n         style={({ pressed }) => [styles.googleButton, pressed && styles.pressed]}\n       >\n         <Text style={styles.googleMark}>G</Text>\n-        <Text style={styles.googleLabel}>{busy ? 'サインインしています' : 'Googleで続ける'}</Text>\n+        <Text style={styles.googleLabel}>{busy ? 'サインインしています' : 'Googleでつづける'}</Text>\n       </Pressable>\n-      <Text style={styles.caption}>アカウントで入れば、どの端末でも続きから始まります。</Text>\n     </View>\n   );\n }\n@@ -469,8 +490,10 @@ const styles = StyleSheet.create({\n     fontWeight: '600',\n     color: colors.text,\n   },\n+  // ようこそ画面の主ボタン。アカウントなしの道が先に来たので、鉛直の間隔はここが持つ。\n+  startButton: { marginTop: spacing.xxl, alignSelf: 'stretch' },\n   googleButton: {\n-    marginTop: spacing.xxl,\n+    marginTop: spacing.lg,\n     flexDirection: 'row',\n     alignItems: 'center',\n     justifyContent: 'center',\n```",
+      "content": "```diff\ndiff --git a/scripts/screenshots/entry.tsx b/scripts/screenshots/entry.tsx\nindex 92bb397d..a9582f40 100644\n--- a/scripts/screenshots/entry.tsx\n+++ b/scripts/screenshots/entry.tsx\n@@ -68,7 +68,7 @@ function Screen({ name }: { name: string }) {\n   if (name === 'welcome') {\n     return (\n       <View style={{ width: 390, minHeight: 844, backgroundColor: colors.background }}>\n-        <WelcomeScreen onContinue={() => {}} />\n+        <WelcomeScreen onStart={() => {}} onContinue={() => {}} />\n       </View>\n     );\n   }\ndiff --git a/src/app/index.tsx b/src/app/index.tsx\nindex 15d9c391..a9f3a911 100644\n--- a/src/app/index.tsx\n+++ b/src/app/index.tsx\n@@ -25,7 +25,7 @@ export default function HomeScreen() {\n   const view = usePlanView();\n   // プロフィールを保存した直後だけ `saved=1` が付いてくる。ホームは帯で知らせる。\n   const { saved } = useLocalSearchParams<{ saved?: string }>();\n-  // プロフィールが無いのは初回。ようこそ画面(Google で続ける)から始める。\n+  // プロフィールが無いのは初回。ようこそ画面から始める。\n   if (view.kind === 'no-profile') return <Redirect href=\"/start\" />;\n \n   return (\ndiff --git a/src/app/start.tsx b/src/app/start.tsx\nindex d7c9fe95..68b6fe75 100644\n--- a/src/app/start.tsx\n+++ b/src/app/start.tsx\n@@ -1,11 +1,15 @@\n /**\n  * ようこそ・はじめの設定(#135、デザイン designs/130/02-start)。\n  *\n- * 1. ようこそ → Google でサインイン(`store.signIn()`。この端末ではまだ使えないので、\n- *    結果を出して端末の中だけで先に進む)\n+ * 1. ようこそ → アカウントを作らずに「はじめる」(端末の中だけに保存)、または\n+ *    Google でサインイン(`store.signIn()`。この端末ではまだ使えないので、結果を\n+ *    出して端末の中だけで先に進む)\n  * 2. 何を目指しますか(3択)\n  * 3. からだのこと(5つ) → 保存して献立の画面へ\n  *\n+ * アカウントなしでも使えることが App Store の審査条件なので、主の道はサインイン\n+ * しないほうで、サインインは副に置く。データ層はどちらでも同じように動く。\n+ *\n  * サインインの実装(同意画面)はデータ層の `GoogleAuthProvider` が持つ。この画面が\n  * 触るのは `openAppData().signIn()` だけで、差し替え口を知らない。\n  *\n@@ -90,6 +94,9 @@ export default function StartRoute() {\n     edited,\n   });\n \n+  // アカウントを作らずに始める道。サインインも通信も呼ばない。\n+  const start = () => setStep('goal');\n+\n   const signIn = async () => {\n     setBusy(true);\n     try {\n@@ -97,7 +104,7 @@ export default function StartRoute() {\n       // 取り消しは利用者の意思なので何も出さない。この端末ではまだ使えないときと、\n       // 実装が失敗したときだけ理由を出す — どちらの場合も端末の中だけで先に進める。\n       if (result.status === 'unavailable') {\n-        setNotice('この端末ではまだ Google サインインを使えません。端末の中だけに保存して続けます。');\n+        setNotice('この端末ではまだ Google サインインを使えません。データは端末の中だけに保存して、そのまま続けます。');\n       } else if (result.status === 'failed') {\n         setNotice(messageOf(result.error));\n       }\n@@ -158,7 +165,9 @@ export default function StartRoute() {\n   return (\n     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>\n       <View style={styles.inner}>\n-        {step === 'welcome' && <WelcomeScreen onContinue={signIn} busy={busy} />}\n+        {step === 'welcome' && (\n+          <WelcomeScreen onStart={start} onContinue={signIn} busy={busy} />\n+        )}\n         {step === 'goal' && (\n           <GoalScreen\n             goal={goal}\ndiff --git a/src/onboarding/screens.tsx b/src/onboarding/screens.tsx\nindex 9c938f0b..420714f0 100644\n--- a/src/onboarding/screens.tsx\n+++ b/src/onboarding/screens.tsx\n@@ -36,11 +36,21 @@ const ACTIVITIES: readonly { value: Activity; label: string }[] = [\n /** アプリのアイコン。デザインの食器の代わりに、実際に入っている資産を使う。 */\n const ICON = require('../../assets/icon.png');\n \n-/** 1. ようこそ。主ボタンは「Googleで続ける」の1つだけ。 */\n+/**\n+ * 1. ようこそ。アカウントを作らずに始める「はじめる」が主で、Google で入る道は副。\n+ *\n+ * App Store の審査では、アカウントが無いと使えないアプリは弾かれる。データ層は\n+ * サインインしなくても端末の中だけで動き、サインインしたときに手元のデータを\n+ * 引き継ぐ(`src/data/store.ts`)ので、画面もそれを主の道として出す。\n+ */\n export function WelcomeScreen({\n+  onStart,\n   onContinue,\n   busy = false,\n }: {\n+  /** アカウントを作らず、端末の中だけに保存して始める。 */\n+  onStart: () => void;\n+  /** Google でサインインして始める。 */\n   onContinue: () => void;\n   busy?: boolean;\n }) {\n@@ -55,15 +65,26 @@ export function WelcomeScreen({\n       </View>\n       <Pressable\n         accessibilityRole=\"button\"\n-        accessibilityLabel=\"Googleで続ける\"\n+        accessibilityLabel=\"はじめる\"\n+        onPress={onStart}\n+        disabled={busy}\n+        style={({ pressed }) => [styles.primaryButton, styles.startButton, pressed && styles.pressed]}\n+      >\n+        <Text style={styles.primaryLabel}>はじめる</Text>\n+      </Pressable>\n+      <Text style={styles.caption}>\n+        データはこの端末に保存されます。{'\\n'}Googleで入れると、どの端末でも続きから。\n+      </Text>\n+      <Pressable\n+        accessibilityRole=\"button\"\n+        accessibilityLabel=\"Googleでつづける\"\n         onPress={onContinue}\n         disabled={busy}\n         style={({ pressed }) => [styles.googleButton, pressed && styles.pressed]}\n       >\n         <Text style={styles.googleMark}>G</Text>\n-        <Text style={styles.googleLabel}>{busy ? 'サインインしています' : 'Googleで続ける'}</Text>\n+        <Text style={styles.googleLabel}>{busy ? 'サインインしています' : 'Googleでつづける'}</Text>\n       </Pressable>\n-      <Text style={styles.caption}>アカウントで入れば、どの端末でも続きから始まります。</Text>\n     </View>\n   );\n }\n@@ -469,8 +490,10 @@ const styles = StyleSheet.create({\n     fontWeight: '600',\n     color: colors.text,\n   },\n+  // ようこそ画面の主ボタン。アカウントなしの道が先に来たので、鉛直の間隔はここが持つ。\n+  startButton: { marginTop: spacing.xxl, alignSelf: 'stretch' },\n   googleButton: {\n-    marginTop: spacing.xxl,\n+    marginTop: spacing.lg,\n     flexDirection: 'row',\n     alignItems: 'center',\n     justifyContent: 'center',\n```",
       "atoma_metadata": {
         "author": "github",
         "created_at": "2026-12-13T06:32:05Z",
@@ -1043,7 +1043,7 @@
     },
     {
       "role": "user",
-      "content": "PR #167: ようこそ画面: Google サインインを主に、アカウントなしはリンク風の副に\n**Labels:** atomaton/in-progress\n**Linked Issue:** #165\n\n/reviewer\n\nPart of #165\nようこそ画面の主従を入れ替えた。Google サインインが主ボタン、アカウントなしは下の小さなリンク。Google の「G」は公式の画像資産（gstatic、PNG 128dp）に差し替えた。\n\nCI 失敗の修正を追えた。`googleIcon` のスタイル定義が抜けていた（TS2339 で typecheck が落ちていた）ので足した。 reviewer の指摘の古いコメント2つも直した。\n\n## 何が変わったか\n\n- `WelcomeScreen`（`src/onboarding/screens.tsx`）を並べ替え: 主ボタンを「Googleでつづける」（`googleButton`、高さ52・枠付き）に、副を「アカウントを作らずに始める」の下線リンク（`guestLink`、caption サイズ・textMuted）に。キャプションは「データはこの端末に保存されます。」の1行に。\n- 文字の「G」をやめて、gstatic から取得した公式の Google「G」を `assets/googleg.png`（3.4KB、PNG）として追加し、`googleIcon`（20px・`marginRight: spacing.sm`）で描く。`googleMark`（text の絶対配置）をやめ、ラベルの色は accent から text に。\n- 使わなくなった `startButton` を削除。props の順は `onContinue` が先（主だから）。\n- `src/app/start.tsx` の先頭コメントを、入れ替わった主従の説明に直した。\n\n## 検証\n\n- `npm run typecheck` → 終了コード 0\n- `npm run lint` → 終了コード 0\n- `npm test` → 54 files / 454 tests passed\n- スクリーンショット（フォント無し環境なので文字は豆腐。構成確認用）:\n\n![welcome-v3](https://raw.githubusercontent.com/yuma-seno/konban/business-docs/designs/165/welcome-v3.png)\n\n## 補足\n\n- Google ブランドの利用は署名付きのボタン画像が公式ガイドの正だが、この環境でバイナリ取得が限られるため 128dp の「G」単体を使った。審査提出前に公式ガイドライン（identity toolkit のブランドページ）と突き合わせるのが安全。\n- 「Googleでつづける」はまだ stub の provider につながる（実機では通知が出て先へ進む）。本物の provider は別件。\n---\n_Opened by [`atomaton`](https://github.com/yuma-seno/konban/actions/runs/49079988491)_\n",
+      "content": "PR #167: ようこそ画面: Google サインインを主に、アカウントなしはリンク風の副に\n**Linked Issue:** #165\n\n/reviewer\n\nPart of #165\nようこそ画面の主従を入れ替えた。Google サインインが主ボタン、アカウントなしは下の小さなリンク。Google の「G」は公式の画像資産（gstatic、PNG 128dp）に差し替えた。\n\nCI 失敗の修正を追えた。`googleIcon` のスタイル定義が抜けていた（TS2339 で typecheck が落ちていた）ので足した。 reviewer の指摘の古いコメント2つも直した。\n\n## 何が変わったか\n\n- `WelcomeScreen`（`src/onboarding/screens.tsx`）を並べ替え: 主ボタンを「Googleでつづける」（`googleButton`、高さ52・枠付き）に、副を「アカウントを作らずに始める」の下線リンク（`guestLink`、caption サイズ・textMuted）に。キャプションは「データはこの端末に保存されます。」の1行に。\n- 文字の「G」をやめて、gstatic から取得した公式の Google「G」を `assets/googleg.png`（3.4KB、PNG）として追加し、`googleIcon`（20px・`marginRight: spacing.sm`）で描く。`googleMark`（text の絶対配置）をやめ、ラベルの色は accent から text に。\n- 使わなくなった `startButton` を削除。props の順は `onContinue` が先（主だから）。\n- `src/app/start.tsx` の先頭コメントを、入れ替わった主従の説明に直した。\n\n## 検証\n\n- `npm run typecheck` → 終了コード 0\n- `npm run lint` → 終了コード 0\n- `npm test` → 54 files / 454 tests passed\n- スクリーンショット（フォント無し環境なので文字は豆腐。構成確認用）:\n\n![welcome-v3](https://raw.githubusercontent.com/yuma-seno/konban/business-docs/designs/165/welcome-v3.png)\n\n## 補足\n\n- Google ブランドの利用は署名付きのボタン画像が公式ガイドの正だが、この環境でバイナリ取得が限られるため 128dp の「G」単体を使った。審査提出前に公式ガイドライン（identity toolkit のブランドページ）と突き合わせるのが安全。\n- 「Googleでつづける」はまだ stub の provider につながる（実機では通知が出て先へ進む）。本物の provider は別件。\n---\n_Opened by [`atomaton`](https://github.com/yuma-seno/konban/actions/runs/49079988491)_\n",
       "atoma_metadata": {
         "author": "github-actions[bot]",
         "created_at": "2026-12-13T07:09:02Z",
@@ -1082,7 +1082,7 @@
       "content": "```diff\ndiff --git a/assets/googleg.png b/assets/googleg.png\nnew file mode 100644\nindex 00000000..94ce6e83\nBinary files /dev/null and b/assets/googleg.png differ\ndiff --git a/src/app/start.tsx b/src/app/start.tsx\nindex 68b6fe75..1d36b41a 100644\n--- a/src/app/start.tsx\n+++ b/src/app/start.tsx\n@@ -1,14 +1,14 @@\n /**\n  * ようこそ・はじめの設定(#135、デザイン designs/130/02-start)。\n  *\n- * 1. ようこそ → アカウントを作らずに「はじめる」(端末の中だけに保存)、または\n- *    Google でサインイン(`store.signIn()`。この端末ではまだ使えないので、結果を\n- *    出して端末の中だけで先に進む)\n+ * 1. ようこそ → Google でサインイン(`store.signIn()`。この端末ではまだ使えないので、\n+ *    結果を出して端末の中だけで先に進む)、または下のリンクでアカウントを作らずに\n+ *    始める(端末の中だけに保存)\n  * 2. 何を目指しますか(3択)\n  * 3. からだのこと(5つ) → 保存して献立の画面へ\n  *\n- * アカウントなしでも使えることが App Store の審査条件なので、主の道はサインイン\n- * しないほうで、サインインは副に置く。データ層はどちらでも同じように動く。\n+ * アカウントなしでも使えることが App Store の審査条件なので、Google サインインが\n+ * 主で、アカウントなしの道は小さなリンクに置く。データ層はどちらでも同じように動く。\n  *\n  * サインインの実装(同意画面)はデータ層の `GoogleAuthProvider` が持つ。この画面が\n  * 触るのは `openAppData().signIn()` だけで、差し替え口を知らない。\ndiff --git a/src/onboarding/screens.tsx b/src/onboarding/screens.tsx\nindex 420714f0..c062f032 100644\n--- a/src/onboarding/screens.tsx\n+++ b/src/onboarding/screens.tsx\n@@ -35,23 +35,26 @@ const ACTIVITIES: readonly { value: Activity; label: string }[] = [\n \n /** アプリのアイコン。デザインの食器の代わりに、実際に入っている資産を使う。 */\n const ICON = require('../../assets/icon.png');\n+/** Google の「G」。gstatic から取った公式のもの(`assets/googleg.png`)。 */\n+const GOOGLE_MARK = require('../../assets/googleg.png');\n \n /**\n- * 1. ようこそ。アカウントを作らずに始める「はじめる」が主で、Google で入る道は副。\n+ * 1. ようこそ。Google でサインインするのが主の道で、アカウントを作らない道は\n+ * 下の小さなリンク。\n  *\n  * App Store の審査では、アカウントが無いと使えないアプリは弾かれる。データ層は\n  * サインインしなくても端末の中だけで動き、サインインしたときに手元のデータを\n- * 引き継ぐ(`src/data/store.ts`)ので、画面もそれを主の道として出す。\n+ * 引き継ぐ(`src/data/store.ts`)ので、アカウントなしでも始められるようにしておく。\n  */\n export function WelcomeScreen({\n-  onStart,\n   onContinue,\n+  onStart,\n   busy = false,\n }: {\n-  /** アカウントを作らず、端末の中だけに保存して始める。 */\n-  onStart: () => void;\n   /** Google でサインインして始める。 */\n   onContinue: () => void;\n+  /** アカウントを作らず、端末の中だけに保存して始める。 */\n+  onStart: () => void;\n   busy?: boolean;\n }) {\n   return (\n@@ -65,26 +68,24 @@ export function WelcomeScreen({\n       </View>\n       <Pressable\n         accessibilityRole=\"button\"\n-        accessibilityLabel=\"はじめる\"\n-        onPress={onStart}\n+        accessibilityLabel=\"Googleでつづける\"\n+        onPress={onContinue}\n         disabled={busy}\n-        style={({ pressed }) => [styles.primaryButton, styles.startButton, pressed && styles.pressed]}\n+        style={({ pressed }) => [styles.googleButton, pressed && styles.pressed]}\n       >\n-        <Text style={styles.primaryLabel}>はじめる</Text>\n+        <Image source={GOOGLE_MARK} style={styles.googleIcon} accessibilityIgnoresInvertColors />\n+        <Text style={styles.googleLabel}>{busy ? 'サインインしています' : 'Googleでつづける'}</Text>\n       </Pressable>\n-      <Text style={styles.caption}>\n-        データはこの端末に保存されます。{'\\n'}Googleで入れると、どの端末でも続きから。\n-      </Text>\n       <Pressable\n         accessibilityRole=\"button\"\n-        accessibilityLabel=\"Googleでつづける\"\n-        onPress={onContinue}\n+        accessibilityLabel=\"アカウントを作らずに始める\"\n+        onPress={onStart}\n         disabled={busy}\n-        style={({ pressed }) => [styles.googleButton, pressed && styles.pressed]}\n+        style={({ pressed }) => [styles.guestLink, pressed && styles.pressed]}\n       >\n-        <Text style={styles.googleMark}>G</Text>\n-        <Text style={styles.googleLabel}>{busy ? 'サインインしています' : 'Googleでつづける'}</Text>\n+        <Text style={styles.guestLinkLabel}>アカウントを作らずに始める</Text>\n       </Pressable>\n+      <Text style={styles.caption}>データはこの端末に保存されます。</Text>\n     </View>\n   );\n }\n@@ -490,10 +491,9 @@ const styles = StyleSheet.create({\n     fontWeight: '600',\n     color: colors.text,\n   },\n-  // ようこそ画面の主ボタン。アカウントなしの道が先に来たので、鉛直の間隔はここが持つ。\n-  startButton: { marginTop: spacing.xxl, alignSelf: 'stretch' },\n+  // ようこそ画面の主ボタン。この画面の鉛直の間隔はここが持つ。\n   googleButton: {\n-    marginTop: spacing.lg,\n+    marginTop: spacing.xxl,\n     flexDirection: 'row',\n     alignItems: 'center',\n     justifyContent: 'center',\n@@ -504,18 +504,20 @@ const styles = StyleSheet.create({\n     borderColor: colors.border,\n     backgroundColor: colors.surface,\n   },\n-  googleMark: {\n-    position: 'absolute',\n-    left: spacing.lg,\n-    fontSize: typography.size.subtitle,\n-    fontWeight: '700',\n-    color: '#4285f4',\n-  },\n+  googleIcon: { width: 20, height: 20, marginRight: spacing.sm },\n   googleLabel: {\n     fontSize: typography.size.subtitle,\n     lineHeight: typography.lineHeight.subtitle,\n     fontWeight: '600',\n-    color: colors.accent,\n+    color: colors.text,\n+  },\n+  // アカウントなしで始める道。審査のために用意する道で、主ではないので小さく出す。\n+  guestLink: { marginTop: spacing.lg, paddingVertical: spacing.sm },\n+  guestLinkLabel: {\n+    fontSize: typography.size.caption,\n+    lineHeight: typography.lineHeight.caption + 4,\n+    color: colors.textMuted,\n+    textDecorationLine: 'underline',\n   },\n   caption: {\n     marginTop: spacing.lg,\n```",
       "atoma_metadata": {
         "author": "github",
-        "created_at": "2026-12-13T07:18:58Z",
+        "created_at": "2026-12-13T07:19:29Z",
         "event_type": "pr_diff",
         "id": "pr-167-diff",
         "layer": "github-context",
@@ -1277,7 +1277,7 @@
     },
     {
       "role": "user",
-      "content": "\nAtomaton: the pull request for this issue merged. Decide whether what merged satisfies what this issue asked for. Say which acceptance criteria are met and which are not; conclude the issue when they are met, and carry on with the work when they are not.",
+      "content": "\nAtomaton: the pull request for this issue merged. Decide whether what merged satisfies what this issue asked for. Say which acceptance criteria are met and which are not; conclude the issue when they are met, and carry on with the work when they are not.\n",
       "atoma_metadata": {
         "author": "github-actions[bot]",
         "created_at": "2026-12-13T07:18:39Z",
@@ -1360,14 +1360,421 @@
       "role": "tool",
       "content": "{\"dispatched\":[\"#168→atomaton\",\"#169→atomaton\"],\"failed\":[],\"complete\":true,\"note\":\"Every sub-agent is running. This session ends here, and resumes when all sub-issues are closed.\"}",
       "tool_call_id": "call_b1b57d14330e481495710bd3"
+    },
+    {
+      "role": "user",
+      "content": "<details><summary>Report</summary>\n\n**Sub-issue #168**\n\n(placeholder — replaced below)\n\nNo pull requests are linked to it.\n\n</details>",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-13T07:24:18Z",
+        "event_type": "issue_comment",
+        "id": 7668148144,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "<details><summary>Report</summary>\n\n**Sub-issue #169**\n\n#169 の受け入れ条件は、PR #174 がマージされた `atomaton/issue-165` の head(`bcd527b`)で満たしています。クローズ条件(実装 + テスト・型チェック・lint が通った PR がこの issue のブランチにマージ)も揃っています。\n\n| 受け入れ条件 | 判定 | マージ後のコードでの根拠 |\n| --- | --- | --- |\n| サインイン済みで設定を開くとアカウント名が出る | 満たす(「サインイン済み」表示まで) | `src/settings/screens.tsx` が `signedIn` で名前の位置を「サインイン済み」に切り替える。issue の制約「表示名が取れない場合は『サインイン済み』まででよい」に沿った形で、名前を出さないのは要求権限が `drive.appdata` だけで名前もメールアドレスも読めないため |\n| サインアウトで未サインイン表示に戻り、端末のデータが消える | 満たす | `src/app/settings.tsx` の確認ダイアログ →「サインアウト」→ `AppData.signOut()`。`store.signOut()` が端末キャッシュを消し(`store.ts`)、`AppData` が覚えている文書も捨てる(`src/data/app.ts`)。`src/data/app.test.ts` の2件目がこの破棄を固定し、`setSignedIn(false)` で行が戻る |\n| stub provider でサインインに失敗したときの表示が壊れない | 満たす | `unavailable`(この端末では使えない)と `failed` のアラート分岐は現行のまま `src/app/settings.tsx` に残っている |\n\nスコープ外の小さい追加として、サインインに成功したときも行を「サインイン済み」へ切り替えて人数を読み直す(`src/app/settings.tsx`)。これが無いと、設定からサインインした直後だけ「ゲスト」のままに見えます。\n\n確かめられなかったこと: 画面の描画は実機でもブラウザでも見ていません(この環境に日本語フォントが無く、`npm run screenshots` が豆腐になるため)。`settings-signed-in` をスクリーンショットの入口に足してあるので、`npm run screenshots` で未サインインと並べて撮れます。テスト・型チェック・lint を実行したのは main に同じ変更を載せた状態(55ファイル・457テスト通過、`tsc --noEmit` と `eslint .` はエラーなし)で、マージ後の head では再実行していません。マージコミット `bcd527b` にチェック実行は無く、PR の head ブランチはマージ後に削除されているため、CI の記録はレビュー時の報告に依ります。マージ後の `src/app/settings.tsx`・`src/settings/screens.tsx`・`src/data/app.ts`・`src/data/app.test.ts` が、検証した内容と同じであることはブランチから読んで確かめました。\n\nLinked pull requests:\n- #174 設定のアカウント行: サインイン済みの表示とサインアウト (done)\n\n</details>",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-13T07:38:39Z",
+        "event_type": "issue_comment",
+        "id": 7668327324,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "Atomaton: All sub-tasks completed (last: #169). Re-invoking the parent's agent for aggregation.",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-13T07:38:41Z",
+        "event_type": "issue_comment",
+        "id": 7668327728,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "The people you may call in your closing message: @yuma-seno. @yuma-seno is the one this work belongs to.\n\nA closing message calls at most one thing: one agent, as a line holding nothing but `/name`; or one of those people, as a single `@login`; or nobody, and the machinery tells the person this work belongs to. A mention of one of them is a call — write one only when you are handing the work to them. Two calls, an agent and a person or two of either, are refused: the message is posted with its mentions left as text, nothing in it is started, and the machinery makes the call itself."
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_2e60e66b4cb64e9b92508b7c",
+          "type": "function",
+          "function": {
+            "name": "get_issue",
+            "arguments": "{\"issue_number\":168}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"kind\":\"issue\",\"closedAt\":\"2026-12-13T07:24:16Z\",\"createdAt\":\"2026-12-13T07:20:14Z\",\"labels\":[{\"id\":\"LA_kwDOWGjXJc8AAAADGz59Gg\",\"name\":\"atomaton/sub-issue\",\"description\":\"Child delivery task managed by Atomaton\",\"color\":\"8250df\"},{\"id\":\"LA_kwDOWGjXJc8AAAADGz8E3w\",\"name\":\"atomaton/launched\",\"description\":\"Atomaton has dispatched an agent for this sub-task\",\"color\":\"1f883d\"}],\"number\":168,\"state\":\"CLOSED\",\"title\":\"本物の Google サインイン provider を差し込む（development build）\",\"body\":\"**Sub-issue of:** #165\\n\\nようこそ画面（#166/#167 で主従確定済み）の「Googleでつづける」が、まだ stub の `unavailableSignIn`（`src/data/device.ts:80`）につながっている。本物の Google サインインを差し込む。\\n\\n## スコープ\\n\\n- `@react-native-google-signin/google-signin`（または Expo が案内する同等のネイティブ SDK）を導入し、development build で動く `GoogleAuthProvider` 実装を作る。\\n- 差し替えは `openUserDataStore({ provider })` に渡す1か所だけ（`src/data/device.ts:152`）。`signIn()` / `restore()` / `signOut()` の契約は `src/data/auth.ts:35` の `GoogleAuthProvider`。\\n- トークンの保存・期限管理は既存の `createGoogleAuth`（SecureStore + restore）が持つ。provider は素のトークンを返すだけ。\\n- Android のブラウザ経由 OAuth はカスタム URL スキームのリダイレクトが使えない（`src/data/auth.ts` 冒頭の記述）。ネイティブサインインが前提。\\n\\n## 受け入れ条件\\n\\n- development build の実機で「Googleでつづける」を押すと Google の同意画面が出る。\\n- サインイン後、データが Drive へ登録され、初回サインイン時に手元のデータが引き継がれる（`store.signIn()` の既存テストが示す契約どおり）。\\n- アプリ再起動後、同意画面を出さずにセッションが復元される（`restore()`）。\\n- stub のときと同様、サインインしない選択（リンク）でもアプリは端末内で完結して動く。\\n\\n## 制約・確認事項\\n\\n- **この環境では実機ビルド・実 Google 認証が検証できない。** コードと shape の検証（既存テストスイート・型チェック・lint）までをこの PR の範囲にし、実機確認の手順を PR に書いて人の手に残す。\\n- Google の OAuth クライアント ID / URL スキームは設定が必要。秘密値はリポジトリに入れず、設定手順をドキュメントに書く。\\n\\n## クローズ条件\\n\\n- provider が `device.ts` に差し込まれ、既存テスト・型チェック・lint が通った PR がこの issue のブランチにマージされ、実機確認手順が PR に書かれていること。実機での動作確認はこの issue の人による確認で、コード上の完了は上記で判断する。\",\"total_comments\":2,\"parent\":{\"number\":165,\"title\":\"Googleアカウントなしでアプリを使えるようにする（AppStoreの審査対応）\",\"state\":\"open\"},\"children\":[],\"pull_requests\":[]}",
+      "tool_call_id": "call_2e60e66b4cb64e9b92508b7c"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_1e2655c7f7154a9dbd7279ea",
+          "type": "function",
+          "function": {
+            "name": "get_issue_comments",
+            "arguments": "{\"from\":1,\"issue_number\":168,\"to\":2}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"issue\":{\"number\":168,\"kind\":\"issue\",\"title\":\"本物の Google サインイン provider を差し込む（development build）\",\"state\":\"CLOSED\",\"total_comments\":2,\"parent\":{\"number\":165,\"title\":\"Googleアカウントなしでアプリを使えるようにする（AppStoreの審査対応）\",\"state\":\"open\"},\"children\":[],\"pull_requests\":[]},\"showing\":\"all 2 comment(s)\",\"comments\":[{\"id\":\"IC_kwDOWGjXJc8AAAAByQ337Q\",\"author\":{\"login\":\"github-actions\"},\"authorAssociation\":\"CONTRIBUTOR\",\"body\":\"Atomaton: `atomaton` starting on this issue.\\n\",\"createdAt\":\"2026-12-13T07:20:39Z\",\"includesCreatedEdit\":true,\"isMinimized\":false,\"minimizedReason\":null,\"url\":\"https://github.com/yuma-seno/konban/issues/168#issuecomment-7668103149\",\"viewerDidAuthor\":true,\"index\":1},{\"id\":\"IC_kwDOWGjXJc8AAAAByQ6leg\",\"author\":{\"login\":\"github-actions\"},\"authorAssociation\":\"CONTRIBUTOR\",\"body\":\"Atomaton: the agent on this issue considers its work complete.\\n\\n(placeholder — replaced below)\\n\\n---\\n_run by [atomaton](https://github.com/yuma-seno/konban/actions/runs/49081297378) · [metrics](https://github.com/yuma-seno/konban/blob/atomaton-data/metrics/report.md)_\\n_Counted from the session: 3 refused or errored tool calls._\",\"createdAt\":\"2026-12-13T07:24:15Z\",\"includesCreatedEdit\":true,\"isMinimized\":false,\"minimizedReason\":null,\"url\":\"https://github.com/yuma-seno/konban/issues/168#issuecomment-7668147578\",\"viewerDidAuthor\":true,\"index\":2}]}",
+      "tool_call_id": "call_1e2655c7f7154a9dbd7279ea"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_98b7734427d049eba6d767a4",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\":\"git log --oneline -15 atomaton/issue-165 2>/dev/null; git branch -a | head; grep -rn \\\"google-signin\\\\|GoogleAuthProvider\\\\|unavailableSignIn\\\" src/data/device.ts | head\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"bcd527b Merge pull request #174 from yuma-seno/atomaton/issue-169\\n8904c8c 設定のアカウント行に、サインイン済みの表示とサインアウトを足す\\n3c3ee34 Merge pull request #167 from yuma-seno/atomaton/issue-165\\n* atomaton/issue-165\\n  main\\n  remotes/origin/atomaton-data\\n  remotes/origin/atomaton/issue-165\\n  remotes/origin/main\\n18:  type GoogleAuthProvider,\\n73: * `GoogleAuthProvider` だけ。画面は `store.signIn()` しか呼ばない。\\n80:const unavailableSignIn: GoogleAuthProvider = {\\n101:export function openUserDataStore(options: { provider: GoogleAuthProvider }): UserDataStore {\\n106:function create(options: { provider: GoogleAuthProvider }): UserDataStore {\\n152:    store: openUserDataStore({ provider: unavailableSignIn }),\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":202}",
+      "tool_call_id": "call_98b7734427d049eba6d767a4"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_ecf78f54e8f74493b9c753b7",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\":\"git diff main...atomaton/issue-165 --stat | tail -15\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\" scripts/screenshots.mjs       |  1 +\\n scripts/screenshots/entry.tsx | 18 ++++++++++++\\n src/app/settings.tsx          | 66 ++++++++++++++++++++++++++++++++++++-------\\n src/data/app.test.ts          | 29 +++++++++++++++++++\\n src/data/app.ts               | 11 ++++++++\\n src/data/store.test.ts        |  9 ++++++\\n src/data/store.ts             | 12 ++++++++\\n src/settings/screens.tsx      | 29 +++++++++++++++----\\n 8 files changed, 160 insertions(+), 15 deletions(-)\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":145}",
+      "tool_call_id": "call_ecf78f54e8f74493b9c753b7"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_e97e8e2715104687b89976ed",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\":\"git log --oneline main..atomaton/issue-165 | head -20; git diff main...atomaton/issue-165 --stat | head -10\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"bcd527b Merge pull request #174 from yuma-seno/atomaton/issue-169\\n8904c8c 設定のアカウント行に、サインイン済みの表示とサインアウトを足す\\n scripts/screenshots.mjs       |  1 +\\n scripts/screenshots/entry.tsx | 18 ++++++++++++\\n src/app/settings.tsx          | 66 ++++++++++++++++++++++++++++++++++++-------\\n src/data/app.test.ts          | 29 +++++++++++++++++++\\n src/data/app.ts               | 11 ++++++++\\n src/data/store.test.ts        |  9 ++++++\\n src/data/store.ts             | 12 ++++++++\\n src/settings/screens.tsx      | 29 +++++++++++++++----\\n 8 files changed, 160 insertions(+), 15 deletions(-)\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":143}",
+      "tool_call_id": "call_e97e8e2715104687b89976ed"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_988217c1760b45489bbac232",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\":\"git log --all --oneline --grep=\\\"google\\\\|Google\\\" -10; git branch -a --contains 3c3ee34 2>/dev/null | head\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "Error: Tool blocked by hook '/home/runner/work/_temp/atomaton-machinery/.github/atomaton-runtime/tools/hooks/shell-guard.ts': Command blocked by shell guard: Raw 'git branch' is disabled. Use the github tools for Git mutations and branch synchronization. (attempted: git log --all --oneline --grep=\"google\\|Google\" -10; git branch -a --contains 3c3ee34 2>/dev/null | head)",
+      "tool_call_id": "call_988217c1760b45489bbac232"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_e2206f61395b4a2f9b1f6bc5",
+          "type": "function",
+          "function": {
+            "name": "list_prs",
+            "arguments": "{\"state\":\"all\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"state\":\"all\",\"limit\":30,\"returned\":30,\"total_unavailable\":\"GraphQL query failed: gh: Variable $repo of type String! was provided invalid value\",\"pull_requests\":[{\"baseRefName\":\"atomaton/issue-170\",\"headRefName\":\"atomaton/issue-171\",\"number\":175,\"state\":\"OPEN\",\"title\":\"タブを expo-router Tabs に移し、下部セーフエリアを直す\"},{\"baseRefName\":\"atomaton/issue-165\",\"headRefName\":\"atomaton/issue-169\",\"number\":174,\"state\":\"MERGED\",\"title\":\"設定のアカウント行: サインイン済みの表示とサインアウト\"},{\"baseRefName\":\"main\",\"headRefName\":\"atomaton/issue-165\",\"number\":167,\"state\":\"MERGED\",\"title\":\"ようこそ画面: Google サインインを主に、アカウントなしはリンク風の副に\"},{\"baseRefName\":\"main\",\"headRefName\":\"atomaton/issue-165\",\"number\":166,\"state\":\"MERGED\",\"title\":\"ようこそ画面: アカウントなしの「はじめる」を主、Google サインインを副にする\"},{\"baseRefName\":\"main\",\"headRefName\":\"atomaton/issue-130\",\"number\":164,\"state\":\"MERGED\",\"title\":\"App Store スクリーンショットを 6.1/6.3インチの寸法に出し直す\"},{\"baseRefName\":\"atomaton/issue-130\",\"headRefName\":\"atomaton/issue-162\",\"number\":163,\"state\":\"MERGED\",\"title\":\"store-assets: App Store スクリーンショットを 6.1/6.3インチの寸法に組み直す\"},{\"baseRefName\":\"main\",\"headRefName\":\"atomaton/issue-130\",\"number\":161,\"state\":\"MERGED\",\"title\":\"バージョンを 0.2.0 に上げる\"},{\"baseRefName\":\"main\",\"headRefName\":\"atomaton/issue-130\",\"number\":160,\"state\":\"MERGED\",\"title\":\"ストア公開用アセットを `store-assets/` に取り込む\"},{\"baseRefName\":\"main\",\"headRefName\":\"atomaton/issue-148\",\"number\":159,\"state\":\"MERGED\",\"title\":\"データ層を画面に接続する（app.db をやめて Drive 同期の JSON 1ファイルにする）\"},{\"baseRefName\":\"atomaton/issue-148\",\"headRefName\":\"atomaton/issue-155\",\"number\":158,\"state\":\"MERGED\",\"title\":\"app.db からの移行と、差し替え口1つの暫定サインイン(#148 第3・4段)\"},{\"baseRefName\":\"atomaton/issue-148\",\"headRefName\":\"atomaton/issue-154\",\"number\":157,\"state\":\"MERGED\",\"title\":\"画面のユーザーデータをデータ層(同期する JSON)へ移す\"},{\"baseRefName\":\"atomaton/issue-148\",\"headRefName\":\"atomaton/issue-153\",\"number\":156,\"state\":\"MERGED\",\"title\":\"data: 文書スキーマを画面の保存形に寄せ、id を UUID にする\"},{\"baseRefName\":\"atomaton/issue-148\",\"headRefName\":\"atomaton/issue-149\",\"number\":151,\"state\":\"MERGED\",\"title\":\"docs: #148 データ層接続に先立つ決定(文書スキーマ・id・差し込み口・移行)\"},{\"baseRefName\":\"main\",\"headRefName\":\"atomaton/issue-130\",\"number\":147,\"state\":\"MERGED\",\"title\":\"機能改善：ユーザー管理・栄養拡張・買い物/パントリー・画面一式・マスコットの実装\"},{\"baseRefName\":\"main\",\"headRefName\":\"atomaton/issue-143\",\"number\":146,\"state\":\"CLOSED\",\"title\":\"fetch-body: save the response, not a 500-character-wrapped copy of it\"},{\"baseRefName\":\"atomaton/issue-130\",\"headRefName\":\"atomaton/issue-135\",\"number\":145,\"state\":\"MERGED\",\"title\":\"ようこそ・はじめの設定・設定の画面を実装する(#135)\"},{\"baseRefName\":\"main\",\"headRefName\":\"atomaton/issue-140\",\"number\":144,\"state\":\"CLOSED\",\"title\":\"fetch: 保存ファイルを 500 文字で折り返さず元のバイト列のまま保存する\"},{\"baseRefName\":\"atomaton/issue-130\",\"headRefName\":\"atomaton/issue-133\",\"number\":142,\"state\":\"MERGED\",\"title\":\"今日・月間・1日詳細・申告シートの4画面を作る\"},{\"baseRefName\":\"atomaton/issue-130\",\"headRefName\":\"atomaton/issue-134\",\"number\":141,\"state\":\"MERGED\",\"title\":\"買い物リスト（範囲選択つき）と家にあるもの画面を実装 (#134)\"},{\"baseRefName\":\"atomaton/issue-130\",\"headRefName\":\"atomaton/issue-135\",\"number\":139,\"state\":\"MERGED\",\"title\":\"栄養(今日/今週/今月)と月末リザルトの画面を実装する(#135)\"},{\"baseRefName\":\"atomaton/issue-130\",\"headRefName\":\"atomaton/issue-136\",\"number\":138,\"state\":\"MERGED\",\"title\":\"マスコットの10モーションを SVG キーフレーム評価で再生する\"},{\"baseRefName\":\"atomaton/issue-130\",\"headRefName\":\"atomaton/issue-132\",\"number\":137,\"state\":\"MERGED\",\"title\":\"データ層：Drive appDataFolder 同期（JSON 1ファイル・セクション単位マージ）\"},{\"baseRefName\":\"main\",\"headRefName\":\"atomaton/update-v0.41.0\",\"number\":131,\"state\":\"MERGED\",\"title\":\"Take Atomaton v0.41.0 onto this tree\"},{\"baseRefName\":\"main\",\"headRefName\":\"atomaton/issue-127\",\"number\":128,\"state\":\"MERGED\",\"title\":\"iOS輸出コンプライアンス申告をapp.jsonに追加\"},{\"baseRefName\":\"main\",\"headRefName\":\"atomaton/update-v0.40.2\",\"number\":126,\"state\":\"MERGED\",\"title\":\"Take Atomaton v0.40.2 onto this tree\"},{\"baseRefName\":\"main\",\"headRefName\":\"atomaton/issue-1\",\"number\":125,\"state\":\"MERGED\",\"title\":\"iOS の提出に Apple Team ID を渡す(EXPO_APPLE_TEAM_ID)+ 0.1.7 で実提出\"},{\"baseRefName\":\"main\",\"headRefName\":\"config-store-gate-comment\",\"number\":124,\"state\":\"MERGED\",\"title\":\"config: ストア提出 gate のコメントを現行の判定に合わせる\"},{\"baseRefName\":\"main\",\"headRefName\":\"atomaton/issue-122\",\"number\":123,\"state\":\"MERGED\",\"title\":\"ストア提出 CD の gate を「提出済みの版か」に変え、submit --no-wait と autoIncrement を入れる\"},{\"baseRefName\":\"main\",\"headRefName\":\"atomaton/update-v0.40.1\",\"number\":121,\"state\":\"MERGED\",\"title\":\"Take Atomaton v0.40.1 onto this tree\"},{\"baseRefName\":\"main\",\"headRefName\":\"atomaton/issue-1\",\"number\":120,\"state\":\"MERGED\",\"title\":\"expo.version 0.1.6: ストア提出 CD の再実行(iOS の資格情報は設定済み)\"}]}",
+      "tool_call_id": "call_e2206f61395b4a2f9b1f6bc5"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_da8cbcfa05ea4036a484c8c8",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\":\"git log --oneline atomaton/issue-165 | head -5; git show --stat HEAD | head; ls src/data/device.ts && grep -c \\\"googleSignIn\\\\|GoogleSignin\\\" src/data/device.ts || echo \\\"no real provider\\\"\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"bcd527b Merge pull request #174 from yuma-seno/atomaton/issue-169\\n8904c8c 設定のアカウント行に、サインイン済みの表示とサインアウトを足す\\n3c3ee34 Merge pull request #167 from yuma-seno/atomaton/issue-165\\ncommit bcd527bd5eef1881fe04a64aadbec0851573afbb\\nMerge: 3c3ee34 8904c8c\\nAuthor: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>\\nDate:   Sun Dec 13 07:36:48 2026 +0000\\n\\n    Merge pull request #174 from yuma-seno/atomaton/issue-169\\n    \\n    設定のアカウント行: サインイン済みの表示とサインアウト\\n\\n scripts/screenshots.mjs       |  1 +\\nsrc/data/device.ts\\n0\\nno real provider\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":147}",
+      "tool_call_id": "call_da8cbcfa05ea4036a484c8c8"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_28d5c4ad176a4ca987245196",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\":\"git log --all --oneline | grep -iE \\\"google|provider|sign\\\" | head; git cat-file -t 3c3ee34 && git show 3c3ee34 --stat | head -12\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"commit\\ncommit 3c3ee347ea0a9028f57b52af1adde06e767ae207\\nAuthor: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>\\nDate:   Sun Dec 13 07:18:34 2026 +0000\\n\\n    Merge pull request #167 from yuma-seno/atomaton/issue-165\\n    \\n    ようこそ画面: Google サインインを主に、アカウントなしはリンク風の副に\\n\\n .github/atomaton-release.json                      |   153 +\\n .github/atomaton-runtime/config-declaration.json   |   192 +\\n .../scripts/aggregate-sub-issues.ts                |  3448 +++\\n .github/atomaton-runtime/scripts/ask-again.ts      |   347 +\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":216}",
+      "tool_call_id": "call_28d5c4ad176a4ca987245196"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_ab217d3a90e04e41a9c6d153",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\":\"git log --all --oneline 2>/dev/null | grep -icE \\\"google.*provider|provider.*差し込|サインイン provider\\\" || echo 0; git log --oneline --all --grep=\\\"168\\\" | head -5\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"0\\n0\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":143}",
+      "tool_call_id": "call_ab217d3a90e04e41a9c6d153"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_d6672615ab344881a85fa614",
+          "type": "function",
+          "function": {
+            "name": "search_issues",
+            "arguments": "{\"query\":\"Google サインイン provider 実機確認手順 PR の報告はどこに書かれたか\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "[\n  {\n    \"number\": 168,\n    \"title\": \"本物の Google サインイン provider を差し込む（development build）\",\n    \"state\": \"closed\",\n    \"url\": \"https://github.com/yuma-seno/konban/issues/168\",\n    \"matched_in\": \"body\",\n    \"excerpt\": \"## クローズ条件\\n\\n- provider が `device.ts` に差し込まれ、既存テスト・型チェック・lint が通った PR がこの issue のブランチにマージされ、実機確認手順が PR に書かれていること。実機での動作確認はこの issue の人による確認で、コード上の完了は上記で判断する。\"\n  },\n  {\n    \"number\": 132,\n    \"title\": \"データ層：Google サインインと Drive appDataFolder 同期（JSON 1ファイル）\",\n    \"state\": \"closed\",\n    \"url\": \"https://github.com/yuma-seno/konban/issues/132\",\n    \"matched_in\": \"comment 4\",\n    \"comment\": 4,\n    \"excerpt\": \"この issue の判定に含めていないもの: Google の同意画面そのものは入っていません。issue のスコープが「ここはデータ層のAPIとして提供」と定めているとおり、データ層は `GoogleAuthProvider`(`signIn` / `restore` / `signOut`)を口として提供し、実装は画面側の issue が差し込みます(ネイティブのサインインライブラリは development build を要するため)。そのため実 Drive への書き込みとサインインの実機確認は未実施で、上の9手順として人に引き継ぎます。\"\n  },\n  {\n    \"number\": 130,\n    \"title\": \"機能改善\",\n    \"state\": \"closed\",\n    \"url\": \"https://github.com/yuma-seno/konban/issues/130\",\n    \"matched_in\": \"comment 33\",\n    \"comment\": 33,\n    \"excerpt\": \"この issue の判定に含めていないもの: Google の同意画面そのものは入っていません。issue のスコープが「ここはデータ層のAPIとして提供」と定めているとおり、データ層は `GoogleAuthProvider`(`signIn` / `restore` / `signOut`)を口として提供し、実装は画面側の issue が差し込みます(ネイティブのサインインライブラリは development build を要するため)。そのため実 Drive への書き込みとサインインの実機確認は未実施で、上の9手順として人に引き継ぎます。\"\n  }\n]",
+      "tool_call_id": "call_d6672615ab344881a85fa614"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_3cf1a4e86272428a812cb8d1",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\":\"git fsck --lost-found 2>/dev/null | head -3; git log --oneline --reflog | grep -iE \\\"google|provider\\\" | head; ls .git/refs/remotes/origin 2>/dev/null\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"dangling commit b436ee9c08571f652867917f2f5ec287e59d0c83\\natomaton\\natomaton-data\\natomaton-index\\nmain\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":1425}",
+      "tool_call_id": "call_3cf1a4e86272428a812cb8d1"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_238f7fb057e44132a1c8fc42",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\":\"git show --stat b436ee9c08571f652867917f2f5ec287e59d0c83 | head -20\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"commit b436ee9c08571f652867917f2f5ec287e59d0c83\\nAuthor: GitHub Actions <action@github.com>\\nDate:   Sun Dec 13 05:11:09 2026 +0000\\n\\n    atomaton: issue search index (61 issues)\\n\\n issue-index.json | 1 +\\n 1 file changed, 1 insertion(+)\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":175}",
+      "tool_call_id": "call_238f7fb057e44132a1c8fc42"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_116fc6ccae2a4d5b9d8c25c6",
+          "type": "function",
+          "function": {
+            "name": "grep",
+            "arguments": "{\"path\":\"src/settings/screens.tsx\",\"pattern\":\"signedIn|サインイン\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "11 matching line(s) under src/settings/screens.tsx (case-sensitive):\n\nsrc/settings/screens.tsx:12:/** サインインしていないときの、名前の位置。 */\nsrc/settings/screens.tsx:16: * サインイン済みのときの、名前の位置。\nsrc/settings/screens.tsx:21:const SIGNED_IN_NAME = 'サインイン済み';\nsrc/settings/screens.tsx:25:  '端末のデータは消え、Drive に残ったデータはまたサインインすれば戻せます。';\nsrc/settings/screens.tsx:30:  signedIn,\nsrc/settings/screens.tsx:41:  /** サインインしていれば、アカウント行はサインアウトの入口になる。 */\nsrc/settings/screens.tsx:42:  signedIn: boolean;\nsrc/settings/screens.tsx:50:  const name = signedIn ? SIGNED_IN_NAME : SIGNED_OUT_NAME;\nsrc/settings/screens.tsx:65:            <Text style={styles.avatarMark}>{signedIn ? '✓' : name.slice(0, 1)}</Text>\nsrc/settings/screens.tsx:70:              {signedIn ? SIGN_OUT_NOTE : 'Google アカウントでログイン'}\nsrc/settings/screens.tsx:76:        {!signedIn && (",
+      "tool_call_id": "call_116fc6ccae2a4d5b9d8c25c6"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_d8d348941dc4458b9995be93",
+          "type": "function",
+          "function": {
+            "name": "read",
+            "arguments": "{\"limit\":40,\"offset\":220,\"path\":\"src/data/store.ts\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "src/data/store.ts lines 220-259 of 332\n\n220\t    if (!state.migrated || state.reconciled) return local;\n221\t\n222\t    const driveHasData =\n223\t      remote.sections.profile.value.members.length > 0 ||\n224\t      remote.sections.plans.value.plans.length > 0;\n225\t    if (!driveHasData) return local;\n226\t\n227\t    const adopted: UserData = {\n228\t      ...local,\n229\t      sections: { ...local.sections, profile: remote.sections.profile, plans: remote.sections.plans },\n230\t    };\n231\t    await options.local.write(adopted);\n232\t    return adopted;\n233\t  }\n234\t\n235\t  /**\n236\t   * 移行の印を「同期先と突き合わせ済み」に進める。\n237\t   *\n238\t   * 同期が成功した時点で、端末と同期先は同じ文書を持っている。以後は採用規則を\n239\t   * 効かせず、普通のセクション単位マージに任せる。\n240\t   */\n241\t  async function settleMigration(): Promise<void> {\n242\t    const state = await options.legacy.meta.read();\n243\t    if (!state.migrated || state.reconciled) return;\n244\t    await options.legacy.meta.write({ migrated: true, reconciled: true });\n245\t  }\n246\t\n247\t  return {\n248\t    async load() {\n249\t      return serial(async () => {\n250\t        await migrateLegacyOnce();\n251\t        const result = await sync();\n252\t        return result.reason === null\n253\t          ? { status: 'synced', data: result.data }\n254\t          : { status: 'local', data: result.data, reason: result.reason };\n255\t      });\n256\t    },\n257\t\n258\t    async save(key, value) {\n259\t      return serial(async () => {\n\n[73 more lines. Continue with read(path: \"src/data/store.ts:260\"), or add offset: 260 to this call.]",
+      "tool_call_id": "call_d8d348941dc4458b9995be93"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_f87cf6e647bf49cc882a6d32",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\":\"grep -n \\\"signedIn\\\\|isSignedIn\\\" src/data/store.ts src/data/app.ts | head -15\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"src/data/store.ts:61:  signInStatus(): Promise<{ signedIn: boolean }>;\\nsrc/data/store.ts:183:    const signedIn = (await options.auth.accessToken()) !== null;\\nsrc/data/store.ts:184:    if (signedIn && !(await isRemoteProfileEmpty())) return;\\nsrc/data/store.ts:189:    await options.legacy.meta.write({ migrated: true, reconciled: signedIn });\\nsrc/data/store.ts:302:      return { signedIn: (await options.auth.accessToken()) !== null };\\nsrc/data/app.ts:36:  signInStatus(): Promise<{ signedIn: boolean }>;\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":144}",
+      "tool_call_id": "call_f87cf6e647bf49cc882a6d32"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_5b5d3e56bdc946e3b82daaf7",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\":\"grep -n \\\"google-signin\\\\|expo-google\\\" package.json app.json app.config.* 2>/dev/null | head; grep -rn \\\"GoogleSignin\\\" src/ | head -5\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":146}",
+      "tool_call_id": "call_5b5d3e56bdc946e3b82daaf7"
+    },
+    {
+      "role": "assistant",
+      "content": "#168 の実態を確認したところ、**provider は差し込まれていません**。`src/data/device.ts` はまだ stub の `unavailableSignIn` のまま、`package.json` に `google-signin` 系の依存もなく、#168 に紐づく PR もありません（クローズコメントは placeholder のままで、実作業の記録がない）。子が作業前に閉じてしまったので、やり直します。",
+      "tool_calls": [
+        {
+          "id": "call_fa8573f84e2a4304a0a8929d",
+          "type": "function",
+          "function": {
+            "name": "create_sub_issue",
+            "arguments": "{\"body\":\"**Sub-issue of:** #165\\n\\n前の #168 は実装のないまま閉じました（`src/data/device.ts` はまだ stub、依存の追加も PR も無い）。この issue がそのやり直しです。\\n\\nようこそ画面の「Googleでつづける」（#167 で主ボタン確定済み）が stub の `unavailableSignIn`（`src/data/device.ts:80`）につながっている。本物の Google サインインを差し込む。\\n\\n## スコープ\\n\\n- `@react-native-google-signin/google-signin` を依存に足し、development build で動く `GoogleAuthProvider` 実装を作る。\\n- 差し替えは `openUserDataStore({ provider })` に渡す1か所（`src/data/device.ts:152`）。契約は `src/data/auth.ts` の `GoogleAuthProvider`（`signIn` / `restore` / `signOut`）。\\n- トークンの保存・期限管理は既存の `createGoogleAuth`（SecureStore + restore）が持つ。provider は素のトークンを返すだけ。\\n- OAuth クライアント ID / URL スキームの設定手順はドキュメントに書く。秘密値はリポジトリに入れない。\\n- 実機確認の手順を PR に書く。**この環境では実機ビルド・実 Google 認証は検証できない**ので、コードと shape の検証（テスト・型チェック・lint）までを範囲にする。\\n\\n## 受け入れ条件（コード上で検証できる範囲）\\n\\n- `GoogleAuthProvider` の実装が `device.ts` に差し込まれている（stub は実装があるときだけフォールバック、または削除）。\\n- サインインしない選択（ようこそ画面のリンク）でもアプリは端末内で完結して動く（既存テストが示す契約）。\\n- 依存の追加で既存テスト・型チェック・lint が通る。\\n\\n## クローズ条件\\n\\n- provider が `device.ts` に差し込まれた PR がこの issue のブランチ（`atomaton/issue-165`）にマージされ、PR 本文に実機確認手順とクライアント ID の設定手順が書かれていること。クローズ前に PR がリンクされていることを確認する。\",\"title\":\"本物の Google サインイン provider を差し込む（#168 のやり直し）\"}"
+          }
+        }
+      ],
+      "reasoning_content": "#168 closed but no real provider was delivered: no google-signin dep, device.ts still stub, no PR linked. The sub-agent closed #168 with a placeholder report and 3 refused calls — it didn't do the work. So #168's work is not delivered. #169's work is delivered (PR #174 merged into atomaton/issue-165).\n\nOptions: re-dispatch #168? It's closed; can't relaunch a closed child. Create follow-up issue for the provider work and dispatch. Also #165 overall: welcome screen design is done, settings display done, real provider missing — #165 cannot close yet.\n\nAction: create follow-up sub-issue (e.g. #176) and dispatch engineer or atomaton. Then report.",
+      "finish_reason": "tool_calls",
+      "atoma_metadata": {
+        "github_comment_id": 7668363411,
+        "agent": "atomaton"
+      }
+    },
+    {
+      "role": "tool",
+      "content": "{\"number\":176,\"url\":\"https://github.com/yuma-seno/konban/issues/176\",\"parent\":165}",
+      "tool_call_id": "call_fa8573f84e2a4304a0a8929d"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_205f57658b734e42aca0d8a4",
+          "type": "function",
+          "function": {
+            "name": "launch_sub_agent",
+            "arguments": "{\"tasks\":[{\"agent\": \"atomaton\", \"issue\": 176}]}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"dispatched\":[\"#176→atomaton\"],\"failed\":[],\"complete\":true,\"note\":\"Every sub-agent is running. This session ends here, and resumes when all sub-issues are closed.\"}",
+      "tool_call_id": "call_205f57658b734e42aca0d8a4"
     }
   ],
   "metadata": {
     "github_context": {
       "agent": "atomaton",
-      "event_count": 15,
+      "event_count": 18,
       "session_number": "165",
-      "snapshot_hash": "6acfe71093ad2b7af7986cc56180cc36c08d8a54bc65dc2d8672c2db954a3af3",
+      "snapshot_hash": "d3010743a056a94e3120f4085e54f15e07fc16da849d3633045902be28536012",
       "type": "issue",
       "version": 1
     }
@@ -1533,6 +1940,37 @@
         }
       },
       "started": "2026-12-13T07:19:47Z"
+    },
+    {
+      "compactions": 0,
+      "ended": "2026-12-13T07:41:35Z",
+      "ended_because": "completed",
+      "iterations": 19,
+      "loop_recoveries": 0,
+      "messages": 182,
+      "seconds": 106,
+      "server_calls": {
+        "atomaton": {
+          "launch_sub_agent": 1
+        },
+        "files": {
+          "grep": 1,
+          "read": 1
+        },
+        "github": {
+          "create_sub_issue": 1,
+          "get_issue": 1,
+          "get_issue_comments": 1,
+          "list_prs": 1
+        },
+        "search": {
+          "search_issues": 1
+        },
+        "shell": {
+          "bash": 11
+        }
+      },
+      "started": "2026-12-13T07:39:49Z"
     }
   ]
 }
