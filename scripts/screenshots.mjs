@@ -36,7 +36,17 @@ const WIDTH = 390;
 const HEIGHT = 844;
 
 /** 撮る画面。`entry.tsx` がこの名前で描き分ける。 */
-const SCREENS = ['today', 'week', 'month', 'result', 'welcome', 'goal', 'body', 'settings'];
+const SCREENS = [
+  'today',
+  'week',
+  'month',
+  'result',
+  'welcome',
+  'goal',
+  'body',
+  'body-numbers',
+  'settings',
+];
 
 /**
  * 画面に映す「今日」。デザインが12月なので、月の見出しを突き合わせられるよう

@@ -28,6 +28,9 @@ describe('profiles', () => {
         sex: null,
         age: null,
         goal: null,
+        heightCm: null,
+        weightKg: null,
+        activity: null,
         createdAt: expect.any(String),
       },
       {
@@ -39,6 +42,9 @@ describe('profiles', () => {
         sex: null,
         age: null,
         goal: null,
+        heightCm: null,
+        weightKg: null,
+        activity: null,
         createdAt: expect.any(String),
       },
     ]);
@@ -73,6 +79,39 @@ describe('profiles', () => {
 
     await updateProfile(db, id, { name: 'ゆうま', targets: TARGETS, goal: 'lose' });
     expect(await loadProfile(db, id)).toMatchObject({ goal: 'lose' });
+  });
+
+  it('からだのこと(身長・体重・活動量)を保存して読み出せる(#135)', async () => {
+    const { db } = await openTestAppDb();
+    const id = await saveProfile(db, {
+      name: 'ゆうま',
+      targets: TARGETS,
+      sex: 'male',
+      age: 41,
+      goal: 'lose',
+      heightCm: 178,
+      weightKg: 74.5,
+      activity: 'high',
+    });
+
+    expect(await loadProfile(db, id)).toMatchObject({
+      heightCm: 178,
+      weightKg: 74.5,
+      activity: 'high',
+    });
+
+    await updateProfile(db, id, {
+      name: 'ゆうま',
+      targets: TARGETS,
+      heightCm: 179,
+      weightKg: 73,
+      activity: 'normal',
+    });
+    expect(await loadProfile(db, id)).toMatchObject({
+      heightCm: 179,
+      weightKg: 73,
+      activity: 'normal',
+    });
   });
 
   it('1件ずつ読み出せる。無い id は null', async () => {
@@ -121,6 +160,9 @@ describe('profiles', () => {
         sex: null,
         age: null,
         goal: null,
+        heightCm: null,
+        weightKg: null,
+        activity: null,
         createdAt: before.createdAt,
       },
     ]);

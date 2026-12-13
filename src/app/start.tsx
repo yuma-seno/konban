@@ -21,6 +21,7 @@ import {
   LIMITS,
   inRange,
   targetsFor,
+  targetsToSave,
   typedFrom,
   type BodyMode,
   type BodyValues,
@@ -38,6 +39,9 @@ export default function StartRoute() {
   const [goal, setGoal] = useState<Goal>('maintain');
   const [values, setValues] = useState<BodyValues>(DEFAULT_BODY);
   const [mode, setMode] = useState<BodyMode>('easy');
+  // 身体の値か目的を触ったか。触っていない間は、保存済みの目標をそのまま出す
+  // (設定から開いて何も変えずに保存しても、目標が置き換わらない)。
+  const [edited, setEdited] = useState(false);
   const [typed, setTyped] = useState<NutritionTargets>(typedFrom(targetsFor(DEFAULT_BODY, 'maintain')));
   const [existing, setExisting] = useState<StoredProfile | null>(null);
   const [account, setAccount] = useState<GoogleAccount | null>(currentAccount());
@@ -55,9 +59,11 @@ export default function StartRoute() {
         setExisting(profile);
         setGoal(profile.goal ?? 'maintain');
         setValues({
-          ...DEFAULT_BODY,
           age: profile.age ?? DEFAULT_BODY.age,
           sex: profile.sex ?? DEFAULT_BODY.sex,
+          heightCm: profile.heightCm ?? DEFAULT_BODY.heightCm,
+          weightKg: profile.weightKg ?? DEFAULT_BODY.weightKg,
+          activity: profile.activity ?? DEFAULT_BODY.activity,
         });
         setTyped(typedFrom(profile.targets));
         // ようこそと3択は初回だけ。設定からからだのことを開いたときは3段目だけ出す。
@@ -68,6 +74,14 @@ export default function StartRoute() {
       alive = false;
     };
   }, [stepParam]);
+
+  const targets = targetsToSave({
+    mode,
+    typed,
+    derived: targetsFor(values, goal),
+    stored: existing?.targets ?? null,
+    edited,
+  });
 
   const signIn = async () => {
     setBusy(true);
@@ -90,7 +104,13 @@ export default function StartRoute() {
     }
 
     setBusy(true);
-    const targets = mode === 'easy' ? targetsFor(values, goal) : typed;
+    const targets = targetsToSave({
+      mode,
+      typed,
+      derived: targetsFor(values, goal),
+      stored: existing?.targets ?? null,
+      edited,
+    });
     const input = {
       name: existing?.name ?? account?.name ?? 'ゲスト',
       targets,
@@ -101,6 +121,9 @@ export default function StartRoute() {
       sex: values.sex,
       age: values.age,
       goal,
+      heightCm: values.heightCm,
+      weightKg: values.weightKg,
+      activity: values.activity,
     };
 
     try {
@@ -137,8 +160,15 @@ export default function StartRoute() {
             goal={goal}
             mode={mode}
             typed={typed}
-            onChangeValues={setValues}
-            onChangeGoal={setGoal}
+            targets={targets}
+            onChangeValues={(next) => {
+              setEdited(true);
+              setValues(next);
+            }}
+            onChangeGoal={(next) => {
+              setEdited(true);
+              setGoal(next);
+            }}
             onChangeMode={setMode}
             onChangeTyped={setTyped}
             onSave={save}

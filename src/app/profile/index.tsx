@@ -164,6 +164,9 @@ export default function ProfileScreen() {
         avoidTags,
         ...(sex === null ? {} : { sex }),
         ...(goal === null ? {} : { goal }),
+        // かんたんモードの入力は、からだのこと画面でも使うので残す(#135)。
+        ...(mode === 'beginner' && weightKg !== null ? { weightKg } : {}),
+        ...(mode === 'beginner' ? { activity } : {}),
         ...(ageYears === undefined ? {} : { age: ageYears }),
         ...(limited === undefined ? {} : { maxPrepMin: limited }),
       };

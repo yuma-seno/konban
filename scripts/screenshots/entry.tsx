@@ -89,6 +89,29 @@ function Screen({ name }: { name: string }) {
           goal="maintain"
           mode="easy"
           typed={typedFrom(targetsFor(DEFAULT_BODY, 'maintain'))}
+          targets={targetsFor(DEFAULT_BODY, 'maintain')}
+          onChangeValues={() => {}}
+          onChangeGoal={() => {}}
+          onChangeMode={() => {}}
+          onChangeTyped={() => {}}
+          onSave={() => {}}
+          onBack={() => {}}
+        />
+      </View>
+    );
+  }
+
+  // 数値で入力に切り替えたところ。エネルギーは4桁(2,000 kcal)が入る。
+  if (name === 'body-numbers') {
+    const typed = { kcal: 2000, proteinG: 110, fatG: 60, carbsG: 220 };
+    return (
+      <View style={{ width: 390, minHeight: 844, backgroundColor: colors.background }}>
+        <BodyScreen
+          values={DEFAULT_BODY}
+          goal="maintain"
+          mode="numbers"
+          typed={typed}
+          targets={typed}
           onChangeValues={() => {}}
           onChangeGoal={() => {}}
           onChangeMode={() => {}}

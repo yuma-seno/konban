@@ -92,6 +92,18 @@ export const appMigrations: readonly Migration[] = [
       ALTER TABLE profiles ADD COLUMN goal TEXT;
     `,
   },
+  {
+    // 身長・体重・活動量(#135)。目標 kcal を出すための入力だが、保存しないと
+    // 設定の「からだのこと」を開き直したときに既定値(165cm・58kg・ふつう)が出て、
+    // 何も変えずに保存しただけで目標が置き換わる。出した目標だけを保存する設計では
+    // 画面が意味を成さないので、入力も残す。列を足す前に保存された行は null。
+    version: 5,
+    sql: `
+      ALTER TABLE profiles ADD COLUMN height_cm INTEGER;
+      ALTER TABLE profiles ADD COLUMN weight_kg REAL;
+      ALTER TABLE profiles ADD COLUMN activity TEXT;
+    `,
+  },
 ];
 
 /**

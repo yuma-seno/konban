@@ -8,7 +8,7 @@
  */
 import { asc, eq } from 'drizzle-orm';
 
-import type { Goal, Sex } from '../../profile/estimate';
+import type { Activity, Goal, Sex } from '../../profile/estimate';
 import type { NutritionProfile, NutritionTargets } from '../../solver/types';
 import type { AppDatabase } from './driver';
 import { profiles, type Profile } from './schema';
@@ -27,6 +27,10 @@ export interface ProfileInput {
   age?: number;
   /** 目的。省略時は null(目標は渡された値をそのまま使う)。 */
   goal?: Goal;
+  /** からだのこと。身長・体重・活動量。省略時は null。 */
+  heightCm?: number;
+  weightKg?: number;
+  activity?: Activity;
 }
 
 /** 保存済みのプロフィール。 */
@@ -40,6 +44,9 @@ export interface StoredProfile {
   sex: Sex | null;
   age: number | null;
   goal: Goal | null;
+  heightCm: number | null;
+  weightKg: number | null;
+  activity: Activity | null;
   createdAt: string;
 }
 
@@ -58,6 +65,9 @@ export async function saveProfile(db: AppDatabase, input: ProfileInput): Promise
       sex: input.sex ?? null,
       age: input.age ?? null,
       goal: input.goal ?? null,
+      heightCm: input.heightCm ?? null,
+      weightKg: input.weightKg ?? null,
+      activity: input.activity ?? null,
       createdAt: new Date().toISOString(),
     })
     .returning({ id: profiles.id });
@@ -89,6 +99,9 @@ export async function updateProfile(
       sex: input.sex ?? null,
       age: input.age ?? null,
       goal: input.goal ?? null,
+      heightCm: input.heightCm ?? null,
+      weightKg: input.weightKg ?? null,
+      activity: input.activity ?? null,
     })
     .where(eq(profiles.id, profileId));
 }
@@ -130,6 +143,9 @@ function toStoredProfile(row: Profile): StoredProfile {
     sex: row.sex,
     age: row.age,
     goal: row.goal,
+    heightCm: row.heightCm,
+    weightKg: row.weightKg,
+    activity: row.activity,
     createdAt: row.createdAt,
   };
 }

@@ -70,6 +70,29 @@ export function goalDelta(goal: Goal): string {
   return `1日 ${kcal > 0 ? '+' : '−'}${Math.abs(kcal)} kcal`;
 }
 
+/**
+ * 画面に出す(そして保存する)1日の目安。
+ *
+ * 設定から開き直したときに、何も変えずに保存しただけで目標が変わるのを防ぐ。
+ * 身体の値も保存しているが、目標を手で入れたプロフィール(数値で入力、玄人モード)では
+ * 身体の値から計算した値と保存済みの値が一致しないので、触っていない間は保存済みの
+ * 値をそのまま出す。身体の値か目的を変えたときだけ計算し直す。
+ */
+export function targetsToSave(input: {
+  mode: BodyMode;
+  typed: NutritionTargets;
+  /** いまの身体の値と目的から計算した値。 */
+  derived: NutritionTargets;
+  /** 保存済みの目標。初回は null。 */
+  stored: NutritionTargets | null;
+  /** 身体の値か目的を触ったか。 */
+  edited: boolean;
+}): NutritionTargets {
+  if (input.mode === 'numbers') return input.typed;
+  if (input.stored === null || input.edited) return input.derived;
+  return input.stored;
+}
+
 /** 5つの値から1日の目安を出す。 */
 export function targetsFor(values: BodyValues, goal: Goal): NutritionTargets {
   return estimateTargets({

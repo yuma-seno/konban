@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { estimateTargets } from '../profile/estimate';
 import {
   DEFAULT_BODY,
+  targetsToSave,
   GOALS,
   LIMITS,
   goalDelta,
@@ -67,6 +68,28 @@ describe('からだのこと(初期設定の2段目)', () => {
     expect(inRange('heightCm', 250)).toBe(false);
     expect(inRange('weightKg', 58)).toBe(true);
     expect(inRange('weightKg', Number.NaN)).toBe(false);
+  });
+
+  it('設定から開いて何も変えずに保存したら、保存済みの目標をそのまま使う', () => {
+    const derived = targetsFor(DEFAULT_BODY, 'maintain');
+    const stored = { kcal: 2100, proteinG: 110, fatG: 60, carbsG: 220 };
+
+    // 触っていない: 保存済みの値(手で入れた目標でも置き換えない)。
+    expect(
+      targetsToSave({ mode: 'easy', typed: derived, derived, stored, edited: false }),
+    ).toEqual(stored);
+    // 身体の値か目的を変えた: 計算し直した値。
+    expect(targetsToSave({ mode: 'easy', typed: derived, derived, stored, edited: true })).toEqual(
+      derived,
+    );
+    // 数値で入力: 入れた値。
+    expect(
+      targetsToSave({ mode: 'numbers', typed: stored, derived, stored, edited: false }),
+    ).toEqual(stored);
+    // 初回(保存済みが無い): 計算した値。
+    expect(targetsToSave({ mode: 'easy', typed: derived, derived, stored: null, edited: false })).toEqual(
+      derived,
+    );
   });
 
   it('数値で入力に切り替えたときは、見積りをそのまま出発点にする', () => {

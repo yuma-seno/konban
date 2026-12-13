@@ -29,14 +29,19 @@ export const profiles = sqliteTable('profiles', {
   /** 1食の調理時間の上限(分)。制限しないときは null。 */
   maxPrepMin: integer('max_prep_min'),
   /**
-   * 性別と年齢(#135)。ビタミン・ミネラルの基準値(食事摂取基準)を引くのに要る。
+   * からだのこと(#135)。性別と年齢は、ビタミン・ミネラルの基準値
+   * (食事摂取基準)を引くのに要る。
    *
-   * この2つだけを保存する。身長・体重・活動量は目標 kcal を出すための入力で、
-   * 出した目標(`kcalTarget` など)を保存しているので持たない。
+   * 身長・体重・活動量も残す。目標 kcal は `kcalTarget` などに保存しているが、
+   * それだけだと「からだのこと」を開き直したときに既定値が出て、何も変えずに
+   * 保存しただけで目標が置き換わる。
    * 列を足す前に保存された行は null のまま。
    */
   sex: text('sex', { enum: ['male', 'female'] }),
   age: integer('age'),
+  heightCm: integer('height_cm'),
+  weightKg: real('weight_kg'),
+  activity: text('activity', { enum: ['low', 'normal', 'high'] }),
   /**
    * 目的(#135)。目標 kcal を出すための入力だが、3択の選択そのものも残す。
    * 保存しないと、からだのこと画面を開き直したときに選択が失われ、保存し直した

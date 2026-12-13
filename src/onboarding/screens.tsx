@@ -16,7 +16,6 @@ import {
   LIMITS,
   goalDelta,
   goalLabel,
-  targetsFor,
   weightFromX,
   weightRatio,
   type BodyMode,
@@ -135,6 +134,7 @@ export function BodyScreen({
   goal,
   mode,
   typed,
+  targets,
   onChangeValues,
   onChangeGoal,
   onChangeMode,
@@ -147,7 +147,10 @@ export function BodyScreen({
   values: BodyValues;
   goal: Goal;
   mode: BodyMode;
+  /** 数値で入力のときの4つ。 */
   typed: NutritionTargets;
+  /** 表示する1日の目安。保存する値でもある(決め方は `targetsToSave`)。 */
+  targets: NutritionTargets;
   onChangeValues: (values: BodyValues) => void;
   onChangeGoal: (goal: Goal) => void;
   onChangeMode: (mode: BodyMode) => void;
@@ -157,7 +160,6 @@ export function BodyScreen({
   busy?: boolean;
   notice?: string | null;
 }) {
-  const targets = mode === 'easy' ? targetsFor(values, goal) : typed;
   const set = <K extends keyof BodyValues>(key: K, value: BodyValues[K]) =>
     onChangeValues({ ...values, [key]: value });
 
@@ -202,6 +204,7 @@ export function BodyScreen({
             label="エネルギー"
             unit="kcal"
             value={typed.kcal}
+            maxLength={5}
             onChange={(kcal) => onChangeTyped({ ...typed, kcal })}
           />
           <NumberRow
@@ -323,11 +326,14 @@ function NumberRow({
   unit,
   value,
   onChange,
+  maxLength = 3,
 }: {
   label: string;
   unit: string;
   value: number;
   onChange: (value: number) => void;
+  /** 桁数。エネルギーは 4桁(1,940 kcal)が入る必要があるので5。 */
+  maxLength?: number;
 }) {
   return (
     <View style={styles.numberRow}>
@@ -341,7 +347,7 @@ function NumberRow({
             if (Number.isFinite(next) && text.trim() !== '') onChange(next);
           }}
           keyboardType="number-pad"
-          maxLength={3}
+          maxLength={maxLength}
           style={styles.numberInput}
         />
         <Text style={styles.unit}>{unit}</Text>
