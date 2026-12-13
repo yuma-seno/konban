@@ -286,6 +286,15 @@ describe('userDataStore', () => {
     expect(parseUserData(drive.content ?? '')).toEqual(local);
   });
 
+  it('サインインしているかを返す。サインアウトすると していない になる', async () => {
+    const { store } = setup({ signedIn: true });
+
+    expect(await store.signInStatus()).toEqual({ signedIn: true });
+
+    await store.signOut();
+    expect(await store.signInStatus()).toEqual({ signedIn: false });
+  });
+
   it('削除は Drive のファイルと端末のキャッシュの両方を消す', async () => {
     const remote = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま'), LATER);
     const { store, file, drive } = setup({ remote: serializeUserData(remote) });
