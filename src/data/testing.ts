@@ -6,10 +6,12 @@
  */
 import type { AppData } from './app';
 import { createAppData } from './app';
-import { createGoogleAuth, type TokenStorage } from './auth';
+import { createGoogleAuth, type GoogleAuthProvider, type TokenStorage } from './auth';
 import type { DriveFileStore } from './drive';
 import { createLocalCache, type TextFile } from './localCache';
 import { serializeUserData, type PantryItem, type PlansSection, type ProfileSection, type UserData } from './document';
+import { NO_LEGACY_ROWS, type LegacyRows } from './legacy';
+import { NOT_MIGRATED, type MetaStore, type MigrationState } from './meta';
 import { createUserDataStore } from './store';
 
 /** 読み書きに時間がかかる状況を作る。並行した呼び出しの窓を広げる。 */
@@ -64,6 +66,25 @@ export function memoryTokenStorage(
     },
   };
   return storage;
+}
+
+/** 移行の印の置き場所の代わり。 */
+export function memoryMeta(
+  initial: MigrationState = NOT_MIGRATED,
+): MetaStore & { state: MigrationState } {
+  const meta = {
+    state: initial,
+    async read() {
+      return meta.state;
+    },
+    async write(state: MigrationState) {
+      meta.state = state;
+    },
+    async remove() {
+      meta.state = NOT_MIGRATED;
+    },
+  };
+  return meta;
 }
 
 /** Drive のファイルの代わり。書いた回数と中身を見られる。 */
@@ -133,12 +154,19 @@ export function openTestAppData(
     now?: number;
     /** 保存が失敗する状況を作る。 */
     driveFailure?: Error | null;
+    /** `app.db` に残っている行(移行の入力)。 */
+    legacy?: LegacyRows;
+    /** 移行の印。 */
+    migration?: MigrationState;
+    /** サインインの実装。既定は「この端末では使えない」。 */
+    provider?: Partial<GoogleAuthProvider>;
   } = {},
 ): {
   data: AppData;
   /** 端末に置いてある文書。 */
   file: TextFile & { content: string | null };
   drive: MemoryDrive;
+  meta: MetaStore & { state: MigrationState };
 } {
   const now = options.now ?? NOW;
   const file = memoryFile(
@@ -152,18 +180,30 @@ export function openTestAppData(
       : null,
   );
   const at = () => now;
+  const legacy = options.legacy ?? NO_LEGACY_ROWS;
+  const meta = memoryMeta(options.migration);
   const store = createUserDataStore({
     local: createLocalCache(file),
     remote: drive,
     auth: createGoogleAuth({
-      provider: { signIn: async () => null, restore: async () => null, signOut: async () => {} },
+      provider: {
+        // 既定は「サインインできる実装」。使えない実装を作るときは `provider` で差し替える。
+        signIn: async () => ({ accessToken: 'token', expiresAt: now + 3_600_000 }),
+        restore: async () => null,
+        signOut: async () => {},
+        ...options.provider,
+      },
       storage: tokens,
       now: at,
     }),
+    legacy: {
+      rows: async () => legacy,
+      meta,
+    },
     now: at,
     newId: sequentialIds('store'),
   });
-  return { data: createAppData({ store, newId: sequentialIds(), now: at }), file, drive };
+  return { data: createAppData({ store, newId: sequentialIds(), now: at }), file, drive, meta };
 }
 
 /** テスト用のプロフィール。中身の意味は画面群の issue が決めるので、形だけ作る。 */

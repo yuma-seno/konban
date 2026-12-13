@@ -128,7 +128,6 @@ function Screen({ name }: { name: string }) {
       // 設定はタブの根なので、下のタブが画面の下端に来るよう高さを決め打ちする。
       <View style={{ width: 390, height: 844, backgroundColor: colors.background }}>
         <SettingsScreen
-          account={{ name: 'ゆうま', email: 'yuma@example.com' }}
           profileCount={2}
           bodyReady
           onOpenAccount={() => {}}

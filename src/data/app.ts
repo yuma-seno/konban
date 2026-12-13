@@ -14,7 +14,7 @@
  * 前面復帰での読み直しは、画面側にその口ができたときにここへ足す。
  */
 import { updateSection, type SectionKey, type SectionValues, type UserData } from './document';
-import type { DeleteResult, UserDataStore } from './store';
+import type { DeleteResult, SignInResult, UserDataStore } from './store';
 
 export type AppData = {
   /** いまの文書。最初の1回だけ端末と同期先を突き合わせる。 */
@@ -25,6 +25,13 @@ export type AppData = {
   newId(): string;
   /** 現在時刻(ISO 8601)。作成日時に使う。 */
   now(): string;
+  /**
+   * Google にサインインして同期先から復元する。
+   *
+   * 画面がサインインに触れる口はここだけ。サインインの実装(同意画面そのもの)は
+   * `openUserDataStore` に渡す `GoogleAuthProvider` が持ち、画面は差し替えを知らない。
+   */
+  signIn(): Promise<SignInResult>;
   /** 同期先のファイルと端末のキャッシュを消す。 */
   deleteAll(): Promise<DeleteResult>;
 };
@@ -55,6 +62,13 @@ export function createAppData(options: {
     },
     newId: options.newId,
     now: () => new Date(options.now()).toISOString(),
+    async signIn() {
+      const result = await options.store.signIn();
+      // サインインは同期先と突き合わせる。写しをその結果に差し替え、次の `read` が
+      // サインイン前の文書を返さないようにする。
+      if (result.status === 'signed-in') cached = result.data;
+      return result;
+    },
     async deleteAll() {
       const result = await options.store.deleteAll();
       // 消したあとの文書は空。写しを捨てて、次の読み込みで読み直させる。

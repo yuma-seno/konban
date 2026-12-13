@@ -74,11 +74,14 @@ export function GoalScreen({
   onChangeGoal,
   onNext,
   onBack,
+  notice = null,
 }: {
   goal: Goal;
   onChangeGoal: (goal: Goal) => void;
   onNext: () => void;
   onBack: () => void;
+  /** ようこそ画面でのサインインの結果など、続ける前に伝えたいこと。 */
+  notice?: string | null;
 }) {
   return (
     <View style={styles.screen}>
@@ -91,6 +94,7 @@ export function GoalScreen({
 
       <Text style={styles.heading}>何を目指しますか</Text>
       <Text style={styles.note}>あとから変えられます。</Text>
+      {notice !== null && <Text style={styles.notice}>{notice}</Text>}
 
       <View style={styles.goalList}>
         {GOALS.map((option) => {
