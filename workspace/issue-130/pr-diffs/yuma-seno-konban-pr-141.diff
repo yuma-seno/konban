@@ -1,12 +1,13 @@
 diff --git a/package-lock.json b/package-lock.json
-index 3b282df5..883f0af0 100644
+index 3b282df5..10f34db7 100644
 --- a/package-lock.json
 +++ b/package-lock.json
-@@ -29,9 +29,12 @@
+@@ -29,9 +29,13 @@
        "devDependencies": {
          "@types/node": "^26.6.11",
          "@types/react": "~19.3.0",
 +        "@types/react-dom": "^19.3.0",
++        "esbuild": "^0.28.2",
          "eslint": "^9.39.5",
          "eslint-config-expo": "^58.0.4",
 +        "react-native-web": "^0.21.4",
@@ -15,7 +16,456 @@ index 3b282df5..883f0af0 100644
          "vitest": "^5.1.2",
          "yaml": "^2.8.0"
        }
-@@ -2102,12 +2105,11 @@
+@@ -1200,6 +1204,448 @@
+         "node": ">=6.9.0"
+       }
+     },
++    "node_modules/@esbuild/aix-ppc64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/aix-ppc64/-/aix-ppc64-0.28.2.tgz",
++      "integrity": "sha512-XExcO+dvLKvVtNTibSTBej1NCAbaGhWn9Ww1ZPx80qsahhPFe/8jgWP0IchNe0F3HwkU7n8ejhH8bjonqht8mQ==",
++      "cpu": [
++        "ppc64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "aix"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/android-arm": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/android-arm/-/android-arm-0.28.2.tgz",
++      "integrity": "sha512-kXXoiPVVGQcnIYGOeaovwOURpniDBpSq4A03qkQ+BMQqtGG6HYap3xne9C1O1yo4TR3qxlCX5IqqmX6fFo2Lqg==",
++      "cpu": [
++        "arm"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "android"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/android-arm64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/android-arm64/-/android-arm64-0.28.2.tgz",
++      "integrity": "sha512-5YfKeeI8qWfBZIX+u2xZC3Zlb3Os/gLS2sbEKM+I4ZOcsWmHS2WLysCcQZDAFRslDUU5Oiq44gf6PYN1vGwG5A==",
++      "cpu": [
++        "arm64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "android"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/android-x64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/android-x64/-/android-x64-0.28.2.tgz",
++      "integrity": "sha512-O387ite7SzUyCcy3JQX4P4bLtEA7bLLkx+esve5JHnyYfNTxcVpXZo9jhdB0lTKN44gztELTdU7nS8Nr16Fs1Q==",
++      "cpu": [
++        "x64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "android"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/darwin-arm64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/darwin-arm64/-/darwin-arm64-0.28.2.tgz",
++      "integrity": "sha512-n4KqkOQrraxHJcgjM1RvwbigfQKIKJVpM7xp+KsxiyUSrRdIXnt73VhrPAx0fV44hgfmIVKjxMN9J1t5jySVkw==",
++      "cpu": [
++        "arm64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "darwin"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/darwin-x64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/darwin-x64/-/darwin-x64-0.28.2.tgz",
++      "integrity": "sha512-uq6suIWYP37qzGddBKPw5QEQPi6HiLGsO7UmkpfyaYNQ3D+rN6w6WfwH+nuqcGXWvawGwxOEroO4YGnFh95azw==",
++      "cpu": [
++        "x64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "darwin"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/freebsd-arm64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/freebsd-arm64/-/freebsd-arm64-0.28.2.tgz",
++      "integrity": "sha512-n+I0BTSRIoy+d6RPKnEVwql5UwBJolytvY4mAOIEJorKlqgPII8ix6slVVrfZ5Tnj7glIZvloylbB/EJPMWEXw==",
++      "cpu": [
++        "arm64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "freebsd"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/freebsd-x64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/freebsd-x64/-/freebsd-x64-0.28.2.tgz",
++      "integrity": "sha512-78XJTJkvPs0kz2w61301PJjXl4g7q3JqiYMZ/M/yVI73EHBrCRTgkhu9oqG7vPqq+a/yadEW8aD+agKlk5xrmg==",
++      "cpu": [
++        "x64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "freebsd"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/linux-arm": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/linux-arm/-/linux-arm-0.28.2.tgz",
++      "integrity": "sha512-XlDnu2q5yoqems+xay6wSAcg9DDD7K9RLKZEBOMZm3ckNpJBvOX20tSfby8KfrrhINDyv9V2YVZKY/SpoGJI8w==",
++      "cpu": [
++        "arm"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/linux-arm64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/linux-arm64/-/linux-arm64-0.28.2.tgz",
++      "integrity": "sha512-pW4AC0P3it8c7do9MVM4p51FzHzdM/TZrerurgRcHJ2WTa1VQ1CIq18xncfpBJw4ojkiZZrKW2yIBWBP92j6Ug==",
++      "cpu": [
++        "arm64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/linux-ia32": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/linux-ia32/-/linux-ia32-0.28.2.tgz",
++      "integrity": "sha512-CYbnj78HsIeA+DhgUKgFCfvNsTHFhMMrinUrMZpDXJXKN8T3XViTZ/+wtHeVxEWY8ewSzTFN+nRmSwO2tZaLUQ==",
++      "cpu": [
++        "ia32"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/linux-loong64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/linux-loong64/-/linux-loong64-0.28.2.tgz",
++      "integrity": "sha512-buwkd8nsph4R+ajRvw0qM5Hja/TXQow3ptzWO2EbG/cqcIkHloRrdlBtQlshyYGTNFvfkfJ5tpPLVkY4DtsPfQ==",
++      "cpu": [
++        "loong64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/linux-mips64el": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/linux-mips64el/-/linux-mips64el-0.28.2.tgz",
++      "integrity": "sha512-ZVykbDyk7519VwiNb9Lcj9m8XM6v5V9uKPvrEMkkEedVewf+0itkhahp4HDpgERXhwLRpWFypsGbG/J8s0QjJA==",
++      "cpu": [
++        "mips64el"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/linux-ppc64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/linux-ppc64/-/linux-ppc64-0.28.2.tgz",
++      "integrity": "sha512-CAXl+Dtd9UUuJd8pKKdwh6MLm3MUMiqMPmhZ3tTSXPqfyQ3vDl6R5hZdZ/kYojK4ofXtdfSv1tFq8XzWx3heNQ==",
++      "cpu": [
++        "ppc64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/linux-riscv64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/linux-riscv64/-/linux-riscv64-0.28.2.tgz",
++      "integrity": "sha512-GeXCej4IQtU1B+QlDV8W/RRvbzI3O/Stss+/bCXv4lZls5WGRtu2a+3JkA3i4qIUlMXpcHebWpF8AkJhATowuA==",
++      "cpu": [
++        "riscv64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/linux-s390x": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/linux-s390x/-/linux-s390x-0.28.2.tgz",
++      "integrity": "sha512-3H1weTYZPxt/WOhByszQZybS9w5lKzUn1FDMsgEChbHWQwHYQQRfBxgCcZvPhjHfKyJjIievvMmEUawJrdY9Dg==",
++      "cpu": [
++        "s390x"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/linux-x64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/linux-x64/-/linux-x64-0.28.2.tgz",
++      "integrity": "sha512-4xTZr1FUmSoQW4XIWmit3tzQrUTZM+N3P0XV8xROKYF50XfI7xeO90+1bZvNwxIufQ9hDQVRJH5YhgPVF8A/HQ==",
++      "cpu": [
++        "x64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/netbsd-arm64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/netbsd-arm64/-/netbsd-arm64-0.28.2.tgz",
++      "integrity": "sha512-sSATRjPeDBg3pdgHoQfoYBob11Kk1FGa9lui5RIHZCoCkJa9QKlvl3/vKz2usCmYYjs7ymJR/2Nnsqe+Hjt5nw==",
++      "cpu": [
++        "arm64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "netbsd"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/netbsd-x64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/netbsd-x64/-/netbsd-x64-0.28.2.tgz",
++      "integrity": "sha512-lqnzCV+mM0gIADaKihiCg6ifgfU2L3h5E33rNQBN1Y4MaVGnzryzmvvf7UHxprpQdE8hpqLolJ9Rl+SkIRDpyw==",
++      "cpu": [
++        "x64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "netbsd"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/openbsd-arm64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/openbsd-arm64/-/openbsd-arm64-0.28.2.tgz",
++      "integrity": "sha512-AL2qJILH7lNjrDmCQDvdxMfAUIv8KMNZOvrwAQ8i8//ntL9FflhOyMJ8OZSMBb8/AWXe3/5v5S20y3zCoZWKoQ==",
++      "cpu": [
++        "arm64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "openbsd"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/openbsd-x64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/openbsd-x64/-/openbsd-x64-0.28.2.tgz",
++      "integrity": "sha512-QtiuPytchRyC4rwUKhexJdQKvDuZ6hWloi3igqPQNUJCS1/v9EiO3UTOXR6A3FoMo4fnAKbWJdqaIwhOzh8qEw==",
++      "cpu": [
++        "x64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "openbsd"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/openharmony-arm64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/openharmony-arm64/-/openharmony-arm64-0.28.2.tgz",
++      "integrity": "sha512-WkhYDmpTjLvGlScA1rwjRUmhl4k8oXR3cIbtqWmELgU/dFeHHlEllxDvdWcNJV9rbzCexB5vz8gtNewWLgCT7Q==",
++      "cpu": [
++        "arm64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "openharmony"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/sunos-x64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/sunos-x64/-/sunos-x64-0.28.2.tgz",
++      "integrity": "sha512-GPMSkTOtMnv2U2F8gxe4Io6qmVs+YKyp832Etqqxr0hFngmXQ3rzwytelm3GIn7T4VviRUlf3sOgBOiTdvaf7g==",
++      "cpu": [
++        "x64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "sunos"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/win32-arm64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/win32-arm64/-/win32-arm64-0.28.2.tgz",
++      "integrity": "sha512-PIhhEkE9uPBleRBrQEJpUn7MBnibZzbGzYWPmY3x+YoVg/95zbjB4CxPPOQ8l5tYYM4mMaCthF8/1DIfBQQyWQ==",
++      "cpu": [
++        "arm64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "win32"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/win32-ia32": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/win32-ia32/-/win32-ia32-0.28.2.tgz",
++      "integrity": "sha512-YmJbfTlvU7Sdn9BB+4PRES4oB6pxgS37MAONj+hBr/cpXS1aBPKXxNnDbu+QCWPj0o9dgyxeq79g6c5P8KeuYA==",
++      "cpu": [
++        "ia32"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "win32"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@esbuild/win32-x64": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/@esbuild/win32-x64/-/win32-x64-0.28.2.tgz",
++      "integrity": "sha512-5ebpxr3nWMzrL/rnUI755Jkuee0bHL/Gq0WTF9lvcpv73wAp5eu8MfBUgWK9bhWvZjj7yX8etf/8tI8Ney695g==",
++      "cpu": [
++        "x64"
++      ],
++      "dev": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "win32"
++      ],
++      "engines": {
++        "node": ">=18"
++      }
++    },
+     "node_modules/@eslint-community/eslint-utils": {
+       "version": "4.10.1",
+       "resolved": "https://registry.npmjs.org/@eslint-community/eslint-utils/-/eslint-utils-4.10.1.tgz",
+@@ -2102,12 +2548,11 @@
        }
      },
      "node_modules/@oxc-project/types": {
@@ -31,7 +481,7 @@ index 3b282df5..883f0af0 100644
        "funding": {
          "url": "https://github.com/sponsors/oxc-project"
        }
-@@ -3255,9 +3257,9 @@
+@@ -3255,9 +3700,9 @@
        }
      },
      "node_modules/@rolldown/binding-android-arm-eabi": {
@@ -44,7 +494,7 @@ index 3b282df5..883f0af0 100644
        "cpu": [
          "arm"
        ],
-@@ -3267,15 +3269,14 @@
+@@ -3267,15 +3712,14 @@
        "os": [
          "android"
        ],
@@ -63,7 +513,7 @@ index 3b282df5..883f0af0 100644
        "cpu": [
          "arm64"
        ],
-@@ -3285,15 +3286,14 @@
+@@ -3285,15 +3729,14 @@
        "os": [
          "android"
        ],
@@ -82,7 +532,7 @@ index 3b282df5..883f0af0 100644
        "cpu": [
          "arm64"
        ],
-@@ -3303,15 +3303,14 @@
+@@ -3303,15 +3746,14 @@
        "os": [
          "darwin"
        ],
@@ -101,7 +551,7 @@ index 3b282df5..883f0af0 100644
        "cpu": [
          "x64"
        ],
-@@ -3321,15 +3320,14 @@
+@@ -3321,15 +3763,14 @@
        "os": [
          "darwin"
        ],
@@ -120,7 +570,7 @@ index 3b282df5..883f0af0 100644
        "cpu": [
          "x64"
        ],
-@@ -3339,15 +3337,14 @@
+@@ -3339,15 +3780,14 @@
        "os": [
          "freebsd"
        ],
@@ -139,7 +589,7 @@ index 3b282df5..883f0af0 100644
        "cpu": [
          "arm"
        ],
-@@ -3357,15 +3354,14 @@
+@@ -3357,15 +3797,14 @@
        "os": [
          "linux"
        ],
@@ -158,7 +608,7 @@ index 3b282df5..883f0af0 100644
        "cpu": [
          "arm64"
        ],
-@@ -3378,15 +3374,14 @@
+@@ -3378,15 +3817,14 @@
        "os": [
          "linux"
        ],
@@ -177,7 +627,7 @@ index 3b282df5..883f0af0 100644
        "cpu": [
          "arm64"
        ],
-@@ -3399,15 +3394,14 @@
+@@ -3399,15 +3837,14 @@
        "os": [
          "linux"
        ],
@@ -196,7 +646,7 @@ index 3b282df5..883f0af0 100644
        "cpu": [
          "ppc64"
        ],
-@@ -3420,15 +3414,14 @@
+@@ -3420,15 +3857,14 @@
        "os": [
          "linux"
        ],
@@ -215,7 +665,7 @@ index 3b282df5..883f0af0 100644
        "cpu": [
          "s390x"
        ],
-@@ -3441,15 +3434,14 @@
+@@ -3441,15 +3877,14 @@
        "os": [
          "linux"
        ],
@@ -234,7 +684,7 @@ index 3b282df5..883f0af0 100644
        "cpu": [
          "x64"
        ],
-@@ -3462,15 +3454,14 @@
+@@ -3462,15 +3897,14 @@
        "os": [
          "linux"
        ],
@@ -253,7 +703,7 @@ index 3b282df5..883f0af0 100644
        "cpu": [
          "x64"
        ],
-@@ -3483,15 +3474,14 @@
+@@ -3483,15 +3917,14 @@
        "os": [
          "linux"
        ],
@@ -272,7 +722,7 @@ index 3b282df5..883f0af0 100644
        "cpu": [
          "arm64"
        ],
-@@ -3501,33 +3491,31 @@
+@@ -3501,33 +3934,31 @@
        "os": [
          "openharmony"
        ],
@@ -313,7 +763,7 @@ index 3b282df5..883f0af0 100644
        "cpu": [
          "arm64"
        ],
-@@ -3537,15 +3525,14 @@
+@@ -3537,15 +3968,14 @@
        "os": [
          "win32"
        ],
@@ -332,7 +782,7 @@ index 3b282df5..883f0af0 100644
        "cpu": [
          "x64"
        ],
-@@ -3555,18 +3542,16 @@
+@@ -3555,18 +3985,16 @@
        "os": [
          "win32"
        ],
@@ -355,7 +805,7 @@ index 3b282df5..883f0af0 100644
      },
      "node_modules/@rtsao/scc": {
        "version": "1.1.0",
-@@ -3712,6 +3697,16 @@
+@@ -3712,6 +4140,16 @@
          "csstype": "^3.2.2"
        }
      },
@@ -372,7 +822,7 @@ index 3b282df5..883f0af0 100644
      "node_modules/@types/react-test-renderer": {
        "version": "19.3.1",
        "resolved": "https://registry.npmjs.org/@types/react-test-renderer/-/react-test-renderer-19.3.1.tgz",
-@@ -5368,6 +5363,16 @@
+@@ -5368,6 +5806,16 @@
          "url": "https://opencollective.com/core-js"
        }
      },
@@ -389,7 +839,7 @@ index 3b282df5..883f0af0 100644
      "node_modules/cross-spawn": {
        "version": "7.1.2",
        "resolved": "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.1.2.tgz",
-@@ -5382,6 +5387,16 @@
+@@ -5382,6 +5830,16 @@
          "node": ">= 8"
        }
      },
@@ -406,7 +856,56 @@ index 3b282df5..883f0af0 100644
      "node_modules/css-select": {
        "version": "5.2.2",
        "resolved": "https://registry.npmjs.org/css-select/-/css-select-5.2.2.tgz",
-@@ -7352,6 +7367,39 @@
+@@ -6072,6 +6530,48 @@
+         "url": "https://github.com/sponsors/ljharb"
+       }
+     },
++    "node_modules/esbuild": {
++      "version": "0.28.2",
++      "resolved": "https://registry.npmjs.org/esbuild/-/esbuild-0.28.2.tgz",
++      "integrity": "sha512-HKVLS8dvII+xoKW9kmqxbRKrnWEXfJJr/FZhhJmiqIB0e053QNYFqOBouTMO/k5sID4MvCiUCvv8b9M4h32wIA==",
++      "dev": true,
++      "hasInstallScript": true,
++      "license": "MIT",
++      "bin": {
++        "esbuild": "bin/esbuild"
++      },
++      "engines": {
++        "node": ">=18"
++      },
++      "optionalDependencies": {
++        "@esbuild/aix-ppc64": "0.28.2",
++        "@esbuild/android-arm": "0.28.2",
++        "@esbuild/android-arm64": "0.28.2",
++        "@esbuild/android-x64": "0.28.2",
++        "@esbuild/darwin-arm64": "0.28.2",
++        "@esbuild/darwin-x64": "0.28.2",
++        "@esbuild/freebsd-arm64": "0.28.2",
++        "@esbuild/freebsd-x64": "0.28.2",
++        "@esbuild/linux-arm": "0.28.2",
++        "@esbuild/linux-arm64": "0.28.2",
++        "@esbuild/linux-ia32": "0.28.2",
++        "@esbuild/linux-loong64": "0.28.2",
++        "@esbuild/linux-mips64el": "0.28.2",
++        "@esbuild/linux-ppc64": "0.28.2",
++        "@esbuild/linux-riscv64": "0.28.2",
++        "@esbuild/linux-s390x": "0.28.2",
++        "@esbuild/linux-x64": "0.28.2",
++        "@esbuild/netbsd-arm64": "0.28.2",
++        "@esbuild/netbsd-x64": "0.28.2",
++        "@esbuild/openbsd-arm64": "0.28.2",
++        "@esbuild/openbsd-x64": "0.28.2",
++        "@esbuild/openharmony-arm64": "0.28.2",
++        "@esbuild/sunos-x64": "0.28.2",
++        "@esbuild/win32-arm64": "0.28.2",
++        "@esbuild/win32-ia32": "0.28.2",
++        "@esbuild/win32-x64": "0.28.2"
++      }
++    },
+     "node_modules/escalade": {
+       "version": "3.2.0",
+       "resolved": "https://registry.npmjs.org/escalade/-/escalade-3.2.0.tgz",
+@@ -7352,6 +7852,39 @@
          "bser": "2.1.2"
        }
      },
@@ -446,7 +945,7 @@ index 3b282df5..883f0af0 100644
      "node_modules/fetch-nodeshim": {
        "version": "0.4.11",
        "resolved": "https://registry.npmjs.org/fetch-nodeshim/-/fetch-nodeshim-0.4.11.tgz",
-@@ -7505,7 +7553,6 @@
+@@ -7505,7 +8038,6 @@
        "os": [
          "darwin"
        ],
@@ -454,7 +953,7 @@ index 3b282df5..883f0af0 100644
        "engines": {
          "node": "^8.16.0 || ^10.6.0 || >=11.0.0"
        }
-@@ -7894,6 +7941,13 @@
+@@ -7894,6 +8426,13 @@
          "node": ">= 14"
        }
      },
@@ -468,7 +967,7 @@ index 3b282df5..883f0af0 100644
      "node_modules/ignore": {
        "version": "5.3.2",
        "resolved": "https://registry.npmjs.org/ignore/-/ignore-5.3.2.tgz",
-@@ -7946,6 +8000,16 @@
+@@ -7946,6 +8485,16 @@
        "integrity": "sha512-k/vGaX4/Yla3WzyMCvTQOXYeIHvqOKtnqBduzTHpzpQZzAskKMhZ2K+EnBiSM9zGSoIFeMpXKxa4dYeZIQqewQ==",
        "license": "ISC"
      },
@@ -485,7 +984,7 @@ index 3b282df5..883f0af0 100644
      "node_modules/internal-slot": {
        "version": "1.1.0",
        "resolved": "https://registry.npmjs.org/internal-slot/-/internal-slot-1.1.0.tgz",
-@@ -9551,7 +9615,6 @@
+@@ -9551,7 +10100,6 @@
        "os": [
          "win32"
        ],
@@ -493,7 +992,7 @@ index 3b282df5..883f0af0 100644
        "engines": {
          "node": ">=20"
        }
-@@ -9608,6 +9671,27 @@
+@@ -9608,6 +10156,27 @@
          "semver": "bin/semver.js"
        }
      },
@@ -521,7 +1020,7 @@ index 3b282df5..883f0af0 100644
      "node_modules/node-forge": {
        "version": "1.4.4",
        "resolved": "https://registry.npmjs.org/node-forge/-/node-forge-1.4.4.tgz",
-@@ -9713,7 +9797,7 @@
+@@ -9713,7 +10282,7 @@
        "version": "4.1.1",
        "resolved": "https://registry.npmjs.org/object-assign/-/object-assign-4.1.1.tgz",
        "integrity": "sha512-rJgTQnkUnH1sFw8yT6VSU3zD3sWmu6sZhIseY8VX+GRu3P6F7Fu+JNDoXfklElbLJSnc3FUQHVe4cU5hj+BcUg==",
@@ -530,7 +1029,7 @@ index 3b282df5..883f0af0 100644
        "license": "MIT",
        "engines": {
          "node": ">=0.10.0"
-@@ -10221,6 +10305,13 @@
+@@ -10221,6 +10790,13 @@
          "node": "^10 || ^12 || >=14"
        }
      },
@@ -544,7 +1043,7 @@ index 3b282df5..883f0af0 100644
      "node_modules/prelude-ls": {
        "version": "1.2.1",
        "resolved": "https://registry.npmjs.org/prelude-ls/-/prelude-ls-1.2.1.tgz",
-@@ -10543,6 +10634,41 @@
+@@ -10543,6 +11119,41 @@
          "react-native": "*"
        }
      },
@@ -586,7 +1085,7 @@ index 3b282df5..883f0af0 100644
      "node_modules/react-native-worklets": {
        "version": "0.14.1",
        "resolved": "https://registry.npmjs.org/react-native-worklets/-/react-native-worklets-0.14.1.tgz",
-@@ -10825,14 +10951,13 @@
+@@ -10825,14 +11436,13 @@
        }
      },
      "node_modules/rolldown": {
@@ -605,7 +1104,7 @@ index 3b282df5..883f0af0 100644
          "@rolldown/pluginutils": "^1.0.0"
        },
        "bin": {
-@@ -10842,22 +10967,22 @@
+@@ -10842,22 +11452,22 @@
          "node": "^20.19.0 || >=22.12.0"
        },
        "optionalDependencies": {
@@ -644,7 +1143,7 @@ index 3b282df5..883f0af0 100644
        }
      },
      "node_modules/safe-array-concat": {
-@@ -11143,6 +11268,13 @@
+@@ -11143,6 +11753,13 @@
          "node": ">= 0.4"
        }
      },
@@ -658,7 +1157,7 @@ index 3b282df5..883f0af0 100644
      "node_modules/setprototypeof": {
        "version": "1.2.0",
        "resolved": "https://registry.npmjs.org/setprototypeof/-/setprototypeof-1.2.0.tgz",
-@@ -11560,6 +11692,13 @@
+@@ -11560,6 +12177,13 @@
        "integrity": "sha512-0MP/Cxx5SzeeZ10p/bZI0S6MpgD+yxAhi1BOQ34jgnMXsCq3j1t6tQnZu+KdlL7dvJTLT3g9xN8tl10TqgFMcg==",
        "license": "MIT"
      },
@@ -672,7 +1171,7 @@ index 3b282df5..883f0af0 100644
      "node_modules/supports-color": {
        "version": "7.2.0",
        "resolved": "https://registry.npmjs.org/supports-color/-/supports-color-7.2.0.tgz",
-@@ -11723,6 +11862,13 @@
+@@ -11723,6 +12347,13 @@
        "integrity": "sha512-FWAPzCIHZHnrE/5/w9MPk0kK25hSQSH2IKhYh9PyjS3SG/+IEMvlwIHbhz+oF7xl54I+ueZlVnMjyzdSwLmAwA==",
        "license": "MIT"
      },
@@ -686,7 +1185,7 @@ index 3b282df5..883f0af0 100644
      "node_modules/ts-api-utils": {
        "version": "2.5.0",
        "resolved": "https://registry.npmjs.org/ts-api-utils/-/ts-api-utils-2.5.0.tgz",
-@@ -11875,6 +12021,33 @@
+@@ -11875,6 +12506,33 @@
          "node": ">=14.17"
        }
      },
@@ -720,7 +1219,7 @@ index 3b282df5..883f0af0 100644
      "node_modules/unbox-primitive": {
        "version": "1.1.0",
        "resolved": "https://registry.npmjs.org/unbox-primitive/-/unbox-primitive-1.1.0.tgz",
-@@ -12062,17 +12235,16 @@
+@@ -12062,17 +12720,16 @@
        }
      },
      "node_modules/vite": {
@@ -742,7 +1241,7 @@ index 3b282df5..883f0af0 100644
          "tinyglobby": "^0.2.17"
        },
        "bin": {
-@@ -12090,7 +12262,7 @@
+@@ -12090,7 +12747,7 @@
        },
        "peerDependencies": {
          "@types/node": "^20.19.0 || >=22.12.0",
@@ -751,7 +1250,7 @@ index 3b282df5..883f0af0 100644
          "esbuild": "^0.27.0 || ^0.28.0",
          "jiti": ">=1.21.0",
          "less": "^4.0.0",
-@@ -12147,7 +12319,6 @@
+@@ -12147,7 +12804,6 @@
        "integrity": "sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==",
        "dev": true,
        "license": "MIT",
@@ -759,7 +1258,7 @@ index 3b282df5..883f0af0 100644
        "engines": {
          "node": ">=12"
        },
-@@ -12272,12 +12443,30 @@
+@@ -12272,12 +12928,30 @@
          "defaults": "^1.0.3"
        }
      },
@@ -791,23 +1290,25 @@ index 3b282df5..883f0af0 100644
        "version": "0.2.0",
        "resolved": "https://registry.npmjs.org/whatwg-url-minimum/-/whatwg-url-minimum-0.2.0.tgz",
 diff --git a/package.json b/package.json
-index 14a57b3b..23b75df1 100644
+index 14a57b3b..b355d580 100644
 --- a/package.json
 +++ b/package.json
-@@ -19,7 +19,7 @@
+@@ -19,7 +19,8 @@
      "typecheck": "tsc --noEmit",
      "lint": "eslint .",
      "test": "vitest run",
 -    "screenshots": "node scripts/screenshots.mjs"
++    "screenshots": "node scripts/screenshots.mjs",
 +    "screenshots:shopping": "node scripts/screenshots-shopping.mjs"
    },
    "dependencies": {
      "drizzle-orm": "^0.45.4",
-@@ -43,9 +43,12 @@
+@@ -43,9 +44,13 @@
    "devDependencies": {
      "@types/node": "^26.6.11",
      "@types/react": "~19.3.0",
 +    "@types/react-dom": "^19.3.0",
++    "esbuild": "^0.28.2",
      "eslint": "^9.39.5",
      "eslint-config-expo": "^58.0.4",
 +    "react-native-web": "^0.21.4",
@@ -993,7 +1494,7 @@ index 00000000..e717341b
 +);
 diff --git a/scripts/screenshots-shopping.mjs b/scripts/screenshots-shopping.mjs
 new file mode 100644
-index 00000000..d53d67ca
+index 00000000..a56cb913
 --- /dev/null
 +++ b/scripts/screenshots-shopping.mjs
 @@ -0,0 +1,213 @@
@@ -1001,8 +1502,8 @@ index 00000000..d53d67ca
 +/**
 + * 実装した画面のスクリーンショットを撮る(開発用)。
 + *
-+ *   npm run screenshots
-+ *   npm run screenshots -- --out /tmp/shots --font-dir /path/to/noto-sans-jp
++ *   npm run screenshots:shopping
++ *   npm run screenshots:shopping -- --out /tmp/shots --font-dir /path/to/noto-sans-jp
 + *
 + * 画面の部品(`src/screens/`)を react-native-web で HTML にし、chromium の
 + * ヘッドレスで 390x844 を撮る。`designs/130` のモックと同じ大きさなので、並べて
@@ -1557,7 +2058,7 @@ index 00000000..b352c178
 +  },
 +});
 diff --git a/src/app/shopping.tsx b/src/app/shopping.tsx
-index 3f813a75..818747d5 100644
+index 3f813a75..ad678ab3 100644
 --- a/src/app/shopping.tsx
 +++ b/src/app/shopping.tsx
 @@ -1,56 +1,60 @@
@@ -1584,9 +2085,11 @@ index 3f813a75..818747d5 100644
  
  import { openDatabases } from '../db';
  import type { AppDatabase } from '../db/app/driver';
+-import { listPlans, loadPlan, type PlanSummary, type StoredPlan } from '../db/app/plans';
+-import { listProfiles } from '../db/app/profiles';
 +import { addPantryItem, listPantry, removePantryItem, type StoredPantryItem } from '../db/app/pantry';
- import { listPlans, loadPlan, type PlanSummary, type StoredPlan } from '../db/app/plans';
- import { listProfiles } from '../db/app/profiles';
++import { loadLatestPlan, loadPlan, type StoredPlan } from '../db/app/plans';
++import { loadActiveProfile } from '../db/app/profiles';
  import { loadEngineRecipes } from '../db/recipes/load';
 -import type { ShoppingListItem, ShoppingMeal, ShoppingRange } from '../shopping/list';
 -import { defaultRange, shiftRange, todayIso, weekdayOf, type RangeEdge } from '../shopping/range';
@@ -1642,13 +2145,12 @@ index 3f813a75..818747d5 100644
        },
        (error: unknown) => {
          console.error('買い物リストを読めませんでした', error);
-@@ -60,165 +64,147 @@ export default function ShoppingScreen() {
+@@ -60,192 +64,172 @@ export default function ShoppingScreen() {
      return () => {
        active = false;
      };
 -  }, [planId, attempt]);
-+  }, [planId]);
- 
+-
 -  return (
 -    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
 -      <StatusBar style="auto" />
@@ -1663,28 +2165,10 @@ index 3f813a75..818747d5 100644
 -        </Pressable>
 -        <Text style={styles.title}>買い物リスト</Text>
 -      </View>
-+  if (load.status !== 'ready') {
-+    return (
-+      <Shell>
-+        <Text style={styles.loading}>
-+          {load.status === 'failed'
-+            ? '買い物リストを読み込めませんでした。少し時間をおいて、もう一度お試しください。'
-+            : '読み込んでいます…'}
-+        </Text>
-+      </Shell>
-+    );
-+  }
- 
+-
 -      <ScrollView contentContainerStyle={styles.content}>
 -        <Text style={styles.lead}>選んだ範囲の食材を、名前ごとにまとめます。</Text>
-+  const { source } = load;
-+  // この画面でしるしを付けたものは、まだ家にあるものに数えない。数えると、しるしを
-+  // 付けた瞬間にその行がリストから消えて、取り消せなくなる。
-+  const boughtIds = new Set(Object.values(bought));
-+  const pantry = source.pantry.filter((item) => !boughtIds.has(item.id));
-+  const view = shoppingView({ ...source, pantry, range, usePantry });
-+  const summary = shoppingSummary(range, view);
- 
+-
 -        <Text style={styles.sectionLabel}>範囲</Text>
 -        <Pressable
 -          accessibilityRole="button"
@@ -1693,6 +2177,63 @@ index 3f813a75..818747d5 100644
 -        >
 -          <Text style={styles.presetText}>今日〜日曜</Text>
 -        </Pressable>
++  }, [planId]);
+ 
+-        <RangeRow edge="from" range={range} onChange={setRange} />
+-        <RangeRow edge="to" range={range} onChange={setRange} />
+-
+-        <Body
+-          load={load}
+-          range={range}
+-          onRetry={() => {
+-            setLoad({ status: 'loading' });
+-            setAttempt((count) => count + 1);
+-          }}
+-        />
+-      </ScrollView>
+-    </SafeAreaView>
+-  );
+-}
+-
+-/**
+- * 出せるものがあるかで描き分ける。
+- *
+- * 一覧は範囲から毎回その場で作る。範囲を動かすたびに必要な計算で、レシピDBを引き直す
+- * わけではないため、覚えておく必要がない。
+- */
+-function Body({ load, range, onRetry }: { load: Load; range: ShoppingRange; onRetry: () => void }) {
+-  if (load.status === 'failed') {
++  if (load.status !== 'ready') {
+     return (
+-      <Note title="買い物リストを読み込めませんでした。" detail="少し時間をおいて、もう一度お試しください。">
+-        <Pressable accessibilityRole="button" onPress={onRetry} style={styles.preset}>
+-          <Text style={styles.presetText}>読み直す</Text>
+-        </Pressable>
+-      </Note>
++      <Shell>
++        <Text style={styles.loading}>
++          {load.status === 'failed'
++            ? '買い物リストを読み込めませんでした。少し時間をおいて、もう一度お試しください。'
++            : '読み込んでいます…'}
++        </Text>
++      </Shell>
+     );
+   }
+-  if (load.status === 'loading') {
+-    return <Text style={styles.sectionLabel}>読み込んでいます…</Text>;
+-  }
+ 
+-  const view = shoppingView({ ...load.source, range });
+-  if (view.kind === 'items') {
+-    return <Items items={view.items} />;
++  const { source } = load;
++  // この画面でしるしを付けたものは、まだ家にあるものに数えない。数えると、しるしを
++  // 付けた瞬間にその行がリストから消えて、取り消せなくなる。
++  const boughtIds = new Set(Object.values(bought));
++  const pantry = source.pantry.filter((item) => !boughtIds.has(item.id));
++  const view = shoppingView({ ...source, pantry, range, usePantry });
++  const summary = shoppingSummary(range, view);
++
 +  async function onCheck(name: string) {
 +    const { app } = await openDatabases();
 +    const existing = bought[name];
@@ -1710,9 +2251,7 @@ index 3f813a75..818747d5 100644
 +      );
 +      return;
 +    }
- 
--        <RangeRow edge="from" range={range} onChange={setRange} />
--        <RangeRow edge="to" range={range} onChange={setRange} />
++
 +    // 買ったものは家に戻る。買った量がそのまま購入量で、期限は食材ごとの日数から。
 +    const purchase = findPurchase(view, name);
 +    if (!purchase) return;
@@ -1727,18 +2266,18 @@ index 3f813a75..818747d5 100644
 +          }
 +        : current,
 +    );
-+  }
- 
--        <Body
--          load={load}
+   }
+-  if (view.kind === 'empty') {
++
 +  if (picking) {
-+    return (
+     return (
+-      <Note
+-        title="この範囲の献立はまだありません。"
+-        detail="献立が入ると、この範囲の食材がここにまとまります。"
+-      />
 +      <Shell>
 +        <RangePicker
-           range={range}
--          onRetry={() => {
--            setLoad({ status: 'loading' });
--            setAttempt((count) => count + 1);
++          range={range}
 +          summary={summary}
 +          onCancel={() => setPicking(false)}
 +          onCommit={(next) => {
@@ -1746,51 +2285,30 @@ index 3f813a75..818747d5 100644
 +            setRange(next);
 +            setBought({});
 +            setPicking(false);
-           }}
-         />
--      </ScrollView>
--    </SafeAreaView>
--  );
--}
--
--/**
-- * 出せるものがあるかで描き分ける。
-- *
-- * 一覧は範囲から毎回その場で作る。範囲を動かすたびに必要な計算で、レシピDBを引き直す
-- * わけではないため、覚えておく必要がない。
-- */
--function Body({ load, range, onRetry }: { load: Load; range: ShoppingRange; onRetry: () => void }) {
--  if (load.status === 'failed') {
--    return (
--      <Note title="買い物リストを読み込めませんでした。" detail="少し時間をおいて、もう一度お試しください。">
--        <Pressable accessibilityRole="button" onPress={onRetry} style={styles.preset}>
--          <Text style={styles.presetText}>読み直す</Text>
--        </Pressable>
--      </Note>
++          }}
++        />
 +      </Shell>
      );
    }
--  if (load.status === 'loading') {
--    return <Text style={styles.sectionLabel}>読み込んでいます…</Text>;
--  }
- 
--  const view = shoppingView({ ...load.source, range });
--  if (view.kind === 'items') {
--    return <Items items={view.items} />;
--  }
--  if (view.kind === 'empty') {
--    return (
--      <Note
--        title="この範囲の献立はまだありません。"
--        detail="献立が入ると、この範囲の食材がここにまとまります。"
--      />
--    );
--  }
-   return (
+-  return (
 -    <Note
 -      title="献立のレシピが、いまのレシピデータに見つかりませんでした。"
 -      detail="この範囲の献立を作り直すと、買い物リストも作り直せます。"
 -    />
+-  );
+-}
+ 
+-function Items({ items }: { items: ShoppingListItem[] }) {
+   return (
+-    <View style={styles.list}>
+-      <Text style={styles.count}>{items.length}品</Text>
+-      {items.map((item) => (
+-        <View key={item.name} style={styles.item}>
+-          <Text style={styles.itemName}>{item.name}</Text>
+-          <Text style={styles.itemGram}>{item.g}g</Text>
+-        </View>
+-      ))}
+-    </View>
 +    <Shell>
 +      <View style={styles.fallback}>
 +        <ShoppingScreen
@@ -1815,26 +2333,6 @@ index 3f813a75..818747d5 100644
    );
  }
  
--function Items({ items }: { items: ShoppingListItem[] }) {
-+/** 画面の外枠。`headerShown: false` なので、上端の余白だけここで作る。 */
-+function Shell({ children }: { children: ReactNode }) {
-   return (
--    <View style={styles.list}>
--      <Text style={styles.count}>{items.length}品</Text>
--      {items.map((item) => (
--        <View key={item.name} style={styles.item}>
--          <Text style={styles.itemName}>{item.name}</Text>
--          <Text style={styles.itemGram}>{item.g}g</Text>
--        </View>
--      ))}
--    </View>
-+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
-+      <StatusBar style="auto" />
-+      {children}
-+    </SafeAreaView>
-   );
- }
- 
 -/** 淡く案内するための枠。叱らないので、色は強調の淡い版だけを使う。 */
 -function Note({
 -  title,
@@ -1845,27 +2343,18 @@ index 3f813a75..818747d5 100644
 -  detail: string;
 -  children?: ReactNode;
 -}) {
--  return (
++/** 画面の外枠。`headerShown: false` なので、上端の余白だけここで作る。 */
++function Shell({ children }: { children: ReactNode }) {
+   return (
 -    <View style={styles.note}>
 -      <Text style={styles.noteTitle}>{title}</Text>
 -      <Text style={styles.noteDetail}>{detail}</Text>
--      {children}
++    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
++      <StatusBar style="auto" />
+       {children}
 -    </View>
--  );
-+function noticeOf(view: ReturnType<typeof shoppingView>) {
-+  if (view.kind === 'empty') {
-+    return {
-+      title: 'この範囲で買うものはありません。',
-+      detail: '献立が入るか、家にあるものが減ると、ここに並びます。',
-+    };
-+  }
-+  if (view.kind === 'mismatch') {
-+    return {
-+      title: '献立のレシピが、いまのレシピデータに見つかりませんでした。',
-+      detail: 'この範囲の献立を作り直すと、買い物リストも作り直せます。',
-+    };
-+  }
-+  return null;
++    </SafeAreaView>
+   );
  }
  
 -/** 範囲の片端。開始日・終了日を1日ずつ動かす。 */
@@ -1902,9 +2391,20 @@ index 3f813a75..818747d5 100644
 -      </Pressable>
 -    </View>
 -  );
-+/** 買ったしるしの取り消しで、パントリーの行を落とす。 */
-+function without(pantry: StoredPantryItem[], id: number): StoredPantryItem[] {
-+  return pantry.filter((item) => item.id !== id);
++function noticeOf(view: ReturnType<typeof shoppingView>) {
++  if (view.kind === 'empty') {
++    return {
++      title: 'この範囲で買うものはありません。',
++      detail: '献立が入るか、家にあるものが減ると、ここに並びます。',
++    };
++  }
++  if (view.kind === 'mismatch') {
++    return {
++      title: '献立のレシピが、いまのレシピデータに見つかりませんでした。',
++      detail: 'この範囲の献立を作り直すと、買い物リストも作り直せます。',
++    };
++  }
++  return null;
  }
  
 -/** `YYYY-MM-DD` を「1月5日(月)」にする。 */
@@ -1912,6 +2412,11 @@ index 3f813a75..818747d5 100644
 -  const month = Number(date.slice(5, 7));
 -  const day = Number(date.slice(8, 10));
 -  return `${month}月${day}日(${WEEKDAYS[weekdayOf(date)]})`;
++/** 買ったしるしの取り消しで、パントリーの行を落とす。 */
++function without(pantry: StoredPantryItem[], id: number): StoredPantryItem[] {
++  return pantry.filter((item) => item.id !== id);
++}
++
 +/** 買うものの中から1品を引く。調味料は畳んだ側にしかない。 */
 +function findPurchase(
 +  view: ReturnType<typeof shoppingView>,
@@ -1926,14 +2431,20 @@ index 3f813a75..818747d5 100644
  }
  
  /**
-@@ -227,13 +213,14 @@ function formatDay(date: string): string {
-  * 献立は、`planId` があればそれを、無ければいちばん新しい期間のものを開く。プロフィール
-  * は家族ぶん複数ありうるので、どのプロフィールの献立でも開始日がいちばん新しいものを選ぶ。
+  * 画面が読む献立とレシピ。
+  *
+- * 献立は、`planId` があればそれを、無ければいちばん新しい期間のものを開く。プロフィール
+- * は家族ぶん複数ありうるので、どのプロフィールの献立でも開始日がいちばん新しいものを選ぶ。
++ * 献立は、`planId` があればそれを、無ければ表示中のプロフィールのいちばん新しい期間の
++ * ものを開く。家族ぶんの献立から選ぶと、`/profiles` で切り替えた相手ではなく、先頭の
++ * 人の献立でリストを作ってしまう(献立画面は表示中の1人を見ている)。
   */
 -async function readSource(planId: number | null): Promise<ShoppingSource> {
 +async function readSource(planId: number | null): Promise<Source> {
    const { app, recipes } = await openDatabases();
-   const plan = planId === null ? await loadLatestPlan(app) : await loadPlan(app, planId);
+-  const plan = planId === null ? await loadLatestPlan(app) : await loadPlan(app, planId);
++  const plan =
++    planId === null ? await loadLatestPlanForActive(app) : await loadPlan(app, planId);
    return {
      // `loadPlan` は日付順・食タイプ順に返す。集計が見るのは date と recipeId だけ。
      meals: plan?.slots ?? [],
@@ -1942,7 +2453,23 @@ index 3f813a75..818747d5 100644
    };
  }
  
-@@ -260,125 +247,11 @@ const styles = StyleSheet.create({
+-async function loadLatestPlan(db: AppDatabase): Promise<StoredPlan | null> {
+-  const plans = (
+-    await Promise.all((await listProfiles(db)).map((profile) => listPlans(db, profile.id)))
+-  ).flat();
+-  const latest = plans.reduce<PlanSummary | null>(
+-    (best, plan) => (best === null || plan.startDate > best.startDate ? plan : best),
+-    null,
+-  );
+-  return latest === null ? null : loadPlan(db, latest.id);
++/** 表示中のプロフィールの、いちばん新しい献立。まだ誰もいなければ null。 */
++async function loadLatestPlanForActive(db: AppDatabase): Promise<StoredPlan | null> {
++  const profile = await loadActiveProfile(db);
++  return profile === null ? null : loadLatestPlan(db, profile.id);
+ }
+ 
+ /** ルートの `planId`。数にならない値は「指定なし」として扱う。 */
+@@ -260,125 +244,11 @@ const styles = StyleSheet.create({
      flex: 1,
      backgroundColor: colors.background,
    },
@@ -2241,6 +2768,75 @@ index 00000000..c6222021
 +    expiresAt: row.expiresAt,
 +  };
 +}
+diff --git a/src/db/app/plans.test.ts b/src/db/app/plans.test.ts
+index 280e56b2..0dbc28a5 100644
+--- a/src/db/app/plans.test.ts
++++ b/src/db/app/plans.test.ts
+@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
+ 
+ import type { MealPlan, MealSlot, MealType, NutritionTargets } from '../../solver/types';
+ import { openTestAppDb } from '../testing';
+-import { listPlans, loadPlan, savePlan } from './plans';
++import { listPlans, loadLatestPlan, loadPlan, savePlan } from './plans';
+ import { saveProfile } from './profiles';
+ 
+ const nutrition = (kcal: number): NutritionTargets => ({ kcal, proteinG: 20, fatG: 10, carbsG: 40 });
+@@ -120,4 +120,30 @@ describe('plans', () => {
+     const { db } = await setup();
+     expect(await loadPlan(db, 42)).toBeNull();
+   });
++
++  it('いちばん新しい献立は、そのプロフィールの中から選ぶ', async () => {
++    const { db, profileId } = await setup();
++    const other = await saveProfile(db, {
++      name: 'ゆう',
++      targets: { kcal: 2400, proteinG: 90, fatG: 70, carbsG: 300 },
++    });
++
++    const mine = await savePlan(db, {
++      profileId,
++      plan: planOf([[slot('2026-01-05', 'dinner', 'chicken-curry', 700)]]),
++    });
++    // 別の人の、もっと新しい期間の献立。混ぜて選ぶとこちらが返ってしまう。
++    await savePlan(db, {
++      profileId: other,
++      plan: planOf([[slot('2026-03-02', 'dinner', 'chicken-curry', 700)]]),
++    });
++
++    expect((await loadLatestPlan(db, profileId))?.id).toBe(mine);
++    expect(await loadLatestPlan(db, other)).toMatchObject({ startDate: '2026-03-02' });
++  });
++
++  it('まだ献立が無いプロフィールは null', async () => {
++    const { db, profileId } = await setup();
++    expect(await loadLatestPlan(db, profileId)).toBeNull();
++  });
+ });
+diff --git a/src/db/app/plans.ts b/src/db/app/plans.ts
+index 5d22202f..5e0365c0 100644
+--- a/src/db/app/plans.ts
++++ b/src/db/app/plans.ts
+@@ -107,6 +107,20 @@ export async function listPlans(db: AppDatabase, profileId: number): Promise<Pla
+   return rows.map(toSummary);
+ }
+ 
++/**
++ * そのプロフィールの、いちばん新しい期間の献立。まだ作っていなければ null。
++ *
++ * 買い物リストはこれを使う。家族ぶんの献立から新しいものを選ぶと、切り替えた相手では
++ * ない人の献立でリストを作ってしまう。
++ */
++export async function loadLatestPlan(
++  db: AppDatabase,
++  profileId: number,
++): Promise<StoredPlan | null> {
++  const [latest] = await listPlans(db, profileId);
++  return latest ? loadPlan(db, latest.id) : null;
++}
++
+ /** 1件読み出す。見つからなければ null。 */
+ export async function loadPlan(db: AppDatabase, planId: number): Promise<StoredPlan | null> {
+   const plan = await db.select().from(plans).where(eq(plans.id, planId)).get();
 diff --git a/src/db/app/profiles.test.ts b/src/db/app/profiles.test.ts
 index e5f2f0da..9c9663c0 100644
 --- a/src/db/app/profiles.test.ts
@@ -4326,14 +4922,14 @@ index 00000000..076a30d3
 +});
 diff --git a/src/screens/shopping/ShoppingScreen.tsx b/src/screens/shopping/ShoppingScreen.tsx
 new file mode 100644
-index 00000000..c807d63a
+index 00000000..f422a701
 --- /dev/null
 +++ b/src/screens/shopping/ShoppingScreen.tsx
 @@ -0,0 +1,413 @@
 +/**
 + * 買い物リスト(画面 06)。値を受け取って描くだけにして、DB と範囲の状態は
 + * ルート(`src/app/shopping.tsx`)が持つ。画面を単体で描けるようにしておくと、
-+ * 実装した画面をデザインと並べて確認できる(`npm run screenshots`)。
++ * 実装した画面をデザインと並べて確認できる(`npm run screenshots:shopping`)。
 + *
 + * 並びは店の中を歩く順(売り場ごと)。調味料は畳んで1行にし、開いたときだけ出す。
 + * 上に1行だけ出すのは、残りが20%を切った味を決める調味料。
