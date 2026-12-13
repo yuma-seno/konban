@@ -79,7 +79,11 @@ export default function ShoppingRoute() {
   }
 
   const { source } = load;
-  const view = shoppingView({ ...source, range, usePantry });
+  // この画面でしるしを付けたものは、まだ家にあるものに数えない。数えると、しるしを
+  // 付けた瞬間にその行がリストから消えて、取り消せなくなる。
+  const boughtIds = new Set(Object.values(bought));
+  const pantry = source.pantry.filter((item) => !boughtIds.has(item.id));
+  const view = shoppingView({ ...source, pantry, range, usePantry });
   const summary = shoppingSummary(range, view);
 
   async function onCheck(name: string) {
@@ -124,7 +128,9 @@ export default function ShoppingRoute() {
           summary={summary}
           onCancel={() => setPicking(false)}
           onCommit={(next) => {
+            // 範囲を引き直すとリストも引き直す。しるしは付け直し(買ったものはもう家にある)。
             setRange(next);
+            setBought({});
             setPicking(false);
           }}
         />

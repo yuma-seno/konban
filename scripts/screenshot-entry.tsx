@@ -122,6 +122,7 @@ function Screen({ name }: { name: string }) {
           editing={false}
           onToggleEdit={noop}
           onStep={noop}
+          onRemove={noop}
           onAdd={noop}
           onBack={noop}
         />
@@ -133,6 +134,7 @@ function Screen({ name }: { name: string }) {
           editing
           onToggleEdit={noop}
           onStep={noop}
+          onRemove={noop}
           onAdd={noop}
           onBack={noop}
         />
@@ -150,6 +152,9 @@ function Screen({ name }: { name: string }) {
           onBack={noop}
         />
       );
+    case 'shopping-checked':
+      // 買ったしるしを付けた行は、消えずにその場に残る(もう一度押すと取り消せる)。
+      return <ShoppingScreen {...SHOPPING} checked={new Set(['玉ねぎ', '鶏むね肉'])} />;
     default:
       return <ShoppingScreen {...SHOPPING} />;
   }

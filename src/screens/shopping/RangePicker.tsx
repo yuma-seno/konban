@@ -5,18 +5,28 @@
  * その日1日ぶん。指の位置から日付を出すのはこの部品の仕事で、日付の並びと範囲の
  * 決め方は `src/shopping/select.ts` が持つ。
  */
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 
 import type { ShoppingRange } from '../../shopping/list';
 import { addDays } from '../../solver/model';
-import { monthCells, selectionRange, type DaySelection } from '../../shopping/select';
+import {
+  dayAtPoint,
+  monthCells,
+  selectionRange,
+  type DaySelection,
+  type GridBox,
+} from '../../shopping/select';
 import { colors, radius, spacing, typography } from '../../theme';
 
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'] as const;
 
 /** 日付1つの高さ。指の位置から行を出すのに使う。 */
 const CELL_HEIGHT = 44;
+
+/** 格子の余白。指の位置を格子上の座標に直すときにも同じ値を使う。 */
+const GRID_PADDING = spacing.xl;
+const GRID_PADDING_TOP = spacing.xs;
 
 export interface RangeSummary {
   /** 「12月12日 〜 12月14日」。 */
@@ -42,17 +52,27 @@ export function RangePicker({ range, summary, onCommit, onCancel }: RangePickerP
     anchor: range.from,
     hover: range.to,
   });
-  const [width, setWidth] = useState(0);
+  const gridRef = useRef<ComponentRef<typeof View>>(null);
+  const [box, setBox] = useState<GridBox | null>(null);
 
   const cells = monthCells(month);
   const chosen = selectionRange(selection);
 
+  /** 格子が画面のどこにあるかを測る。指の位置は画面座標で来るので、その差で日付を出す。 */
+  function measureGrid() {
+    gridRef.current?.measureInWindow((x, y, width) =>
+      setBox({
+        x: x + GRID_PADDING,
+        y: y + GRID_PADDING_TOP,
+        width: width - GRID_PADDING * 2,
+      }),
+    );
+  }
+
   function dayAt(event: GestureResponderEvent): string | null {
-    if (width <= 0) return null;
-    const { locationX, locationY } = event.nativeEvent;
-    const column = Math.min(6, Math.max(0, Math.floor(locationX / (width / 7))));
-    const row = Math.max(0, Math.floor(locationY / CELL_HEIGHT));
-    return cells[row * 7 + column] ?? null;
+    if (!box) return null;
+    const { pageX, pageY } = event.nativeEvent;
+    return dayAtPoint({ x: pageX, y: pageY }, box, cells, CELL_HEIGHT);
   }
 
   return (
@@ -98,8 +118,9 @@ export function RangePicker({ range, summary, onCommit, onCancel }: RangePickerP
       </View>
 
       <View
+        ref={gridRef}
         style={styles.grid}
-        onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+        onLayout={measureGrid}
         onStartShouldSetResponder={() => true}
         onMoveShouldSetResponder={() => true}
         onResponderGrant={(event) => {
@@ -257,8 +278,8 @@ const styles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.xs,
+    paddingHorizontal: GRID_PADDING,
+    paddingTop: GRID_PADDING_TOP,
   },
   cell: {
     width: `${100 / 7}%`,

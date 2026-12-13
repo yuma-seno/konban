@@ -3,7 +3,7 @@
  * `src/screens/pantry/PantryScreen.tsx` が決める。
  *
  * 残量は「買った量 − レシピで使った量」の推定なので、ずれはここで手で直す
- * (編集 → − / +)。買ったものは買い物リストのしるしから戻ってくる。
+ * (編集 → − / + と削除)。買ったものは買い物リストのしるしから戻ってくる。
  */
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -15,6 +15,7 @@ import { openDatabases } from '../db';
 import {
   addPantryItem,
   listPantry,
+  removePantryItem,
   setPantryQuantity,
   type StoredPantryItem,
 } from '../db/app/pantry';
@@ -68,6 +69,9 @@ export default function PantryRoute() {
           onStep={(item, direction) => {
             void step(item, direction);
           }}
+          onRemove={(item) => {
+            void remove(item);
+          }}
           onAdd={() => setAdding(true)}
           onBack={back}
         />
@@ -78,6 +82,12 @@ export default function PantryRoute() {
   async function step(item: StoredPantryItem, direction: 1 | -1) {
     const { app } = await openDatabases();
     await setPantryQuantity(app, item.id, item.quantity + direction * quantityStep(item));
+    await reload();
+  }
+
+  async function remove(item: StoredPantryItem) {
+    const { app } = await openDatabases();
+    await removePantryItem(app, item.id);
     await reload();
   }
 

@@ -17,6 +17,7 @@ export interface PantryScreenProps {
   editing: boolean;
   onToggleEdit: () => void;
   onStep: (item: StoredPantryItem, direction: 1 | -1) => void;
+  onRemove: (item: StoredPantryItem) => void;
   onAdd: () => void;
   onBack: () => void;
 }
@@ -26,9 +27,13 @@ export function PantryScreen({
   editing,
   onToggleEdit,
   onStep,
+  onRemove,
   onAdd,
   onBack,
 }: PantryScreenProps) {
+  // 何も入っていないときは、直す量の例を出さない(刻みが1つも無い)。
+  const hint = editing ? stepHint(groups) : null;
+
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <View style={styles.header}>
@@ -51,7 +56,7 @@ export function PantryScreen({
       </View>
 
       <View style={styles.lead}>
-        <Text style={styles.leadText}>期限が近いものから、献立に入ります。</Text>
+        <Text style={styles.leadText}>期限が近い順に並びます。</Text>
         <Text style={styles.leadNote}>残りは推定。少なくなった調味料は、買い物リストに出ます。</Text>
       </View>
 
@@ -94,6 +99,17 @@ export function PantryScreen({
                       <Text style={styles.stepText}>+</Text>
                     </Pressable>
                   </View>
+                ) : null}
+
+                {editing ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${row.item.name}を削除`}
+                    onPress={() => onRemove(row.item)}
+                    style={({ pressed }) => [styles.remove, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.removeText}>削除</Text>
+                  </Pressable>
                 ) : (
                   <Text style={styles.remaining}>{row.remaining}</Text>
                 )}
@@ -117,19 +133,16 @@ export function PantryScreen({
         <Text style={styles.addText}>+ 食材を追加</Text>
       </Pressable>
 
-      {editing ? (
-        <Text style={styles.hint}>
-          残りは1割ずつ動きます。1品あたり {stepHint(groups)} まで。
-        </Text>
-      ) : null}
+      {hint ? <Text style={styles.hint}>{hint}</Text> : null}
     </ScrollView>
   );
 }
 
 /** 直す量が何g かは品ごとに違う。編集中だけ、いちばん小さい刻みを例に出す。 */
-function stepHint(groups: PantryGroup<StoredPantryItem>[]): string {
+function stepHint(groups: PantryGroup<StoredPantryItem>[]): string | null {
   const steps = groups.flatMap((group) => group.rows.map((row) => quantityStep(row.item)));
-  return `${Math.min(...steps)} g`;
+  if (steps.length === 0) return null;
+  return `残りは1割ずつ動きます。1品あたり ${Math.min(...steps)} g まで。`;
 }
 
 const styles = StyleSheet.create({
@@ -241,6 +254,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+  },
+  remove: {
+    paddingLeft: spacing.md,
+  },
+  removeText: {
+    fontSize: typography.size.caption,
+    lineHeight: typography.lineHeight.caption,
+    color: colors.textMuted,
   },
   step: {
     width: 28,

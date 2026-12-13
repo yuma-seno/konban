@@ -24,6 +24,33 @@ export function selectionRange({ anchor, hover }: DaySelection): ShoppingRange {
   return anchor <= hover ? { from: anchor, to: hover } : { from: hover, to: anchor };
 }
 
+/** 格子の画面上の位置と幅。`measureInWindow` が返す値を、左右の余白を抜いた形で持つ。 */
+export interface GridBox {
+  x: number;
+  y: number;
+  width: number;
+}
+
+/**
+ * 指の位置(画面座標)から、触れている日付を出す。格子の外なら null。
+ *
+ * 触れた部品からの相対座標(`locationX` / `locationY`)は使えない。日付の上には文字が
+ * 乗っていて、指が文字に当たると原点がそこになるため、何列目かを出せない。格子の
+ * 位置を測って、画面座標との差で出す。
+ */
+export function dayAtPoint(
+  point: { x: number; y: number },
+  box: GridBox,
+  cells: readonly (string | null)[],
+  cellHeight: number,
+): string | null {
+  if (box.width <= 0 || cellHeight <= 0) return null;
+  const column = Math.floor((point.x - box.x) / (box.width / 7));
+  const row = Math.floor((point.y - box.y) / cellHeight);
+  if (column < 0 || column > 6 || row < 0) return null;
+  return cells[row * 7 + column] ?? null;
+}
+
 /**
  * 月の日付を、日曜始まりの週ごとの格子に並べる。月の外は null。
  *

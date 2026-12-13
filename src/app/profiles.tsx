@@ -61,7 +61,7 @@ export default function ProfilesRoute() {
           onSelect={(id) => {
             void select(id);
           }}
-          onAdd={() => router.push('/profile')}
+          onAdd={() => router.push('/profile?new=1')}
           onEdit={() =>
             router.push(activeId === null ? '/profile' : `/profile?id=${activeId}`)
           }

@@ -47,7 +47,10 @@ const ACTIVITIES: readonly { value: Activity; label: string }[] = [
  * 献立を組んでいる1人(まだ誰も選んでいなければ先頭)。
  */
 export default function ProfileScreen() {
-  const editId = parseId(useLocalSearchParams().id);
+  const params = useLocalSearchParams();
+  const editId = parseId(params.id);
+  // `new=1` は「家族を追加」。既存の1人を読み込むと、保存が追加ではなく書き換えになる。
+  const adding = params.new === '1';
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -74,10 +77,11 @@ export default function ProfileScreen() {
 
       setTagOptions(tags);
 
-      const existing =
-        profiles.find((profile) => profile.id === editId) ??
-        profiles.find((profile) => profile.active) ??
-        profiles[0];
+      const existing = adding
+        ? undefined
+        : (profiles.find((profile) => profile.id === editId) ??
+          profiles.find((profile) => profile.active) ??
+          profiles[0]);
       if (existing) {
         setProfileId(existing.id);
         setName(existing.name);
@@ -104,7 +108,7 @@ export default function ProfileScreen() {
     return () => {
       alive = false;
     };
-  }, [editId]);
+  }, [adding, editId]);
 
   const weightKg = parsePositive(weight);
   const estimated =
@@ -153,9 +157,14 @@ export default function ProfileScreen() {
         await updateProfile(app, profileId, input);
       }
 
-      // 保存できたら献立画面へ移る。`/` は保存済みのプロフィールを見て月間の献立を出す。
-      // 保存できたことは移動先でも分かるよう、`saved` を渡して `/` に知らせを出させる。
-      router.replace({ pathname: '/', params: { saved: '1' } });
+      if (adding) {
+        // 追加した人は一覧に出る。どの人の献立を組むかは一覧で選ぶ。
+        router.replace('/profiles');
+      } else {
+        // 保存できたら献立画面へ移る。`/` は保存済みのプロフィールを見て月間の献立を出す。
+        // 保存できたことは移動先でも分かるよう、`saved` を渡して `/` に知らせを出させる。
+        router.replace({ pathname: '/', params: { saved: '1' } });
+      }
     } catch (error) {
       console.error('プロフィールを保存できませんでした', error);
       setNotice('保存できませんでした。もう一度試してください。');
@@ -205,7 +214,7 @@ function parseId(value: string | string[] | undefined): number | null {
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
-      <Text style={styles.heading}>プロフィール</Text>
+      <Text style={styles.heading}>{adding ? '家族を追加' : 'プロフィール'}</Text>
       <Text style={styles.lead}>1日の目標を決めます。あとから何度でも変えられます。</Text>
 
       {loading ? (
