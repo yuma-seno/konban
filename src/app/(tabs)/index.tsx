@@ -10,13 +10,12 @@
  */
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 
-import { todayDate } from '../plan/ensure';
-import { usePlanView, type PlanScreenData } from '../plan/usePlanView';
-import { dayMeals, formatLongDate, greetingFor } from '../plan/view';
-import type { MealType } from '../solver/types';
-import { Notice, Shell } from '../ui/Shell';
-import { tabRoute } from '../ui/tabs';
-import { TodayView, type TodayMeal } from '../ui/TodayView';
+import { todayDate } from '../../plan/ensure';
+import { usePlanView, type PlanScreenData } from '../../plan/usePlanView';
+import { dayMeals, formatLongDate, greetingFor } from '../../plan/view';
+import type { MealType } from '../../solver/types';
+import { Notice, Shell } from '../../ui/Shell';
+import { TodayView, type TodayMeal } from '../../ui/TodayView';
 
 /** ホームに並べる3食。間食は1日詳細でだけ見せる。 */
 const HOME_MEALS: readonly MealType[] = ['breakfast', 'lunch', 'dinner'];
@@ -57,9 +56,8 @@ function Home({ data, saved }: { data: PlanScreenData; saved: boolean }) {
       onRecord={() =>
         router.push({ pathname: '/day/[date]', params: { date: today, declare: 'dinner' } })
       }
-      onOpenPlan={() => router.push(tabRoute('plan'))}
-      // タブは切り替えなので、積まずに置き換える(積むと戻るがタブの押した順になる)。
-      onSelectTab={(tab) => router.replace(tabRoute(tab))}
+      // 「献立を見る」は献立のタブへ移る。タブなので積まない(戻るは直前の画面へ)。
+      onOpenPlan={() => router.navigate('/month')}
     />
   );
 }

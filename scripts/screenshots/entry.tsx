@@ -24,6 +24,7 @@ import {
   typedFrom,
 } from '../../src/onboarding/body';
 import { SettingsScreen } from '../../src/settings/screens';
+import { TabBarView } from '../../src/ui/TabBar';
 import type { EngineRecipe } from '../../src/solver/types';
 import type { NutritionInput } from '../../src/nutrition/view';
 import { colors } from '../../src/theme';
@@ -133,9 +134,9 @@ function Screen({ name }: { name: string }) {
           onOpenAccount={() => {}}
           onOpenBody={() => {}}
           onOpenProfiles={() => {}}
-          onSelectTab={() => {}}
           onDelete={() => {}}
         />
+        <TabBarView active="settings" bottom={0} onSelect={() => {}} />
       </View>
     );
   }

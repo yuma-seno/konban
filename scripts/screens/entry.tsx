@@ -25,6 +25,7 @@ import {
 import { DayView } from '../../src/ui/DayView';
 import { DeclareSheet } from '../../src/ui/DeclareSheet';
 import { MonthView } from '../../src/ui/MonthView';
+import { TabBarView } from '../../src/ui/TabBar';
 import { TodayView } from '../../src/ui/TodayView';
 import type { MealType, NutritionTargets } from '../../src/solver/types';
 
@@ -143,8 +144,9 @@ function todayContent() {
           onOpenMeal={noop}
           onRecord={noop}
           onOpenPlan={noop}
-        onSelectTab={noop}
-      />
+        />
+        {/* タブバーはナビゲータが置くので、撮るためにここで並べる。 */}
+        <TabBarView active="index" bottom={0} onSelect={noop} />
     </Screen>
   );
 }
@@ -179,8 +181,8 @@ function monthContent() {
           onSelectDay={noop}
           onOpenDay={noop}
           onOpenNutrition={noop}
-        onSelectTab={noop}
-      />
+        />
+        <TabBarView active="month" bottom={0} onSelect={noop} />
     </Screen>
   );
 }

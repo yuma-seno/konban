@@ -11,7 +11,6 @@ import type { MealType } from '../solver/types';
 import { colors, typography } from '../theme';
 import { MascotCard } from '../mascot';
 import { MealSummaryRow, RecordCard } from './rows';
-import { TabBar, type TabKey } from './TabBar';
 
 /** ホームに出す1食。3食ぶんを食の順で渡す。 */
 export interface TodayMeal {
@@ -28,7 +27,6 @@ export function TodayView({
   onOpenMeal,
   onRecord,
   onOpenPlan,
-  onSelectTab,
 }: {
   /** 「12月12日 金曜日」。 */
   dateLabel: string;
@@ -42,7 +40,6 @@ export function TodayView({
   onOpenMeal: (mealType: MealType) => void;
   onRecord: () => void;
   onOpenPlan: () => void;
-  onSelectTab: (tab: TabKey) => void;
 }) {
   return (
     <View style={styles.screen}>
@@ -87,7 +84,6 @@ export function TodayView({
           <RecordCard onPress={onRecord} />
         </View>
       </ScrollView>
-      <TabBar active="today" onSelect={onSelectTab} />
     </View>
   );
 }
