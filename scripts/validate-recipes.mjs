@@ -18,6 +18,8 @@ import { relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 
+import { INGREDIENT_GROUP } from '../src/nutrition/composition.ts';
+
 export const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'];
 
 const RECIPE_KEYS = [
@@ -184,6 +186,15 @@ function validateIngredients(ingredients, file, errors) {
         fail(errors, file, `${label} の食材「${ingredient.name}」が ${seen.get(ingredient.name)} と重複しています`);
       } else {
         seen.set(ingredient.name, label);
+      }
+      // ビタミン・ミネラルは食材から積み上げる(#135)。食品群に無い食材は
+      // 栄養価 0 として黙って通ってしまうので、ここで落として表に足させる。
+      if (!(ingredient.name in INGREDIENT_GROUP)) {
+        fail(
+          errors,
+          file,
+          `${label} の食材「${ingredient.name}」が src/nutrition/composition.ts の食品群にありません(足すか、既存の群に寄せてください)`,
+        );
       }
     }
   }

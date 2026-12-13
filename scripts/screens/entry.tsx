@@ -178,6 +178,7 @@ function monthContent() {
           onNextMonth={noop}
           onSelectDay={noop}
           onOpenDay={noop}
+          onOpenNutrition={noop}
         onSelectTab={noop}
       />
     </Screen>

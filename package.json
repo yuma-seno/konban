@@ -10,8 +10,8 @@
     "preandroid": "npm run db:recipes",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "db:validate": "node scripts/validate-recipes.mjs",
-    "db:recipes": "node scripts/build-recipes-db.mjs",
+    "db:validate": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/validate-recipes.mjs",
+    "db:recipes": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/build-recipes-db.mjs",
     "pretest": "npm run db:recipes",
     "preexport": "npm run db:recipes",
     "export": "expo export",
@@ -19,7 +19,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "screens": "node scripts/screenshots.mjs"
+    "screenshots": "node scripts/screenshots.mjs",
+    "screens": "node scripts/screens.mjs"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",

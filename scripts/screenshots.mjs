@@ -1,157 +1,195 @@
 /**
- * 画面のスクリーンショットを撮る(designs/130 との比較用)。
+ * 栄養画面のスクリーンショットを作る(#135)。
  *
- * 実行環境にエミュレータが無いので、画面の部品(`src/ui`)を react-native-web で
- * 描き、Chromium で 390x844 の枠ごと撮る。撮っているのは実装そのもので、違うのは
- * 描画先(ネイティブ → ブラウザ)とデータ(fixture)だけ。
+ * 実装した画面と `designs/130` の PNG を並べて確かめるための道具。実機や
+ * シミュレータを使わず、画面の部品(`src/nutrition/screens.tsx`)を
+ * react-native-web で同じ見た目に描き、chromium で撮る。
  *
- * CJK のフォントは実行環境に無いので、Noto Sans JP を npm から取り寄せる。
- * `/tmp` は実行ごとに消えるので、無ければこのスクリプトが自分で用意する
- * (`SCREEN_FONT_DIR` を置けば、そこに在るものを使う)。
+ * ## 何を描いているか
  *
- *   npm run screens            # /tmp/konban-screens/screens.png
- *   npm run screens out.png    # 出力先を指定する
+ * 画面の部品そのもので、データは同梱の `assets/db/recipes.db`(実際のレシピ56品と、
+ * 食材から計算したビタミン・ミネラル)から作る。DB を読む処理と expo-router は
+ * 画面の外(ルート)にあるので、ここでは通らない。
+ *
+ * ## 走らせ方
+ *
+ *   npm run db:recipes           # 先にレシピDBを作る(pretest でも走る)
+ *   node scripts/screenshots.mjs # /tmp/konban-screenshots に PNG を書く
+ *
+ * 必要なもの: `react-native-web` と `esbuild`(どちらもこのスクリプトのためだけ)、
+ * `chromium`。日本語のフォントは `--font` で指定する(既定は
+ * /tmp/konban-fonts/NotoSansJP-Regular.ttf)。
  */
-import { execFile, execFileSync } from 'node:child_process';
-import { promisify } from 'node:util';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
-import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { join } from 'node:path';
 
-const repo = path.resolve(import.meta.dirname, '..');
-const outDir = process.env.SCREENS_OUT_DIR ?? '/tmp/konban-screens/dist';
-const fontDir = process.env.SCREEN_FONT_DIR ?? '/tmp/screen-fonts';
-const target = path.resolve(process.argv[2] ?? '/tmp/konban-screens/screens.png');
-const prefix = target.replace(/\.png$/, '');
+const root = new URL('..', import.meta.url).pathname;
+const outDir = process.env.SCREENSHOT_DIR ?? '/tmp/konban-screenshots';
+const fontPath = process.env.SCREENSHOT_FONT ?? '/tmp/konban-fonts/NotoSansJP-Regular.ttf';
 
-/** 撮る画面。`scripts/screens/entry.tsx` の PANELS と同じ名前。 */
-const PANELS = ['today', 'month', 'sheet', 'day'];
+/** 画面の大きさ。デザインの PNG と同じ比率(390 × 844)。 */
+const WIDTH = 390;
+const HEIGHT = 844;
 
-const FONTS = [
-  ['NotoSansJP-Regular.ttf', 400],
-  ['NotoSansJP-Medium.ttf', 500],
-  ['NotoSansJP-SemiBold.ttf', 600],
-  ['NotoSansJP-Bold.ttf', 700],
+/** 撮る画面。`entry.tsx` がこの名前で描き分ける。 */
+const SCREENS = ['today', 'week', 'month', 'result'];
+
+/**
+ * 画面に映す「今日」。デザインが12月なので、月の見出しを突き合わせられるよう
+ * 12月12日にする(年は月の表示に効かない)。
+ */
+const TODAY = '2025-12-12';
+
+/** 献立に使うレシピ。朝・昼・夕の3食。 */
+const MEALS = [
+  { mealType: 'breakfast', ids: ['natto-egg-breakfast', 'egg-toast-plate', 'banana-yogurt'] },
+  { mealType: 'lunch', ids: ['natto-egg-rice-lunch', 'chicken-tomato-pasta', 'taco-rice'] },
+  { mealType: 'dinner', ids: ['teriyaki-chicken-set', 'saba-misoni-set', 'pork-ginger-set'] },
 ];
 
-/** フォントの元。`npm pack` で取れる tgz の中の、ウェイトごとのファイル。 */
-const FONT_PACKAGE = '@expo-google-fonts/noto-sans-jp';
-const FONT_SOURCES = [
-  ['400Regular/NotoSansJP_400Regular.ttf', 'NotoSansJP-Regular.ttf'],
-  ['500Medium/NotoSansJP_500Medium.ttf', 'NotoSansJP-Medium.ttf'],
-  ['600SemiBold/NotoSansJP_600SemiBold.ttf', 'NotoSansJP-SemiBold.ttf'],
-  ['700Bold/NotoSansJP_700Bold.ttf', 'NotoSansJP-Bold.ttf'],
-];
+/** 基準値を引く人の設定。デザインの「30代・女性」に合わせる。 */
+const PROFILE = { sex: 'female', age: 34, kcal: 1900, proteinG: 93, fatG: 42, carbsG: 254 };
 
-/** 足りないフォントを `npm pack` から用意する。2回目以降は何もしない。 */
-function ensureFonts() {
-  if (FONTS.every(([file]) => existsSync(path.join(fontDir, file)))) return;
-  console.log(`${FONT_PACKAGE} からフォントを用意します`);
-  const work = path.join(outDir.replace(/\/dist$/, ''), 'font-pack');
-  rmSync(work, { recursive: true, force: true });
-  mkdirSync(work, { recursive: true });
-  // `npm pack` は tgz をカレントに置くので、作業ディレクトリで走らせる。
-  execFileSync('npm', ['pack', FONT_PACKAGE], { cwd: work, stdio: 'ignore' });
-  const archive = readdirSync(work).find((name) => name.endsWith('.tgz'));
-  if (archive === undefined) {
-    console.error(`${FONT_PACKAGE} を取ってこられませんでした。`);
-    process.exit(1);
-  }
-  execFileSync('tar', ['-xzf', path.join(work, archive), '-C', work], { stdio: 'ignore' });
-  mkdirSync(fontDir, { recursive: true });
-  for (const [source, target] of FONT_SOURCES) {
-    copyFileSync(path.join(work, 'package', source), path.join(fontDir, target));
-  }
-  rmSync(work, { recursive: true, force: true });
-}
-
-ensureFonts();
-
-rmSync(outDir, { recursive: true, force: true });
-
-execFileSync(
-  process.execPath,
-  [
-    path.join(repo, 'node_modules/vite/bin/vite.js'),
-    'build',
-    '--config',
-    path.join(repo, 'scripts/screens/vite.config.mts'),
-  ],
-  { stdio: 'inherit', cwd: repo, env: { ...process.env, SCREENS_OUT_DIR: outDir } },
-);
-
-mkdirSync(path.join(outDir, 'fonts'), { recursive: true });
-for (const [file] of FONTS) {
-  copyFileSync(path.join(fontDir, file), path.join(outDir, 'fonts', file));
-}
-
-mkdirSync(path.dirname(target), { recursive: true });
-
-// file:// だと ES モジュールが CORS で読まれないので、出来たものを小さなサーバーから
-// 配って撮る。
-const TYPES = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.ttf': 'font/ttf',
-  '.css': 'text/css; charset=utf-8',
-};
-const server = createServer(async (request, response) => {
-  const { pathname } = new URL(request.url ?? '/', 'http://127.0.0.1');
-  const name = path.normalize(decodeURIComponent(pathname)).replace(/^\/+/, '');
-  const file = path.join(outDir, name === '' ? 'index.html' : name);
-  // `..` で dist の外を配らない。127.0.0.1 の開発用スクリプトだが、閉じられるなら閉じる。
-  if (!file.startsWith(outDir + path.sep)) {
-    response.writeHead(403);
-    response.end('forbidden');
-    return;
-  }
+function readRecipes() {
+  const db = new DatabaseSync(join(root, 'assets/db/recipes.db'), { readOnly: true });
   try {
-    const body = await readFile(file);
-    response.writeHead(200, {
-      'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream',
-    });
-    response.end(body);
-  } catch {
-    response.writeHead(404);
-    response.end('not found');
+    const rows = db
+      .prepare(
+        'SELECT id, name, kcal, protein_g, fat_g, carbs_g, fiber_g, salt_g, nutrients FROM recipes',
+      )
+      .all();
+    return new Map(rows.map((row) => [row.id, row]));
+  } finally {
+    db.close();
   }
-});
-await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-const { port } = server.address();
+}
 
-// 2x で撮る。デザインの PNG と同じく、文字と線が読める解像度にする。
-//
-// 撮影はこのプロセスが立てたサーバーから配るので、同期的に待つとサーバーが止まって
-// デッドロックする。子プロセスは非同期に待つ。
-const shoot = async (file, query, width, height) => {
-  await promisify(execFile)(
-    'chromium',
+/** 12月1日から12月28日までの献立。今日(12日)までを実績として数える。 */
+function buildPlan(recipes) {
+  const slots = [];
+  for (let day = 1; day <= 28; day += 1) {
+    const date = `2025-12-${String(day).padStart(2, '0')}`;
+    for (const meal of MEALS) {
+      const id = meal.ids[(day - 1) % meal.ids.length];
+      const recipe = recipes.get(id);
+      if (!recipe) throw new Error(`レシピ ${id} がありません(先に npm run db:recipes)`);
+      slots.push({
+        date,
+        mealType: meal.mealType,
+        recipeId: id,
+        name: recipe.name,
+        nutrition: {
+          kcal: recipe.kcal,
+          proteinG: recipe.protein_g,
+          fatG: recipe.fat_g,
+          carbsG: recipe.carbs_g,
+        },
+        fixed: false,
+        label: null,
+      });
+    }
+  }
+  return { id: 1, profileId: 1, startDate: '2025-12-01', days: 28, createdAt: '2025-12-01T00:00:00Z', slots };
+}
+
+/** 画面が使うレシピの束。栄養素は DB の JSON に食塩を足したもの。 */
+function buildRecipeMap(recipes) {
+  const used = new Set(MEALS.flatMap((meal) => meal.ids));
+  return [...used].map((id) => {
+    const row = recipes.get(id);
+    return {
+      id,
+      name: row.name,
+      mealType: 'dinner',
+      kcal: row.kcal,
+      proteinG: row.protein_g,
+      fatG: row.fat_g,
+      carbsG: row.carbs_g,
+      prepMin: 20,
+      fiberG: row.fiber_g,
+      saltG: row.salt_g,
+      tags: [],
+      ingredients: [],
+      nutrients: { ...JSON.parse(row.nutrients), salt: row.salt_g ?? 0 },
+    };
+  });
+}
+
+function fontFace() {
+  try {
+    readFileSync(fontPath);
+  } catch {
+    console.warn(`日本語フォントがありません: ${fontPath}(文字が豆腐になります)`);
+    return '';
+  }
+  return `@font-face { font-family: 'NotoJP'; src: url('file://${fontPath}') format('truetype'); }`;
+}
+
+function bundle(entryPath, outPath) {
+  execFileSync(
+    join(root, 'node_modules/.bin/esbuild'),
     [
-      '--headless=new',
+      entryPath,
+      '--bundle',
+      `--outfile=${outPath}`,
+      '--alias:react-native=react-native-web',
+      '--jsx=automatic',
+      '--loader:.tsx=tsx',
+      '--define:process.env.NODE_ENV="production"',
+      '--define:__DEV__=false',
+      '--log-level=warning',
+    ],
+    { cwd: root, stdio: 'inherit' },
+  );
+}
+
+/** 1画面ぶんの HTML。フィクスチャはページに埋め込む(file:// では fetch できない)。 */
+function html(fixture, screen) {
+  return `<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<style>
+  html, body { margin: 0; padding: 0; background: #ffffff; }
+  * { box-sizing: border-box; } #root, #root * { font-family: 'NotoJP', sans-serif !important; }
+  #root { width: ${WIDTH}px; min-height: ${HEIGHT}px; }
+  ${fontFace()}
+</style></head>
+<body><div id="root"></div>
+<script>window.__SCREEN__ = ${JSON.stringify(screen)}; window.__FIXTURE__ = ${JSON.stringify(fixture)};</script>
+<script src="bundle.js"></script></body></html>`;
+}
+
+const recipes = readRecipes();
+const fixture = {
+  plan: buildPlan(recipes),
+  recipes: buildRecipeMap(recipes),
+  profile: PROFILE,
+  today: TODAY,
+};
+
+mkdirSync(outDir, { recursive: true });
+const entry = join(root, 'scripts/screenshots/entry.tsx');
+bundle(entry, join(outDir, 'bundle.js'));
+
+for (const screen of SCREENS) {
+  const page = join(outDir, `${screen}.html`);
+  writeFileSync(page, html(fixture, screen));
+  execFileSync(
+    process.env.CHROMIUM ?? 'chromium',
+    [
+      '--headless',
       '--no-sandbox',
       '--disable-gpu',
       '--hide-scrollbars',
-      '--force-device-scale-factor=2',
-      '--virtual-time-budget=8000',
-      `--window-size=${width},${height}`,
-      `--screenshot=${file}`,
-      `http://127.0.0.1:${port}/index.html${query}`,
+      // file:// のページから同じ file:// のフォントを読むため。
+      '--allow-file-access-from-files',
+      `--window-size=${WIDTH},${HEIGHT}`,
+      `--screenshot=${join(outDir, `${screen}.png`)}`,
+      '--virtual-time-budget=3000',
+      `file://${page}`,
     ],
-    { timeout: 120_000 },
+    { stdio: 'ignore' },
   );
-  console.log(`撮りました: ${file}`);
-};
-
-try {
-  // 画面ごとに1枚。端末の画面と同じ 390x844 で撮るので、designs/130 の枠と重ねられる。
-  for (const panel of PANELS) {
-    await shoot(`${prefix}-${panel}.png`, `?panel=${panel}`, 390, 844);
-  }
-  // 4画面を並べた1枚(見比べる用)。
-  await shoot(target, '', 852, 1900);
-} finally {
-  server.close();
+  console.log(`wrote ${join(outDir, `${screen}.png`)}`);
 }
-
-console.log(`4画面の並び: ${target}`);

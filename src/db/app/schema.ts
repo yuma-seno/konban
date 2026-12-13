@@ -28,6 +28,15 @@ export const profiles = sqliteTable('profiles', {
   avoidTags: text('avoid_tags', { mode: 'json' }).$type<string[]>().notNull(),
   /** 1食の調理時間の上限(分)。制限しないときは null。 */
   maxPrepMin: integer('max_prep_min'),
+  /**
+   * 性別と年齢(#135)。ビタミン・ミネラルの基準値(食事摂取基準)を引くのに要る。
+   *
+   * この2つだけを保存する。身長・体重・活動量は目標 kcal を出すための入力で、
+   * 出した目標(`kcalTarget` など)を保存しているので持たない。
+   * 列を足す前に保存された行は null のまま。
+   */
+  sex: text('sex', { enum: ['male', 'female'] }),
+  age: integer('age'),
   createdAt: text('created_at').notNull(),
 });
 

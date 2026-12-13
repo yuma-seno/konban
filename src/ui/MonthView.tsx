@@ -33,6 +33,7 @@ export function MonthView({
   onNextMonth,
   onSelectDay,
   onOpenDay,
+  onOpenNutrition,
   onSelectTab,
 }: {
   year: number;
@@ -45,6 +46,8 @@ export function MonthView({
   onNextMonth: () => void;
   onSelectDay: (date: string) => void;
   onOpenDay: (date: string) => void;
+  /** 栄養画面(#135)へ。デザイン ⑤ の右上の導線。 */
+  onOpenNutrition: () => void;
   onSelectTab: (tab: TabKey) => void;
 }) {
   return (
@@ -64,7 +67,12 @@ export function MonthView({
           </View>
         </View>
 
-        <Text style={styles.caption}>今月の献立</Text>
+        <View style={styles.captionRow}>
+          <Text style={styles.caption}>今月の献立</Text>
+          <Text accessibilityRole="button" onPress={onOpenNutrition} style={styles.captionLink}>
+            今月の栄養 ›
+          </Text>
+        </View>
 
         <View style={styles.weekRow}>
           {WEEKDAYS.map((label) => (
@@ -190,6 +198,16 @@ const styles = StyleSheet.create({
     fontSize: 20,
     lineHeight: 24,
     color: colors.textMuted,
+  },
+  captionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  captionLink: {
+    fontSize: 11,
+    lineHeight: 16,
+    color: colors.accent,
   },
   caption: {
     marginTop: 8,
