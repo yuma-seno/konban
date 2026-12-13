@@ -47576,6 +47576,63 @@
     ]
   },
   {
+    "path": "sessions/pr-182/reviewer.json",
+    "agent": "reviewer",
+    "messages": 82,
+    "calls": 52,
+    "failed": 0,
+    "refused": 0,
+    "skills": [
+      "japanese",
+      "gh-actions-surface"
+    ],
+    "reported": true,
+    "tools": {
+      "get_pr": 1,
+      "get_issue_comments": 1,
+      "get_pr_reviews": 1,
+      "list_pr_review_comments": 1,
+      "list": 6,
+      "read": 21,
+      "grep": 15,
+      "fetch": 2,
+      "check_merge_readiness": 1,
+      "get_check_runs": 1,
+      "load_skill": 2
+    },
+    "acts": {},
+    "runs": [
+      {
+        "compactions": 0,
+        "ended": "2026-12-13T08:50:11Z",
+        "ended_because": "completed",
+        "iterations": 25,
+        "loop_recoveries": 0,
+        "messages": 82,
+        "seconds": 239,
+        "server_calls": {
+          "files_readonly": {
+            "grep": 15,
+            "list": 6,
+            "read": 21
+          },
+          "github": {
+            "check_merge_readiness": 1,
+            "get_check_runs": 1,
+            "get_issue_comments": 1,
+            "get_pr": 1,
+            "get_pr_reviews": 1,
+            "list_pr_review_comments": 1
+          },
+          "web": {
+            "fetch": 2
+          }
+        },
+        "started": "2026-12-13T08:46:12Z"
+      }
+    ]
+  },
+  {
     "path": "sessions/pr-27/archive/reviewer-1.json",
     "agent": "reviewer",
     "messages": 163,
