@@ -19,6 +19,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
+    "screens": "node scripts/screens.mjs",
     "screenshots": "node scripts/screenshots.mjs",
     "screenshots:shopping": "node scripts/screenshots-shopping.mjs"
   },

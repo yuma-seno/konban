@@ -6,7 +6,8 @@
  *
  * 入るのは献立画面(`/`)の上端の導線から。深いリンクで直接開くこともありうるので、
  * この画面の上端にも献立へ戻る道を置く(`headerShown: false` なので、画面の中に置く)。
- * `planId` を渡されたときはその献立を、渡されなければいちばん新しい献立を開く。
+ * `planId` を渡されたときはその献立を、渡されなければ表示中のプロフィールのいちばん
+ * 新しい献立を開く。1日詳細の「この日の買い物を見る」からは `from` でその日が渡ってくる。
  */
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -40,10 +41,15 @@ type Source = {
 type Load = { status: 'loading' } | { status: 'ready'; source: Source } | { status: 'failed' };
 
 export default function ShoppingRoute() {
-  const planId = parsePlanId(useLocalSearchParams().planId);
+  const params = useLocalSearchParams();
+  const planId = parsePlanId(params.planId);
+  // 1日詳細から来たときは、その日だけの範囲で開く。渡されなければ今日から。
+  const from = parseIsoDate(params.from);
   const today = todayIso(new Date());
 
-  const [range, setRange] = useState<ShoppingRange>(() => defaultRange(today));
+  const [range, setRange] = useState<ShoppingRange>(() =>
+    from === null ? defaultRange(today) : { from, to: from },
+  );
   const [usePantry, setUsePantry] = useState(true);
   const [picking, setPicking] = useState(false);
   const [load, setLoad] = useState<Load>({ status: 'loading' });
@@ -230,6 +236,12 @@ async function readSource(planId: number | null): Promise<Source> {
 async function loadLatestPlanForActive(db: AppDatabase): Promise<StoredPlan | null> {
   const profile = await loadActiveProfile(db);
   return profile === null ? null : loadLatestPlan(db, profile.id);
+}
+
+/** `YYYY-MM-DD` のときだけ日付として返す。URL から来る値なので、形を確かめてから使う。 */
+function parseIsoDate(value: string | string[] | undefined): string | null {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return raw !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null;
 }
 
 /** ルートの `planId`。数にならない値は「指定なし」として扱う。 */
