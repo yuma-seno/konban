@@ -1,0 +1,1874 @@
+diff --git a/README.md b/README.md
+index f8f66f3..54ea5bf 100644
+--- a/README.md
++++ b/README.md
+@@ -318,6 +318,11 @@ scripts/            db:validate / db:recipes などの小さな道具
+ エンジンの入力を組み立てる `src/db/app/planRequest.ts` は、保存してある形を受け取って
+ エンジンの入力にするだけで、DB には触れません。
+ 
++サインインの実装はまだ本物が無く、`src/data/device.ts` の `unavailableSignIn`
++(「この端末では使えない」を返す)が差し替え口に入っています。そのあいだデータは端末の
++キャッシュだけで動きます。`app.db` からの移行は決定文書(§4)の条件が揃ったときだけ
++1回だけ走り、移行済みの印は文書とは別の `konban-meta.json` に置きます。
++
+ ## エージェント運用
+ 
+ このリポジトリは atomaton で動いています。設定とファイルの置き場所は
+diff --git a/scripts/screenshots/entry.tsx b/scripts/screenshots/entry.tsx
+index 706766b..92bb397 100644
+--- a/scripts/screenshots/entry.tsx
++++ b/scripts/screenshots/entry.tsx
+@@ -128,7 +128,6 @@ function Screen({ name }: { name: string }) {
+       // 設定はタブの根なので、下のタブが画面の下端に来るよう高さを決め打ちする。
+       <View style={{ width: 390, height: 844, backgroundColor: colors.background }}>
+         <SettingsScreen
+-          account={{ name: 'ゆうま', email: 'yuma@example.com' }}
+           profileCount={2}
+           bodyReady
+           onOpenAccount={() => {}}
+diff --git a/src/app/settings.tsx b/src/app/settings.tsx
+index a0849f5..9e9bc18 100644
+--- a/src/app/settings.tsx
++++ b/src/app/settings.tsx
+@@ -4,13 +4,21 @@
+  * 出すのはアカウント・からだのこと・プロフィール・データ削除だけ。同期や保存先の
+  * 設定は、親 Issue で決まっていないので作らない。画面の部品は
+  * `src/settings/screens.tsx` が持つ。
++ *
++ * サインインも削除も、触るのはデータ層(`src/data/`)だけ。画面は差し替え口
++ * (`GoogleAuthProvider`)を知らない。
+  */
+ import { router, useFocusEffect } from 'expo-router';
+ import { useCallback, useState } from 'react';
+ import { Alert } from 'react-native';
+ 
+-import { currentAccount, signInWithGoogle, signOutOfGoogle, type GoogleAccount } from '../auth/google';
+-import { deleteEverything, listProfiles, openAppData, type StoredProfile } from '../data';
++import {
++  clearMigrationMark,
++  deleteEverything,
++  listProfiles,
++  openAppData,
++  type StoredProfile,
++} from '../data';
+ import { openDatabases } from '../db';
+ import { clearAppData } from '../db/app/reset';
+ import { SettingsScreen } from '../settings/screens';
+@@ -18,7 +26,6 @@ import { Shell } from '../ui/Shell';
+ import { tabRoute } from '../ui/tabs';
+ 
+ export default function SettingsRoute() {
+-  const [account, setAccount] = useState<GoogleAccount | null>(currentAccount());
+   const [profiles, setProfiles] = useState<StoredProfile[]>([]);
+ 
+   // からだのことの入力状況と人数は、編集から戻るたびに変わる。開くたびに読み直す。
+@@ -39,8 +46,19 @@ export default function SettingsRoute() {
+   );
+ 
+   const openAccount = () => {
+-    // サインアウトの道はまだ作っていない(データ層 #132 待ち)。サインイン済みなら何もしない。
+-    if (account === null) void signInWithGoogle().then(setAccount);
++    void openAppData()
++      .signIn()
++      .then((result) => {
++        if (result.status === 'unavailable') {
++          Alert.alert(
++            'サインインできません',
++            'この端末ではまだ Google サインインを使えません。データは端末の中だけに保存されます。',
++          );
++        } else if (result.status === 'failed') {
++          Alert.alert('サインインできません', messageOf(result.error));
++        }
++      })
++      .catch((error: unknown) => Alert.alert('サインインできません', messageOf(error)));
+   };
+ 
+   const remove = () => {
+@@ -51,21 +69,27 @@ export default function SettingsRoute() {
+         style: 'destructive',
+         onPress: () => {
+           void (async () => {
+-            // 同期先を消せたときだけ、端末に残る app.db の行も消す(`src/data/reset.ts`)。
+-            const result = await deleteEverything(openAppData(), async () => {
+-              const { app } = await openDatabases();
+-              await clearAppData(app);
+-            });
+-            if (result.status !== 'deleted') {
+-              Alert.alert(
+-                '削除できませんでした',
+-                '同期先のデータを消せませんでした。通信できるときに、もう一度お試しください。',
+-              );
+-              return;
++            try {
++              // 同期先を消せたときだけ、端末に残る app.db の行と移行済みの印を消す
++              // (`src/data/reset.ts`)。
++              const result = await deleteEverything(openAppData(), {
++                clearAppDbRows: async () => {
++                  const { app } = await openDatabases();
++                  await clearAppData(app);
++                },
++                clearMigrationMark,
++              });
++              if (result.status !== 'deleted') {
++                Alert.alert(
++                  '削除できませんでした',
++                  '同期先のデータを消せませんでした。通信できるときに、もう一度お試しください。',
++                );
++                return;
++              }
++              router.replace('/start');
++            } catch (error: unknown) {
++              Alert.alert('削除できませんでした', messageOf(error));
+             }
+-            signOutOfGoogle();
+-            setAccount(null);
+-            router.replace('/start');
+           })();
+         },
+       },
+@@ -78,7 +102,6 @@ export default function SettingsRoute() {
+   return (
+     <Shell>
+       <SettingsScreen
+-        account={account}
+         profileCount={profiles.length}
+         bodyReady={bodyReady}
+         onOpenAccount={openAccount}
+@@ -90,3 +113,7 @@ export default function SettingsRoute() {
+     </Shell>
+   );
+ }
++
++function messageOf(error: unknown): string {
++  return error instanceof Error ? error.message : String(error);
++}
+diff --git a/src/app/start.tsx b/src/app/start.tsx
+index 0d02d63..d7c9fe9 100644
+--- a/src/app/start.tsx
++++ b/src/app/start.tsx
+@@ -1,10 +1,14 @@
+ /**
+  * ようこそ・はじめの設定(#135、デザイン designs/130/02-start)。
+  *
+- * 1. ようこそ → Google でサインイン(スタブ。#132 のデータ層が入るまで通信しない)
++ * 1. ようこそ → Google でサインイン(`store.signIn()`。この端末ではまだ使えないので、
++ *    結果を出して端末の中だけで先に進む)
+  * 2. 何を目指しますか(3択)
+  * 3. からだのこと(5つ) → 保存して献立の画面へ
+  *
++ * サインインの実装(同意画面)はデータ層の `GoogleAuthProvider` が持つ。この画面が
++ * 触るのは `openAppData().signIn()` だけで、差し替え口を知らない。
++ *
+  * 保存は既存の `saveProfile` / `updateProfile`。プロフィールが既にある人が
+  * `?step=body` で開いたときは、設定の「からだのこと」として3だけを出す。
+  */
+@@ -13,7 +17,6 @@ import { useEffect, useState } from 'react';
+ import { StyleSheet, View } from 'react-native';
+ import { SafeAreaView } from 'react-native-safe-area-context';
+ 
+-import { currentAccount, signInWithGoogle, type GoogleAccount } from '../auth/google';
+ import {
+   listProfiles,
+   openAppData,
+@@ -49,7 +52,6 @@ export default function StartRoute() {
+   const [edited, setEdited] = useState(false);
+   const [typed, setTyped] = useState<NutritionTargets>(typedFrom(targetsFor(DEFAULT_BODY, 'maintain')));
+   const [existing, setExisting] = useState<StoredProfile | null>(null);
+-  const [account, setAccount] = useState<GoogleAccount | null>(currentAccount());
+   const [busy, setBusy] = useState(false);
+   const [notice, setNotice] = useState<string | null>(null);
+ 
+@@ -91,8 +93,14 @@ export default function StartRoute() {
+   const signIn = async () => {
+     setBusy(true);
+     try {
+-      const next = await signInWithGoogle();
+-      setAccount(next);
++      const result = await openAppData().signIn();
++      // 取り消しは利用者の意思なので何も出さない。この端末ではまだ使えないときと、
++      // 実装が失敗したときだけ理由を出す — どちらの場合も端末の中だけで先に進める。
++      if (result.status === 'unavailable') {
++        setNotice('この端末ではまだ Google サインインを使えません。端末の中だけに保存して続けます。');
++      } else if (result.status === 'failed') {
++        setNotice(messageOf(result.error));
++      }
+       setStep('goal');
+     } catch (error: unknown) {
+       setNotice(messageOf(error));
+@@ -117,7 +125,7 @@ export default function StartRoute() {
+       edited,
+     });
+     const input = {
+-      name: existing?.name ?? account?.name ?? 'ゲスト',
++      name: existing?.name ?? 'ゲスト',
+       targets,
+       // 編集のときは、この画面が聞かない項目をそのまま残す。
+       ...(existing === null
+@@ -157,6 +165,7 @@ export default function StartRoute() {
+             onChangeGoal={setGoal}
+             onNext={() => setStep('body')}
+             onBack={() => setStep('welcome')}
++            notice={notice}
+           />
+         )}
+         {step === 'body' && (
+diff --git a/src/auth/google.test.ts b/src/auth/google.test.ts
+deleted file mode 100644
+index ccca6dc..0000000
+--- a/src/auth/google.test.ts
++++ /dev/null
+@@ -1,20 +0,0 @@
+-import { describe, expect, it, beforeEach } from 'vitest';
+-
+-import { currentAccount, signInWithGoogle, signOutOfGoogle } from './google';
+-
+-describe('google(スタブ)', () => {
+-  beforeEach(() => {
+-    signOutOfGoogle();
+-  });
+-
+-  it('サインインするとアカウントが入り、サインアウトで消える', async () => {
+-    expect(currentAccount()).toBeNull();
+-
+-    const account = await signInWithGoogle();
+-    expect(account.name).not.toBe('');
+-    expect(currentAccount()).toEqual(account);
+-
+-    signOutOfGoogle();
+-    expect(currentAccount()).toBeNull();
+-  });
+-});
+diff --git a/src/auth/google.ts b/src/auth/google.ts
+deleted file mode 100644
+index edd6b9d..0000000
+--- a/src/auth/google.ts
++++ /dev/null
+@@ -1,38 +0,0 @@
+-/**
+- * Google サインイン(#135、ようこそ画面の「Googleで続ける」)。
+- *
+- * **これはスタブです。** データ層(#132)が入るまで、通信もトークンの保存もせず、
+- * 固定のアカウントを返す。画面はこのインターフェース越しにしか触らないので、
+- * 本物を入れるときに差し替えるのはこのファイルだけで済む。
+- *
+- * スタブが返すアカウントは端末のメモリにしか無い。アプリを終了すると消える。
+- */
+-export interface GoogleAccount {
+-  /** 表示に使う名前。プロフィールの初期値になる。 */
+-  name: string;
+-  email: string;
+-}
+-
+-/** 本物が入るまでの仮のアカウント。名前はデザイン 02-start に合わせてある。 */
+-const STUB_ACCOUNT: GoogleAccount = { name: 'ゆうま', email: 'yuma@example.com' };
+-
+-let signedIn: GoogleAccount | null = null;
+-
+-/**
+- * サインインする。本物では Google の同意画面を開き、取り消されたら null を返す。
+- * スタブは常に成功するので、画面の「取り消し」の道はまだ通らない。
+- */
+-export async function signInWithGoogle(): Promise<GoogleAccount> {
+-  signedIn = STUB_ACCOUNT;
+-  return STUB_ACCOUNT;
+-}
+-
+-/** いまサインインしているアカウント。まだなら null。 */
+-export function currentAccount(): GoogleAccount | null {
+-  return signedIn;
+-}
+-
+-/** サインアウト。スタブはメモリを消すだけ。 */
+-export function signOutOfGoogle(): void {
+-  signedIn = null;
+-}
+diff --git a/src/data/app.ts b/src/data/app.ts
+index 397ead2..5b2acd8 100644
+--- a/src/data/app.ts
++++ b/src/data/app.ts
+@@ -14,7 +14,7 @@
+  * 前面復帰での読み直しは、画面側にその口ができたときにここへ足す。
+  */
+ import { updateSection, type SectionKey, type SectionValues, type UserData } from './document';
+-import type { DeleteResult, UserDataStore } from './store';
++import type { DeleteResult, SignInResult, UserDataStore } from './store';
+ 
+ export type AppData = {
+   /** いまの文書。最初の1回だけ端末と同期先を突き合わせる。 */
+@@ -25,6 +25,13 @@ export type AppData = {
+   newId(): string;
+   /** 現在時刻(ISO 8601)。作成日時に使う。 */
+   now(): string;
++  /**
++   * Google にサインインして同期先から復元する。
++   *
++   * 画面がサインインに触れる口はここだけ。サインインの実装(同意画面そのもの)は
++   * `openUserDataStore` に渡す `GoogleAuthProvider` が持ち、画面は差し替えを知らない。
++   */
++  signIn(): Promise<SignInResult>;
+   /** 同期先のファイルと端末のキャッシュを消す。 */
+   deleteAll(): Promise<DeleteResult>;
+ };
+@@ -55,6 +62,13 @@ export function createAppData(options: {
+     },
+     newId: options.newId,
+     now: () => new Date(options.now()).toISOString(),
++    async signIn() {
++      const result = await options.store.signIn();
++      // サインインは同期先と突き合わせる。写しをその結果に差し替え、次の `read` が
++      // サインイン前の文書を返さないようにする。
++      if (result.status === 'signed-in') cached = result.data;
++      return result;
++    },
+     async deleteAll() {
+       const result = await options.store.deleteAll();
+       // 消したあとの文書は空。写しを捨てて、次の読み込みで読み直させる。
+diff --git a/src/data/auth.ts b/src/data/auth.ts
+index 58d2422..7428f44 100644
+--- a/src/data/auth.ts
++++ b/src/data/auth.ts
+@@ -38,6 +38,19 @@ export type GoogleAuthProvider = {
+   signOut(): Promise<void>;
+ };
+ 
++/**
++ * サインインの実装が「この端末ではまだ使えない」を表すのに投げる。
++ *
++ * `null`(利用者が同意画面を取り消した)とは別。取り消しは利用者の意思だが、こちらは
++ * 実装がまだ無いという事情なので、画面は「このまま端末だけで続ける」と案内する。
++ */
++export class SignInUnavailableError extends Error {
++  constructor(message = 'この端末では Google サインインを使えません') {
++    super(message);
++    this.name = 'SignInUnavailableError';
++  }
++}
++
+ /** トークンの置き場所。端末では expo-secure-store、テストではメモリ。 */
+ export type TokenStorage = {
+   read(): Promise<string | null>;
+@@ -48,6 +61,8 @@ export type TokenStorage = {
+ export type SignInAttempt =
+   | { status: 'signed-in' }
+   | { status: 'cancelled' }
++  /** 実装がこの端末では使えない(`SignInUnavailableError`)。 */
++  | { status: 'unavailable' }
+   | { status: 'failed'; error: unknown };
+ 
+ export type GoogleAuth = {
+@@ -99,6 +114,7 @@ export function createGoogleAuth(options: {
+         await save(tokens);
+         return { status: 'signed-in' };
+       } catch (error) {
++        if (error instanceof SignInUnavailableError) return { status: 'unavailable' };
+         return { status: 'failed', error };
+       }
+     },
+diff --git a/src/data/device.ts b/src/data/device.ts
+index 946dc55..8a49097 100644
+--- a/src/data/device.ts
++++ b/src/data/device.ts
+@@ -1,18 +1,26 @@
+ /**
+  * 端末の実装を差し込んだデータ層。
+  *
+- * 端末にしか無いもの(ファイル・鍵置き場・fetch・UUID)をここだけで扱い、判断は純粋な
+- * モジュール(`document` / `merge` / `drive` / `localCache` / `auth` / `store` / `app`)
+- * に置く。画面は `openAppData` を呼ぶだけでよい。
++ * 端末にしか無いもの(ファイル・鍵置き場・fetch・UUID・`app.db`)をここだけで扱い、
++ * 判断は純粋なモジュール(`document` / `merge` / `drive` / `localCache` / `meta` /
++ * `legacy` / `auth` / `store` / `app`)に置く。画面は `openAppData` を呼ぶだけでよい。
+  */
+ import { File, Paths } from 'expo-file-system';
+ import { uuid } from 'expo-modules-core';
+ import * as SecureStore from 'expo-secure-store';
+ 
++import { readLegacyRows } from '../db/app/legacy';
++import { openAppDb } from '../db/appDb';
+ import { createAppData, type AppData } from './app';
+-import { createGoogleAuth, type GoogleAuthProvider, type TokenStorage } from './auth';
++import {
++  createGoogleAuth,
++  SignInUnavailableError,
++  type GoogleAuthProvider,
++  type TokenStorage,
++} from './auth';
+ import { createDriveFileStore } from './drive';
+ import { createLocalCache, type TextFile } from './localCache';
++import { createMetaStore } from './meta';
+ import { createUserDataStore, type UserDataStore } from './store';
+ 
+ /**
+@@ -23,23 +31,36 @@ import { createUserDataStore, type UserDataStore } from './store';
+  */
+ const CACHE_FILE_NAME = 'konban-data.json';
+ 
++/**
++ * 移行の印を置くファイル(決定文書 §4)。
++ *
++ * 文書とは別のファイルにする。文書は Drive と同期するので、印をその中に入れると
++ * 別の端末の印がこの端末の移行を止めてしまう(`meta.ts`)。
++ */
++const META_FILE_NAME = 'konban-meta.json';
++
+ /** アクセストークンの置き場所。アプリの文書領域ではなく、OS の鍵置き場に置く。 */
+ const TOKEN_KEY = 'konban.google-token';
+ 
+-const cacheFile: TextFile = {
+-  async read() {
+-    const file = new File(Paths.document, CACHE_FILE_NAME);
+-    return file.exists ? file.text() : null;
+-  },
+-  async write(text) {
+-    await new File(Paths.document, CACHE_FILE_NAME).write(text);
+-  },
+-  async remove() {
+-    const file = new File(Paths.document, CACHE_FILE_NAME);
+-    // 無いものを消すと投げる。無ければ何もしないのが呼ぶ側の期待。
+-    if (file.exists) file.delete();
+-  },
+-};
++/** 端末の文書領域に置くテキストファイル。キャッシュと印で同じ作りを使う。 */
++function documentTextFile(name: string): TextFile {
++  return {
++    async read() {
++      const file = new File(Paths.document, name);
++      return file.exists ? file.text() : null;
++    },
++    async write(text) {
++      await new File(Paths.document, name).write(text);
++    },
++    async remove() {
++      const file = new File(Paths.document, name);
++      // 無いものを消すと投げる。無ければ何もしないのが呼ぶ側の期待。
++      if (file.exists) file.delete();
++    },
++  };
++}
++
++const meta = createMetaStore(documentTextFile(META_FILE_NAME));
+ 
+ const tokenStorage: TokenStorage = {
+   read: () => SecureStore.getItemAsync(TOKEN_KEY),
+@@ -48,16 +69,18 @@ const tokenStorage: TokenStorage = {
+ };
+ 
+ /**
+- * サインインの実装。差し替え口はここ1か所(`openUserDataStore` に渡す
+- * `GoogleAuthProvider`)。
++ * サインインの実装。**差し替え口はここ1か所** — `openUserDataStore` に渡す
++ * `GoogleAuthProvider` だけ。画面は `store.signIn()` しか呼ばない。
+  *
+  * **まだ本物が無い。** 端末の Google サインインは development build が前提で、この
+- * リポジトリには無い(#148 第3段がこの中身を暫定実装に置き換える)。ここでは常に
+- * 「サインインしていない」を返し、データ層が通信せず端末のキャッシュだけで動く状態に
+- * 保つ — トークンが無ければ Drive を呼ばない分岐は `store` 側にある。
++ * リポジトリには無い。ここでは `restore()` が常に「セッション無し」を返し、
++ * `signIn()` は「この端末では使えない」を返す。データ層はトークンが無いあいだ Drive を
++ * 呼ばず、端末のキャッシュだけで動く(`store.ts` の `sync`)。
+  */
+-const noSession: GoogleAuthProvider = {
+-  signIn: async () => null,
++const unavailableSignIn: GoogleAuthProvider = {
++  signIn: async () => {
++    throw new SignInUnavailableError();
++  },
+   restore: async () => null,
+   signOut: async () => undefined,
+ };
+@@ -68,8 +91,9 @@ let opened: UserDataStore | null = null;
+ /**
+  * データ層を開く。
+  *
+- * `provider` は Google のサインインを出す実装(画面側の issue が差し込む)。トークンの
+- * 期限管理・端末キャッシュ・Drive とのマージはこの層が持つ。
++ * `provider` は Google のサインインを出す実装。本物を入れるときに替えるのは、
++ * `openAppData` がここへ渡している値だけ。トークンの期限管理・端末キャッシュ・
++ * Drive とのマージはこの層が持つ。
+  *
+  * 2回目以降は同じものを返す。2つ開くと Drive のファイル id を二重に引き、書き込みも
+  * 並走する。最初の呼び出しが渡した `provider` が使われる。
+@@ -87,9 +111,15 @@ function create(options: { provider: GoogleAuthProvider }): UserDataStore {
+   });
+ 
+   return createUserDataStore({
+-    local: createLocalCache(cacheFile),
++    local: createLocalCache(documentTextFile(CACHE_FILE_NAME)),
+     remote: createDriveFileStore({ fetch: globalThis.fetch, accessToken: () => auth.accessToken() }),
+     auth,
++    // 移行は `app.db` に残る行を読む。移行が済んだ端末では `meta` を見て即座に
++    // 止まるので、`app.db` を開くのは移行前の起動だけ。
++    legacy: {
++      rows: async () => readLegacyRows(await openAppDb()),
++      meta,
++    },
+     now: () => Date.now(),
+     // 文書の id は端末が採番する。`expo-modules-core` の UUID は development build で
+     // ネイティブの生成器を使う。
+@@ -97,18 +127,29 @@ function create(options: { provider: GoogleAuthProvider }): UserDataStore {
+   });
+ }
+ 
++/**
++ * 移行の印を消す(設定の「データを削除」の最後の段。`reset.ts`)。
++ *
++ * `app.db` の行も消えているので、印を残しておくと次に移行したときに「移行済み」で
++ * 止まってしまう。消して初回の状態に戻す。
++ */
++export async function clearMigrationMark(): Promise<void> {
++  await meta.remove();
++}
++
+ /** 画面が読み書きするデータ層。2回目以降は同じものを返す。 */
+ let openedAppData: AppData | null = null;
+ 
+ /**
+  * 画面が読み書きするデータ層を開く。画面はこれ1つだけを見る。
+  *
+- * 端末の UUID 生成は `globalThis.expo` の無い環境(テスト)では例外になるので、この
+- * モジュールから直接は呼ばず `newId` として渡す(`document.ts` の `Id` の説明)。
++ * UUID の生成器をここで渡すのは、データ層のモジュール(`store.ts` など)が
++ * `expo-modules-core` に触れないようにするため。ネイティブの無い vitest では例外に
++ * なる(`document.ts` の `Id` の説明)。
+  */
+ export function openAppData(): AppData {
+   openedAppData ??= createAppData({
+-    store: openUserDataStore({ provider: noSession }),
++    store: openUserDataStore({ provider: unavailableSignIn }),
+     newId: () => uuid.v4(),
+     now: () => Date.now(),
+   });
+diff --git a/src/data/index.ts b/src/data/index.ts
+index c7bc74e..6f53f8a 100644
+--- a/src/data/index.ts
++++ b/src/data/index.ts
+@@ -9,18 +9,20 @@
+  *
+  * 同期するのはこの層が持つ JSON 1ファイルで、2つの置き場所を同時に書かない。
+  *
+- * 1. `app.db` に残っている `profiles` と `plans` は、決定文書 §4 の条件が揃ったとき
+- *    だけ、1回だけ文書へ写す(#148 第4段)。
+- * 2. 移行の主条件は「同期先のプロフィールセクションが空 + 端末に移行済みの印が無い」。
+- *    2台目以降の端末では同期先が空でないので、この条件は成り立たない。
++ * 1. `app.db` に残っている `profiles`・`plans`・`pantry_items` は、決定文書 §4 の
++ *    条件が揃ったときだけ、1回だけ文書へ写す(`store.ts` の `migrateLegacyOnce`)。
++ * 2. 主条件は「同期先のプロフィールセクションが空」。2台目以降の端末では空でないので
++ *    移行しない。サインインしていない端末は同期先を見られないため、この条件だけを
++ *    飛ばしてローカルへ写し、初回サインインの採用規則に任せる。
+  * 3. 移行したあとは `app.db` の当該テーブルを書かない。行は消さずに残す(戻せる
+  *    ように)。以後の正は JSON 側。
+  * 4. `deleteAll` が消すのは Drive のファイルと端末のキャッシュだけ。`app.db` に残る
+- *    行は `deleteEverything`(`reset.ts`)が `deleteAll` の成功後に消す。
++ *    行は `deleteEverything`(`reset.ts`)が `deleteAll` の成功後に消し、移行済みの印は
++ *    そのあとで消す。
+  */
+ export { createAppData } from './app';
+ export type { AppData } from './app';
+-export { openAppData, openUserDataStore } from './device';
++export { clearMigrationMark, openAppData, openUserDataStore } from './device';
+ export { DRIVE_APPDATA_SCOPE } from './auth';
+ export { SECTION_KEYS } from './document';
+ export { addPantryItem, listPantry, removePantryItem, setPantryQuantity } from './pantry';
+diff --git a/src/data/legacy.ts b/src/data/legacy.ts
+new file mode 100644
+index 0000000..e510d42
+--- /dev/null
++++ b/src/data/legacy.ts
+@@ -0,0 +1,197 @@
++/**
++ * `app.db` からの移行(決定文書 §4)。
++ *
++ * 画面が `app.db` を書かなくなったあとも、その端末には移行前の行が残っている。
++ * その行を文書の形に写すのがここ。条件(同期先が空・ローカル文書が空・行がある・
++ * まだ移行していない)と印は `store.ts` が持ち、ここは渡された行を写すだけ。
++ *
++ * 数値の id は `newId` で UUID に振り直し、`plans.profile_id` は同じ対応表で写す。
++ * 数値のまま持つと、2台が同じ数値を採番したときに片方の献立がもう片方のプロフィールを
++ * 指す(`document.ts` の `Id` の説明)。
++ *
++ * 写したセクションの更新時刻は移行した時刻。空のままのセクションは最古の時刻を
++ * 持つので(`EMPTY_UPDATED_AT`)、同期先にある値を消さない。
++ */
++import type { PantryUnit } from '../pantry/items';
++import type { Activity, Goal } from '../profile/estimate';
++import type { MealType } from '../solver/types';
++import {
++  emptyUserData,
++  updateSection,
++  type Member,
++  type PantryItem,
++  type SavedMeal,
++  type SavedPlan,
++  type UserData,
++} from './document';
++
++/** `app.db` の `profiles` 1行。列の名前と型は `src/db/app/schema.ts` に合わせる。 */
++export type LegacyProfile = {
++  id: number;
++  name: string;
++  kcalTarget: number;
++  proteinG: number;
++  fatG: number;
++  carbsG: number;
++  avoidTags: string[];
++  maxPrepMin: number | null;
++  active: boolean;
++  sex: 'male' | 'female' | null;
++  age: number | null;
++  heightCm: number | null;
++  weightKg: number | null;
++  activity: Activity | null;
++  goal: Goal | null;
++  createdAt: string;
++};
++
++/** `app.db` の `plans` 1行。 */
++export type LegacyPlan = {
++  id: number;
++  profileId: number;
++  startDate: string;
++  days: number;
++  createdAt: string;
++};
++
++/** `app.db` の `meal_slots` 1行。 */
++export type LegacyMealSlot = {
++  planId: number;
++  date: string;
++  mealType: MealType;
++  recipeId: string | null;
++  name: string;
++  kcal: number;
++  proteinG: number;
++  fatG: number;
++  carbsG: number;
++  fixed: boolean;
++  label: string | null;
++};
++
++/** `app.db` の `pantry_items` 1行。 */
++export type LegacyPantryItem = {
++  name: string;
++  quantity: number;
++  purchased: number;
++  unit: PantryUnit;
++  expiresAt: string;
++};
++
++/** `app.db` に残っている旧ユーザーデータ。 */
++export type LegacyRows = {
++  profiles: LegacyProfile[];
++  plans: LegacyPlan[];
++  mealSlots: LegacyMealSlot[];
++  pantryItems: LegacyPantryItem[];
++};
++
++export const NO_LEGACY_ROWS: LegacyRows = {
++  profiles: [],
++  plans: [],
++  mealSlots: [],
++  pantryItems: [],
++};
++
++/**
++ * 文書がまだ何も入っていないか(移行の条件 2)。
++ *
++ * 買い物リストの「買い終えた」は、印だけが残っていても中身は無いので空とみなす。
++ */
++export function isEmptyUserData(data: UserData): boolean {
++  const { profile, plans, shopping, pantry } = data.sections;
++  return (
++    profile.value.members.length === 0 &&
++    plans.value.plans.length === 0 &&
++    pantry.value.items.length === 0 &&
++    shopping.value.range === null &&
++    !Object.values(shopping.value.purchased).some(Boolean)
++  );
++}
++
++/** `app.db` の行を文書に写す。id は振り直す。 */
++export function migrateLegacyData(
++  rows: LegacyRows,
++  options: { newId: () => string; now: () => number },
++): UserData {
++  const at = new Date(options.now()).toISOString();
++  const profileIds = new Map<number, string>();
++
++  const members: Member[] = rows.profiles.map((row, index) => {
++    const id = options.newId();
++    profileIds.set(row.id, id);
++    return {
++      id,
++      name: row.name,
++      // `app.db` に本人か家族かの列は無い。並びの先頭が本人で、あとから足した人が
++      // 家族(`profiles.ts` の `saveProfile` と同じ)。
++      relation: index === 0 ? 'self' : 'family',
++      age: row.age,
++      sex: row.sex,
++      heightCm: row.heightCm,
++      weightKg: row.weightKg,
++      activity: row.activity,
++      goal: row.goal,
++      targets: { kcal: row.kcalTarget, proteinG: row.proteinG, fatG: row.fatG, carbsG: row.carbsG },
++      avoidTags: [...row.avoidTags],
++      maxPrepMin: row.maxPrepMin,
++      active: row.active,
++      createdAt: row.createdAt,
++    };
++  });
++
++  const plans: SavedPlan[] = rows.plans.flatMap((plan) => {
++    const profileId = profileIds.get(plan.profileId);
++    // 外部キーがあるので普通は起きない。対応の無いプロフィールを指す献立は写さない。
++    if (profileId === undefined) return [];
++    return [
++      {
++        id: options.newId(),
++        profileId,
++        startDate: plan.startDate,
++        days: plan.days,
++        createdAt: plan.createdAt,
++        meals: rows.mealSlots
++          .filter((slot) => slot.planId === plan.id)
++          .map((slot) => toSavedMeal(slot)),
++      },
++    ];
++  });
++
++  let data = emptyUserData();
++  if (members.length > 0) data = updateSection(data, 'profile', { members }, at);
++  if (plans.length > 0) data = updateSection(data, 'plans', { plans }, at);
++  if (rows.pantryItems.length > 0) {
++    data = updateSection(
++      data,
++      'pantry',
++      { items: rows.pantryItems.map((item) => toPantryItem(item, options.newId())) },
++      at,
++    );
++  }
++  return data;
++}
++
++/** 1食。1食ごとの id は持たない(`(date, mealType)` が献立の中で一意)。 */
++function toSavedMeal(slot: LegacyMealSlot): SavedMeal {
++  return {
++    date: slot.date,
++    mealType: slot.mealType,
++    recipeId: slot.recipeId,
++    name: slot.name,
++    nutrition: { kcal: slot.kcal, proteinG: slot.proteinG, fatG: slot.fatG, carbsG: slot.carbsG },
++    fixed: slot.fixed,
++    label: slot.label,
++  };
++}
++
++function toPantryItem(item: LegacyPantryItem, id: string): PantryItem {
++  return {
++    id,
++    name: item.name,
++    quantity: item.quantity,
++    purchased: item.purchased,
++    unit: item.unit,
++    expiresAt: item.expiresAt,
++  };
++}
+diff --git a/src/data/meta.ts b/src/data/meta.ts
+new file mode 100644
+index 0000000..b5a2f60
+--- /dev/null
++++ b/src/data/meta.ts
+@@ -0,0 +1,48 @@
++/**
++ * 移行の印(決定文書 §4)。
++ *
++ * `app.db` から写し終えたことを覚えるのは、文書(`konban-data.json`)ではなく端末に
++ * だけ置く別のファイル。文書は Drive と同期する対象なので、印をその中に入れると、
++ * 別の端末の印がこの端末の移行を止めてしまう。
++ *
++ * 印は2つある。`migrated` は「`app.db` から写し終えた」、`reconciled` は「写した内容を
++ * 同期先と突き合わせ終えた」。後者が要るのは、サインインせずに移行した端末では移行の
++ * 時点で同期先を見ていないため。その端末の初回サインインでだけ採用規則
++ * (`store.ts`)を効かせ、以後は普通のセクション単位マージに任せる。
++ */
++import type { TextFile } from './localCache';
++
++export type MigrationState = {
++  /** `app.db` から文書へ写し終えたか。 */
++  migrated: boolean;
++  /** 写した内容を同期先と突き合わせ終えたか。 */
++  reconciled: boolean;
++};
++
++export const NOT_MIGRATED: MigrationState = { migrated: false, reconciled: false };
++
++export type MetaStore = {
++  /** 保存された印。無いときは未移行。 */
++  read(): Promise<MigrationState>;
++  write(state: MigrationState): Promise<void>;
++  remove(): Promise<void>;
++};
++
++export function createMetaStore(file: TextFile): MetaStore {
++  return {
++    async read() {
++      const text = await file.read();
++      if (text === null) return NOT_MIGRATED;
++      let value: unknown;
++      try {
++        value = JSON.parse(text);
++      } catch {
++        return NOT_MIGRATED;
++      }
++      const { migrated, reconciled } = (value ?? {}) as Partial<MigrationState>;
++      return { migrated: migrated === true, reconciled: reconciled === true };
++    },
++    write: (state) => file.write(JSON.stringify(state)),
++    remove: () => file.remove(),
++  };
++}
+diff --git a/src/data/migrate.test.ts b/src/data/migrate.test.ts
+new file mode 100644
+index 0000000..06705dd
+--- /dev/null
++++ b/src/data/migrate.test.ts
+@@ -0,0 +1,228 @@
++import { describe, expect, it } from 'vitest';
++
++import { emptyUserData, serializeUserData, updateSection } from './document';
++import type { LegacyRows } from './legacy';
++import { listPantry } from './pantry';
++import { loadPlan, listPlans } from './plans';
++import { listProfiles } from './profiles';
++import { openTestAppData, samplePantry, samplePlans, sampleProfile } from './testing';
++
++const EARLIER = '2026-01-01T00:00:00.000Z';
++
++/** `app.db` に残っている行。(1人ぶん・1食の献立・1品のパントリー) */
++const LEGACY: LegacyRows = {
++  profiles: [
++    {
++      id: 1,
++      name: 'ゆうま',
++      kcalTarget: 1900,
++      proteinG: 90,
++      fatG: 40,
++      carbsG: 250,
++      avoidTags: ['卵'],
++      maxPrepMin: 20,
++      active: true,
++      sex: 'male',
++      age: 34,
++      heightCm: 172,
++      weightKg: 66,
++      activity: 'normal',
++      goal: 'maintain',
++      createdAt: EARLIER,
++    },
++  ],
++  plans: [{ id: 7, profileId: 1, startDate: '2026-01-05', days: 1, createdAt: EARLIER }],
++  mealSlots: [
++    {
++      planId: 7,
++      date: '2026-01-05',
++      mealType: 'breakfast',
++      recipeId: 'recipe-1',
++      name: 'ごはんと味噌汁',
++      kcal: 400,
++      proteinG: 15,
++      fatG: 8,
++      carbsG: 65,
++      fixed: false,
++      label: null,
++    },
++  ],
++  pantryItems: [
++    { name: '卵', quantity: 8, purchased: 10, unit: '個', expiresAt: '2026-01-09' },
++  ],
++};
++
++describe('app.db からの移行', () => {
++  it('サインインしていない端末はローカル文書へ写し、Drive は呼ばない', async () => {
++    const { data, drive, meta } = openTestAppData({ legacy: LEGACY });
++
++    const [profile] = await listProfiles(data);
++
++    expect(drive.writes).toEqual([]);
++    expect(drive.content).toBeNull();
++    expect(profile.name).toBe('ゆうま');
++    expect(meta.state).toEqual({ migrated: true, reconciled: false });
++  });
++
++  it('サインイン済みで同期先が空なら、写した内容をそのまま上げる', async () => {
++    const { data, drive } = openTestAppData({ legacy: LEGACY, signedIn: true });
++
++    await data.read();
++
++    const [profile] = await listProfiles(data);
++    expect(profile.name).toBe('ゆうま');
++    expect(JSON.parse(drive.content ?? '{}').sections.profile.value.members).toHaveLength(1);
++    expect(JSON.parse(drive.content ?? '{}').sections.plans.value.plans).toHaveLength(1);
++  });
++
++  it('同期先にプロフィールがある端末では移行しない(同じ人が2人になるため)', async () => {
++    const remote = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま(クラウド)'), EARLIER);
++    const { data, meta } = openTestAppData({
++      legacy: LEGACY,
++      signedIn: true,
++      remote: serializeUserData(remote),
++    });
++
++    expect(await listProfiles(data)).toHaveLength(1);
++    expect((await listProfiles(data))[0].name).toBe('ゆうま(クラウド)');
++    expect(await listPantry(data)).toEqual([]);
++    expect(meta.state.migrated).toBe(false);
++  });
++
++  it('端末の文書に既に中身があれば移行しない', async () => {
++    const local = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま(端末)'), EARLIER);
++    const { data, meta } = openTestAppData({ legacy: LEGACY, local });
++
++    expect((await listProfiles(data))[0].name).toBe('ゆうま(端末)');
++    expect(meta.state.migrated).toBe(false);
++  });
++
++  it('印が立っていれば、app.db の行が残っていても写さない', async () => {
++    const { data } = openTestAppData({
++      legacy: LEGACY,
++      migration: { migrated: true, reconciled: true },
++    });
++
++    expect(await listProfiles(data)).toEqual([]);
++  });
++
++  it('app.db に行が無ければ何もしない', async () => {
++    const { data, meta } = openTestAppData();
++
++    expect(await listProfiles(data)).toEqual([]);
++    expect(meta.state.migrated).toBe(false);
++  });
++
++  it('数値の id は UUID に振り直し、献立は同じ人の uuid を指す', async () => {
++    const { data } = openTestAppData({ legacy: LEGACY });
++
++    const [profile] = await listProfiles(data);
++    const [plan] = await listPlans(data, profile.id);
++
++    expect(profile.id).not.toBe('1');
++    expect(plan.profileId).toBe(profile.id);
++    const saved = await loadPlan(data, plan.id);
++    expect(saved?.slots).toHaveLength(1);
++    expect(saved?.slots[0].nutrition).toEqual({ kcal: 400, proteinG: 15, fatG: 8, carbsG: 65 });
++  });
++
++  it('写した献立・買い物・パントリーは、同じ内容で開ける', async () => {
++    const { data } = openTestAppData({ legacy: LEGACY });
++
++    const [profile] = await listProfiles(data);
++    const latest = await loadPlan(data, (await listPlans(data, profile.id))[0].id);
++
++    expect(latest?.slots).toEqual([
++      {
++        date: '2026-01-05',
++        mealType: 'breakfast',
++        recipeId: 'recipe-1',
++        name: 'ごはんと味噌汁',
++        label: null,
++        nutrition: { kcal: 400, proteinG: 15, fatG: 8, carbsG: 65 },
++        fixed: false,
++      },
++    ]);
++    expect(await listPantry(data)).toMatchObject([
++      { name: '卵', quantity: 8, purchased: 10, unit: '個', expiresAt: '2026-01-09' },
++    ]);
++  });
++});
++
++describe('サインインせずに移行した端末の初回サインイン', () => {
++  /** 移行だけ済んだ端末(サインインしていない)。 */
++  function migratedOffline(options: { remote?: string | null } = {}) {
++    return openTestAppData({ legacy: LEGACY, ...options });
++  }
++
++  it('同期先にプロフィールがあれば Drive を採り、移行した分は捨てる', async () => {
++    const remote = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま(クラウド)'), EARLIER);
++    const { data, meta, drive } = migratedOffline({ remote: serializeUserData(remote) });
++    await data.read();
++
++    const result = await data.signIn();
++
++    expect(result.status).toBe('signed-in');
++    expect((await listProfiles(data))[0].name).toBe('ゆうま(クラウド)');
++    expect(await listPlans(data, (await listProfiles(data))[0].id)).toEqual([]);
++    expect(meta.state).toEqual({ migrated: true, reconciled: true });
++    // 移行した献立を Drive へ上げていない。
++    expect(JSON.parse(drive.content ?? '{}').sections.plans.value.plans).toEqual([]);
++  });
++
++  it('同期先が空なら、移行した内容をそのまま上げる', async () => {
++    const { data, drive } = migratedOffline();
++    await data.read();
++
++    await data.signIn();
++
++    const [profile] = await listProfiles(data);
++    expect(profile.name).toBe('ゆうま');
++    expect(JSON.parse(drive.content ?? '{}').sections.profile.value.members).toHaveLength(1);
++    expect(await listPantry(data)).toHaveLength(1);
++  });
++
++  it('買い物とパントリーは採用規則の対象にせず、通常のマージに任せる', async () => {
++    const remote = updateSection(
++      updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま(クラウド)'), EARLIER),
++      'pantry',
++      { items: samplePantry('牛乳') },
++      EARLIER,
++    );
++    const { data } = migratedOffline({ remote: serializeUserData(remote) });
++    await data.read();
++
++    await data.signIn();
++
++    // 移行したパントリーは更新時刻が now なので、古い Drive の値に勝つ。
++    expect((await listPantry(data)).map((item) => item.name)).toEqual(['卵']);
++  });
++
++  it('採用規則のあとは印を立て、以後は普通のマージに任せる', async () => {
++    const { data, meta } = migratedOffline();
++    await data.read();
++    await data.signIn();
++
++    expect(meta.state).toEqual({ migrated: true, reconciled: true });
++    expect((await listProfiles(data))[0].name).toBe('ゆうま');
++  });
++});
++
++describe('同期先にある献立とプロフィール', () => {
++  it('同期先の献立が残っていれば、移行した献立で置き換えない', async () => {
++    const remote = updateSection(
++      updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま(クラウド)'), EARLIER),
++      'plans',
++      samplePlans('2026-01-03'),
++      EARLIER,
++    );
++    const { data } = openTestAppData({ legacy: LEGACY, remote: serializeUserData(remote) });
++    await data.read();
++
++    await data.signIn();
++
++    const [profile] = await listProfiles(data);
++    expect(profile.name).toBe('ゆうま(クラウド)');
++    expect((await listPlans(data, profile.id)).map((plan) => plan.startDate)).toEqual(['2026-01-03']);
++  });
++});
+diff --git a/src/data/reset.test.ts b/src/data/reset.test.ts
+index 812b7c1..6ac67d3 100644
+--- a/src/data/reset.test.ts
++++ b/src/data/reset.test.ts
+@@ -14,47 +14,60 @@ async function seeded(signedIn: boolean) {
+   return { data, drive };
+ }
+ 
++/** 消えた順に呼ばれた段を記録する。 */
++function steps(log: string[], fail: string | null = null) {
++  const step = (name: string) => async () => {
++    log.push(name);
++    if (name === fail) throw new Error('消せませんでした');
++  };
++  return { clearAppDbRows: step('app.db'), clearMigrationMark: step('印') };
++}
++
+ describe('deleteEverything', () => {
+-  it('同期先を消せたら、端末の行も消す', async () => {
++  it('同期先を消せたら、端末の行を消してから印を消す', async () => {
+     const { data, drive } = await seeded(true);
+-    let cleared = 0;
++    const log: string[] = [];
+ 
+-    const result = await deleteEverything(data, async () => {
+-      cleared += 1;
+-    });
++    const result = await deleteEverything(data, steps(log));
+ 
+     expect(result).toEqual({ status: 'deleted' });
+     expect(drive.removes).toBe(1);
+-    expect(cleared).toBe(1);
++    expect(log).toEqual(['app.db', '印']);
+     expect(await listProfiles(data)).toEqual([]);
+   });
+ 
+-  it('同期先を消せなかったら、端末の行には触れずに失敗を返す', async () => {
++  it('同期先を消せなかったら、端末の行にも印にも触れずに失敗を返す', async () => {
+     const { data, drive } = await seeded(true);
+     drive.failure = new Error('通信できません');
+-    let cleared = 0;
++    const log: string[] = [];
+ 
+-    const result = await deleteEverything(data, async () => {
+-      cleared += 1;
+-    });
++    const result = await deleteEverything(data, steps(log));
+ 
+     // ここで端末を先に消すと、次の起動で Drive から古い文書が戻ってくる。
+     expect(result).toEqual({ status: 'pending', reason: 'offline' });
+-    expect(cleared).toBe(0);
++    expect(log).toEqual([]);
+     expect(await listProfiles(data)).toHaveLength(1);
+   });
+ 
+   it('サインインしていなければ、端末の行を消して終わる', async () => {
+     const { data, drive } = await seeded(false);
+-    let cleared = 0;
++    const log: string[] = [];
+ 
+-    const result = await deleteEverything(data, async () => {
+-      cleared += 1;
+-    });
++    const result = await deleteEverything(data, steps(log));
+ 
+     expect(result).toEqual({ status: 'deleted' });
+     expect(drive.removes).toBe(0);
+-    expect(cleared).toBe(1);
++    expect(log).toEqual(['app.db', '印']);
+     expect(await listPantry(data)).toEqual([]);
+   });
++
++  it('app.db の行を消せなかったら、印は残す(消し残した行を移行し直さない)', async () => {
++    const { data } = await seeded(false);
++    const log: string[] = [];
++
++    await expect(deleteEverything(data, steps(log, 'app.db'))).rejects.toThrow('消せませんでした');
++
++    // 印が残っていれば、次の起動で消し残した行が文書へ写ることはない。
++    expect(log).toEqual(['app.db']);
++  });
+ });
+diff --git a/src/data/reset.ts b/src/data/reset.ts
+index aaf71c6..5524344 100644
+--- a/src/data/reset.ts
++++ b/src/data/reset.ts
+@@ -3,23 +3,28 @@
+  *
+  * 1. データ層の `deleteAll` で、同期先のファイルと端末のキャッシュを消す。
+  * 2. 消せたら `app.db` の行を消す。
++ * 3. 最後に移行済みの印を消して、初回の状態に戻す。
+  *
+  * 逆にしてはいけない。`app.db` を先に消して Drive の消去に失敗すると、端末の表示は
+- * 空になったのに次の同期で古い文書が戻ってくる。消せたことを確かめてから次へ進む。
+- *
+- * 移行済みの印(#148 第4段)の消去は、印の置き場ができたときにこの順の末尾へ足す。
+- * いまは印そのものが無い。
++ * 空になったのに次の同期で古い文書が戻ってくる。印は最後 — 行を消す前に印を消すと、
++ * 消し残った行が「移行していない端末のデータ」として次の起動で文書へ写り、消したはずの
++ * ものが戻ってくる。
+  */
+ import type { AppData } from './app';
+ import type { DeleteResult } from './store';
+ 
+ export async function deleteEverything(
+   data: AppData,
+-  /** `app.db` に残る行を消す。呼ぶのは `deleteAll` が成功したあとだけ。 */
+-  clearLocalRows: () => Promise<void>,
++  steps: {
++    /** `app.db` に残る行を消す。呼ぶのは `deleteAll` が成功したあとだけ。 */
++    clearAppDbRows: () => Promise<void>;
++    /** 移行済みの印を消す。最後に呼ぶ。 */
++    clearMigrationMark: () => Promise<void>;
++  },
+ ): Promise<DeleteResult> {
+   const result = await data.deleteAll();
+   if (result.status !== 'deleted') return result;
+-  await clearLocalRows();
++  await steps.clearAppDbRows();
++  await steps.clearMigrationMark();
+   return result;
+ }
+diff --git a/src/data/store.test.ts b/src/data/store.test.ts
+index 955f96e..7f8f754 100644
+--- a/src/data/store.test.ts
++++ b/src/data/store.test.ts
+@@ -1,14 +1,17 @@
+ import { describe, expect, it } from 'vitest';
+ 
+-import { createGoogleAuth, type GoogleAuthProvider } from './auth';
++import { createGoogleAuth, SignInUnavailableError, type GoogleAuthProvider } from './auth';
+ import { emptyUserData, parseUserData, serializeUserData, updateSection, type UserData } from './document';
+ import { createLocalCache } from './localCache';
++import { NO_LEGACY_ROWS, type LegacyRows } from './legacy';
++import type { MigrationState } from './meta';
+ import { createUserDataStore } from './store';
+ import {
+   EARLIER,
+   LATER,
+   memoryDrive,
+   memoryFile,
++  memoryMeta,
+   memoryTokenStorage,
+   samplePantry,
+   sampleProfile,
+@@ -28,6 +31,10 @@ function setup(
+     fileDelay?: number;
+     /** Drive との往復にかかる時間。 */
+     driveDelay?: number;
++    /** `app.db` に残っている行。 */
++    legacy?: LegacyRows;
++    /** 移行の印。 */
++    migration?: MigrationState;
+   } = {},
+ ) {
+   const now = () => NOW;
+@@ -46,14 +53,17 @@ function setup(
+     ...options.provider,
+   };
+   const auth = createGoogleAuth({ provider, storage: tokens, now });
++  const meta = memoryMeta(options.migration);
++  const legacy = options.legacy ?? NO_LEGACY_ROWS;
+   const store = createUserDataStore({
+     local: createLocalCache(file),
+     remote: drive,
+     auth,
++    legacy: { rows: async () => legacy, meta },
+     now,
+     newId: sequentialIds(),
+   });
+-  return { store, file, drive, tokens };
++  return { store, file, drive, tokens, meta };
+ }
+ 
+ /** 端末に置いてある文書を読む。 */
+@@ -236,6 +246,21 @@ describe('userDataStore', () => {
+     expect(tokens.content).toBeNull();
+   });
+ 
++  it('サインインの実装がこの端末では使えないときは、そう返してサインインしない', async () => {
++    const { store, drive, tokens } = setup({
++      signedIn: false,
++      provider: {
++        signIn: async () => {
++          throw new SignInUnavailableError();
++        },
++      },
++    });
++
++    expect(await store.signIn()).toEqual({ status: 'unavailable' });
++    expect(drive.writes).toEqual([]);
++    expect(tokens.content).toBeNull();
++  });
++
+   it('サインインとサインアウトで、覚えていた Drive のファイル id を忘れる', async () => {
+     const local = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま'), LATER);
+     const { store, drive } = setup({ local });
+@@ -290,3 +315,49 @@ describe('userDataStore', () => {
+     expect(drive.removes).toBe(0);
+   });
+ });
++
++describe('移行した文書の採用規則', () => {
++  /** サインインせずに移行した端末の文書。更新時刻は Drive のどんな値より新しい。 */
++  const migrated = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま(移行)'), LATER);
++  /** 別の端末がすでに同期している古い文書。 */
++  const older = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま(Drive・古い)'), EARLIER);
++
++  it('突き合わせ前なら、Drive のほうが古くても Drive を採る', async () => {
++    const { store, meta } = setup({
++      local: migrated,
++      remote: serializeUserData(older),
++      migration: { migrated: true, reconciled: false },
++    });
++
++    const result = await store.load();
++
++    // 更新時刻で比べると移行した端末が勝つ。それでは別の端末のプロフィールを
++    // 消してしまうので、初回だけは Drive を採る。
++    expect(result.data.sections.profile.value.members[0].name).toBe('ゆうま(Drive・古い)');
++    expect(meta.state).toEqual({ migrated: true, reconciled: true });
++  });
++
++  it('突き合わせ済みなら、更新時刻どおり端末のほうを残す', async () => {
++    const { store } = setup({
++      local: migrated,
++      remote: serializeUserData(older),
++      migration: { migrated: true, reconciled: true },
++    });
++
++    const result = await store.load();
++
++    expect(result.data.sections.profile.value.members[0].name).toBe('ゆうま(移行)');
++  });
++
++  it('Drive が空なら移行した文書を上げ、突き合わせ済みにする', async () => {
++    const { store, drive, meta } = setup({
++      local: migrated,
++      migration: { migrated: true, reconciled: false },
++    });
++
++    await store.load();
++
++    expect(parseUserData(drive.content ?? '')).toEqual(migrated);
++    expect(meta.state).toEqual({ migrated: true, reconciled: true });
++  });
++});
+diff --git a/src/data/store.ts b/src/data/store.ts
+index 05e2b8c..5116844 100644
+--- a/src/data/store.ts
++++ b/src/data/store.ts
+@@ -7,12 +7,17 @@
+  *   「まだ送っていない」ことをそのまま表している。
+  * - 読み込みはアプリ起動時と前面復帰時。`load` が同期先と突き合わせる。
+  * - 競合はセクション単位で新しいほうを残す(`mergeUserData`)。全体は上書きしない。
++ * - `app.db` に残る旧データは、決定文書 §4 の条件が揃ったときだけ1回だけ文書へ写す
++ *   (`migrateLegacyOnce`)。サインインせずに写した端末は、初回のサインインでだけ
++ *   採用規則(`reconcileMigrated`)を効かせる。
+  */
+ import type { GoogleAuth } from './auth';
+ import { parseUserData, serializeUserData, updateSection, type SectionKey, type SectionValues, type UserData } from './document';
+ import type { DriveFileStore } from './drive';
++import { isEmptyUserData, migrateLegacyData, type LegacyRows } from './legacy';
+ import type { LocalCache } from './localCache';
+ import { mergeUserData } from './merge';
++import type { MetaStore } from './meta';
+ 
+ /** 同期先と突き合わせられなかった理由。 */
+ export type UnsyncedReason =
+@@ -34,6 +39,8 @@ export type SaveResult = { status: 'saved' } | { status: 'pending'; reason: Unsy
+ export type SignInResult =
+   | { status: 'signed-in'; data: UserData; pending: UnsyncedReason | null }
+   | { status: 'cancelled' }
++  /** サインインの実装がこの端末ではまだ使えない。画面は端末の中だけで続ける。 */
++  | { status: 'unavailable' }
+   | { status: 'failed'; error: unknown };
+ 
+ export type DeleteResult = { status: 'deleted' } | { status: 'pending'; reason: 'offline' };
+@@ -50,10 +57,24 @@ export type UserDataStore = {
+   deleteAll(): Promise<DeleteResult>;
+ };
+ 
++/**
++ * 移行の差し込み口(決定文書 §4)。
++ *
++ * `app.db` を読むのは端末側(`device.ts`)だけなので、何が残っているかと、移行した
++ * ことを覚える印をここから受け取る。
++ */
++export type LegacySource = {
++  /** `app.db` に残っている行。 */
++  rows(): Promise<LegacyRows>;
++  /** 移行の印。文書とは別の端末ローカルファイル。 */
++  meta: MetaStore;
++};
++
+ export function createUserDataStore(options: {
+   local: LocalCache;
+   remote: DriveFileStore;
+   auth: GoogleAuth;
++  legacy: LegacySource;
+   /** 現在時刻(epoch ミリ秒)。文書には ISO 8601 で入れる。 */
+   now: () => number;
+   /**
+@@ -107,6 +128,7 @@ export function createUserDataStore(options: {
+       } catch {
+         return { data: local, reason: 'offline' };
+       }
++      await settleMigration();
+       return { data: local, reason: null };
+     }
+ 
+@@ -115,7 +137,8 @@ export function createUserDataStore(options: {
+       return { data: local, reason: 'corrupt' };
+     }
+ 
+-    const merged = mergeUserData(local, remoteData);
++    const base = await reconcileMigrated(local, remoteData);
++    const merged = mergeUserData(base, remoteData);
+     if (merged.fromRemote.length > 0) {
+       await options.local.write(merged.data);
+     }
+@@ -126,12 +149,98 @@ export function createUserDataStore(options: {
+         return { data: merged.data, reason: 'offline' };
+       }
+     }
++    await settleMigration();
+     return { data: merged.data, reason: null };
+   }
+ 
++  /**
++   * `app.db` から文書への移行(決定文書 §4)。条件が全部揃ったときだけ、1回だけ行う。
++   *
++   * 条件は4つ。同期先のプロフィールセクションが空・端末の文書が空・`app.db` に
++   * プロフィールの行がある・まだ移行していない。1つ目が要るのは、2台目が移行すると
++   * 写したセクションの更新時刻が now になり、セクション単位のマージが Drive 側の
++   * 値を丸ごと捨てて**同じ人が2人**になるため。
++   *
++   * サインインしていない端末は1つ目を判定できない(`sync` は Drive を読まない)。
++   * 待つと、暫定サインインのままの端末で移行が永久に起きず、切り替え後に画面が空に
++   * なる。そこでこの条件だけを飛ばしてローカル文書へ写し、Drive への反映は初回
++   * サインインの採用規則(`reconcileMigrated`)に任せる。
++   */
++  async function migrateLegacyOnce(): Promise<void> {
++    if ((await options.legacy.meta.read()).migrated) return;
++
++    const rows = await options.legacy.rows();
++    if (rows.profiles.length === 0) return;
++    if (!isEmptyUserData(await options.local.read())) return;
++
++    const signedIn = (await options.auth.accessToken()) !== null;
++    if (signedIn && !(await isRemoteProfileEmpty())) return;
++
++    // 順序は「ローカル文書に保存 → 印を立てる」。逆にすると、保存に失敗したときに
++    // 印だけが残って移行が二度と走らない。
++    await options.local.write(migrateLegacyData(rows, options));
++    await options.legacy.meta.write({ migrated: true, reconciled: signedIn });
++  }
++
++  /**
++   * 同期先のプロフィールセクションが空か(移行の条件 1)。
++   *
++   * 読めないときは空でないと答える。判断できないまま移行すると、Drive 側の値を
++   * 写したセクションで上書きしてしまう。次の起動で判定し直せばよい。
++   */
++  async function isRemoteProfileEmpty(): Promise<boolean> {
++    const remote = await options.remote.read().catch(() => null);
++    if (remote === null) return false;
++    if (remote.status === 'missing') return true;
++    const data = parseUserData(remote.text);
++    return data !== null && data.sections.profile.value.members.length === 0;
++  }
++
++  /**
++   * サインインせずに移行した端末の、初回サインインの採用規則(決定文書 §4)。
++   *
++   * 写したセクションは更新時刻が now なので、そのままマージすると Drive 側の値を
++   * 丸ごと置き換え、別の端末のプロフィール・献立を消す。Drive にその2つがあるなら
++   * Drive を採り(別の端末が同じ人をすでに同期しており、そちらのほうが新しい)、
++   * 空なら写したローカルを上げる。
++   *
++   * プロフィールと献立は一緒に決める。献立はプロフィールの id を指すので、片方だけ
++   * Drive を採ると、採らなかった側の参照が宙に浮く。買い物・パントリーは参照を
++   * またがないので、普通のセクション単位マージに任せる。
++   */
++  async function reconcileMigrated(local: UserData, remote: UserData): Promise<UserData> {
++    const state = await options.legacy.meta.read();
++    if (!state.migrated || state.reconciled) return local;
++
++    const driveHasData =
++      remote.sections.profile.value.members.length > 0 ||
++      remote.sections.plans.value.plans.length > 0;
++    if (!driveHasData) return local;
++
++    const adopted: UserData = {
++      ...local,
++      sections: { ...local.sections, profile: remote.sections.profile, plans: remote.sections.plans },
++    };
++    await options.local.write(adopted);
++    return adopted;
++  }
++
++  /**
++   * 移行の印を「同期先と突き合わせ済み」に進める。
++   *
++   * 同期が成功した時点で、端末と同期先は同じ文書を持っている。以後は採用規則を
++   * 効かせず、普通のセクション単位マージに任せる。
++   */
++  async function settleMigration(): Promise<void> {
++    const state = await options.legacy.meta.read();
++    if (!state.migrated || state.reconciled) return;
++    await options.legacy.meta.write({ migrated: true, reconciled: true });
++  }
++
+   return {
+     async load() {
+       return serial(async () => {
++        await migrateLegacyOnce();
+         const result = await sync();
+         return result.reason === null
+           ? { status: 'synced', data: result.data }
+@@ -141,6 +250,9 @@ export function createUserDataStore(options: {
+ 
+     async save(key, value) {
+       return serial(async () => {
++        // 移行より先に書くと、写すはずだった `app.db` のデータが「文書が空でない」
++        // 条件で移行されないまま残る。
++        await migrateLegacyOnce();
+         const local = await options.local.read();
+         // 端末へ先に書く。ここで落ちたら同期先へは送らない(送ったのに端末に無い、
+         // という食い違いを作らない)。
+@@ -157,8 +269,15 @@ export function createUserDataStore(options: {
+ 
+     async signIn() {
+       return serial(async () => {
++        // サインインの前に移行する。ここではまだサインインしていないので、印は
++        // 「サインインせずに移行した端末」として立ち、続く `sync` が採用規則を1回だけ
++        // 効かせる。サインインしてから移行すると同期先を見て条件1を判定する側になり、
++        // 同期先にプロフィールがある端末では移行そのものが起きない。
++        await migrateLegacyOnce();
++
+         const attempt = await options.auth.signIn();
+         if (attempt.status === 'cancelled') return { status: 'cancelled' };
++        if (attempt.status === 'unavailable') return { status: 'unavailable' };
+         if (attempt.status === 'failed') return { status: 'failed', error: attempt.error };
+ 
+         // サインインでアカウントが変わりうる。前のアカウントのファイル id を
+diff --git a/src/data/testing.ts b/src/data/testing.ts
+index cd1906a..43f7c84 100644
+--- a/src/data/testing.ts
++++ b/src/data/testing.ts
+@@ -6,10 +6,12 @@
+  */
+ import type { AppData } from './app';
+ import { createAppData } from './app';
+-import { createGoogleAuth, type TokenStorage } from './auth';
++import { createGoogleAuth, type GoogleAuthProvider, type TokenStorage } from './auth';
+ import type { DriveFileStore } from './drive';
+ import { createLocalCache, type TextFile } from './localCache';
+ import { serializeUserData, type PantryItem, type PlansSection, type ProfileSection, type UserData } from './document';
++import { NO_LEGACY_ROWS, type LegacyRows } from './legacy';
++import { NOT_MIGRATED, type MetaStore, type MigrationState } from './meta';
+ import { createUserDataStore } from './store';
+ 
+ /** 読み書きに時間がかかる状況を作る。並行した呼び出しの窓を広げる。 */
+@@ -66,6 +68,25 @@ export function memoryTokenStorage(
+   return storage;
+ }
+ 
++/** 移行の印の置き場所の代わり。 */
++export function memoryMeta(
++  initial: MigrationState = NOT_MIGRATED,
++): MetaStore & { state: MigrationState } {
++  const meta = {
++    state: initial,
++    async read() {
++      return meta.state;
++    },
++    async write(state: MigrationState) {
++      meta.state = state;
++    },
++    async remove() {
++      meta.state = NOT_MIGRATED;
++    },
++  };
++  return meta;
++}
++
+ /** Drive のファイルの代わり。書いた回数と中身を見られる。 */
+ export type MemoryDrive = DriveFileStore & {
+   /** いま置いてある中身。 */
+@@ -133,12 +154,19 @@ export function openTestAppData(
+     now?: number;
+     /** 保存が失敗する状況を作る。 */
+     driveFailure?: Error | null;
++    /** `app.db` に残っている行(移行の入力)。 */
++    legacy?: LegacyRows;
++    /** 移行の印。 */
++    migration?: MigrationState;
++    /** サインインの実装。既定は「この端末では使えない」。 */
++    provider?: Partial<GoogleAuthProvider>;
+   } = {},
+ ): {
+   data: AppData;
+   /** 端末に置いてある文書。 */
+   file: TextFile & { content: string | null };
+   drive: MemoryDrive;
++  meta: MetaStore & { state: MigrationState };
+ } {
+   const now = options.now ?? NOW;
+   const file = memoryFile(
+@@ -152,18 +180,30 @@ export function openTestAppData(
+       : null,
+   );
+   const at = () => now;
++  const legacy = options.legacy ?? NO_LEGACY_ROWS;
++  const meta = memoryMeta(options.migration);
+   const store = createUserDataStore({
+     local: createLocalCache(file),
+     remote: drive,
+     auth: createGoogleAuth({
+-      provider: { signIn: async () => null, restore: async () => null, signOut: async () => {} },
++      provider: {
++        // 既定は「サインインできる実装」。使えない実装を作るときは `provider` で差し替える。
++        signIn: async () => ({ accessToken: 'token', expiresAt: now + 3_600_000 }),
++        restore: async () => null,
++        signOut: async () => {},
++        ...options.provider,
++      },
+       storage: tokens,
+       now: at,
+     }),
++    legacy: {
++      rows: async () => legacy,
++      meta,
++    },
+     now: at,
+     newId: sequentialIds('store'),
+   });
+-  return { data: createAppData({ store, newId: sequentialIds(), now: at }), file, drive };
++  return { data: createAppData({ store, newId: sequentialIds(), now: at }), file, drive, meta };
+ }
+ 
+ /** テスト用のプロフィール。中身の意味は画面群の issue が決めるので、形だけ作る。 */
+diff --git a/src/db/app/legacy.test.ts b/src/db/app/legacy.test.ts
+new file mode 100644
+index 0000000..b726ee3
+--- /dev/null
++++ b/src/db/app/legacy.test.ts
+@@ -0,0 +1,145 @@
++import { describe, expect, it } from 'vitest';
++
++import { listPantry } from '../../data/pantry';
++import { listPlans, loadPlan } from '../../data/plans';
++import { listProfiles } from '../../data/profiles';
++import { openTestAppData } from '../../data/testing';
++import { openTestAppDb } from '../testing';
++import { readLegacyRows } from './legacy';
++import { mealSlots, pantryItems, plans, profiles } from './schema';
++
++/**
++ * 移行の入力は、本物の `app.db` の行から作る。列と型が食い違っていると、文書の形に
++ * 写したあとで献立やパントリーが開けなくなる。
++ */
++describe('readLegacyRows', () => {
++  it('app.db の行が、移行後の文書で同じ内容として開ける', async () => {
++    const { db } = await openTestAppDb();
++
++    const [profile] = await db
++      .insert(profiles)
++      .values({
++        name: 'ゆうま',
++        kcalTarget: 1900,
++        proteinG: 90,
++        fatG: 40,
++        carbsG: 250,
++        avoidTags: ['卵', '乳'],
++        maxPrepMin: 20,
++        active: true,
++        sex: 'male',
++        age: 34,
++        heightCm: 172,
++        weightKg: 66,
++        activity: 'normal',
++        goal: 'maintain',
++        createdAt: '2026-01-01T00:00:00.000Z',
++      })
++      .returning();
++    const [plan] = await db
++      .insert(plans)
++      .values({
++        profileId: profile.id,
++        startDate: '2026-01-05',
++        days: 1,
++        createdAt: '2026-01-01T00:00:00.000Z',
++      })
++      .returning();
++    await db.insert(mealSlots).values([
++      {
++        planId: plan.id,
++        date: '2026-01-05',
++        mealType: 'breakfast',
++        recipeId: 'recipe-1',
++        name: 'ごはんと味噌汁',
++        kcal: 400,
++        proteinG: 15,
++        fatG: 8,
++        carbsG: 65,
++        fixed: false,
++        label: null,
++      },
++      {
++        planId: plan.id,
++        date: '2026-01-05',
++        mealType: 'dinner',
++        recipeId: null,
++        name: '外食',
++        kcal: 800,
++        proteinG: 30,
++        fatG: 25,
++        carbsG: 100,
++        fixed: true,
++        label: '外食',
++      },
++    ]);
++    await db.insert(pantryItems).values([
++      {
++        name: '卵',
++        quantity: 8,
++        purchased: 10,
++        unit: '個',
++        expiresAt: '2026-01-09',
++        createdAt: '2026-01-02T00:00:00.000Z',
++      },
++      {
++        name: '牛乳',
++        quantity: 800,
++        purchased: 1000,
++        unit: 'mL',
++        expiresAt: '2026-01-08',
++        createdAt: '2026-01-02T00:00:00.000Z',
++      },
++    ]);
++
++    const { data } = openTestAppData({ legacy: await readLegacyRows(db) });
++
++    const [saved] = await listProfiles(data);
++    expect(saved).toMatchObject({
++      name: 'ゆうま',
++      targets: { kcal: 1900, proteinG: 90, fatG: 40, carbsG: 250 },
++      avoidTags: ['卵', '乳'],
++      maxPrepMin: 20,
++      active: true,
++      sex: 'male',
++      age: 34,
++      heightCm: 172,
++      weightKg: 66,
++      activity: 'normal',
++      goal: 'maintain',
++    });
++
++    const [summary] = await listPlans(data, saved.id);
++    expect(summary).toMatchObject({ startDate: '2026-01-05', days: 1 });
++    // 移行した献立は、移行したプロフィールを指す。
++    expect(summary.profileId).toBe(saved.id);
++
++    const saved2 = await loadPlan(data, summary.id);
++    expect(saved2?.slots).toEqual([
++      {
++        date: '2026-01-05',
++        mealType: 'breakfast',
++        recipeId: 'recipe-1',
++        name: 'ごはんと味噌汁',
++        label: null,
++        nutrition: { kcal: 400, proteinG: 15, fatG: 8, carbsG: 65 },
++        fixed: false,
++      },
++      {
++        date: '2026-01-05',
++        mealType: 'dinner',
++        recipeId: null,
++        name: '外食',
++        label: '外食',
++        nutrition: { kcal: 800, proteinG: 30, fatG: 25, carbsG: 100 },
++        fixed: true,
++      },
++    ]);
++
++    // パントリーは買った順のまま。
++    expect(await listPantry(data)).toMatchObject([
++      { name: '卵', quantity: 8, purchased: 10, unit: '個', expiresAt: '2026-01-09' },
++      { name: '牛乳', quantity: 800, purchased: 1000, unit: 'mL', expiresAt: '2026-01-08' },
++    ]);
++  });
++});
+diff --git a/src/db/app/legacy.ts b/src/db/app/legacy.ts
+new file mode 100644
+index 0000000..677019a
+--- /dev/null
++++ b/src/db/app/legacy.ts
+@@ -0,0 +1,37 @@
++/**
++ * `app.db` に残る旧ユーザーデータを、移行の入力の形で読む(#148 第4段)。
++ *
++ * 画面はもうこの DB を書かない(`src/data/`)。ここを呼ぶのは移行のときだけで、
++ * 移行が済んだ端末では呼ばない(`src/data/store.ts` の `migrateLegacyOnce`)。
++ *
++ * 並び順は `id` の昇順。プロフィールの並びは「先頭が本人」(移行が `relation` を
++ * 決める)、献立の並びは「作った順」で、どちらも挿入順がそのまま意味を持つ。
++ */
++import { asc } from 'drizzle-orm';
++
++import { isPantryUnit } from '../../pantry/items';
++import type { LegacyRows } from '../../data/legacy';
++import type { AppDatabase } from './driver';
++import { mealSlots, pantryItems, plans, profiles } from './schema';
++
++export async function readLegacyRows(db: AppDatabase): Promise<LegacyRows> {
++  const [profileRows, planRows, slotRows, itemRows] = await Promise.all([
++    db.select().from(profiles).orderBy(asc(profiles.id)),
++    db.select().from(plans).orderBy(asc(plans.id)),
++    db.select().from(mealSlots).orderBy(asc(mealSlots.id)),
++    db.select().from(pantryItems).orderBy(asc(pantryItems.id)),
++  ]);
++
++  return {
++    profiles: profileRows,
++    plans: planRows,
++    // 1食ごとの id は文書が持たない(`(date, mealType)` が献立の中で一意)。
++    mealSlots: slotRows.map(({ id: _id, ...slot }) => slot),
++    pantryItems: itemRows.map(({ id: _id, createdAt: _createdAt, ...item }) => ({
++      ...item,
++      // 列に型が無い。書いていたのはパントリー画面だけなので値は単位そのものだが、
++      // 読む側で絞る。
++      unit: isPantryUnit(item.unit) ? item.unit : 'g',
++    })),
++  };
++}
+diff --git a/src/onboarding/screens.tsx b/src/onboarding/screens.tsx
+index 51d4987..9c938f0 100644
+--- a/src/onboarding/screens.tsx
++++ b/src/onboarding/screens.tsx
+@@ -74,11 +74,14 @@ export function GoalScreen({
+   onChangeGoal,
+   onNext,
+   onBack,
++  notice = null,
+ }: {
+   goal: Goal;
+   onChangeGoal: (goal: Goal) => void;
+   onNext: () => void;
+   onBack: () => void;
++  /** ようこそ画面でのサインインの結果など、続ける前に伝えたいこと。 */
++  notice?: string | null;
+ }) {
+   return (
+     <View style={styles.screen}>
+@@ -91,6 +94,7 @@ export function GoalScreen({
+ 
+       <Text style={styles.heading}>何を目指しますか</Text>
+       <Text style={styles.note}>あとから変えられます。</Text>
++      {notice !== null && <Text style={styles.notice}>{notice}</Text>}
+ 
+       <View style={styles.goalList}>
+         {GOALS.map((option) => {
+diff --git a/src/settings/screens.tsx b/src/settings/screens.tsx
+index 2faf87d..bd85766 100644
+--- a/src/settings/screens.tsx
++++ b/src/settings/screens.tsx
+@@ -6,12 +6,13 @@
+  */
+ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+ 
+-import type { GoogleAccount } from '../auth/google';
+ import { colors, radius, spacing, typography } from '../theme';
+ import { TabBar, type TabKey } from '../ui/TabBar';
+ 
++/** 本物のサインインが入るまで、画面に出せるアカウントは無い。 */
++const SIGNED_OUT_NAME = 'ゲスト';
++
+ export function SettingsScreen({
+-  account,
+   profileCount,
+   bodyReady,
+   onOpenAccount,
+@@ -20,7 +21,6 @@ export function SettingsScreen({
+   onSelectTab,
+   onDelete,
+ }: {
+-  account: GoogleAccount | null;
+   /** 保存済みプロフィールの人数。 */
+   profileCount: number;
+   /** 年齢と性別が入っていれば、目安を出せている。 */
+@@ -32,7 +32,7 @@ export function SettingsScreen({
+   onSelectTab: (tab: TabKey) => void;
+   onDelete: () => void;
+ }) {
+-  const name = account?.name ?? 'ゲスト';
++  const name = SIGNED_OUT_NAME;
+ 
+   return (
+     <View style={styles.screen}>
+@@ -51,9 +51,7 @@ export function SettingsScreen({
+           </View>
+           <View style={styles.accountText}>
+             <Text style={styles.accountName}>{name}</Text>
+-            <Text style={styles.accountCaption}>
+-              {account === null ? 'Google アカウントでログイン' : 'Google アカウントでログイン中'}
+-            </Text>
++            <Text style={styles.accountCaption}>Google アカウントでログイン</Text>
+           </View>
+           <Text style={styles.chevron}>›</Text>
+         </Pressable>
