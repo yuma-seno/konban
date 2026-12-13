@@ -1,0 +1,32 @@
+{
+  "messages": [
+    {
+      "role": "user",
+      "content": "Issue #134: 画面実装②：買い物リスト・範囲選択・家にあるもの（パントリー）\n**Labels:** atomaton/sub-issue, atomaton/launched\n**Sub-issue of:** #130\n\n# コンバン 画面実装②（#130 設計に基づく）\n\n親: #130。デザインの正本は business-docs ブランチ `designs/130/` の SVG と PNG。\n\n## スコープ\n- 06-shopping-range：買い物リスト。売り場ごとに並べる。調味料は畳んで1行。カレンダー長押しで範囲選択（日付を2回タップさせない）。リスト上部に「そろそろ切れます」の1行（調味料フラグの立った食材が残量20%を切ったときのみ）。\n- 07-pantry-profiles：家にあるもの。各行に消費期限（「12/14 まで」）と残量推定（「残り 60 mL」）。期限が近い順に並べ、期限近いものに琥珀の点。通知・バッジは出さない。買ったものはパントリーに戻る。\n- 売り場・常備品のマスタデータを新設（既存 `src/shopping/list.ts` は名前合算のみ）。レシピ食材に調味料フラグとマージン率（味を決める調味料 ±5%、重要度の低い食材 ±50%）の項目を追加。\n- プロフィール（家族・複数）の管理画面部分。\n\n## 制約\n- データ層は既存のローカル層を使い、Google同期issueの完了を待たない。\n- 残量は「購入量 − レシピ使用量」の推定。ずれは手で直せる（編集）。\n- テーマAトークンをそのまま使う。\n\n## 受け入れ基準\n- 売り場分け・マージン丸め・残量推定・20%閾値にユニットテストがある。\n- 実装画面のスクリーンショットを designs/130 の 06・07 PNG と並べてPR本文に載せ、構成・階層・余白が一致していること。\n\n## 検証\n- 既存のテスト/型チェックが通ること。\n\n## 完了条件（close condition）\n- PR がこのissueのブランチにマージされ、テストとスクリーンショット比較がPR上で確認できること。\n\n## 依存\n- データ層issueとは並行（インターフェースのみ合わせる）。",
+      "atoma_metadata": {
+        "source": "github",
+        "layer": "github-context",
+        "event_type": "issue_opened",
+        "id": "issue-134",
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-13T01:50:47Z"
+      }
+    },
+    {
+      "role": "user",
+      "content": "The people you may call in your closing message: @yuma-seno. @yuma-seno is the one this work belongs to.\n\nA closing message calls at most one thing: one agent, as a line holding nothing but `/name`; or one of those people, as a single `@login`; or nobody, and the machinery tells the person this work belongs to. A mention of one of them is a call — write one only when you are handing the work to them. Two calls, an agent and a person or two of either, are refused: the message is posted with its mentions left as text, nothing in it is started, and the machinery makes the call itself."
+    },
+    {
+      "role": "user",
+      "content": "This run was started by the `atomaton` agent, which is waiting on your result. When you finish, report back to it: end your response with a line holding nothing but `/atomaton`, followed by what you concluded and what it should do next. Do not end with a plain comment and no such line -- the agent that started you would never be told the work is done."
+    }
+  ],
+  "metadata": {
+    "github_context": {
+      "version": 1,
+      "snapshot_hash": "f92e7b3c84adb5da38ca740fe9b558d737bbc9a975dde3cd226e829225276979",
+      "event_count": 1,
+      "agent": "engineer"
+    }
+  }
+}
