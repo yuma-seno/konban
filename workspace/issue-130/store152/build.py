@@ -35,7 +35,9 @@ FONT = 'Noto Sans JP'
 SHOT_W, SHOT_H = 780, 1688
 
 # 画面の地の色。申告シートはシートの下が暗くなるので、上の帯もその色で塗る。
-GROUND = {'4-declare': '#A2A59E'}
+# 画面の上下の帯の色(撮影の端の色を実測)。申告シートはシートで下が暗くなるので上が #A2A59E。
+TOP = {'4-declare': '#A2A59E'}
+BOT = {'3-nutrition': '#F3F1E9'}
 CHROME = (sys.argv[1] if len(sys.argv) > 1 else 'bar')
 SUFFIX = '' if CHROME == 'bar' else f'-{CHROME}'
 SIZES = (('appstore', 1290, 2796), ('play', 1080, 1920))
@@ -82,11 +84,12 @@ def width_of(text: str, size: float) -> float:
 
 
 BAR = 0.125          # ステータスバーの高さ(画面の幅に対して)。780幅で 97.5px ≒ 49pt
+BOTTOM = 0.0872      # 画面下のジェスチャー領域の高さ。780幅で 68px ≒ 34pt
 ASPECT = 1688 / 780  # 撮影した画面の縦横比
 
 
 def status_bar(x, y, w, h, ground, ink):
-    """ステータスバー。時刻は左、アンテナ・Wi-Fi・電池は右。
+    """ステータスバー。時刻は左、アンテナと電池は右。
 
     画面の撮影には OS のバーが写っていない(ブラウザで描いているため)ので、
     実機で隠れる上部をここで足している。寸法は 780px 幅の画面を基準にした比。
@@ -108,13 +111,7 @@ def status_bar(x, y, w, h, ground, ink):
     out.append(f'<rect x="{bx - 1.5 * s:.1f}" y="{bt + 7 * s:.1f}" width="{3 * s:.1f}" height="{8 * s:.1f}" '
                f'rx="{1.5 * s:.1f}" fill="{ink}"/>')
 
-    wx = bx - 40 * s - 14 * s    # Wi-Fi の中心
-    wt = mid - 11 * s
-    for r, dy in ((13 * s, 2 * s), (8.4 * s, 6.2 * s), (3.6 * s, 10.4 * s)):
-        out.append(f'<path d="M{wx - r:.1f} {wt + dy:.1f} A{r:.1f} {r:.1f} 0 0 1 {wx + r:.1f} {wt + dy:.1f}" '
-                   f'fill="none" stroke="{ink}" stroke-width="{2.6 * s:.1f}" stroke-linecap="round"/>')
-
-    sx = wx - 13 * s - 16 * s - 30 * s   # アンテナの左端
+    sx = bx - 40 * s - 22 * s - 34 * s   # アンテナの左端
     bottom = mid + 11 * s
     for i, hh in enumerate((8, 13, 18, 22)):
         out.append(f'<rect x="{sx + i * 8.4 * s:.1f}" y="{bottom - hh * s:.1f}" width="{5 * s:.1f}" '
@@ -122,17 +119,29 @@ def status_bar(x, y, w, h, ground, ink):
     return ''.join(out)
 
 
-def phone(x, y, w, radius, edge, shot_b64, chrome, ground):
-    """1台ぶん。影 → 縁(またはベゼル) → 画面 → ステータスバー。
+def bottom_bar(x, y, w, h, ground, ink):
+    """画面下のジェスチャー領域と、ホームインジケーター。"""
+    s = w / 780.0
+    iw, ih = 266 * s, 10 * s
+    return (
+        f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{ground}"/>'
+        f'<rect x="{x + (w - iw) / 2:.1f}" y="{y + h - 16 * s - ih:.1f}" width="{iw:.1f}" '
+        f'height="{ih:.1f}" rx="{ih / 2:.1f}" fill="{ink}" opacity="0.55"/>'
+    )
+
+
+def phone(x, y, w, radius, edge, shot_b64, chrome, ground_top, ground_bot):
+    """1台ぶん。影 → 縁(またはベゼル) → 画面 → 上のバーと下のバー。
 
     chrome:
-      'none'  撮影した画面だけ(前の版)
-      'bar'   画面の上にステータスバーを足す
-      'bezel' ステータスバー + 濃いベゼル + インカメラの穴
+      'none' 撮影した画面だけ
+      'bar'  上下のバーを足す
+      'bezel' 上下のバー + 濃いベゼル + インカメラの穴
     """
     h_bar = round(w * BAR) if chrome != 'none' else 0
+    h_bot = round(w * BOTTOM) if chrome != 'none' else 0
     shot_h = round(w * ASPECT)
-    h = shot_h + h_bar
+    h = shot_h + h_bar + h_bot
 
     if chrome == 'bezel':
         bz = round(w * 0.019)
@@ -140,21 +149,20 @@ def phone(x, y, w, radius, edge, shot_b64, chrome, ground):
             f'<rect x="{x - bz}" y="{y - bz}" width="{w + 2 * bz}" height="{h + 2 * bz}" '
             f'rx="{radius + bz}" fill="#0F231D"/>'
         )
-        edge_w = 0
     else:
         frame = (
             f'<rect x="{x - edge}" y="{y - edge}" width="{w + 2 * edge}" height="{h + 2 * edge}" '
             f'rx="{radius + edge}" fill="{PAPER}"/>'
         )
-        edge_w = edge
 
     body = (
-        f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{radius}" fill="{ground}"/>'
+        f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{radius}" fill="{ground_top}"/>'
         f'<clipPath id="clip{x}_{y}"><rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{radius}"/></clipPath>'
         f'<g clip-path="url(#clip{x}_{y})">'
         f'<image href="data:image/png;base64,{shot_b64}" x="{x}" y="{y + h_bar}" '
         f'width="{w}" height="{shot_h}" preserveAspectRatio="none"/>'
-        f'{status_bar(x, y, w, h_bar, ground, "#26302B") if h_bar else ""}</g>'
+        f'{status_bar(x, y, w, h_bar, ground_top, "#26302B") if h_bar else ""}'
+        f'{bottom_bar(x, y + h_bar + shot_h, w, h_bot, ground_bot, "#26302B") if h_bot else ""}</g>'
     )
     island = ''
     if chrome == 'bezel':
@@ -185,7 +193,7 @@ def build(spec: dict, w: int, h: int) -> str:
     bottom = m
 
     avail = h - top - bottom
-    factor = ASPECT + (BAR if CHROME != 'none' else 0)
+    factor = ASPECT + (BAR + BOTTOM if CHROME != 'none' else 0)
     reserve = 0
     if CHROME == 'bezel':
         # ベゼルの幅は画面の幅から決まるので、2回まわして収める(枠の下の余白を本文と同じ129pxにする)
@@ -196,7 +204,7 @@ def build(spec: dict, w: int, h: int) -> str:
     if screen_w > cap:
         screen_w = cap
     sx = round((w - screen_w) / 2)
-    radius = round(w * 0.033)
+    radius = round(screen_w * 0.13)
     edge = round(w * 0.005)
 
     head1, head2 = spec['head']
@@ -205,7 +213,7 @@ def build(spec: dict, w: int, h: int) -> str:
     assert width_of(spec['sub'], sub_fs) < w - 2 * m, spec['sub']
 
     art = phone(sx, top + reserve, screen_w, radius, edge, b64(spec['hero']), CHROME,
-                GROUND.get(spec['slot'], '#F3F1E9'))
+                TOP.get(spec['slot'], '#F3F1E9'), BOT.get(spec['slot'], '#FBFAF4'))
 
     return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}">
   <!-- 店頭スクリーンショット {w}x{h} / {spec['slot']}。画面は実装描画の撮影({spec['source']})。
