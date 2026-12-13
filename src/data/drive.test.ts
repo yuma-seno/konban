@@ -59,19 +59,55 @@ describe('drive', () => {
     expect(request.calls).toHaveLength(1);
   });
 
-  it('覚えていたファイルが消えていたら missing に戻し、次は引き直す', async () => {
+  it('覚えていた id が見えないときは一覧を引き直し、そこで見つかったファイルを読む', async () => {
+    // アカウントが変わると、覚えている id は切り替え先のトークンでは見えない。
+    // ここで引き直さずに「ファイルが無い」と答えると、手元の空が新しいファイルとして
+    // 書かれ、切り替え先のデータが消える。
     const request = recordingFetch([
       { body: JSON.stringify({ files: [{ id: 'file-1' }] }) },
+      { body: DOCUMENT },
       { status: 404, body: '{"error":{"code":404}}' },
       { body: JSON.stringify({ files: [{ id: 'file-2' }] }) },
+      { body: NEXT_DOCUMENT },
+    ]);
+    const drive = store(request.fetch);
+    expect(await drive.read()).toEqual({ status: 'ok', text: DOCUMENT });
+
+    expect(await drive.read()).toEqual({ status: 'ok', text: NEXT_DOCUMENT });
+
+    expect(request.calls).toHaveLength(5);
+    expect(new URL(request.calls[3].url).searchParams.get('q')).toContain(DATA_FILE_NAME);
+    expect(new URL(request.calls[4].url).pathname).toBe('/drive/v3/files/file-2');
+  });
+
+  it('一覧にもファイルが無いときだけ missing', async () => {
+    const request = recordingFetch([
+      { body: JSON.stringify({ files: [{ id: 'file-1' }] }) },
+      { body: DOCUMENT },
+      { status: 404, body: '{"error":{"code":404}}' },
+      { body: JSON.stringify({ files: [] }) },
+    ]);
+    const drive = store(request.fetch);
+    await drive.read();
+
+    expect(await drive.read()).toEqual({ status: 'missing' });
+    expect(request.calls).toHaveLength(4);
+  });
+
+  it('忘れると次の読み出しで一覧から引き直す', async () => {
+    const request = recordingFetch([
+      { body: JSON.stringify({ files: [{ id: 'file-1' }] }) },
+      { body: DOCUMENT },
+      { body: JSON.stringify({ files: [{ id: 'file-1' }] }) },
       { body: DOCUMENT },
     ]);
     const drive = store(request.fetch);
+    await drive.read();
 
-    expect(await drive.read()).toEqual({ status: 'missing' });
+    drive.forget();
     expect(await drive.read()).toEqual({ status: 'ok', text: DOCUMENT });
-    expect(new URL(request.calls[2].url).searchParams.get('q')).toContain(DATA_FILE_NAME);
-    expect(new URL(request.calls[3].url).pathname).toBe('/drive/v3/files/file-2');
+    expect(request.calls).toHaveLength(4);
+    expect(new URL(request.calls[2].url).pathname).toBe('/drive/v3/files');
   });
 
   it('初回の書き込みは appDataFolder に multipart で作る', async () => {

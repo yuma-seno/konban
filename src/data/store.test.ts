@@ -18,11 +18,23 @@ const NOW = Date.parse('2026-01-02T00:00:00.000Z');
 
 /** 端末・Drive・トークンをメモリで満たしたデータ層。 */
 function setup(
-  options: { local?: UserData; remote?: string | null; signedIn?: boolean; provider?: Partial<GoogleAuthProvider> } = {},
+  options: {
+    local?: UserData;
+    remote?: string | null;
+    signedIn?: boolean;
+    provider?: Partial<GoogleAuthProvider>;
+    /** 端末の読み書きにかかる時間。並行した呼び出しの窓を広げる。 */
+    fileDelay?: number;
+    /** Drive との往復にかかる時間。 */
+    driveDelay?: number;
+  } = {},
 ) {
   const now = () => NOW;
-  const file = memoryFile(options.local === undefined ? null : serializeUserData(options.local));
-  const drive = memoryDrive(options.remote ?? null);
+  const file = memoryFile(
+    options.local === undefined ? null : serializeUserData(options.local),
+    options.fileDelay ?? 0,
+  );
+  const drive = memoryDrive(options.remote ?? null, options.driveDelay ?? 0);
   const tokens = memoryTokenStorage(
     options.signedIn === false ? null : JSON.stringify({ accessToken: 'token', expiresAt: NOW + 3_600_000 }),
   );
@@ -113,6 +125,28 @@ describe('userDataStore', () => {
     expect(parseUserData(drive.content ?? '')).toEqual(expected);
   });
 
+  it('保存が重なっても、どちらの変更も残る', async () => {
+    const { store, file } = setup({ fileDelay: 5, driveDelay: 5 });
+
+    await Promise.all([
+      store.save('pantry', { items: samplePantry('卵') }),
+      store.save('profile', sampleProfile('ゆうま')),
+    ]);
+
+    expect(cached(file).sections.pantry.value).toEqual({ items: samplePantry('卵') });
+    expect(cached(file).sections.profile.value).toEqual(sampleProfile('ゆうま'));
+  });
+
+  it('読み込みの最中に着地した保存も消えない', async () => {
+    const remote = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま'), LATER);
+    const { store, file } = setup({ remote: serializeUserData(remote), fileDelay: 5, driveDelay: 5 });
+
+    await Promise.all([store.load(), store.save('pantry', { items: samplePantry('卵') })]);
+
+    expect(cached(file).sections.pantry.value).toEqual({ items: samplePantry('卵') });
+    expect(cached(file).sections.profile.value).toEqual(sampleProfile('ゆうま'));
+  });
+
   it('保存は端末に書いてから Drive へ送る', async () => {
     const { store, file, drive } = setup({});
 
@@ -177,6 +211,19 @@ describe('userDataStore', () => {
     expect(await store.signIn()).toEqual({ status: 'cancelled' });
     expect(drive.writes).toEqual([]);
     expect(tokens.content).toBeNull();
+  });
+
+  it('サインインとサインアウトで、覚えていた Drive のファイル id を忘れる', async () => {
+    const local = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま'), LATER);
+    const { store, drive } = setup({ local });
+    await store.load();
+    expect(drive.forgets).toBe(0);
+
+    await store.signOut();
+    expect(drive.forgets).toBe(1);
+
+    await store.signIn();
+    expect(drive.forgets).toBe(2);
   });
 
   it('サインアウトで端末のキャッシュを消す。Drive のデータは残す', async () => {

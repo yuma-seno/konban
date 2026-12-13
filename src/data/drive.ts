@@ -44,6 +44,14 @@ export type DriveFileStore = {
   write(text: string): Promise<void>;
   /** ファイルを消す。無ければ何もしない。 */
   remove(): Promise<void>;
+  /**
+   * 覚えているファイル id を忘れる。
+   *
+   * アカウントを切り替えると、別のアカウントのファイル id を持ち越す。忘れずに
+   * 持ち越すと、切り替え先ではその id が見えず、ファイルが無いと読み違える。
+   * サインインとサインアウトで呼ぶ。
+   */
+  forget(): void;
 };
 
 /**
@@ -92,20 +100,36 @@ export function createDriveFileStore(options: {
     return fileId;
   }
 
+  /**
+   * ファイルの中身。404 なら null(その id のファイルはもう無い)。
+   *
+   * 404 を「無い」と読み違えないように、呼ぶ側は一覧を引き直してから決める。
+   */
+  async function readMedia(id: string): Promise<string | null> {
+    try {
+      return await request(`${DRIVE_FILES}/${id}?alt=media`, { method: 'GET' });
+    } catch (error) {
+      if (error instanceof DriveError && error.status === 404) return null;
+      throw error;
+    }
+  }
+
   return {
     async read() {
       const id = await find();
       if (id === null) return { status: 'missing' };
-      try {
-        return { status: 'ok', text: await request(`${DRIVE_FILES}/${id}?alt=media`, { method: 'GET' }) };
-      } catch (error) {
-        if (error instanceof DriveError && error.status === 404) {
-          // 覚えていた id のファイルがもう無い。引き直せば作り直しになる。
-          fileId = null;
-          return { status: 'missing' };
-        }
-        throw error;
-      }
+
+      const text = await readMedia(id);
+      if (text !== null) return { status: 'ok', text };
+
+      // 覚えていた id が見えない(アカウントが変わった、ファイルが消えた)。
+      // 一覧を引き直し、それでも無いときだけ「無い」と答える。ここで引き直さずに
+      // missing を返すと、呼ぶ側は手元の空を新しいファイルとして書いてしまう。
+      fileId = null;
+      const found = await find();
+      if (found === null) return { status: 'missing' };
+      const retried = await readMedia(found);
+      return retried === null ? { status: 'missing' } : { status: 'ok', text: retried };
     },
 
     async write(text) {
@@ -163,6 +187,10 @@ export function createDriveFileStore(options: {
         // 消えているなら目的は果たしている。
         if (!(error instanceof DriveError && error.status === 404)) throw error;
       }
+      fileId = null;
+    },
+
+    forget() {
       fileId = null;
     },
   };

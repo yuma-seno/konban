@@ -9,21 +9,32 @@ import type { DriveFileStore } from './drive';
 import type { TextFile } from './localCache';
 import type { PantryItem, ProfileSection } from './document';
 
+/** 読み書きに時間がかかる状況を作る。並行した呼び出しの窓を広げる。 */
+function wait(ms: number): Promise<void> {
+  return ms <= 0 ? Promise.resolve() : new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 /** 更新時刻の目安。テストの中ではこの2つで新旧を作る。 */
 export const EARLIER = '2026-01-01T00:00:00.000Z';
 export const LATER = '2026-01-02T00:00:00.000Z';
 
 /** 端末のファイルの代わり。 */
-export function memoryFile(initial: string | null = null): TextFile & { content: string | null } {
+export function memoryFile(
+  initial: string | null = null,
+  delayMs = 0,
+): TextFile & { content: string | null } {
   const file = {
     content: initial,
     async read() {
+      await wait(delayMs);
       return file.content;
     },
     async write(text: string) {
+      await wait(delayMs);
       file.content = text;
     },
     async remove() {
+      await wait(delayMs);
       file.content = null;
     },
   };
@@ -57,29 +68,38 @@ export type MemoryDrive = DriveFileStore & {
   writes: string[];
   /** 消した回数。 */
   removes: number;
+  /** 覚えていた id を忘れた回数。 */
+  forgets: number;
   /** null でなければ、次の呼び出しはこれを投げる(通信できない状況)。 */
   failure: Error | null;
 };
 
-export function memoryDrive(initial: string | null = null): MemoryDrive {
+export function memoryDrive(initial: string | null = null, delayMs = 0): MemoryDrive {
   const drive: MemoryDrive = {
     content: initial,
     writes: [],
     removes: 0,
+    forgets: 0,
     failure: null,
     async read() {
       if (drive.failure !== null) throw drive.failure;
+      await wait(delayMs);
       return drive.content === null ? { status: 'missing' } : { status: 'ok', text: drive.content };
     },
     async write(text) {
       if (drive.failure !== null) throw drive.failure;
+      await wait(delayMs);
       drive.content = text;
       drive.writes.push(text);
     },
     async remove() {
       if (drive.failure !== null) throw drive.failure;
+      await wait(delayMs);
       drive.content = null;
       drive.removes += 1;
+    },
+    forget() {
+      drive.forgets += 1;
     },
   };
   return drive;

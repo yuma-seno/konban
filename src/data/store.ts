@@ -58,6 +58,24 @@ export function createUserDataStore(options: {
   now: () => number;
 }): UserDataStore {
   /**
+   * 読み書きを1本の鎖に通す。
+   *
+   * `save` は端末を読んで書いてから `sync` を呼び、`sync` も端末を読んで書く。
+   * 直列化しないと、重なった2つの保存のうち後に書いたほうが先の変更を落とし、
+   * それでも `saved` を返す。`load` の Drive との往復のあいだに着地した `save` も、
+   * 古い端末の内容を書き戻すときに一緒に消える。API は「値が変わるたびに呼ぶ」なので、
+   * 呼ぶ側は待たずに呼ぶ。
+   */
+  let tail: Promise<unknown> = Promise.resolve();
+
+  function serial<T>(work: () => Promise<T>): Promise<T> {
+    const run = tail.then(work, work);
+    // 失敗した1回で鎖を止めない。呼び出し側には `run` でそのまま返す。
+    tail = run.catch(() => {});
+    return run;
+  }
+
+  /**
    * 端末と同期先を突き合わせる。読み書きの本体。
    *
    * 同期先のファイルが無ければ、手元の内容をそのまま登録する(初回のサインイン)。
@@ -106,51 +124,71 @@ export function createUserDataStore(options: {
 
   return {
     async load() {
-      const result = await sync();
-      return result.reason === null
-        ? { status: 'synced', data: result.data }
-        : { status: 'local', data: result.data, reason: result.reason };
+      return serial(async () => {
+        const result = await sync();
+        return result.reason === null
+          ? { status: 'synced', data: result.data }
+          : { status: 'local', data: result.data, reason: result.reason };
+      });
     },
 
     async save(key, value) {
-      const local = await options.local.read();
-      // 端末へ先に書く。ここで落ちたら同期先へは送らない(送ったのに端末に無い、
-      // という食い違いを作らない)。
-      await options.local.write(updateSection(local, key, value, new Date(options.now()).toISOString()));
+      return serial(async () => {
+        const local = await options.local.read();
+        // 端末へ先に書く。ここで落ちたら同期先へは送らない(送ったのに端末に無い、
+        // という食い違いを作らない)。
+        await options.local.write(
+          updateSection(local, key, value, new Date(options.now()).toISOString()),
+        );
 
-      const result = await sync();
-      return result.reason === null ? { status: 'saved' } : { status: 'pending', reason: result.reason };
+        const result = await sync();
+        return result.reason === null
+          ? { status: 'saved' }
+          : { status: 'pending', reason: result.reason };
+      });
     },
 
     async signIn() {
-      const attempt = await options.auth.signIn();
-      if (attempt.status === 'cancelled') return { status: 'cancelled' };
-      if (attempt.status === 'failed') return { status: 'failed', error: attempt.error };
+      return serial(async () => {
+        const attempt = await options.auth.signIn();
+        if (attempt.status === 'cancelled') return { status: 'cancelled' };
+        if (attempt.status === 'failed') return { status: 'failed', error: attempt.error };
 
-      const result = await sync();
-      return { status: 'signed-in', data: result.data, pending: result.reason };
+        // サインインでアカウントが変わりうる。前のアカウントのファイル id を
+        // 持ち越すと、切り替え先ではその id が見えず、ファイルが無いと読み違えて
+        // 空の文書を書いてしまう。
+        options.remote.forget();
+
+        const result = await sync();
+        return { status: 'signed-in', data: result.data, pending: result.reason };
+      });
     },
 
     async signOut() {
-      await options.auth.signOut();
-      // 端末のキャッシュも消す。残すと、次に別のアカウントでサインインしたときに
-      // 前の人のデータをそのアカウントの Drive へ送ってしまう。
-      await options.local.remove();
+      return serial(async () => {
+        await options.auth.signOut();
+        options.remote.forget();
+        // 端末のキャッシュも消す。残すと、次に別のアカウントでサインインしたときに
+        // 前の人のデータをそのアカウントの Drive へ送ってしまう。
+        await options.local.remove();
+      });
     },
 
     async deleteAll() {
-      // 消すのはデータだけ。サインインはそのまま(アカウントから出るのは signOut)。
-      if ((await options.auth.accessToken()) !== null) {
-        try {
-          await options.remote.remove();
-        } catch {
-          // 端末だけ先に消すと、次の起動で Drive から戻ってくる。消せたことを
-          // 確かめてから端末を消す。
-          return { status: 'pending', reason: 'offline' };
+      return serial(async () => {
+        // 消すのはデータだけ。サインインはそのまま(アカウントから出るのは signOut)。
+        if ((await options.auth.accessToken()) !== null) {
+          try {
+            await options.remote.remove();
+          } catch {
+            // 端末だけ先に消すと、次の起動で Drive から戻ってくる。消せたことを
+            // 確かめてから端末を消す。
+            return { status: 'pending', reason: 'offline' };
+          }
         }
-      }
-      await options.local.remove();
-      return { status: 'deleted' };
+        await options.local.remove();
+        return { status: 'deleted' };
+      });
     },
   };
 }
