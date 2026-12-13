@@ -491,7 +491,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.text,
   },
-  // ようこそ画面の主ボタン。アカウントなしの道が先に来たので、鉛直の間隔はここが持つ。
+  // ようこそ画面の主ボタン。この画面の鉛直の間隔はここが持つ。
   googleButton: {
     marginTop: spacing.xxl,
     flexDirection: 'row',
@@ -504,6 +504,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
+  googleIcon: { width: 20, height: 20, marginRight: spacing.sm },
   googleLabel: {
     fontSize: typography.size.subtitle,
     lineHeight: typography.lineHeight.subtitle,
