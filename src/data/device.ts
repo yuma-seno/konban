@@ -9,12 +9,17 @@ import { File, Paths } from 'expo-file-system';
 import { uuid } from 'expo-modules-core';
 import * as SecureStore from 'expo-secure-store';
 
+import type { GoogleSignin } from '@react-native-google-signin/google-signin';
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
+
 import { readLegacyRows } from '../db/app/legacy';
 import { openAppDb } from '../db/appDb';
 import { createAppData, type AppData } from './app';
 import {
   createGoogleAuth,
   SignInUnavailableError,
+  DRIVE_APPDATA_SCOPE,
   type GoogleAuthProvider,
   type TokenStorage,
 } from './auth';
@@ -69,13 +74,10 @@ const tokenStorage: TokenStorage = {
 };
 
 /**
- * サインインの実装。**差し替え口はここ1か所** — `openUserDataStore` に渡す
- * `GoogleAuthProvider` だけ。画面は `store.signIn()` しか呼ばない。
+ * サインインの実装が「この端末では使えない」ことを表す stub。
  *
- * **まだ本物が無い。** 端末の Google サインインは development build が前提で、この
- * リポジトリには無い。ここでは `restore()` が常に「セッション無し」を返し、
- * `signIn()` は「この端末では使えない」を返す。データ層はトークンが無いあいだ Drive を
- * 呼ばず、端末のキャッシュだけで動く(`store.ts` の `sync`)。
+ * ネイティブモジュールが無い環境(vitest・Web・Expo Go)で、データ層ごと開けなくならない
+ * ためのフォールバック。development build では `googleSignInProvider` が本物を返す。
  */
 const unavailableSignIn: GoogleAuthProvider = {
   signIn: async () => {
@@ -84,6 +86,85 @@ const unavailableSignIn: GoogleAuthProvider = {
   restore: async () => null,
   signOut: async () => undefined,
 };
+
+/**
+ * `@react-native-google-signin/google-signin` を使うサインインの実装。
+ *
+ * ネイティブモジュールが無い環境(vitest・Web・Expo Go)では `require` が失敗するので、
+ * そのときは stub(`unavailableSignIn`)に落ちる。development build ではネイティブ
+ * モジュールがあるので、本物が使われる。クライアント ID が設定されていない場合も
+ * stub に落ちる(設定手順は README の「Google サインインの設定」)。
+ */
+const GOOGLE_SIGNIN_MODULE = '@react-native-google-signin/google-signin';
+
+function loadGoogleSignin(): typeof GoogleSignin | null {
+  try {
+    // 静的な import にしない理由: ネイティブモジュールが無い環境で import が落ちると
+    // データ層ごと開けなくなる。require なら捕まえて stub に落とせる。
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const mod = require(GOOGLE_SIGNIN_MODULE) as { GoogleSignin: typeof GoogleSignin };
+    return mod.GoogleSignin;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * `GoogleSignin.getTokens()` は期限を教えてくれないので、短めに見積もる。切れていたら
+ * `restore` が取り直すので、長く見積もるより短く見積もるほうが安全(`auth.ts` の
+ * `GoogleTokens.expiresAt`)。
+ */
+const TOKEN_LIFETIME_MS = 30 * 60_000;
+
+function googleSignInProvider(): GoogleAuthProvider {
+  const GoogleSigninModule = loadGoogleSignin();
+  if (GoogleSigninModule === null) return unavailableSignIn;
+
+  const clientId = Constants.expoConfig?.extra?.googleWebClientId;
+  if (typeof clientId !== 'string' || clientId === '') return unavailableSignIn;
+
+  GoogleSigninModule.configure({
+    webClientId: clientId,
+    iosClientId: Constants.expoConfig?.extra?.googleIosClientId,
+    offlineAccess: false,
+    scopes: [DRIVE_APPDATA_SCOPE],
+  });
+
+  return {
+    async signIn() {
+      if (Platform.OS === 'android') {
+        await GoogleSigninModule.hasPlayServices({ showPlayServicesUpdateDialog: true });
+      }
+      const response = await GoogleSigninModule.signIn();
+      if (response.type === 'cancelled') return null;
+      const tokens = await GoogleSigninModule.getTokens();
+      // getTokens は期限を返さない。短めに見積もっておけば、切れていたら
+      // `restore`(signInSilently に相当)が同意画面なしで取り直す。
+      return { accessToken: tokens.accessToken, expiresAt: Date.now() + TOKEN_LIFETIME_MS };
+    },
+    async restore() {
+      try {
+        const response = await GoogleSigninModule.signInSilently();
+        if (response.type === 'noSavedCredentialFound') return null;
+        const tokens = await GoogleSigninModule.getTokens();
+        return { accessToken: tokens.accessToken, expiresAt: Date.now() + TOKEN_LIFETIME_MS };
+      } catch {
+        // 取り直せないだけ。サインインし直せば済む。
+        return null;
+      }
+    },
+    async signOut() {
+      try {
+        await GoogleSigninModule.signOut();
+      } catch {
+        // サインインしていなければ消すものが無い。
+      }
+    },
+  };
+}
+
+/** 本物が使えるときはそちら。無い環境では「使えない」の stub。 */
+const googleSignIn = googleSignInProvider();
 
 /** 開いたデータ層。2回目以降は同じものを返すために覚える。 */
 let opened: UserDataStore | null = null;
@@ -149,7 +230,7 @@ let openedAppData: AppData | null = null;
  */
 export function openAppData(): AppData {
   openedAppData ??= createAppData({
-    store: openUserDataStore({ provider: unavailableSignIn }),
+    store: openUserDataStore({ provider: googleSignIn }),
     newId: () => uuid.v4(),
     now: () => Date.now(),
   });

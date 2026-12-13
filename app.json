@@ -16,6 +16,10 @@
       "expo-sqlite",
       "expo-asset"
     ],
+    "extra": {
+      "googleWebClientId": "",
+      "googleIosClientId": ""
+    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.yumaseno.konban",

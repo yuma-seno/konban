@@ -318,10 +318,55 @@ scripts/            db:validate / db:recipes などの小さな道具
 エンジンの入力を組み立てる `src/db/app/planRequest.ts` は、保存してある形を受け取って
 エンジンの入力にするだけで、DB には触れません。
 
-サインインの実装はまだ本物が無く、`src/data/device.ts` の `unavailableSignIn`
-(「この端末では使えない」を返す)が差し替え口に入っています。そのあいだデータは端末の
+サインインの実装は `src/data/device.ts` にあります。`@react-native-google-signin/google-signin`
+を使う本物の実装(`googleSignInProvider`)が差し替え口に入っていて、development build
+でない環境(vitest・Web・Expo Go)やクライアント ID が未設定のときは
+`unavailableSignIn`(「この端末では使えない」を返す)に落ちます。そのあいだデータは端末の
 キャッシュだけで動きます。`app.db` からの移行は決定文書(§4)の条件が揃ったときだけ
 1回だけ走り、移行済みの印は文書とは別の `konban-meta.json` に置きます。
+
+### Google サインインの設定(秘密値はリポジトリに入れない)
+
+development build で Google サインインを有効にするには、Google Cloud で OAuth クライアント
+を作り、クライアント ID を development build に渡します。**クライアント ID は公開値**
+(秘密鍵ではない)ですが、環境ごとに違う値をリポジトリに固定しないため、extra は空のまま
+コミットし、値は `app.config.js` または `.env`(EAS の環境変数)で渡します。
+
+1. [Google Cloud Console](https://console.cloud.google.com/apis/credentials)で OAuth
+   同意画面を作る(External、アプリ名・サポートメール)。
+2. OAuth クライアント ID を 2 つ作る:
+   - **Web アプリケーション**(Android のサインインで使うサーバーのクライアント ID。
+     承認済みのリダイレクト URI は不要)。この値を `googleWebClientId` に渡す。
+   - **iOS**(Bundle ID `com.yumaseno.konban`)。この値を `googleIosClientId` に渡す。
+     同時に発行される **iOS の URL スキーム**(`com.googleusercontent.apps.<id>` で始まる
+     反転値)を `ios.infoPlist` の `CFBundleURLSchemes` に足す —
+     development build では `app.json` の `plugins` に
+     `["expo-router"]` の代わりに
+     `["expo-router", ["@react-native-google-signin/google-signin", { "iosUrlScheme": "<反転値>" }]]`
+     を書くと config plugin が Info.plist に入れてくれる。
+3. Android は OAuth クライアントを 1 つ作る(Application type: Android、パッケージ名
+   `com.yumaseno.konban`、SHA-1 は `eas credentials` で出る開発用証明書のフィンガープリント)。
+   このクライアント ID をコードに渡す必要はない(ネイティブ側がパッケージ名で解決する)。
+4. 値の渡し方(development build ごとに):
+   - 手元:`app.json` の `expo.extra` に `googleWebClientId` / `googleIosClientId` を
+     入れてから `npx expo run:[ios|android]`(**コミットする前に消すこと**)。
+   - EAS:`eas secret:create --name GOOGLE_WEB_CLIENT_ID` 等でシークレットに置き、
+     `eas.json` の該当 profile の `env` で参照する。その場合は `eas.json` 側で
+     `EXPO_PUBLIC_` を付けず、`app.config.js` が `process.env` から extra へ写す。
+5. Drive への書き込みには `drive.appdata` の権限が要る。`src/data/device.ts` の
+   `googleSignInProvider` が scope を 1 つだけ要求する(`DRIVE_APPDATA_SCOPE`)。同意画面に
+   出るのはその 1 つだけなので、広げないこと。
+
+実機での確認手順:
+
+1. 上の設定を済ませ、`npx expo run:ios` / `npx expo run:android` で development build を作る。
+2. ようこそ画面の「Googleでつづける」を押す → Google の同意画面が出る。承認すると
+   画面が初回設定に進む。
+3. 設定 → アカウントでサインイン状態が見える。サインアウトして、もう一度
+   「Googleでつづける」で同意画面がもう出ることを確認する。
+4. アプリを一度消して起動し直し、サインインの状態が消えていること(トークンは SecureStore、
+   キャッシュは文書領域)と、「アカウントを作らずに始める」でサインインなしでも端末内で
+   動くことを確認する。
 
 ## エージェント運用
 
