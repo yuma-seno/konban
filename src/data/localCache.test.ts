@@ -39,8 +39,8 @@ describe('localCache', () => {
 
   it('別の版が保存した文書は読まない', async () => {
     const data = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま'), LATER);
-    const next = JSON.stringify({ ...JSON.parse(serializeUserData(data)), version: 2 });
-    const cache = createLocalCache(memoryFile(next));
+    const previous = JSON.stringify({ ...JSON.parse(serializeUserData(data)), version: 1 });
+    const cache = createLocalCache(memoryFile(previous));
 
     expect(await cache.read()).toEqual(emptyUserData());
   });

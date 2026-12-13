@@ -7,7 +7,7 @@
 import type { TokenStorage } from './auth';
 import type { DriveFileStore } from './drive';
 import type { TextFile } from './localCache';
-import type { PantryItem, ProfileSection } from './document';
+import type { PantryItem, PlansSection, ProfileSection } from './document';
 
 /** 読み書きに時間がかかる状況を作る。並行した呼び出しの窓を広げる。 */
 function wait(ms: number): Promise<void> {
@@ -105,6 +105,12 @@ export function memoryDrive(initial: string | null = null, delayMs = 0): MemoryD
   return drive;
 }
 
+/** テスト用の id 採番。呼ぶたびに違う値を返す。 */
+export function sequentialIds(prefix = 'id'): () => string {
+  let issued = 0;
+  return () => `${prefix}-${(issued += 1)}`;
+}
+
 /** テスト用のプロフィール。中身の意味は画面群の issue が決めるので、形だけ作る。 */
 export function sampleProfile(name: string): ProfileSection {
   return {
@@ -118,16 +124,53 @@ export function sampleProfile(name: string): ProfileSection {
         heightCm: 160,
         weightKg: 55,
         activity: 'normal',
+        goal: 'maintain',
+        targets: { kcal: 1900, proteinG: 65, fatG: 55, carbsG: 260 },
         avoidTags: [],
         maxPrepMin: null,
+        active: true,
+        createdAt: EARLIER,
       },
     ],
-    goal: 'keep',
-    targets: { kcal: 1900, proteinG: 65, fatG: 55, carbsG: 260 },
+  };
+}
+
+/** テスト用の献立。1食はレシピの食事で、`profileId` は `sampleProfile` の本人を指す。 */
+export function samplePlans(startDate: string): PlansSection {
+  return {
+    plans: [
+      {
+        id: 'plan-1',
+        profileId: 'member-1',
+        startDate,
+        days: 1,
+        createdAt: EARLIER,
+        meals: [
+          {
+            date: startDate,
+            mealType: 'breakfast',
+            recipeId: 'recipe-1',
+            name: 'ごはんと味噌汁',
+            nutrition: { kcal: 400, proteinG: 15, fatG: 8, carbsG: 65 },
+            fixed: false,
+            label: null,
+          },
+        ],
+      },
+    ],
   };
 }
 
 /** テスト用のパントリー1品。 */
 export function samplePantry(name: string): PantryItem[] {
-  return [{ id: `pantry-${name}`, name, amountG: 200, expiresOn: null }];
+  return [
+    {
+      id: `pantry-${name}`,
+      name,
+      quantity: 200,
+      purchased: 200,
+      unit: 'g',
+      expiresAt: '2026-01-05',
+    },
+  ];
 }

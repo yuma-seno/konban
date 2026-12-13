@@ -25,6 +25,7 @@ export type { GoogleAuthProvider, GoogleTokens } from './auth';
 export type {
   Activity,
   Goal,
+  Id,
   Member,
   PantryItem,
   PantrySection,
