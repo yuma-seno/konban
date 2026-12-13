@@ -121,6 +121,44 @@ export function weightRatio(value: number): number {
   return Math.min(1, Math.max(0, (value - min) / (max - min)));
 }
 
+/** からだのことのうち、保存済みの値。 */
+export interface StoredBody {
+  heightCm: number | null;
+  weightKg: number | null;
+  activity: Activity | null;
+}
+
+/** 保存する列。持っていない項目は入れない。 */
+export interface BodyColumns {
+  heightCm?: number;
+  weightKg?: number;
+  activity?: Activity;
+}
+
+/**
+ * プロフィール編集(`/profile`)が書き戻す「からだのこと」(#135)。
+ *
+ * あの画面は身長を聞かず、体重と活動量は「かんたん」のときだけ聞く。読み込んだ値を
+ * 書き戻さないと、初期設定で入れた値が保存のたびに消える(`updateProfile` は渡された
+ * 列だけを書き換えるので、渡さなかった列は null になる)。
+ * かんたんモードで入れ直したときだけ、その値を使う。
+ */
+export function carriedBody(
+  stored: StoredBody,
+  mode: 'beginner' | 'expert',
+  enteredWeightKg: number | null,
+  enteredActivity: Activity,
+): BodyColumns {
+  const carried: BodyColumns = {};
+  if (stored.heightCm !== null) carried.heightCm = stored.heightCm;
+  const weightKg =
+    mode === 'beginner' && enteredWeightKg !== null ? enteredWeightKg : stored.weightKg;
+  if (weightKg !== null) carried.weightKg = weightKg;
+  const activity = mode === 'beginner' ? enteredActivity : stored.activity;
+  if (activity !== null) carried.activity = activity;
+  return carried;
+}
+
 /** 範囲内か。画面は false のとき保存せず、理由を出す。 */
 export function inRange(key: keyof typeof LIMITS, value: number): boolean {
   const { min, max } = LIMITS[key];

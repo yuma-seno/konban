@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { estimateTargets } from '../profile/estimate';
 import {
   DEFAULT_BODY,
+  carriedBody,
   targetsToSave,
   GOALS,
   LIMITS,
@@ -68,6 +69,29 @@ describe('からだのこと(初期設定の2段目)', () => {
     expect(inRange('heightCm', 250)).toBe(false);
     expect(inRange('weightKg', 58)).toBe(true);
     expect(inRange('weightKg', Number.NaN)).toBe(false);
+  });
+
+  it('/profile の保存で、からだのこと(身長・体重・活動量)が消えない', () => {
+    const stored = { heightCm: 178, weightKg: 75, activity: 'high' as const };
+
+    // 「玄人」で開いた /profile の保存。体重・活動量は聞いていないので、保存済みの値。
+    expect(carriedBody(stored, 'expert', 60, 'normal')).toEqual({
+      heightCm: 178,
+      weightKg: 75,
+      activity: 'high',
+    });
+
+    // 「かんたん」で体重を選び直したら、その体重と活動量。
+    expect(carriedBody(stored, 'beginner', 73, 'normal')).toEqual({
+      heightCm: 178,
+      weightKg: 73,
+      activity: 'normal',
+    });
+
+    // まだ何も保存していない項目は、null で上書きしない(列として入れない)。
+    expect(carriedBody({ heightCm: null, weightKg: null, activity: null }, 'expert', null, 'normal')).toEqual(
+      {},
+    );
   });
 
   it('設定から開いて何も変えずに保存したら、保存済みの目標をそのまま使う', () => {
