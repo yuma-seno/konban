@@ -517,7 +517,7 @@
     },
     {
       "role": "user",
-      "content": "```diff\ndiff --git a/scripts/screenshots/entry.tsx b/scripts/screenshots/entry.tsx\nindex 92bb397d..a9582f40 100644\n--- a/scripts/screenshots/entry.tsx\n+++ b/scripts/screenshots/entry.tsx\n@@ -68,7 +68,7 @@ function Screen({ name }: { name: string }) {\n   if (name === 'welcome') {\n     return (\n       <View style={{ width: 390, minHeight: 844, backgroundColor: colors.background }}>\n-        <WelcomeScreen onContinue={() => {}} />\n+        <WelcomeScreen onStart={() => {}} onContinue={() => {}} />\n       </View>\n     );\n   }\ndiff --git a/src/app/index.tsx b/src/app/index.tsx\nindex 15d9c391..a9f3a911 100644\n--- a/src/app/index.tsx\n+++ b/src/app/index.tsx\n@@ -25,7 +25,7 @@ export default function HomeScreen() {\n   const view = usePlanView();\n   // プロフィールを保存した直後だけ `saved=1` が付いてくる。ホームは帯で知らせる。\n   const { saved } = useLocalSearchParams<{ saved?: string }>();\n-  // プロフィールが無いのは初回。ようこそ画面(Google で続ける)から始める。\n+  // プロフィールが無いのは初回。ようこそ画面から始める。\n   if (view.kind === 'no-profile') return <Redirect href=\"/start\" />;\n \n   return (\ndiff --git a/src/app/start.tsx b/src/app/start.tsx\nindex d7c9fe95..68b6fe75 100644\n--- a/src/app/start.tsx\n+++ b/src/app/start.tsx\n@@ -1,11 +1,15 @@\n /**\n  * ようこそ・はじめの設定(#135、デザイン designs/130/02-start)。\n  *\n- * 1. ようこそ → Google でサインイン(`store.signIn()`。この端末ではまだ使えないので、\n- *    結果を出して端末の中だけで先に進む)\n+ * 1. ようこそ → アカウントを作らずに「はじめる」(端末の中だけに保存)、または\n+ *    Google でサインイン(`store.signIn()`。この端末ではまだ使えないので、結果を\n+ *    出して端末の中だけで先に進む)\n  * 2. 何を目指しますか(3択)\n  * 3. からだのこと(5つ) → 保存して献立の画面へ\n  *\n+ * アカウントなしでも使えることが App Store の審査条件なので、主の道はサインイン\n+ * しないほうで、サインインは副に置く。データ層はどちらでも同じように動く。\n+ *\n  * サインインの実装(同意画面)はデータ層の `GoogleAuthProvider` が持つ。この画面が\n  * 触るのは `openAppData().signIn()` だけで、差し替え口を知らない。\n  *\n@@ -90,6 +94,9 @@ export default function StartRoute() {\n     edited,\n   });\n \n+  // アカウントを作らずに始める道。サインインも通信も呼ばない。\n+  const start = () => setStep('goal');\n+\n   const signIn = async () => {\n     setBusy(true);\n     try {\n@@ -97,7 +104,7 @@ export default function StartRoute() {\n       // 取り消しは利用者の意思なので何も出さない。この端末ではまだ使えないときと、\n       // 実装が失敗したときだけ理由を出す — どちらの場合も端末の中だけで先に進める。\n       if (result.status === 'unavailable') {\n-        setNotice('この端末ではまだ Google サインインを使えません。端末の中だけに保存して続けます。');\n+        setNotice('この端末ではまだ Google サインインを使えません。データは端末の中だけに保存して、そのまま続けます。');\n       } else if (result.status === 'failed') {\n         setNotice(messageOf(result.error));\n       }\n@@ -158,7 +165,9 @@ export default function StartRoute() {\n   return (\n     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>\n       <View style={styles.inner}>\n-        {step === 'welcome' && <WelcomeScreen onContinue={signIn} busy={busy} />}\n+        {step === 'welcome' && (\n+          <WelcomeScreen onStart={start} onContinue={signIn} busy={busy} />\n+        )}\n         {step === 'goal' && (\n           <GoalScreen\n             goal={goal}\ndiff --git a/src/onboarding/screens.tsx b/src/onboarding/screens.tsx\nindex 9c938f0b..420714f0 100644\n--- a/src/onboarding/screens.tsx\n+++ b/src/onboarding/screens.tsx\n@@ -36,11 +36,21 @@ const ACTIVITIES: readonly { value: Activity; label: string }[] = [\n /** アプリのアイコン。デザインの食器の代わりに、実際に入っている資産を使う。 */\n const ICON = require('../../assets/icon.png');\n \n-/** 1. ようこそ。主ボタンは「Googleで続ける」の1つだけ。 */\n+/**\n+ * 1. ようこそ。アカウントを作らずに始める「はじめる」が主で、Google で入る道は副。\n+ *\n+ * App Store の審査では、アカウントが無いと使えないアプリは弾かれる。データ層は\n+ * サインインしなくても端末の中だけで動き、サインインしたときに手元のデータを\n+ * 引き継ぐ(`src/data/store.ts`)ので、画面もそれを主の道として出す。\n+ */\n export function WelcomeScreen({\n+  onStart,\n   onContinue,\n   busy = false,\n }: {\n+  /** アカウントを作らず、端末の中だけに保存して始める。 */\n+  onStart: () => void;\n+  /** Google でサインインして始める。 */\n   onContinue: () => void;\n   busy?: boolean;\n }) {\n@@ -55,15 +65,26 @@ export function WelcomeScreen({\n       </View>\n       <Pressable\n         accessibilityRole=\"button\"\n-        accessibilityLabel=\"Googleで続ける\"\n+        accessibilityLabel=\"はじめる\"\n+        onPress={onStart}\n+        disabled={busy}\n+        style={({ pressed }) => [styles.primaryButton, styles.startButton, pressed && styles.pressed]}\n+      >\n+        <Text style={styles.primaryLabel}>はじめる</Text>\n+      </Pressable>\n+      <Text style={styles.caption}>\n+        データはこの端末に保存されます。{'\\n'}Googleで入れると、どの端末でも続きから。\n+      </Text>\n+      <Pressable\n+        accessibilityRole=\"button\"\n+        accessibilityLabel=\"Googleでつづける\"\n         onPress={onContinue}\n         disabled={busy}\n         style={({ pressed }) => [styles.googleButton, pressed && styles.pressed]}\n       >\n         <Text style={styles.googleMark}>G</Text>\n-        <Text style={styles.googleLabel}>{busy ? 'サインインしています' : 'Googleで続ける'}</Text>\n+        <Text style={styles.googleLabel}>{busy ? 'サインインしています' : 'Googleでつづける'}</Text>\n       </Pressable>\n-      <Text style={styles.caption}>アカウントで入れば、どの端末でも続きから始まります。</Text>\n     </View>\n   );\n }\n@@ -469,8 +490,10 @@ const styles = StyleSheet.create({\n     fontWeight: '600',\n     color: colors.text,\n   },\n+  // ようこそ画面の主ボタン。アカウントなしの道が先に来たので、鉛直の間隔はここが持つ。\n+  startButton: { marginTop: spacing.xxl, alignSelf: 'stretch' },\n   googleButton: {\n-    marginTop: spacing.xxl,\n+    marginTop: spacing.lg,\n     flexDirection: 'row',\n     alignItems: 'center',\n     justifyContent: 'center',\n```",
+      "content": "```diff\ndiff --git a/scripts/screenshots/entry.tsx b/scripts/screenshots/entry.tsx\nindex 92bb397..a9582f4 100644\n--- a/scripts/screenshots/entry.tsx\n+++ b/scripts/screenshots/entry.tsx\n@@ -68,7 +68,7 @@ function Screen({ name }: { name: string }) {\n   if (name === 'welcome') {\n     return (\n       <View style={{ width: 390, minHeight: 844, backgroundColor: colors.background }}>\n-        <WelcomeScreen onContinue={() => {}} />\n+        <WelcomeScreen onStart={() => {}} onContinue={() => {}} />\n       </View>\n     );\n   }\ndiff --git a/src/app/index.tsx b/src/app/index.tsx\nindex 15d9c39..a9f3a91 100644\n--- a/src/app/index.tsx\n+++ b/src/app/index.tsx\n@@ -25,7 +25,7 @@ export default function HomeScreen() {\n   const view = usePlanView();\n   // プロフィールを保存した直後だけ `saved=1` が付いてくる。ホームは帯で知らせる。\n   const { saved } = useLocalSearchParams<{ saved?: string }>();\n-  // プロフィールが無いのは初回。ようこそ画面(Google で続ける)から始める。\n+  // プロフィールが無いのは初回。ようこそ画面から始める。\n   if (view.kind === 'no-profile') return <Redirect href=\"/start\" />;\n \n   return (\ndiff --git a/src/app/start.tsx b/src/app/start.tsx\nindex d7c9fe9..68b6fe7 100644\n--- a/src/app/start.tsx\n+++ b/src/app/start.tsx\n@@ -1,11 +1,15 @@\n /**\n  * ようこそ・はじめの設定(#135、デザイン designs/130/02-start)。\n  *\n- * 1. ようこそ → Google でサインイン(`store.signIn()`。この端末ではまだ使えないので、\n- *    結果を出して端末の中だけで先に進む)\n+ * 1. ようこそ → アカウントを作らずに「はじめる」(端末の中だけに保存)、または\n+ *    Google でサインイン(`store.signIn()`。この端末ではまだ使えないので、結果を\n+ *    出して端末の中だけで先に進む)\n  * 2. 何を目指しますか(3択)\n  * 3. からだのこと(5つ) → 保存して献立の画面へ\n  *\n+ * アカウントなしでも使えることが App Store の審査条件なので、主の道はサインイン\n+ * しないほうで、サインインは副に置く。データ層はどちらでも同じように動く。\n+ *\n  * サインインの実装(同意画面)はデータ層の `GoogleAuthProvider` が持つ。この画面が\n  * 触るのは `openAppData().signIn()` だけで、差し替え口を知らない。\n  *\n@@ -90,6 +94,9 @@ export default function StartRoute() {\n     edited,\n   });\n \n+  // アカウントを作らずに始める道。サインインも通信も呼ばない。\n+  const start = () => setStep('goal');\n+\n   const signIn = async () => {\n     setBusy(true);\n     try {\n@@ -97,7 +104,7 @@ export default function StartRoute() {\n       // 取り消しは利用者の意思なので何も出さない。この端末ではまだ使えないときと、\n       // 実装が失敗したときだけ理由を出す — どちらの場合も端末の中だけで先に進める。\n       if (result.status === 'unavailable') {\n-        setNotice('この端末ではまだ Google サインインを使えません。端末の中だけに保存して続けます。');\n+        setNotice('この端末ではまだ Google サインインを使えません。データは端末の中だけに保存して、そのまま続けます。');\n       } else if (result.status === 'failed') {\n         setNotice(messageOf(result.error));\n       }\n@@ -158,7 +165,9 @@ export default function StartRoute() {\n   return (\n     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>\n       <View style={styles.inner}>\n-        {step === 'welcome' && <WelcomeScreen onContinue={signIn} busy={busy} />}\n+        {step === 'welcome' && (\n+          <WelcomeScreen onStart={start} onContinue={signIn} busy={busy} />\n+        )}\n         {step === 'goal' && (\n           <GoalScreen\n             goal={goal}\ndiff --git a/src/onboarding/screens.tsx b/src/onboarding/screens.tsx\nindex 9c938f0..420714f 100644\n--- a/src/onboarding/screens.tsx\n+++ b/src/onboarding/screens.tsx\n@@ -36,11 +36,21 @@ const ACTIVITIES: readonly { value: Activity; label: string }[] = [\n /** アプリのアイコン。デザインの食器の代わりに、実際に入っている資産を使う。 */\n const ICON = require('../../assets/icon.png');\n \n-/** 1. ようこそ。主ボタンは「Googleで続ける」の1つだけ。 */\n+/**\n+ * 1. ようこそ。アカウントを作らずに始める「はじめる」が主で、Google で入る道は副。\n+ *\n+ * App Store の審査では、アカウントが無いと使えないアプリは弾かれる。データ層は\n+ * サインインしなくても端末の中だけで動き、サインインしたときに手元のデータを\n+ * 引き継ぐ(`src/data/store.ts`)ので、画面もそれを主の道として出す。\n+ */\n export function WelcomeScreen({\n+  onStart,\n   onContinue,\n   busy = false,\n }: {\n+  /** アカウントを作らず、端末の中だけに保存して始める。 */\n+  onStart: () => void;\n+  /** Google でサインインして始める。 */\n   onContinue: () => void;\n   busy?: boolean;\n }) {\n@@ -55,15 +65,26 @@ export function WelcomeScreen({\n       </View>\n       <Pressable\n         accessibilityRole=\"button\"\n-        accessibilityLabel=\"Googleで続ける\"\n+        accessibilityLabel=\"はじめる\"\n+        onPress={onStart}\n+        disabled={busy}\n+        style={({ pressed }) => [styles.primaryButton, styles.startButton, pressed && styles.pressed]}\n+      >\n+        <Text style={styles.primaryLabel}>はじめる</Text>\n+      </Pressable>\n+      <Text style={styles.caption}>\n+        データはこの端末に保存されます。{'\\n'}Googleで入れると、どの端末でも続きから。\n+      </Text>\n+      <Pressable\n+        accessibilityRole=\"button\"\n+        accessibilityLabel=\"Googleでつづける\"\n         onPress={onContinue}\n         disabled={busy}\n         style={({ pressed }) => [styles.googleButton, pressed && styles.pressed]}\n       >\n         <Text style={styles.googleMark}>G</Text>\n-        <Text style={styles.googleLabel}>{busy ? 'サインインしています' : 'Googleで続ける'}</Text>\n+        <Text style={styles.googleLabel}>{busy ? 'サインインしています' : 'Googleでつづける'}</Text>\n       </Pressable>\n-      <Text style={styles.caption}>アカウントで入れば、どの端末でも続きから始まります。</Text>\n     </View>\n   );\n }\n@@ -469,8 +490,10 @@ const styles = StyleSheet.create({\n     fontWeight: '600',\n     color: colors.text,\n   },\n+  // ようこそ画面の主ボタン。アカウントなしの道が先に来たので、鉛直の間隔はここが持つ。\n+  startButton: { marginTop: spacing.xxl, alignSelf: 'stretch' },\n   googleButton: {\n-    marginTop: spacing.xxl,\n+    marginTop: spacing.lg,\n     flexDirection: 'row',\n     alignItems: 'center',\n     justifyContent: 'center',\n```",
       "atoma_metadata": {
         "author": "github",
         "created_at": "2026-12-13T06:32:05Z",
@@ -1079,7 +1079,7 @@
     },
     {
       "role": "user",
-      "content": "```diff\ndiff --git a/assets/googleg.png b/assets/googleg.png\nnew file mode 100644\nindex 00000000..94ce6e83\nBinary files /dev/null and b/assets/googleg.png differ\ndiff --git a/src/app/start.tsx b/src/app/start.tsx\nindex 68b6fe75..1d36b41a 100644\n--- a/src/app/start.tsx\n+++ b/src/app/start.tsx\n@@ -1,14 +1,14 @@\n /**\n  * ようこそ・はじめの設定(#135、デザイン designs/130/02-start)。\n  *\n- * 1. ようこそ → アカウントを作らずに「はじめる」(端末の中だけに保存)、または\n- *    Google でサインイン(`store.signIn()`。この端末ではまだ使えないので、結果を\n- *    出して端末の中だけで先に進む)\n+ * 1. ようこそ → Google でサインイン(`store.signIn()`。この端末ではまだ使えないので、\n+ *    結果を出して端末の中だけで先に進む)、または下のリンクでアカウントを作らずに\n+ *    始める(端末の中だけに保存)\n  * 2. 何を目指しますか(3択)\n  * 3. からだのこと(5つ) → 保存して献立の画面へ\n  *\n- * アカウントなしでも使えることが App Store の審査条件なので、主の道はサインイン\n- * しないほうで、サインインは副に置く。データ層はどちらでも同じように動く。\n+ * アカウントなしでも使えることが App Store の審査条件なので、Google サインインが\n+ * 主で、アカウントなしの道は小さなリンクに置く。データ層はどちらでも同じように動く。\n  *\n  * サインインの実装(同意画面)はデータ層の `GoogleAuthProvider` が持つ。この画面が\n  * 触るのは `openAppData().signIn()` だけで、差し替え口を知らない。\ndiff --git a/src/onboarding/screens.tsx b/src/onboarding/screens.tsx\nindex 420714f0..c062f032 100644\n--- a/src/onboarding/screens.tsx\n+++ b/src/onboarding/screens.tsx\n@@ -35,23 +35,26 @@ const ACTIVITIES: readonly { value: Activity; label: string }[] = [\n \n /** アプリのアイコン。デザインの食器の代わりに、実際に入っている資産を使う。 */\n const ICON = require('../../assets/icon.png');\n+/** Google の「G」。gstatic から取った公式のもの(`assets/googleg.png`)。 */\n+const GOOGLE_MARK = require('../../assets/googleg.png');\n \n /**\n- * 1. ようこそ。アカウントを作らずに始める「はじめる」が主で、Google で入る道は副。\n+ * 1. ようこそ。Google でサインインするのが主の道で、アカウントを作らない道は\n+ * 下の小さなリンク。\n  *\n  * App Store の審査では、アカウントが無いと使えないアプリは弾かれる。データ層は\n  * サインインしなくても端末の中だけで動き、サインインしたときに手元のデータを\n- * 引き継ぐ(`src/data/store.ts`)ので、画面もそれを主の道として出す。\n+ * 引き継ぐ(`src/data/store.ts`)ので、アカウントなしでも始められるようにしておく。\n  */\n export function WelcomeScreen({\n-  onStart,\n   onContinue,\n+  onStart,\n   busy = false,\n }: {\n-  /** アカウントを作らず、端末の中だけに保存して始める。 */\n-  onStart: () => void;\n   /** Google でサインインして始める。 */\n   onContinue: () => void;\n+  /** アカウントを作らず、端末の中だけに保存して始める。 */\n+  onStart: () => void;\n   busy?: boolean;\n }) {\n   return (\n@@ -65,26 +68,24 @@ export function WelcomeScreen({\n       </View>\n       <Pressable\n         accessibilityRole=\"button\"\n-        accessibilityLabel=\"はじめる\"\n-        onPress={onStart}\n+        accessibilityLabel=\"Googleでつづける\"\n+        onPress={onContinue}\n         disabled={busy}\n-        style={({ pressed }) => [styles.primaryButton, styles.startButton, pressed && styles.pressed]}\n+        style={({ pressed }) => [styles.googleButton, pressed && styles.pressed]}\n       >\n-        <Text style={styles.primaryLabel}>はじめる</Text>\n+        <Image source={GOOGLE_MARK} style={styles.googleIcon} accessibilityIgnoresInvertColors />\n+        <Text style={styles.googleLabel}>{busy ? 'サインインしています' : 'Googleでつづける'}</Text>\n       </Pressable>\n-      <Text style={styles.caption}>\n-        データはこの端末に保存されます。{'\\n'}Googleで入れると、どの端末でも続きから。\n-      </Text>\n       <Pressable\n         accessibilityRole=\"button\"\n-        accessibilityLabel=\"Googleでつづける\"\n-        onPress={onContinue}\n+        accessibilityLabel=\"アカウントを作らずに始める\"\n+        onPress={onStart}\n         disabled={busy}\n-        style={({ pressed }) => [styles.googleButton, pressed && styles.pressed]}\n+        style={({ pressed }) => [styles.guestLink, pressed && styles.pressed]}\n       >\n-        <Text style={styles.googleMark}>G</Text>\n-        <Text style={styles.googleLabel}>{busy ? 'サインインしています' : 'Googleでつづける'}</Text>\n+        <Text style={styles.guestLinkLabel}>アカウントを作らずに始める</Text>\n       </Pressable>\n+      <Text style={styles.caption}>データはこの端末に保存されます。</Text>\n     </View>\n   );\n }\n@@ -490,10 +491,9 @@ const styles = StyleSheet.create({\n     fontWeight: '600',\n     color: colors.text,\n   },\n-  // ようこそ画面の主ボタン。アカウントなしの道が先に来たので、鉛直の間隔はここが持つ。\n-  startButton: { marginTop: spacing.xxl, alignSelf: 'stretch' },\n+  // ようこそ画面の主ボタン。この画面の鉛直の間隔はここが持つ。\n   googleButton: {\n-    marginTop: spacing.lg,\n+    marginTop: spacing.xxl,\n     flexDirection: 'row',\n     alignItems: 'center',\n     justifyContent: 'center',\n@@ -504,18 +504,20 @@ const styles = StyleSheet.create({\n     borderColor: colors.border,\n     backgroundColor: colors.surface,\n   },\n-  googleMark: {\n-    position: 'absolute',\n-    left: spacing.lg,\n-    fontSize: typography.size.subtitle,\n-    fontWeight: '700',\n-    color: '#4285f4',\n-  },\n+  googleIcon: { width: 20, height: 20, marginRight: spacing.sm },\n   googleLabel: {\n     fontSize: typography.size.subtitle,\n     lineHeight: typography.lineHeight.subtitle,\n     fontWeight: '600',\n-    color: colors.accent,\n+    color: colors.text,\n+  },\n+  // アカウントなしで始める道。審査のために用意する道で、主ではないので小さく出す。\n+  guestLink: { marginTop: spacing.lg, paddingVertical: spacing.sm },\n+  guestLinkLabel: {\n+    fontSize: typography.size.caption,\n+    lineHeight: typography.lineHeight.caption + 4,\n+    color: colors.textMuted,\n+    textDecorationLine: 'underline',\n   },\n   caption: {\n     marginTop: spacing.lg,\n```",
+      "content": "```diff\ndiff --git a/assets/googleg.png b/assets/googleg.png\nnew file mode 100644\nindex 0000000..94ce6e8\nBinary files /dev/null and b/assets/googleg.png differ\ndiff --git a/src/app/start.tsx b/src/app/start.tsx\nindex 68b6fe7..1d36b41 100644\n--- a/src/app/start.tsx\n+++ b/src/app/start.tsx\n@@ -1,14 +1,14 @@\n /**\n  * ようこそ・はじめの設定(#135、デザイン designs/130/02-start)。\n  *\n- * 1. ようこそ → アカウントを作らずに「はじめる」(端末の中だけに保存)、または\n- *    Google でサインイン(`store.signIn()`。この端末ではまだ使えないので、結果を\n- *    出して端末の中だけで先に進む)\n+ * 1. ようこそ → Google でサインイン(`store.signIn()`。この端末ではまだ使えないので、\n+ *    結果を出して端末の中だけで先に進む)、または下のリンクでアカウントを作らずに\n+ *    始める(端末の中だけに保存)\n  * 2. 何を目指しますか(3択)\n  * 3. からだのこと(5つ) → 保存して献立の画面へ\n  *\n- * アカウントなしでも使えることが App Store の審査条件なので、主の道はサインイン\n- * しないほうで、サインインは副に置く。データ層はどちらでも同じように動く。\n+ * アカウントなしでも使えることが App Store の審査条件なので、Google サインインが\n+ * 主で、アカウントなしの道は小さなリンクに置く。データ層はどちらでも同じように動く。\n  *\n  * サインインの実装(同意画面)はデータ層の `GoogleAuthProvider` が持つ。この画面が\n  * 触るのは `openAppData().signIn()` だけで、差し替え口を知らない。\ndiff --git a/src/onboarding/screens.tsx b/src/onboarding/screens.tsx\nindex 420714f..c062f03 100644\n--- a/src/onboarding/screens.tsx\n+++ b/src/onboarding/screens.tsx\n@@ -35,23 +35,26 @@ const ACTIVITIES: readonly { value: Activity; label: string }[] = [\n \n /** アプリのアイコン。デザインの食器の代わりに、実際に入っている資産を使う。 */\n const ICON = require('../../assets/icon.png');\n+/** Google の「G」。gstatic から取った公式のもの(`assets/googleg.png`)。 */\n+const GOOGLE_MARK = require('../../assets/googleg.png');\n \n /**\n- * 1. ようこそ。アカウントを作らずに始める「はじめる」が主で、Google で入る道は副。\n+ * 1. ようこそ。Google でサインインするのが主の道で、アカウントを作らない道は\n+ * 下の小さなリンク。\n  *\n  * App Store の審査では、アカウントが無いと使えないアプリは弾かれる。データ層は\n  * サインインしなくても端末の中だけで動き、サインインしたときに手元のデータを\n- * 引き継ぐ(`src/data/store.ts`)ので、画面もそれを主の道として出す。\n+ * 引き継ぐ(`src/data/store.ts`)ので、アカウントなしでも始められるようにしておく。\n  */\n export function WelcomeScreen({\n-  onStart,\n   onContinue,\n+  onStart,\n   busy = false,\n }: {\n-  /** アカウントを作らず、端末の中だけに保存して始める。 */\n-  onStart: () => void;\n   /** Google でサインインして始める。 */\n   onContinue: () => void;\n+  /** アカウントを作らず、端末の中だけに保存して始める。 */\n+  onStart: () => void;\n   busy?: boolean;\n }) {\n   return (\n@@ -65,26 +68,24 @@ export function WelcomeScreen({\n       </View>\n       <Pressable\n         accessibilityRole=\"button\"\n-        accessibilityLabel=\"はじめる\"\n-        onPress={onStart}\n+        accessibilityLabel=\"Googleでつづける\"\n+        onPress={onContinue}\n         disabled={busy}\n-        style={({ pressed }) => [styles.primaryButton, styles.startButton, pressed && styles.pressed]}\n+        style={({ pressed }) => [styles.googleButton, pressed && styles.pressed]}\n       >\n-        <Text style={styles.primaryLabel}>はじめる</Text>\n+        <Image source={GOOGLE_MARK} style={styles.googleIcon} accessibilityIgnoresInvertColors />\n+        <Text style={styles.googleLabel}>{busy ? 'サインインしています' : 'Googleでつづける'}</Text>\n       </Pressable>\n-      <Text style={styles.caption}>\n-        データはこの端末に保存されます。{'\\n'}Googleで入れると、どの端末でも続きから。\n-      </Text>\n       <Pressable\n         accessibilityRole=\"button\"\n-        accessibilityLabel=\"Googleでつづける\"\n-        onPress={onContinue}\n+        accessibilityLabel=\"アカウントを作らずに始める\"\n+        onPress={onStart}\n         disabled={busy}\n-        style={({ pressed }) => [styles.googleButton, pressed && styles.pressed]}\n+        style={({ pressed }) => [styles.guestLink, pressed && styles.pressed]}\n       >\n-        <Text style={styles.googleMark}>G</Text>\n-        <Text style={styles.googleLabel}>{busy ? 'サインインしています' : 'Googleでつづける'}</Text>\n+        <Text style={styles.guestLinkLabel}>アカウントを作らずに始める</Text>\n       </Pressable>\n+      <Text style={styles.caption}>データはこの端末に保存されます。</Text>\n     </View>\n   );\n }\n@@ -490,10 +491,9 @@ const styles = StyleSheet.create({\n     fontWeight: '600',\n     color: colors.text,\n   },\n-  // ようこそ画面の主ボタン。アカウントなしの道が先に来たので、鉛直の間隔はここが持つ。\n-  startButton: { marginTop: spacing.xxl, alignSelf: 'stretch' },\n+  // ようこそ画面の主ボタン。この画面の鉛直の間隔はここが持つ。\n   googleButton: {\n-    marginTop: spacing.lg,\n+    marginTop: spacing.xxl,\n     flexDirection: 'row',\n     alignItems: 'center',\n     justifyContent: 'center',\n@@ -504,18 +504,20 @@ const styles = StyleSheet.create({\n     borderColor: colors.border,\n     backgroundColor: colors.surface,\n   },\n-  googleMark: {\n-    position: 'absolute',\n-    left: spacing.lg,\n-    fontSize: typography.size.subtitle,\n-    fontWeight: '700',\n-    color: '#4285f4',\n-  },\n+  googleIcon: { width: 20, height: 20, marginRight: spacing.sm },\n   googleLabel: {\n     fontSize: typography.size.subtitle,\n     lineHeight: typography.lineHeight.subtitle,\n     fontWeight: '600',\n-    color: colors.accent,\n+    color: colors.text,\n+  },\n+  // アカウントなしで始める道。審査のために用意する道で、主ではないので小さく出す。\n+  guestLink: { marginTop: spacing.lg, paddingVertical: spacing.sm },\n+  guestLinkLabel: {\n+    fontSize: typography.size.caption,\n+    lineHeight: typography.lineHeight.caption + 4,\n+    color: colors.textMuted,\n+    textDecorationLine: 'underline',\n   },\n   caption: {\n     marginTop: spacing.lg,\n```",
       "atoma_metadata": {
         "author": "github",
         "created_at": "2026-12-13T07:19:29Z",
@@ -1387,7 +1387,7 @@
     },
     {
       "role": "user",
-      "content": "Atomaton: All sub-tasks completed (last: #169). Re-invoking the parent's agent for aggregation.",
+      "content": "Atomaton: All sub-tasks completed (last: #169). Re-invoking the parent's agent for aggregation.\n",
       "atoma_metadata": {
         "author": "github-actions[bot]",
         "created_at": "2026-12-13T07:38:41Z",
@@ -1737,12 +1737,12 @@
           }
         }
       ],
-      "reasoning_content": "#168 closed but no real provider was delivered: no google-signin dep, device.ts still stub, no PR linked. The sub-agent closed #168 with a placeholder report and 3 refused calls — it didn't do the work. So #168's work is not delivered. #169's work is delivered (PR #174 merged into atomaton/issue-165).\n\nOptions: re-dispatch #168? It's closed; can't relaunch a closed child. Create follow-up issue for the provider work and dispatch. Also #165 overall: welcome screen design is done, settings display done, real provider missing — #165 cannot close yet.\n\nAction: create follow-up sub-issue (e.g. #176) and dispatch engineer or atomaton. Then report.",
-      "finish_reason": "tool_calls",
       "atoma_metadata": {
-        "github_comment_id": 7668363411,
-        "agent": "atomaton"
-      }
+        "agent": "atomaton",
+        "github_comment_id": 7668363411
+      },
+      "reasoning_content": "#168 closed but no real provider was delivered: no google-signin dep, device.ts still stub, no PR linked. The sub-agent closed #168 with a placeholder report and 3 refused calls — it didn't do the work. So #168's work is not delivered. #169's work is delivered (PR #174 merged into atomaton/issue-165).\n\nOptions: re-dispatch #168? It's closed; can't relaunch a closed child. Create follow-up issue for the provider work and dispatch. Also #165 overall: welcome screen design is done, settings display done, real provider missing — #165 cannot close yet.\n\nAction: create follow-up sub-issue (e.g. #176) and dispatch engineer or atomaton. Then report.",
+      "finish_reason": "tool_calls"
     },
     {
       "role": "tool",
@@ -1767,14 +1767,123 @@
       "role": "tool",
       "content": "{\"dispatched\":[\"#176→atomaton\"],\"failed\":[],\"complete\":true,\"note\":\"Every sub-agent is running. This session ends here, and resumes when all sub-issues are closed.\"}",
       "tool_call_id": "call_205f57658b734e42aca0d8a4"
+    },
+    {
+      "role": "user",
+      "content": "<details><summary>Report</summary>\n\n**Sub-issue #176**\n\nクローズ条件を満たしたので issue を結論します。PR #177(本物の Google サインイン provider の差し込み)がこの issue のブランチ `atomaton/issue-165` にマージ済みで、reviewer が 2 回の指摘(クライアント ID が build に届かない経路の欠落、`iosClientId` への空文字渡し)を解消済みと判定しています。\n\n受け入れ条件の判定:\n- **`GoogleAuthProvider` の実装が `device.ts` に差し込まれている** — 満たす。`googleSignInProvider()` が `openAppData` の差し替え口に入り、stub(`unavailableSignIn`)はネイティブモジュールが無い環境(vitest・Web・Expo Go)とクライアント ID 未設定のときのフォールバックとして残る。\n- **サインインしない選択でも端末内で完結して動く** — 満たす。既存テスト(454 件 + provider の追加で 457 件)の契約が保たれていて、画面側の変更は無い。\n- **依存の追加で既存テスト・型チェック・lint が通る** — 満たす。`npm test` 55 ファイル・457 テスト、`typecheck`、`lint` がすべて通過(実装 run で測定済み)。\n\nPR 本文には、OAuth クライアント ID の設定手順(Google Cloud での 3 種のクライアント作成、iOS URL スキームの config plugin での渡し方、`.env` / EAS シークレット → `app.config.js` → `extra` の経路)と実機確認手順が書いてあります。秘密値はリポジトリに入れていません(`extra` は空文字でコミット)。\n\n実機ビルド・実 Google 認証はこの環境では検証できないため、README の手順どおりにクライアント ID を渡した development build での確認が人の作業として残ります。マージ後に reviewer が挙げた小さな 3 点(`.env` が `git add -A` で入り得る、`device.ts` の浮いたコメント、README の EAS コマンド表記の混在)はマージを止めるものではないと判定済みで、必要になれば別の作業にできます。\n\nLinked pull requests:\n- #177 本物の Google サインイン provider を差し込む(#168 のやり直し) (done)\n\n</details>",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-13T08:08:03Z",
+        "event_type": "issue_comment",
+        "id": 7668700821,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "Atomaton: All sub-tasks completed (last: #176). Re-invoking the parent's agent for aggregation.",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-13T08:08:06Z",
+        "event_type": "issue_comment",
+        "id": 7668701440,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "The people you may call in your closing message: @yuma-seno. @yuma-seno is the one this work belongs to.\n\nA closing message calls at most one thing: one agent, as a line holding nothing but `/name`; or one of those people, as a single `@login`; or nobody, and the machinery tells the person this work belongs to. A mention of one of them is a call — write one only when you are handing the work to them. Two calls, an agent and a person or two of either, are refused: the message is posted with its mentions left as text, nothing in it is started, and the machinery makes the call itself."
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_3139ecdba38f43edb9652bcc",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\":\"git log --oneline -8 atomaton/issue-165; grep -n \\\"googleSignInProvider\\\" src/data/device.ts | head -3; grep -c \\\"google-signin\\\" package.json\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"eda9d08 Merge pull request #177 from yuma-seno/atomaton/issue-176\\n5f02d22 レビュー指摘の修正:クライアント ID の経路と iosClientId の空文字(#176)\\nfb9b9b7 本物の Google サインイン provider を差し込む(#176)\\nbcd527b Merge pull request #174 from yuma-seno/atomaton/issue-169\\n8904c8c 設定のアカウント行に、サインイン済みの表示とサインアウトを足す\\n3c3ee34 Merge pull request #167 from yuma-seno/atomaton/issue-165\\n80: * ためのフォールバック。development build では `googleSignInProvider` が本物を返す。\\n115: * 無ければ空文字のまま残り、`googleSignInProvider` が stub に落とす。\\n125:function googleSignInProvider(): GoogleAuthProvider {\\n1\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":146}",
+      "tool_call_id": "call_3139ecdba38f43edb9652bcc"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_a037011e838a49ac8caad61b",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\":\"grep -rn \\\"続きから\\\\|Googleで続ける\\\" src/settings/screens.tsx src/onboarding/screens.tsx | head -5\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"src/settings/screens.tsx:77:          <Text style={styles.lead}>アカウントで入れば、{'\\\\n'}どの端末でも続きから始まります。</Text>\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":145}",
+      "tool_call_id": "call_a037011e838a49ac8caad61b"
+    },
+    {
+      "role": "assistant",
+      "content": "#165 の全体を検証しました。子の成果がブランチ head に揃っていることを確認したので、この issue のブランチから PR を出して親への納品に進みます。",
+      "tool_calls": [
+        {
+          "id": "call_7d6a3727d35d4709a44fb0d5",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\":\"npm test 2>&1 | grep -E \\\"Test Files|Tests \\\"; npm run typecheck 2>&1 | tail -1; npm run lint 2>&1 | tail -1\",\"timeout_seconds\":600}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls",
+      "atoma_metadata": {
+        "github_comment_id": 7668725725,
+        "agent": "atomaton"
+      }
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"\\u001b[2m Test Files \\u001b[22m \\u001b[1m\\u001b[32m55 passed\\u001b[39m\\u001b[22m\\u001b[90m (55)\\u001b[39m\\n\\u001b[2m      Tests \\u001b[22m \\u001b[1m\\u001b[32m457 passed\\u001b[39m\\u001b[22m\\u001b[90m (457)\\u001b[39m\\n\\n\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":16941}",
+      "tool_call_id": "call_7d6a3727d35d4709a44fb0d5"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_28cf88547fce45e0b7ba2715",
+          "type": "function",
+          "function": {
+            "name": "create_pr",
+            "arguments": "{\"body\":\"AppStore 審査対応として「アカウントなしでも使え、アカウントを作ればデータが保存される」形にする一連の変更（#166/#167/#174/#177 の統合）。\\n\\n## 何が入っているか\\n\\n- **ようこそ画面の二択化（#167）**: 主ボタン「Googleでつづける」（公式の G ロゴ `assets/googleg.png`）、副は「アカウントを作らずに始める」の下線リンク。リンクはサインインも通信も呼ばず、端末内保存でそのまま初期設定へ進む。\\n- **設定画面のアカウント行（#174）**: 未サインイン時は「Google アカウントでログイン」、サインイン済みは「サインイン済み」表示＋サインアウトの確認ダイアログ。サインアウトは既存の `store.signOut()` 契約（端末キャッシュ消去、Drive に残る）。\\n- **本物の Google サインイン provider（#177）**: `@react-native-google-signin/google-signin` を導入し、`googleSignInProvider()` を `device.ts` の差し替え口に接続。クライアント ID は `.env` / EAS シークレット → `app.config.js` → `extra` の経路で渡し、秘密値はリポジトリに入れない。ネイティブモジュールが無い環境（vitest・Web・Expo Go）とクライアント ID 未設定のときは stub にフォールバックし、端末内だけの動作が保たれる。\\n\\n## 検証\\n\\n- `npm test` → 55 files / 457 tests passed（この head で実行）\\n- `npm run typecheck` / `npm run lint` → エラーなし\\n- 各子 PR で reviewer のレビューを通過済み（#167 は googleIcon 未定義の CI 失敗を修正のうえ再レビュー）\\n\\n## 人の作業として残るもの\\n\\n- **実機での Google 認証の確認。** development build を作り、README に書いた手順でクライアント ID を渡したうえで「Googleでつづける」から同意画面・Drive 登録・セッション復元を確認する。この環境では検証できない。\\n- **Google ブランドの突き合わせ。** G 単体のロゴを自作ボタンに載せているので、審査提出前に identity toolkit のブランドガイドラインと照合する。\\n- スクリーンショット（構成確認用、フォント無し環境）: https://github.com/yuma-seno/konban/blob/business-docs/designs/165/welcome-v3.png\\n\\nPart of #165\",\"reviewer\":\"reviewer\",\"title\":\"アカウントなしでも使える（App Store 審査対応）: ようこそ・設定・Google サインイン provider\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"number\":180,\"url\":\"https://github.com/yuma-seno/konban/pull/180\",\"base\":\"\",\"validation_dispatched\":true}",
+      "tool_call_id": "call_28cf88547fce45e0b7ba2715"
     }
   ],
   "metadata": {
     "github_context": {
       "agent": "atomaton",
-      "event_count": 18,
+      "event_count": 20,
       "session_number": "165",
-      "snapshot_hash": "d3010743a056a94e3120f4085e54f15e07fc16da849d3633045902be28536012",
+      "snapshot_hash": "3bc8822298f943046e7fb359fbb4b6900183d9ca5ad6672a5ea69effede56b8c",
       "type": "issue",
       "version": 1
     }
@@ -1971,6 +2080,24 @@
         }
       },
       "started": "2026-12-13T07:39:49Z"
+    },
+    {
+      "compactions": 0,
+      "ended": "2026-12-13T08:10:07Z",
+      "ended_because": "completed",
+      "iterations": 4,
+      "loop_recoveries": 0,
+      "messages": 193,
+      "seconds": 51,
+      "server_calls": {
+        "github": {
+          "create_pr": 1
+        },
+        "shell": {
+          "bash": 3
+        }
+      },
+      "started": "2026-12-13T08:09:16Z"
     }
   ]
 }
