@@ -49,9 +49,14 @@ export function DeclareSheet({
         <View style={styles.grabber} />
         <View style={styles.titleRow}>
           <Text style={styles.title}>食べたものを記録</Text>
-          <Text accessibilityRole="button" onPress={onCancel} style={styles.cancel}>
-            やめる
-          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={onCancel}
+            hitSlop={12}
+            style={({ pressed }) => pressed && styles.pressed}
+          >
+            <Text style={styles.cancel}>やめる</Text>
+          </Pressable>
         </View>
         <Text style={styles.context}>{`${dateLabel} ・ ${target}`}</Text>
 
@@ -79,9 +84,15 @@ export function DeclareSheet({
             style={styles.fieldText}
           />
           {query !== '' && (
-            <Text accessibilityRole="button" accessibilityLabel="入力を消す" onPress={() => onChangeQuery('')} style={styles.clear}>
-              ×
-            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="入力を消す"
+              onPress={() => onChangeQuery('')}
+              hitSlop={12}
+              style={({ pressed }) => pressed && styles.pressed}
+            >
+              <Text style={styles.clear}>×</Text>
+            </Pressable>
           )}
         </View>
 

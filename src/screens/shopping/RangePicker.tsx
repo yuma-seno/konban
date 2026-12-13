@@ -78,7 +78,12 @@ export function RangePicker({ range, summary, onCommit, onCancel }: RangePickerP
   return (
     <View style={styles.screen}>
       <View style={styles.header}>
-        <Pressable accessibilityRole="button" onPress={onCancel} style={styles.headerSide}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={onCancel}
+          hitSlop={8}
+          style={({ pressed }) => [styles.headerSide, pressed && styles.pressed]}
+        >
           <Text style={styles.cancel}>キャンセル</Text>
         </Pressable>
         <Text style={styles.headerTitle}>範囲を選ぶ</Text>
@@ -95,7 +100,8 @@ export function RangePicker({ range, summary, onCommit, onCancel }: RangePickerP
           accessibilityRole="button"
           accessibilityLabel="前の月"
           onPress={() => setMonth(previousMonth(month))}
-          style={styles.monthStep}
+          hitSlop={8}
+          style={({ pressed }) => [styles.monthStep, pressed && styles.pressed]}
         >
           <Text style={styles.monthStepText}>‹</Text>
         </Pressable>
@@ -103,7 +109,8 @@ export function RangePicker({ range, summary, onCommit, onCancel }: RangePickerP
           accessibilityRole="button"
           accessibilityLabel="次の月"
           onPress={() => setMonth(nextMonth(month))}
-          style={styles.monthStep}
+          hitSlop={8}
+          style={({ pressed }) => [styles.monthStep, pressed && styles.pressed]}
         >
           <Text style={styles.monthStepText}>›</Text>
         </Pressable>
@@ -176,7 +183,7 @@ export function RangePicker({ range, summary, onCommit, onCancel }: RangePickerP
         <Pressable
           accessibilityRole="button"
           onPress={() => setSelection({ anchor: selection.anchor, hover: selection.anchor })}
-          style={styles.secondary}
+          style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
         >
           <Text style={styles.secondaryText}>日付を選び直す</Text>
         </Pressable>

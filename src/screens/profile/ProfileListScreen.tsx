@@ -90,6 +90,12 @@ export function ProfileListScreen({
         </Pressable>
       ))}
 
+      {profiles.length === 0 ? (
+        <Text style={styles.note}>
+          まだプロフィールがありません。下の「家族を追加」から作れます。
+        </Text>
+      ) : null}
+
       <Pressable
         accessibilityRole="button"
         onPress={onAdd}

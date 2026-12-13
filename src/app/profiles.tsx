@@ -7,7 +7,7 @@
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
@@ -18,11 +18,14 @@ import {
   type StoredProfile,
 } from '../data';
 import { ProfileListScreen } from '../screens/profile/ProfileListScreen';
-import { colors, spacing } from '../theme';
+import { colors } from '../theme';
+import { Notice } from '../ui/Shell';
 
 export default function ProfilesRoute() {
   const [profiles, setProfiles] = useState<StoredProfile[] | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
+  /** 読み込みに失敗した理由。空の一覧を出すと、消えたように見える。 */
+  const [failure, setFailure] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -34,7 +37,10 @@ export default function ProfilesRoute() {
       })
       .catch((error: unknown) => {
         console.error('プロフィールを読み込めませんでした', error);
-        if (alive) setProfiles([]);
+        if (alive) {
+          setFailure('プロフィールを読み込めませんでした。もう一度開き直してください。');
+          setProfiles([]);
+        }
       });
     return () => {
       alive = false;
@@ -42,10 +48,12 @@ export default function ProfilesRoute() {
   }, []);
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right', 'bottom']}>
       <StatusBar style="auto" />
       {profiles === null ? (
-        <ActivityIndicator style={styles.loading} color={colors.accent} />
+        <Notice text="プロフィールを読み込んでいます" busy />
+      ) : failure !== null ? (
+        <Notice text={failure} />
       ) : (
         <ProfileListScreen
           profiles={profiles.map((profile) => ({
@@ -65,7 +73,7 @@ export default function ProfilesRoute() {
           onEdit={() =>
             router.push(activeId === null ? '/profile' : `/profile?id=${activeId}`)
           }
-          onRebuild={() => router.replace('/')}
+          onRebuild={() => router.dismissTo('/')}
           onBack={() => {
             if (router.canGoBack()) {
               router.back();
@@ -97,8 +105,5 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
-  },
-  loading: {
-    marginTop: spacing.xxl,
   },
 });

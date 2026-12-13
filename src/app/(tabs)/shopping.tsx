@@ -9,14 +9,14 @@
  * `planId` を渡されたときはその献立を、渡されなければ表示中のプロフィールのいちばん
  * 新しい献立を開く。1日詳細の「この日の買い物を見る」からは `from` でその日が渡ってくる。
  */
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState, type ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useCallback, useState, type ReactNode } from 'react';
+import { BackHandler, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { openDatabases } from '../db';
-import { loadEngineRecipes } from '../db/recipes/load';
+import { openDatabases } from '../../db';
+import { loadEngineRecipes } from '../../db/recipes/load';
 import {
   addPantryItem,
   listPantry,
@@ -27,18 +27,16 @@ import {
   removePantryItem,
   type PantryItem,
   type StoredPlan,
-} from '../data';
-import { fromPurchase } from '../pantry/items';
-import { RangePicker } from '../screens/shopping/RangePicker';
-import { ShoppingScreen } from '../screens/shopping/ShoppingScreen';
-import type { ShoppingMeal, ShoppingRange } from '../shopping/list';
-import { defaultRange, todayIso } from '../shopping/range';
-import { shoppingSummary } from '../shopping/summary';
-import { shoppingView } from '../shopping/view';
-import type { EngineRecipe } from '../solver/types';
-import { colors, spacing } from '../theme';
-import { TabBar, type TabKey } from '../ui/TabBar';
-import { tabRoute } from '../ui/tabs';
+} from '../../data';
+import { fromPurchase } from '../../pantry/items';
+import { RangePicker } from '../../screens/shopping/RangePicker';
+import { ShoppingScreen } from '../../screens/shopping/ShoppingScreen';
+import type { ShoppingMeal, ShoppingRange } from '../../shopping/list';
+import { defaultRange, todayIso } from '../../shopping/range';
+import { shoppingSummary } from '../../shopping/summary';
+import { shoppingView } from '../../shopping/view';
+import type { EngineRecipe } from '../../solver/types';
+import { colors, spacing } from '../../theme';
 
 /** 画面が読む献立とレシピ。範囲を動かすたびに読み直さないよう、まとめて1回だけ読む。 */
 type Source = {
@@ -59,42 +57,61 @@ export default function ShoppingRoute() {
   const [range, setRange] = useState<ShoppingRange>(() =>
     from === null ? defaultRange(today) : { from, to: from },
   );
+  // 1日詳細の「この日の買い物を見る」は `from` を持ってタブへ来る。タブは開いたまま残る
+  // ので、`from` が変わったら描き直す前に範囲を合わせ直す(初期値だけでは足りない)。
+  const [rangeFrom, setRangeFrom] = useState(from);
+  if (rangeFrom !== from) {
+    setRangeFrom(from);
+    setRange(from === null ? defaultRange(today) : { from, to: from });
+  }
   const [usePantry, setUsePantry] = useState(true);
   const [picking, setPicking] = useState(false);
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   /** 買ったしるし。名前 → パントリーの行の id(しるしを外したら行も消す)。 */
   const [bought, setBought] = useState<Record<string, string>>({});
 
-  // タブは切り替えなので、積まずに置き換える(献立・今日の画面と同じ)。
-  const selectTab = (tab: TabKey) => router.replace(tabRoute(tab));
+  // タブは開いたまま残るので、開いた1回ではなく、タブに戻るたびに読み直す。申告した
+  // 食事や買ったものは保存済みの献立とパントリーを差し替えるので、読み直さないと
+  // 前のリストが残る。読み直しの間は前のリストを出したままにする。
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      readSource(planId).then(
+        (source) => {
+          if (active) setLoad({ status: 'ready', source });
+        },
+        (error: unknown) => {
+          console.error('買い物リストを読めませんでした', error);
+          if (active) setLoad({ status: 'failed' });
+        },
+      );
+      return () => {
+        active = false;
+      };
+    }, [planId]),
+  );
 
-  useEffect(() => {
-    let active = true;
-    readSource(planId).then(
-      (source) => {
-        if (active) setLoad({ status: 'ready', source });
-      },
-      (error: unknown) => {
-        console.error('買い物リストを読めませんでした', error);
-        if (active) setLoad({ status: 'failed' });
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [planId]);
+  // 範囲を選ぶ画面は画面の中の状態。Android の戻るでタブごと離れず、選択だけを閉じる。
+  // タブは開いたまま残るので、見ている間だけ受け取る。
+  useFocusEffect(
+    useCallback(() => {
+      if (!picking) return;
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        setPicking(false);
+        return true;
+      });
+      return () => subscription.remove();
+    }, [picking]),
+  );
 
   if (load.status !== 'ready') {
     return (
       <Shell>
-        <View style={styles.fill}>
-          <Text style={styles.loading}>
-            {load.status === 'failed'
-              ? '買い物リストを読み込めませんでした。少し時間をおいて、もう一度お試しください。'
-              : '読み込んでいます…'}
-          </Text>
-          <TabBar active="shopping" onSelect={selectTab} />
-        </View>
+        <Text style={styles.loading}>
+          {load.status === 'failed'
+            ? '買い物リストを読み込めませんでした。少し時間をおいて、もう一度お試しください。'
+            : '読み込んでいます…'}
+        </Text>
       </Shell>
     );
   }
@@ -161,25 +178,22 @@ export default function ShoppingRoute() {
 
   return (
     <Shell>
-      <View style={styles.fill}>
-        <ShoppingScreen
-          rangeLabel={summary.rangeLabel}
-          summary={summary.summary}
-          low={view.kind === 'items' ? view.low : null}
-          usePantry={usePantry}
-          onTogglePantry={() => setUsePantry((current) => !current)}
-          onChangeRange={() => setPicking(true)}
-          notice={noticeOf(view)}
-          onOpenPantry={() => router.push('/pantry')}
-          groups={view.kind === 'items' ? view.groups : []}
-          condiments={view.kind === 'items' ? view.condiments : []}
-          checked={new Set(Object.keys(bought))}
-          onCheck={(name) => {
-            void onCheck(name);
-          }}
-        />
-        <TabBar active="shopping" onSelect={selectTab} />
-      </View>
+      <ShoppingScreen
+        rangeLabel={summary.rangeLabel}
+        summary={summary.summary}
+        low={view.kind === 'items' ? view.low : null}
+        usePantry={usePantry}
+        onTogglePantry={() => setUsePantry((current) => !current)}
+        onChangeRange={() => setPicking(true)}
+        notice={noticeOf(view)}
+        onOpenPantry={() => router.push('/pantry')}
+        groups={view.kind === 'items' ? view.groups : []}
+        condiments={view.kind === 'items' ? view.condiments : []}
+        checked={new Set(Object.keys(bought))}
+        onCheck={(name) => {
+          void onCheck(name);
+        }}
+      />
     </Shell>
   );
 }
@@ -271,9 +285,6 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
-  },
-  fill: {
-    flex: 1,
   },
   loading: {
     padding: spacing.xl,

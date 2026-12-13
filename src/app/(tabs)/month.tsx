@@ -10,18 +10,17 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
-import { todayDate } from '../plan/ensure';
-import { usePlanView, type PlanScreenData } from '../plan/usePlanView';
+import { todayDate } from '../../plan/ensure';
+import { usePlanView, type PlanScreenData } from '../../plan/usePlanView';
 import {
   dayCells,
   dayMeals,
   formatDayLabel,
   monthOf,
   monthWeeks,
-} from '../plan/view';
-import { Notice, Shell } from '../ui/Shell';
-import { MonthView } from '../ui/MonthView';
-import { tabRoute } from '../ui/tabs';
+} from '../../plan/view';
+import { Notice, Shell } from '../../ui/Shell';
+import { MonthView } from '../../ui/MonthView';
 
 export default function MonthScreen() {
   const view = usePlanView();
@@ -62,15 +61,15 @@ function Month({ data, requested }: { data: PlanScreenData; requested?: string }
       year={shown.year}
       month={shown.month}
       today={today}
+      selected={selected}
       weeks={monthWeeks(shown.year, shown.month, cells)}
       summary={summary}
       onPrevMonth={() => setShown(shiftMonth(shown, -1))}
       onNextMonth={() => setShown(shiftMonth(shown, 1))}
       onSelectDay={setSelected}
       onOpenDay={(date) => router.push(`/day/${date}`)}
+      onOpenShopping={(date) => router.push({ pathname: '/shopping', params: { from: date } })}
       onOpenNutrition={() => router.push('/nutrition')}
-      // タブは切り替えなので積まない(ホームと同じ)。
-      onSelectTab={(tab) => router.replace(tabRoute(tab))}
     />
   );
 }

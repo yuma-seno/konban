@@ -7,7 +7,6 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { colors, radius, spacing, typography } from '../theme';
-import { TabBar, type TabKey } from '../ui/TabBar';
 
 /** サインインしていないときの、名前の位置。 */
 const SIGNED_OUT_NAME = 'ゲスト';
@@ -31,7 +30,6 @@ export function SettingsScreen({
   onOpenAccount,
   onOpenBody,
   onOpenProfiles,
-  onSelectTab,
   onDelete,
 }: {
   /** 保存済みプロフィールの人数。 */
@@ -43,15 +41,13 @@ export function SettingsScreen({
   onOpenAccount: () => void;
   onOpenBody: () => void;
   onOpenProfiles: () => void;
-  /** 下のタブ。設定はタブの1つなので、戻る矢印ではなくここから移る。 */
-  onSelectTab: (tab: TabKey) => void;
   onDelete: () => void;
 }) {
   const name = signedIn ? SIGNED_IN_NAME : SIGNED_OUT_NAME;
 
   return (
     <View style={styles.screen}>
-      {/* 中身は伸び縮みする。下のタブは画面の下端に残す(小さい端末でも押せる)。 */}
+      {/* 中身は伸び縮みする。タブバーはナビゲータが画面の下端に置く。 */}
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
         <Text style={styles.heading}>設定</Text>
 
@@ -93,8 +89,6 @@ export function SettingsScreen({
             onPress={onDelete}
           />
       </ScrollView>
-
-      <TabBar active="settings" onSelect={onSelectTab} />
     </View>
   );
 }

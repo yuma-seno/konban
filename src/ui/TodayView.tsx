@@ -5,13 +5,12 @@
  * 目標も残り kcal も出さない——決めるのはアプリで、利用者が読む数字ではない
  * (親 Issue #130)。
  */
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { MealType } from '../solver/types';
 import { colors, typography } from '../theme';
 import { MascotCard } from '../mascot';
 import { MealSummaryRow, RecordCard } from './rows';
-import { TabBar, type TabKey } from './TabBar';
 
 /** ホームに出す1食。3食ぶんを食の順で渡す。 */
 export interface TodayMeal {
@@ -28,7 +27,6 @@ export function TodayView({
   onOpenMeal,
   onRecord,
   onOpenPlan,
-  onSelectTab,
 }: {
   /** 「12月12日 金曜日」。 */
   dateLabel: string;
@@ -42,7 +40,6 @@ export function TodayView({
   onOpenMeal: (mealType: MealType) => void;
   onRecord: () => void;
   onOpenPlan: () => void;
-  onSelectTab: (tab: TabKey) => void;
 }) {
   return (
     <View style={styles.screen}>
@@ -67,9 +64,14 @@ export function TodayView({
 
         <View style={styles.sectionRow}>
           <Text style={styles.section}>今日の3食</Text>
-          <Text accessibilityRole="button" onPress={onOpenPlan} style={styles.link}>
-            献立を見る ›
-          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={onOpenPlan}
+            hitSlop={10}
+            style={({ pressed }) => pressed && styles.pressed}
+          >
+            <Text style={styles.link}>献立を見る ›</Text>
+          </Pressable>
         </View>
 
         <View style={styles.meals}>
@@ -87,12 +89,14 @@ export function TodayView({
           <RecordCard onPress={onRecord} />
         </View>
       </ScrollView>
-      <TabBar active="today" onSelect={onSelectTab} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  pressed: {
+    opacity: 0.55,
+  },
   screen: {
     flex: 1,
     backgroundColor: colors.background,
