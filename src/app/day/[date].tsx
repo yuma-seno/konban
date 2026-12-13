@@ -8,9 +8,10 @@
  * (`buildRecoveryPlanRequest`)。買い物が済んだ分に触れない、という画面の約束は
  * この1行に乗っている。
  */
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { Redirect, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { BackHandler, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { openAppData } from '../../data';
 import {
@@ -39,7 +40,7 @@ export default function DayScreen() {
   if (view.kind === 'no-profile') return <Redirect href="/profile" />;
 
   return (
-    <Shell bottom>
+    <Shell>
       {view.kind === 'loading' && <Notice text="献立を用意しています" busy />}
       {view.kind === 'failed' && <Notice text={view.message} />}
       {view.kind === 'ready' && <Day data={view.data} date={date} declare={params.declare} />}
@@ -74,15 +75,18 @@ function Day({
   const [failure, setFailure] = useState<string | null>(null);
 
   // 申告シートは画面の中の状態なので、Android の戻るで画面ごと閉じると記録の途中で
-  // 消える。シートが開いている間は、戻るでシートだけを閉じる。
-  useEffect(() => {
-    if (sheetFor === null) return;
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      setSheetFor(null);
-      return true;
-    });
-    return () => subscription.remove();
-  }, [sheetFor]);
+  // 消える。シートが開いている間は、戻るでシートだけを閉じる。別の画面が上に来た
+  // ときに横取りしないよう、見ている間だけ受け取る。
+  useFocusEffect(
+    useCallback(() => {
+      if (sheetFor === null) return;
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        setSheetFor(null);
+        return true;
+      });
+      return () => subscription.remove();
+    }, [sheetFor]),
+  );
 
   const open = (mealType: MealType) => {
     setSheetFor(mealType);
@@ -120,29 +124,34 @@ function Day({
 
   return (
     <View style={styles.screen}>
-      <DayView
-        dateLabel={formatDayLabel(date)}
-        meals={dayMeals(plan, date, data.recipes, data.steps).map((meal) => {
-          const declared = meal.slot.recipeId === null;
-          return {
-            mealType: meal.slot.mealType,
-            name: meal.name,
-            // 申告した枠は、栄養の代わりに何が起きたかを出す(designs/130 の ⑥)。
-            meta: declared
-              ? `${formatKcal(meal.slot.nutrition.kcal)} kcal ・ 申告済み${
-                  recomputed === null ? '' : ' ・ 組み直し済み'
-                }`
-              : formatMealMeta(meal.slot.nutrition),
-            declared,
-            highlighted: banner?.mealType === meal.slot.mealType,
-          };
-        })}
-        banner={banner === null ? null : { title: banner.title, lines: RECOMPUTED_LINES }}
-        failure={failure}
-        onBack={() => (router.canGoBack() ? router.back() : router.replace('/month'))}
-        onOpenMeal={open}
-        onOpenShopping={() => router.push({ pathname: '/shopping', params: { from: date } })}
-      />
+      {/* 下端は中身だけが空ける。申告シートの暗幕は画面の下端まで届かせたいので、
+          インセットは暗幕の外側に取る。`Shell` の下端を空けると暗幕の下に地の色が
+          帯で残り、シートが浮いて見える。 */}
+      <SafeAreaView style={styles.content} edges={['bottom']}>
+        <DayView
+          dateLabel={formatDayLabel(date)}
+          meals={dayMeals(plan, date, data.recipes, data.steps).map((meal) => {
+            const declared = meal.slot.recipeId === null;
+            return {
+              mealType: meal.slot.mealType,
+              name: meal.name,
+              // 申告した枠は、栄養の代わりに何が起きたかを出す(designs/130 の ⑥)。
+              meta: declared
+                ? `${formatKcal(meal.slot.nutrition.kcal)} kcal ・ 申告済み${
+                    recomputed === null ? '' : ' ・ 組み直し済み'
+                  }`
+                : formatMealMeta(meal.slot.nutrition),
+              declared,
+              highlighted: banner?.mealType === meal.slot.mealType,
+            };
+          })}
+          banner={banner === null ? null : { title: banner.title, lines: RECOMPUTED_LINES }}
+          failure={failure}
+          onBack={() => (router.canGoBack() ? router.back() : router.replace('/month'))}
+          onOpenMeal={open}
+          onOpenShopping={() => router.push({ pathname: '/shopping', params: { from: date } })}
+        />
+      </SafeAreaView>
 
       {sheetFor !== null && (
         <DeclareSheet
@@ -169,6 +178,9 @@ function Day({
 
 const styles = StyleSheet.create({
   screen: {
+    flex: 1,
+  },
+  content: {
     flex: 1,
   },
 });
