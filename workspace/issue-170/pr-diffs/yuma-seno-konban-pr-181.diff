@@ -1,0 +1,1750 @@
+diff --git a/scripts/screens/entry.tsx b/scripts/screens/entry.tsx
+index 2981b5b..d87994e 100644
+--- a/scripts/screens/entry.tsx
++++ b/scripts/screens/entry.tsx
+@@ -25,6 +25,7 @@ import {
+ import { DayView } from '../../src/ui/DayView';
+ import { DeclareSheet } from '../../src/ui/DeclareSheet';
+ import { MonthView } from '../../src/ui/MonthView';
++import { TabBarView } from '../../src/ui/TabBar';
+ import { TodayView } from '../../src/ui/TodayView';
+ import type { MealType, NutritionTargets } from '../../src/solver/types';
+ 
+@@ -143,8 +144,9 @@ function todayContent() {
+           onOpenMeal={noop}
+           onRecord={noop}
+           onOpenPlan={noop}
+-        onSelectTab={noop}
+-      />
++        />
++        {/* タブバーはナビゲータが置くので、撮るためにここで並べる。 */}
++        <TabBarView active="index" bottom={0} onSelect={noop} />
+     </Screen>
+   );
+ }
+@@ -167,6 +169,7 @@ function monthContent() {
+           year={2025}
+           month={12}
+           today={TODAY}
++          selected={TODAY}
+           weeks={monthWeeks(2025, 12, cells)}
+           summary={{
+             date: TODAY,
+@@ -178,9 +181,10 @@ function monthContent() {
+           onNextMonth={noop}
+           onSelectDay={noop}
+           onOpenDay={noop}
++          onOpenShopping={noop}
+           onOpenNutrition={noop}
+-        onSelectTab={noop}
+-      />
++        />
++        <TabBarView active="month" bottom={0} onSelect={noop} />
+     </Screen>
+   );
+ }
+diff --git a/scripts/screenshot-entry.tsx b/scripts/screenshot-entry.tsx
+index 9c17fac..db365bd 100644
+--- a/scripts/screenshot-entry.tsx
++++ b/scripts/screenshot-entry.tsx
+@@ -20,7 +20,7 @@ import { ShoppingScreen } from '../src/screens/shopping/ShoppingScreen';
+ import type { PantryItem } from '../src/data';
+ import { pantryGroups } from '../src/pantry/view';
+ import { colors } from '../src/theme';
+-import { TabBar } from '../src/ui/TabBar';
++import { TabBarView } from '../src/ui/TabBar';
+ 
+ const TODAY = '2025-12-12';
+ 
+@@ -156,12 +156,12 @@ function Screen({ name }: { name: string }) {
+       // 買ったしるしを付けた行は、消えずにその場に残る(もう一度押すと取り消せる)。
+       return <ShoppingScreen {...SHOPPING} checked={new Set(['玉ねぎ', '鶏むね肉'])} />;
+     case 'shopping-tabs':
+-      // 買い物タブの画面。ルート(`src/app/shopping.tsx`)が組むのと同じ並び
++      // 買い物タブの画面。ルート(`src/app/(tabs)/shopping.tsx`)が組むのと同じ並び
+       // (リストの下に共通の TabBar)を、画面の部品だけで再現する。
+       return (
+         <View style={{ flex: 1 }}>
+           <ShoppingScreen {...SHOPPING} />
+-          <TabBar active="shopping" onSelect={noop} />
++          <TabBarView active="shopping" bottom={0} onSelect={noop} />
+         </View>
+       );
+     default:
+diff --git a/scripts/screenshots/entry.tsx b/scripts/screenshots/entry.tsx
+index a9582f4..245c6bf 100644
+--- a/scripts/screenshots/entry.tsx
++++ b/scripts/screenshots/entry.tsx
+@@ -24,6 +24,7 @@ import {
+   typedFrom,
+ } from '../../src/onboarding/body';
+ import { SettingsScreen } from '../../src/settings/screens';
++import { TabBarView } from '../../src/ui/TabBar';
+ import type { EngineRecipe } from '../../src/solver/types';
+ import type { NutritionInput } from '../../src/nutrition/view';
+ import { colors } from '../../src/theme';
+@@ -133,9 +134,9 @@ function Screen({ name }: { name: string }) {
+           onOpenAccount={() => {}}
+           onOpenBody={() => {}}
+           onOpenProfiles={() => {}}
+-          onSelectTab={() => {}}
+           onDelete={() => {}}
+         />
++        <TabBarView active="settings" bottom={0} onSelect={() => {}} />
+       </View>
+     );
+   }
+diff --git a/src/app/(tabs)/_layout.tsx b/src/app/(tabs)/_layout.tsx
+new file mode 100644
+index 0000000..f02bf79
+--- /dev/null
++++ b/src/app/(tabs)/_layout.tsx
+@@ -0,0 +1,20 @@
++/**
++ * タブの4画面(今日 / 献立 / 買い物 / 設定)。
++ *
++ * タブを `Tabs` のナビゲータにするのが、押しても画面が作り直されない理由。開いた画面は
++ * そのまま残るので、スクロール位置も選んだ日も消えない。タブの外の画面(1日詳細、栄養、
++ * ようこそ画面など)は根の `Stack` が持つ(`src/app/_layout.tsx`)。
++ */
++import { Tabs } from 'expo-router';
++
++import { TabBar } from '../../ui/TabBar';
++
++export default function TabsLayout() {
++  return (
++    <Tabs
++      tabBar={(props) => <TabBar {...props} />}
++      // 見出しは各画面が自分で置く(タブの画面は上端から中身を描く)。
++      screenOptions={{ headerShown: false }}
++    />
++  );
++}
+diff --git a/src/app/index.tsx b/src/app/(tabs)/index.tsx
+similarity index 78%
+rename from src/app/index.tsx
+rename to src/app/(tabs)/index.tsx
+index a9f3a91..71976fa 100644
+--- a/src/app/index.tsx
++++ b/src/app/(tabs)/index.tsx
+@@ -10,13 +10,12 @@
+  */
+ import { Redirect, router, useLocalSearchParams } from 'expo-router';
+ 
+-import { todayDate } from '../plan/ensure';
+-import { usePlanView, type PlanScreenData } from '../plan/usePlanView';
+-import { dayMeals, formatLongDate, greetingFor } from '../plan/view';
+-import type { MealType } from '../solver/types';
+-import { Notice, Shell } from '../ui/Shell';
+-import { tabRoute } from '../ui/tabs';
+-import { TodayView, type TodayMeal } from '../ui/TodayView';
++import { todayDate } from '../../plan/ensure';
++import { usePlanView, type PlanScreenData } from '../../plan/usePlanView';
++import { dayMeals, formatLongDate, greetingFor } from '../../plan/view';
++import type { MealType } from '../../solver/types';
++import { Notice, Shell } from '../../ui/Shell';
++import { TodayView, type TodayMeal } from '../../ui/TodayView';
+ 
+ /** ホームに並べる3食。間食は1日詳細でだけ見せる。 */
+ const HOME_MEALS: readonly MealType[] = ['breakfast', 'lunch', 'dinner'];
+@@ -57,9 +56,8 @@ function Home({ data, saved }: { data: PlanScreenData; saved: boolean }) {
+       onRecord={() =>
+         router.push({ pathname: '/day/[date]', params: { date: today, declare: 'dinner' } })
+       }
+-      onOpenPlan={() => router.push(tabRoute('plan'))}
+-      // タブは切り替えなので、積まずに置き換える(積むと戻るがタブの押した順になる)。
+-      onSelectTab={(tab) => router.replace(tabRoute(tab))}
++      // 「献立を見る」は献立のタブへ移る。タブなので積まない(戻るは直前の画面へ)。
++      onOpenPlan={() => router.navigate('/month')}
+     />
+   );
+ }
+diff --git a/src/app/month.tsx b/src/app/(tabs)/month.tsx
+similarity index 87%
+rename from src/app/month.tsx
+rename to src/app/(tabs)/month.tsx
+index 5199aad..62e7d56 100644
+--- a/src/app/month.tsx
++++ b/src/app/(tabs)/month.tsx
+@@ -10,18 +10,17 @@
+ import { Redirect, router, useLocalSearchParams } from 'expo-router';
+ import { useState } from 'react';
+ 
+-import { todayDate } from '../plan/ensure';
+-import { usePlanView, type PlanScreenData } from '../plan/usePlanView';
++import { todayDate } from '../../plan/ensure';
++import { usePlanView, type PlanScreenData } from '../../plan/usePlanView';
+ import {
+   dayCells,
+   dayMeals,
+   formatDayLabel,
+   monthOf,
+   monthWeeks,
+-} from '../plan/view';
+-import { Notice, Shell } from '../ui/Shell';
+-import { MonthView } from '../ui/MonthView';
+-import { tabRoute } from '../ui/tabs';
++} from '../../plan/view';
++import { Notice, Shell } from '../../ui/Shell';
++import { MonthView } from '../../ui/MonthView';
+ 
+ export default function MonthScreen() {
+   const view = usePlanView();
+@@ -62,15 +61,15 @@ function Month({ data, requested }: { data: PlanScreenData; requested?: string }
+       year={shown.year}
+       month={shown.month}
+       today={today}
++      selected={selected}
+       weeks={monthWeeks(shown.year, shown.month, cells)}
+       summary={summary}
+       onPrevMonth={() => setShown(shiftMonth(shown, -1))}
+       onNextMonth={() => setShown(shiftMonth(shown, 1))}
+       onSelectDay={setSelected}
+       onOpenDay={(date) => router.push(`/day/${date}`)}
++      onOpenShopping={(date) => router.push({ pathname: '/shopping', params: { from: date } })}
+       onOpenNutrition={() => router.push('/nutrition')}
+-      // タブは切り替えなので積まない(ホームと同じ)。
+-      onSelectTab={(tab) => router.replace(tabRoute(tab))}
+     />
+   );
+ }
+diff --git a/src/app/settings.tsx b/src/app/(tabs)/settings.tsx
+similarity index 92%
+rename from src/app/settings.tsx
+rename to src/app/(tabs)/settings.tsx
+index 9e9bc18..bea75f2 100644
+--- a/src/app/settings.tsx
++++ b/src/app/(tabs)/settings.tsx
+@@ -18,12 +18,11 @@ import {
+   listProfiles,
+   openAppData,
+   type StoredProfile,
+-} from '../data';
+-import { openDatabases } from '../db';
+-import { clearAppData } from '../db/app/reset';
+-import { SettingsScreen } from '../settings/screens';
+-import { Shell } from '../ui/Shell';
+-import { tabRoute } from '../ui/tabs';
++} from '../../data';
++import { openDatabases } from '../../db';
++import { clearAppData } from '../../db/app/reset';
++import { SettingsScreen } from '../../settings/screens';
++import { Shell } from '../../ui/Shell';
+ 
+ export default function SettingsRoute() {
+   const [profiles, setProfiles] = useState<StoredProfile[]>([]);
+@@ -107,7 +106,6 @@ export default function SettingsRoute() {
+         onOpenAccount={openAccount}
+         onOpenBody={() => router.push({ pathname: '/start', params: { step: 'body' } })}
+         onOpenProfiles={() => router.push('/profiles')}
+-        onSelectTab={(tab) => router.replace(tabRoute(tab))}
+         onDelete={remove}
+       />
+     </Shell>
+diff --git a/src/app/shopping.tsx b/src/app/(tabs)/shopping.tsx
+similarity index 69%
+rename from src/app/shopping.tsx
+rename to src/app/(tabs)/shopping.tsx
+index bdfface..c54bf56 100644
+--- a/src/app/shopping.tsx
++++ b/src/app/(tabs)/shopping.tsx
+@@ -9,14 +9,14 @@
+  * `planId` を渡されたときはその献立を、渡されなければ表示中のプロフィールのいちばん
+  * 新しい献立を開く。1日詳細の「この日の買い物を見る」からは `from` でその日が渡ってくる。
+  */
+-import { router, useLocalSearchParams } from 'expo-router';
++import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+ import { StatusBar } from 'expo-status-bar';
+-import { useEffect, useState, type ReactNode } from 'react';
+-import { StyleSheet, Text, View } from 'react-native';
++import { useCallback, useState, type ReactNode } from 'react';
++import { BackHandler, StyleSheet, Text } from 'react-native';
+ import { SafeAreaView } from 'react-native-safe-area-context';
+ 
+-import { openDatabases } from '../db';
+-import { loadEngineRecipes } from '../db/recipes/load';
++import { openDatabases } from '../../db';
++import { loadEngineRecipes } from '../../db/recipes/load';
+ import {
+   addPantryItem,
+   listPantry,
+@@ -27,18 +27,16 @@ import {
+   removePantryItem,
+   type PantryItem,
+   type StoredPlan,
+-} from '../data';
+-import { fromPurchase } from '../pantry/items';
+-import { RangePicker } from '../screens/shopping/RangePicker';
+-import { ShoppingScreen } from '../screens/shopping/ShoppingScreen';
+-import type { ShoppingMeal, ShoppingRange } from '../shopping/list';
+-import { defaultRange, todayIso } from '../shopping/range';
+-import { shoppingSummary } from '../shopping/summary';
+-import { shoppingView } from '../shopping/view';
+-import type { EngineRecipe } from '../solver/types';
+-import { colors, spacing } from '../theme';
+-import { TabBar, type TabKey } from '../ui/TabBar';
+-import { tabRoute } from '../ui/tabs';
++} from '../../data';
++import { fromPurchase } from '../../pantry/items';
++import { RangePicker } from '../../screens/shopping/RangePicker';
++import { ShoppingScreen } from '../../screens/shopping/ShoppingScreen';
++import type { ShoppingMeal, ShoppingRange } from '../../shopping/list';
++import { defaultRange, todayIso } from '../../shopping/range';
++import { shoppingSummary } from '../../shopping/summary';
++import { shoppingView } from '../../shopping/view';
++import type { EngineRecipe } from '../../solver/types';
++import { colors, spacing } from '../../theme';
+ 
+ /** 画面が読む献立とレシピ。範囲を動かすたびに読み直さないよう、まとめて1回だけ読む。 */
+ type Source = {
+@@ -59,42 +57,61 @@ export default function ShoppingRoute() {
+   const [range, setRange] = useState<ShoppingRange>(() =>
+     from === null ? defaultRange(today) : { from, to: from },
+   );
++  // 1日詳細の「この日の買い物を見る」は `from` を持ってタブへ来る。タブは開いたまま残る
++  // ので、`from` が変わったら描き直す前に範囲を合わせ直す(初期値だけでは足りない)。
++  const [rangeFrom, setRangeFrom] = useState(from);
++  if (rangeFrom !== from) {
++    setRangeFrom(from);
++    setRange(from === null ? defaultRange(today) : { from, to: from });
++  }
+   const [usePantry, setUsePantry] = useState(true);
+   const [picking, setPicking] = useState(false);
+   const [load, setLoad] = useState<Load>({ status: 'loading' });
+   /** 買ったしるし。名前 → パントリーの行の id(しるしを外したら行も消す)。 */
+   const [bought, setBought] = useState<Record<string, string>>({});
+ 
+-  // タブは切り替えなので、積まずに置き換える(献立・今日の画面と同じ)。
+-  const selectTab = (tab: TabKey) => router.replace(tabRoute(tab));
++  // タブは開いたまま残るので、開いた1回ではなく、タブに戻るたびに読み直す。申告した
++  // 食事や買ったものは保存済みの献立とパントリーを差し替えるので、読み直さないと
++  // 前のリストが残る。読み直しの間は前のリストを出したままにする。
++  useFocusEffect(
++    useCallback(() => {
++      let active = true;
++      readSource(planId).then(
++        (source) => {
++          if (active) setLoad({ status: 'ready', source });
++        },
++        (error: unknown) => {
++          console.error('買い物リストを読めませんでした', error);
++          if (active) setLoad({ status: 'failed' });
++        },
++      );
++      return () => {
++        active = false;
++      };
++    }, [planId]),
++  );
+ 
+-  useEffect(() => {
+-    let active = true;
+-    readSource(planId).then(
+-      (source) => {
+-        if (active) setLoad({ status: 'ready', source });
+-      },
+-      (error: unknown) => {
+-        console.error('買い物リストを読めませんでした', error);
+-        if (active) setLoad({ status: 'failed' });
+-      },
+-    );
+-    return () => {
+-      active = false;
+-    };
+-  }, [planId]);
++  // 範囲を選ぶ画面は画面の中の状態。Android の戻るでタブごと離れず、選択だけを閉じる。
++  // タブは開いたまま残るので、見ている間だけ受け取る。
++  useFocusEffect(
++    useCallback(() => {
++      if (!picking) return;
++      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
++        setPicking(false);
++        return true;
++      });
++      return () => subscription.remove();
++    }, [picking]),
++  );
+ 
+   if (load.status !== 'ready') {
+     return (
+       <Shell>
+-        <View style={styles.fill}>
+-          <Text style={styles.loading}>
+-            {load.status === 'failed'
+-              ? '買い物リストを読み込めませんでした。少し時間をおいて、もう一度お試しください。'
+-              : '読み込んでいます…'}
+-          </Text>
+-          <TabBar active="shopping" onSelect={selectTab} />
+-        </View>
++        <Text style={styles.loading}>
++          {load.status === 'failed'
++            ? '買い物リストを読み込めませんでした。少し時間をおいて、もう一度お試しください。'
++            : '読み込んでいます…'}
++        </Text>
+       </Shell>
+     );
+   }
+@@ -161,25 +178,22 @@ export default function ShoppingRoute() {
+ 
+   return (
+     <Shell>
+-      <View style={styles.fill}>
+-        <ShoppingScreen
+-          rangeLabel={summary.rangeLabel}
+-          summary={summary.summary}
+-          low={view.kind === 'items' ? view.low : null}
+-          usePantry={usePantry}
+-          onTogglePantry={() => setUsePantry((current) => !current)}
+-          onChangeRange={() => setPicking(true)}
+-          notice={noticeOf(view)}
+-          onOpenPantry={() => router.push('/pantry')}
+-          groups={view.kind === 'items' ? view.groups : []}
+-          condiments={view.kind === 'items' ? view.condiments : []}
+-          checked={new Set(Object.keys(bought))}
+-          onCheck={(name) => {
+-            void onCheck(name);
+-          }}
+-        />
+-        <TabBar active="shopping" onSelect={selectTab} />
+-      </View>
++      <ShoppingScreen
++        rangeLabel={summary.rangeLabel}
++        summary={summary.summary}
++        low={view.kind === 'items' ? view.low : null}
++        usePantry={usePantry}
++        onTogglePantry={() => setUsePantry((current) => !current)}
++        onChangeRange={() => setPicking(true)}
++        notice={noticeOf(view)}
++        onOpenPantry={() => router.push('/pantry')}
++        groups={view.kind === 'items' ? view.groups : []}
++        condiments={view.kind === 'items' ? view.condiments : []}
++        checked={new Set(Object.keys(bought))}
++        onCheck={(name) => {
++          void onCheck(name);
++        }}
++      />
+     </Shell>
+   );
+ }
+@@ -272,9 +286,6 @@ const styles = StyleSheet.create({
+     flex: 1,
+     backgroundColor: colors.background,
+   },
+-  fill: {
+-    flex: 1,
+-  },
+   loading: {
+     padding: spacing.xl,
+     color: colors.textMuted,
+diff --git a/src/app/day/[date].tsx b/src/app/day/[date].tsx
+index 826847f..54c31c6 100644
+--- a/src/app/day/[date].tsx
++++ b/src/app/day/[date].tsx
+@@ -8,9 +8,10 @@
+  * (`buildRecoveryPlanRequest`)。買い物が済んだ分に触れない、という画面の約束は
+  * この1行に乗っている。
+  */
+-import { Redirect, router, useLocalSearchParams } from 'expo-router';
+-import { useState } from 'react';
+-import { StyleSheet, View } from 'react-native';
++import { Redirect, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
++import { useCallback, useState } from 'react';
++import { BackHandler, StyleSheet, View } from 'react-native';
++import { SafeAreaView } from 'react-native-safe-area-context';
+ 
+ import { openAppData } from '../../data';
+ import {
+@@ -73,6 +74,20 @@ function Day({
+   const [banner, setBanner] = useState<{ title: string; mealType: MealType } | null>(null);
+   const [failure, setFailure] = useState<string | null>(null);
+ 
++  // 申告シートは画面の中の状態なので、Android の戻るで画面ごと閉じると記録の途中で
++  // 消える。シートが開いている間は、戻るでシートだけを閉じる。別の画面が上に来た
++  // ときに横取りしないよう、見ている間だけ受け取る。
++  useFocusEffect(
++    useCallback(() => {
++      if (sheetFor === null) return;
++      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
++        setSheetFor(null);
++        return true;
++      });
++      return () => subscription.remove();
++    }, [sheetFor]),
++  );
++
+   const open = (mealType: MealType) => {
+     setSheetFor(mealType);
+     setPath('replace');
+@@ -109,29 +124,34 @@ function Day({
+ 
+   return (
+     <View style={styles.screen}>
+-      <DayView
+-        dateLabel={formatDayLabel(date)}
+-        meals={dayMeals(plan, date, data.recipes, data.steps).map((meal) => {
+-          const declared = meal.slot.recipeId === null;
+-          return {
+-            mealType: meal.slot.mealType,
+-            name: meal.name,
+-            // 申告した枠は、栄養の代わりに何が起きたかを出す(designs/130 の ⑥)。
+-            meta: declared
+-              ? `${formatKcal(meal.slot.nutrition.kcal)} kcal ・ 申告済み${
+-                  recomputed === null ? '' : ' ・ 組み直し済み'
+-                }`
+-              : formatMealMeta(meal.slot.nutrition),
+-            declared,
+-            highlighted: banner?.mealType === meal.slot.mealType,
+-          };
+-        })}
+-        banner={banner === null ? null : { title: banner.title, lines: RECOMPUTED_LINES }}
+-        failure={failure}
+-        onBack={() => (router.canGoBack() ? router.back() : router.replace('/month'))}
+-        onOpenMeal={open}
+-        onOpenShopping={() => router.push({ pathname: '/shopping', params: { from: date } })}
+-      />
++      {/* 下端は中身だけが空ける。申告シートの暗幕は画面の下端まで届かせたいので、
++          インセットは暗幕の外側に取る。`Shell` の下端を空けると暗幕の下に地の色が
++          帯で残り、シートが浮いて見える。 */}
++      <SafeAreaView style={styles.content} edges={['bottom']}>
++        <DayView
++          dateLabel={formatDayLabel(date)}
++          meals={dayMeals(plan, date, data.recipes, data.steps).map((meal) => {
++            const declared = meal.slot.recipeId === null;
++            return {
++              mealType: meal.slot.mealType,
++              name: meal.name,
++              // 申告した枠は、栄養の代わりに何が起きたかを出す(designs/130 の ⑥)。
++              meta: declared
++                ? `${formatKcal(meal.slot.nutrition.kcal)} kcal ・ 申告済み${
++                    recomputed === null ? '' : ' ・ 組み直し済み'
++                  }`
++                : formatMealMeta(meal.slot.nutrition),
++              declared,
++              highlighted: banner?.mealType === meal.slot.mealType,
++            };
++          })}
++          banner={banner === null ? null : { title: banner.title, lines: RECOMPUTED_LINES }}
++          failure={failure}
++          onBack={() => (router.canGoBack() ? router.back() : router.replace('/month'))}
++          onOpenMeal={open}
++          onOpenShopping={() => router.push({ pathname: '/shopping', params: { from: date } })}
++        />
++      </SafeAreaView>
+ 
+       {sheetFor !== null && (
+         <DeclareSheet
+@@ -160,4 +180,7 @@ const styles = StyleSheet.create({
+   screen: {
+     flex: 1,
+   },
++  content: {
++    flex: 1,
++  },
+ });
+diff --git a/src/app/month-result.tsx b/src/app/month-result.tsx
+index 84d2477..d0c9df1 100644
+--- a/src/app/month-result.tsx
++++ b/src/app/month-result.tsx
+@@ -16,9 +16,11 @@ export default function MonthResultRoute() {
+   const date = useLocalSearchParams<{ date?: string }>().date ?? todayDate();
+   const view = usePlanView();
+   const input = view.kind === 'ready' ? nutritionInput(view.data) : null;
++  // 栄養画面から来るのが普通だが、深いリンクでは戻り先が無い。そのときは献立のタブへ。
++  const back = () => (router.canGoBack() ? router.back() : router.replace('/month'));
+ 
+   return (
+-    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
++    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right', 'bottom']}>
+       {view.kind === 'loading' && <Notice text="集計しています" busy />}
+       {view.kind === 'failed' && <Notice text={view.message} />}
+       {view.kind === 'no-profile' && <Notice text="からだのことを入れると、リザルトが出ます。" />}
+@@ -29,8 +31,8 @@ export default function MonthResultRoute() {
+           <MonthResultScreen
+             input={input}
+             date={date}
+-            onBack={() => router.back()}
+-            onGoHome={() => router.replace('/')}
++            onBack={back}
++            onGoHome={() => router.dismissTo('/')}
+           />
+         ))}
+     </SafeAreaView>
+diff --git a/src/app/nutrition.tsx b/src/app/nutrition.tsx
+index a5b3906..55b1b01 100644
+--- a/src/app/nutrition.tsx
++++ b/src/app/nutrition.tsx
+@@ -29,11 +29,14 @@ export default function NutritionRoute() {
+   const today = todayDate();
+ 
+   const openTargets = () => router.push('/profile');
++  // 深いリンクで直接開いたときは戻り先が無い。押しても何も起きないと壊れて見えるので、
++  // タブの献立へ移る。
++  const back = () => (router.canGoBack() ? router.back() : router.replace('/month'));
+   const input = view.kind === 'ready' ? nutritionInput(view.data) : null;
+ 
+   return (
+-    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+-      <NutritionHeader onBack={() => router.back()} onChangeTargets={openTargets} />
++    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right', 'bottom']}>
++      <NutritionHeader onBack={back} onChangeTargets={openTargets} />
+       <NutritionTabs value={tab} onChange={setTab} />
+       {view.kind === 'loading' && <Notice text="栄養を集計しています" busy />}
+       {view.kind === 'failed' && <Notice text={view.message} />}
+diff --git a/src/app/pantry.tsx b/src/app/pantry.tsx
+index b04bc4f..546a51d 100644
+--- a/src/app/pantry.tsx
++++ b/src/app/pantry.tsx
+@@ -8,7 +8,7 @@
+ import { router } from 'expo-router';
+ import { StatusBar } from 'expo-status-bar';
+ import { useEffect, useState } from 'react';
+-import { ActivityIndicator, StyleSheet } from 'react-native';
++import { BackHandler, StyleSheet } from 'react-native';
+ import { SafeAreaView } from 'react-native-safe-area-context';
+ 
+ import {
+@@ -24,13 +24,16 @@ import { pantryGroups } from '../pantry/view';
+ import { AddItemSheet } from '../screens/pantry/AddItemSheet';
+ import { PantryScreen } from '../screens/pantry/PantryScreen';
+ import { todayIso } from '../shopping/range';
+-import { colors, spacing } from '../theme';
++import { colors } from '../theme';
++import { Notice } from '../ui/Shell';
+ 
+ export default function PantryRoute() {
+   const today = todayIso(new Date());
+   const [items, setItems] = useState<PantryItem[] | null>(null);
+   const [editing, setEditing] = useState(false);
+   const [adding, setAdding] = useState(false);
++  /** 読み込みに失敗した理由。空の一覧を出すと、消えたように見える。 */
++  const [failure, setFailure] = useState<string | null>(null);
+ 
+   useEffect(() => {
+     let alive = true;
+@@ -40,18 +43,34 @@ export default function PantryRoute() {
+       })
+       .catch((error: unknown) => {
+         console.error('家にあるものを読み込めませんでした', error);
+-        if (alive) setItems([]);
++        if (alive) {
++          setFailure('家にあるものを読み込めませんでした。もう一度開き直してください。');
++          setItems([]);
++        }
+       });
+     return () => {
+       alive = false;
+     };
+   }, []);
+ 
++  // 「食材を追加」は画面の中の状態。Android の戻るで画面ごと閉じると入力が消えるので、
++  // 開いている間は、戻るでシートだけを閉じる。
++  useEffect(() => {
++    if (!adding) return;
++    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
++      setAdding(false);
++      return true;
++    });
++    return () => subscription.remove();
++  }, [adding]);
++
+   return (
+-    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
++    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right', 'bottom']}>
+       <StatusBar style="auto" />
+       {items === null ? (
+-        <ActivityIndicator style={styles.loading} color={colors.accent} />
++        <Notice text="家にあるものを読み込んでいます" busy />
++      ) : failure !== null ? (
++        <Notice text={failure} />
+       ) : adding ? (
+         <AddItemSheet
+           existing={items.map((item) => item.name)}
+@@ -115,7 +134,4 @@ const styles = StyleSheet.create({
+     flex: 1,
+     backgroundColor: colors.background,
+   },
+-  loading: {
+-    marginTop: spacing.xxl,
+-  },
+ });
+diff --git a/src/app/profile/index.tsx b/src/app/profile/index.tsx
+index 62f8f66..2716e15 100644
+--- a/src/app/profile/index.tsx
++++ b/src/app/profile/index.tsx
+@@ -1,7 +1,6 @@
+ import { router, useLocalSearchParams } from 'expo-router';
+ import { useEffect, useState, type ReactNode } from 'react';
+ import {
+-  ActivityIndicator,
+   Pressable,
+   ScrollView,
+   StyleSheet,
+@@ -9,6 +8,7 @@ import {
+   TextInput,
+   View,
+ } from 'react-native';
++import { useSafeAreaInsets } from 'react-native-safe-area-context';
+ 
+ import { openDatabases } from '../../db';
+ import { listProfiles, openAppData, saveProfile, updateProfile } from '../../data';
+@@ -17,6 +17,7 @@ import { carriedBody } from '../../onboarding/body';
+ import { estimateTargets, type Activity, type Goal, type Sex } from '../../profile/estimate';
+ import type { NutritionTargets } from '../../solver/types';
+ import { colors, radius, spacing, typography } from '../../theme';
++import { Notice } from '../../ui/Shell';
+ 
+ /** 入力のしかた。初心者は身体情報から目安を出し、玄人は数値を直接入れる。 */
+ type Mode = 'beginner' | 'expert';
+@@ -214,9 +215,10 @@ export default function ProfileScreen() {
+         // 追加した人は一覧に出る。どの人の献立を組むかは一覧で選ぶ。
+         router.replace('/profiles');
+       } else {
+-        // 保存できたら献立画面へ移る。`/` は保存済みのプロフィールを見て月間の献立を出す。
++        // 保存できたら献立画面へ戻る。`/` は保存済みのプロフィールを見て月間の献立を出す。
+         // 保存できたことは移動先でも分かるよう、`saved` を渡して `/` に知らせを出させる。
+-        router.replace({ pathname: '/', params: { saved: '1' } });
++        // タブの画面はスタックに残っているので、置き換えずに戻る(作り直さない)。
++        router.dismissTo({ pathname: '/', params: { saved: '1' } });
+       }
+     } catch (error) {
+       console.error('プロフィールを保存できませんでした', error);
+@@ -260,17 +262,37 @@ function parseId(value: string | string[] | undefined): string | null {
+     };
+   }
+ 
++  // 設定・プロフィール一覧・栄養画面から開く。深いリンクで直接開くと戻り先が無いので、
++  // 押しても何も起きない状態にせず、ホームへ移る。
++  const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
++  const insets = useSafeAreaInsets();
++
+   return (
+     <ScrollView
+       style={styles.screen}
+-      contentContainerStyle={styles.content}
++      contentContainerStyle={[
++        styles.content,
++        { paddingTop: spacing.lg + insets.top, paddingBottom: spacing.xxl + insets.bottom },
++      ]}
+       keyboardShouldPersistTaps="handled"
++      automaticallyAdjustKeyboardInsets
+     >
+-      <Text style={styles.heading}>{adding ? '家族を追加' : 'プロフィール'}</Text>
++      <View style={styles.header}>
++        <Pressable
++          accessibilityRole="button"
++          accessibilityLabel="戻る"
++          onPress={back}
++          hitSlop={12}
++          style={({ pressed }) => pressed && styles.pressed}
++        >
++          <Text style={styles.back}>‹</Text>
++        </Pressable>
++        <Text style={styles.heading}>{adding ? '家族を追加' : 'プロフィール'}</Text>
++      </View>
+       <Text style={styles.lead}>1日の目標を決めます。あとから何度でも変えられます。</Text>
+ 
+       {loading ? (
+-        <ActivityIndicator style={styles.loading} color={colors.accent} />
++        <Notice text="プロフィールを読み込んでいます" busy />
+       ) : (
+         <>
+           <Section title="名前">
+@@ -350,7 +372,7 @@ function parseId(value: string | string[] | undefined): string | null {
+               <Pressable
+                 accessibilityRole="button"
+                 onPress={addCustomTag}
+-                style={styles.addButton}
++                style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}
+               >
+                 <Text style={styles.addButtonLabel}>追加</Text>
+               </Pressable>
+@@ -366,7 +388,7 @@ function parseId(value: string | string[] | undefined): string | null {
+             accessibilityState={{ disabled: saving }}
+             disabled={saving}
+             onPress={onSave}
+-            style={styles.saveButton}
++            style={({ pressed }) => [styles.saveButton, pressed && styles.pressed]}
+           >
+             <Text style={styles.saveButtonLabel}>{saving ? '保存しています…' : '保存する'}</Text>
+           </Pressable>
+@@ -414,7 +436,11 @@ function Choice<T extends string>({
+               accessibilityRole="button"
+               accessibilityState={{ selected }}
+               onPress={() => onChange(option.value)}
+-              style={[styles.choice, selected && styles.choiceSelected]}
++              style={({ pressed }) => [
++                styles.choice,
++                selected && styles.choiceSelected,
++                pressed && styles.pressed,
++              ]}
+             >
+               <Text style={[styles.choiceLabel, selected && styles.choiceLabelSelected]}>
+                 {option.label}
+@@ -464,7 +490,7 @@ function Tag({ label, selected, onPress }: { label: string; selected: boolean; o
+       accessibilityRole="button"
+       accessibilityState={{ selected }}
+       onPress={onPress}
+-      style={[styles.tag, selected && styles.tagSelected]}
++      style={({ pressed }) => [styles.tag, selected && styles.tagSelected, pressed && styles.pressed]}
+     >
+       <Text style={[styles.tagLabel, selected && styles.tagLabelSelected]}>{label}</Text>
+     </Pressable>
+@@ -500,14 +526,24 @@ const styles = StyleSheet.create({
+     fontWeight: typography.weight.bold,
+     color: colors.text,
+   },
++  header: {
++    flexDirection: 'row',
++    alignItems: 'center',
++    gap: spacing.xs,
++  },
++  back: {
++    fontSize: typography.size.heading,
++    lineHeight: typography.lineHeight.heading,
++    color: colors.textMuted,
++  },
++  pressed: {
++    opacity: 0.55,
++  },
+   lead: {
+     fontSize: typography.size.body,
+     lineHeight: typography.lineHeight.body,
+     color: colors.textMuted,
+   },
+-  loading: {
+-    marginTop: spacing.xl,
+-  },
+   section: {
+     backgroundColor: colors.surface,
+     borderRadius: radius.lg,
+diff --git a/src/app/profiles.tsx b/src/app/profiles.tsx
+index 2245bf5..5aa52e8 100644
+--- a/src/app/profiles.tsx
++++ b/src/app/profiles.tsx
+@@ -7,7 +7,7 @@
+ import { router } from 'expo-router';
+ import { StatusBar } from 'expo-status-bar';
+ import { useEffect, useState } from 'react';
+-import { ActivityIndicator, StyleSheet } from 'react-native';
++import { StyleSheet } from 'react-native';
+ import { SafeAreaView } from 'react-native-safe-area-context';
+ 
+ import {
+@@ -18,11 +18,14 @@ import {
+   type StoredProfile,
+ } from '../data';
+ import { ProfileListScreen } from '../screens/profile/ProfileListScreen';
+-import { colors, spacing } from '../theme';
++import { colors } from '../theme';
++import { Notice } from '../ui/Shell';
+ 
+ export default function ProfilesRoute() {
+   const [profiles, setProfiles] = useState<StoredProfile[] | null>(null);
+   const [activeId, setActiveId] = useState<string | null>(null);
++  /** 読み込みに失敗した理由。空の一覧を出すと、消えたように見える。 */
++  const [failure, setFailure] = useState<string | null>(null);
+ 
+   useEffect(() => {
+     let alive = true;
+@@ -34,7 +37,10 @@ export default function ProfilesRoute() {
+       })
+       .catch((error: unknown) => {
+         console.error('プロフィールを読み込めませんでした', error);
+-        if (alive) setProfiles([]);
++        if (alive) {
++          setFailure('プロフィールを読み込めませんでした。もう一度開き直してください。');
++          setProfiles([]);
++        }
+       });
+     return () => {
+       alive = false;
+@@ -42,10 +48,12 @@ export default function ProfilesRoute() {
+   }, []);
+ 
+   return (
+-    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
++    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right', 'bottom']}>
+       <StatusBar style="auto" />
+       {profiles === null ? (
+-        <ActivityIndicator style={styles.loading} color={colors.accent} />
++        <Notice text="プロフィールを読み込んでいます" busy />
++      ) : failure !== null ? (
++        <Notice text={failure} />
+       ) : (
+         <ProfileListScreen
+           profiles={profiles.map((profile) => ({
+@@ -65,7 +73,7 @@ export default function ProfilesRoute() {
+           onEdit={() =>
+             router.push(activeId === null ? '/profile' : `/profile?id=${activeId}`)
+           }
+-          onRebuild={() => router.replace('/')}
++          onRebuild={() => router.dismissTo('/')}
+           onBack={() => {
+             if (router.canGoBack()) {
+               router.back();
+@@ -98,7 +106,4 @@ const styles = StyleSheet.create({
+     flex: 1,
+     backgroundColor: colors.background,
+   },
+-  loading: {
+-    marginTop: spacing.xxl,
+-  },
+ });
+diff --git a/src/app/start.tsx b/src/app/start.tsx
+index 1d36b41..b42b5d9 100644
+--- a/src/app/start.tsx
++++ b/src/app/start.tsx
+@@ -163,7 +163,7 @@ export default function StartRoute() {
+   };
+ 
+   return (
+-    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
++    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right', 'bottom']}>
+       <View style={styles.inner}>
+         {step === 'welcome' && (
+           <WelcomeScreen onStart={start} onContinue={signIn} busy={busy} />
+diff --git a/src/nutrition/screens.tsx b/src/nutrition/screens.tsx
+index a287f71..6ec2c88 100644
+--- a/src/nutrition/screens.tsx
++++ b/src/nutrition/screens.tsx
+@@ -63,12 +63,18 @@ export function NutritionHeader({
+         accessibilityRole="button"
+         accessibilityLabel="戻る"
+         onPress={onBack}
+-        style={styles.backButton}
++        hitSlop={8}
++        style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
+       >
+         <Text style={styles.backLabel}>‹</Text>
+       </Pressable>
+       <Text style={styles.title}>栄養</Text>
+-      <Pressable accessibilityRole="button" onPress={onChangeTargets} style={styles.headerLink}>
++      <Pressable
++        accessibilityRole="button"
++        onPress={onChangeTargets}
++        hitSlop={8}
++        style={({ pressed }) => [styles.headerLink, pressed && styles.pressed]}
++      >
+         <Text style={styles.headerLinkLabel}>目標を変える</Text>
+       </Pressable>
+     </View>
+@@ -264,7 +270,11 @@ function MicroDetails({ rows }: { rows: NutrientRow[] }) {
+   const [open, setOpen] = useState(false);
+   return (
+     <View style={styles.microDetails}>
+-      <Pressable accessibilityRole="button" onPress={() => setOpen((current) => !current)}>
++      <Pressable
++        accessibilityRole="button"
++        onPress={() => setOpen((current) => !current)}
++        style={({ pressed }) => pressed && styles.pressed}
++      >
+         <Text style={styles.microDetailsLabel}>
+           ほか {rows.length}項目 {open ? '▴' : '▾'}
+         </Text>
+@@ -387,7 +397,11 @@ function Ring({
+ export function MissingBodyNotice({ onChangeTargets }: { onChangeTargets: () => void }) {
+   return (
+     <Notice text="ビタミン・ミネラルの充足率は、年齢と性別で基準値が変わります。">
+-      <Pressable accessibilityRole="button" onPress={onChangeTargets} style={styles.primaryButton}>
++      <Pressable
++        accessibilityRole="button"
++        onPress={onChangeTargets}
++        style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
++      >
+         <Text style={styles.primaryButtonLabel}>からだのことを入れる</Text>
+       </Pressable>
+     </Notice>
+@@ -405,7 +419,7 @@ function Tabs({ value, onChange }: { value: Tab; onChange: (tab: Tab) => void })
+             accessibilityRole="button"
+             accessibilityState={{ selected }}
+             onPress={() => onChange(tab.value)}
+-            style={[styles.tab, selected && styles.tabSelected]}
++            style={({ pressed }) => [styles.tab, selected && styles.tabSelected, pressed && styles.pressed]}
+           >
+             <Text style={[styles.tabLabel, selected && styles.tabLabelSelected]}>{tab.label}</Text>
+           </Pressable>
+@@ -761,7 +775,8 @@ function ResultHeader({ month, onBack }: { month: number; onBack: () => void })
+         accessibilityRole="button"
+         accessibilityLabel="戻る"
+         onPress={onBack}
+-        style={resultStyles.backButton}
++        hitSlop={8}
++        style={({ pressed }) => [resultStyles.backButton, pressed && resultStyles.pressed]}
+       >
+         <Text style={resultStyles.backLabel}>‹</Text>
+       </Pressable>
+diff --git a/src/onboarding/screens.tsx b/src/onboarding/screens.tsx
+index c062f03..c8e207e 100644
+--- a/src/onboarding/screens.tsx
++++ b/src/onboarding/screens.tsx
+@@ -108,7 +108,13 @@ export function GoalScreen({
+   return (
+     <View style={styles.screen}>
+       <View style={styles.topRow}>
+-        <Pressable accessibilityRole="button" accessibilityLabel="もどる" onPress={onBack} hitSlop={12}>
++        <Pressable
++          accessibilityRole="button"
++          accessibilityLabel="もどる"
++          onPress={onBack}
++          hitSlop={12}
++          style={({ pressed }) => pressed && styles.pressed}
++        >
+           <Text style={styles.backMark}>‹</Text>
+         </Pressable>
+         <Text style={styles.step}>はじめに ・ 1/2</Text>
+@@ -127,7 +133,11 @@ export function GoalScreen({
+               accessibilityRole="button"
+               accessibilityState={{ selected }}
+               onPress={() => onChangeGoal(option.value)}
+-              style={[styles.goalCard, selected && styles.goalCardSelected]}
++              style={({ pressed }) => [
++                styles.goalCard,
++                selected && styles.goalCardSelected,
++                pressed && styles.pressed,
++              ]}
+             >
+               <View style={styles.goalText}>
+                 <Text style={styles.goalLabel}>{option.label}</Text>
+@@ -194,9 +204,16 @@ export function BodyScreen({
+       style={styles.scroll}
+       contentContainerStyle={styles.screen}
+       keyboardShouldPersistTaps="handled"
++      automaticallyAdjustKeyboardInsets
+     >
+       <View style={styles.topRow}>
+-        <Pressable accessibilityRole="button" accessibilityLabel="もどる" onPress={onBack} hitSlop={12}>
++        <Pressable
++          accessibilityRole="button"
++          accessibilityLabel="もどる"
++          onPress={onBack}
++          hitSlop={12}
++          style={({ pressed }) => pressed && styles.pressed}
++        >
+           <Text style={styles.backMark}>‹</Text>
+         </Pressable>
+         <Text style={styles.headingSmall}>からだのこと</Text>
+@@ -214,7 +231,7 @@ export function BodyScreen({
+             accessibilityRole="button"
+             accessibilityState={{ selected: option.value === mode }}
+             onPress={() => onChangeMode(option.value)}
+-            style={[styles.mode, option.value === mode && styles.modeSelected]}
++            style={({ pressed }) => [styles.mode, option.value === mode && styles.modeSelected, pressed && styles.pressed]}
+           >
+             <Text style={[styles.modeLabel, option.value === mode && styles.modeLabelSelected]}>
+               {option.label}
+@@ -285,7 +302,11 @@ export function BodyScreen({
+                 accessibilityRole="button"
+                 accessibilityState={{ selected: option.value === values.sex }}
+                 onPress={() => set('sex', option.value)}
+-                style={[styles.segment, option.value === values.sex && styles.segmentSelected]}
++                style={({ pressed }) => [
++                  styles.segment,
++                  option.value === values.sex && styles.segmentSelected,
++                  pressed && styles.pressed,
++                ]}
+               >
+                 <Text
+                   style={[
+@@ -441,7 +462,7 @@ function Chip({
+       accessibilityRole="button"
+       accessibilityState={{ selected }}
+       onPress={onPress}
+-      style={[styles.chip, selected && styles.chipSelected]}
++      style={({ pressed }) => [styles.chip, selected && styles.chipSelected, pressed && styles.pressed]}
+     >
+       <Text style={[styles.chipLabel, selected && styles.chipLabelSelected]}>{label}</Text>
+     </Pressable>
+diff --git a/src/screens/pantry/PantryScreen.tsx b/src/screens/pantry/PantryScreen.tsx
+index f7f2e6d..91f93bc 100644
+--- a/src/screens/pantry/PantryScreen.tsx
++++ b/src/screens/pantry/PantryScreen.tsx
+@@ -85,7 +85,7 @@ export function PantryScreen({
+                       accessibilityRole="button"
+                       accessibilityLabel={`${row.item.name}の残りを減らす`}
+                       onPress={() => onStep(row.item, -1)}
+-                      style={styles.step}
++                      style={({ pressed }) => [styles.step, pressed && styles.pressed]}
+                     >
+                       <Text style={styles.stepText}>−</Text>
+                     </Pressable>
+@@ -94,7 +94,7 @@ export function PantryScreen({
+                       accessibilityRole="button"
+                       accessibilityLabel={`${row.item.name}の残りを増やす`}
+                       onPress={() => onStep(row.item, 1)}
+-                      style={styles.step}
++                      style={({ pressed }) => [styles.step, pressed && styles.pressed]}
+                     >
+                       <Text style={styles.stepText}>+</Text>
+                     </Pressable>
+diff --git a/src/screens/profile/ProfileListScreen.tsx b/src/screens/profile/ProfileListScreen.tsx
+index 12c8f7f..9682823 100644
+--- a/src/screens/profile/ProfileListScreen.tsx
++++ b/src/screens/profile/ProfileListScreen.tsx
+@@ -90,6 +90,12 @@ export function ProfileListScreen({
+         </Pressable>
+       ))}
+ 
++      {profiles.length === 0 ? (
++        <Text style={styles.note}>
++          まだプロフィールがありません。下の「家族を追加」から作れます。
++        </Text>
++      ) : null}
++
+       <Pressable
+         accessibilityRole="button"
+         onPress={onAdd}
+diff --git a/src/screens/shopping/RangePicker.tsx b/src/screens/shopping/RangePicker.tsx
+index 076a30d..7d85ffc 100644
+--- a/src/screens/shopping/RangePicker.tsx
++++ b/src/screens/shopping/RangePicker.tsx
+@@ -78,7 +78,12 @@ export function RangePicker({ range, summary, onCommit, onCancel }: RangePickerP
+   return (
+     <View style={styles.screen}>
+       <View style={styles.header}>
+-        <Pressable accessibilityRole="button" onPress={onCancel} style={styles.headerSide}>
++        <Pressable
++          accessibilityRole="button"
++          onPress={onCancel}
++          hitSlop={8}
++          style={({ pressed }) => [styles.headerSide, pressed && styles.pressed]}
++        >
+           <Text style={styles.cancel}>キャンセル</Text>
+         </Pressable>
+         <Text style={styles.headerTitle}>範囲を選ぶ</Text>
+@@ -95,7 +100,8 @@ export function RangePicker({ range, summary, onCommit, onCancel }: RangePickerP
+           accessibilityRole="button"
+           accessibilityLabel="前の月"
+           onPress={() => setMonth(previousMonth(month))}
+-          style={styles.monthStep}
++          hitSlop={8}
++          style={({ pressed }) => [styles.monthStep, pressed && styles.pressed]}
+         >
+           <Text style={styles.monthStepText}>‹</Text>
+         </Pressable>
+@@ -103,7 +109,8 @@ export function RangePicker({ range, summary, onCommit, onCancel }: RangePickerP
+           accessibilityRole="button"
+           accessibilityLabel="次の月"
+           onPress={() => setMonth(nextMonth(month))}
+-          style={styles.monthStep}
++          hitSlop={8}
++          style={({ pressed }) => [styles.monthStep, pressed && styles.pressed]}
+         >
+           <Text style={styles.monthStepText}>›</Text>
+         </Pressable>
+@@ -176,7 +183,7 @@ export function RangePicker({ range, summary, onCommit, onCancel }: RangePickerP
+         <Pressable
+           accessibilityRole="button"
+           onPress={() => setSelection({ anchor: selection.anchor, hover: selection.anchor })}
+-          style={styles.secondary}
++          style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
+         >
+           <Text style={styles.secondaryText}>日付を選び直す</Text>
+         </Pressable>
+diff --git a/src/screens/shopping/ShoppingScreen.tsx b/src/screens/shopping/ShoppingScreen.tsx
+index 334e78f..3f66c43 100644
+--- a/src/screens/shopping/ShoppingScreen.tsx
++++ b/src/screens/shopping/ShoppingScreen.tsx
+@@ -1,6 +1,6 @@
+ /**
+  * 買い物リスト(画面 06)。値を受け取って描くだけにして、DB と範囲の状態は
+- * ルート(`src/app/shopping.tsx`)が持つ。画面を単体で描けるようにしておくと、
++ * ルート(`src/app/(tabs)/shopping.tsx`)が持つ。画面を単体で描けるようにしておくと、
+  * 実装した画面をデザインと並べて確認できる(`npm run screenshots:shopping`)。
+  *
+  * 並びは店の中を歩く順(売り場ごと)。調味料は畳んで1行にし、開いたときだけ出す。
+diff --git a/src/settings/screens.tsx b/src/settings/screens.tsx
+index bd85766..9a1fe87 100644
+--- a/src/settings/screens.tsx
++++ b/src/settings/screens.tsx
+@@ -7,7 +7,6 @@
+ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+ 
+ import { colors, radius, spacing, typography } from '../theme';
+-import { TabBar, type TabKey } from '../ui/TabBar';
+ 
+ /** 本物のサインインが入るまで、画面に出せるアカウントは無い。 */
+ const SIGNED_OUT_NAME = 'ゲスト';
+@@ -18,7 +17,6 @@ export function SettingsScreen({
+   onOpenAccount,
+   onOpenBody,
+   onOpenProfiles,
+-  onSelectTab,
+   onDelete,
+ }: {
+   /** 保存済みプロフィールの人数。 */
+@@ -28,15 +26,13 @@ export function SettingsScreen({
+   onOpenAccount: () => void;
+   onOpenBody: () => void;
+   onOpenProfiles: () => void;
+-  /** 下のタブ。設定はタブの1つなので、戻る矢印ではなくここから移る。 */
+-  onSelectTab: (tab: TabKey) => void;
+   onDelete: () => void;
+ }) {
+   const name = SIGNED_OUT_NAME;
+ 
+   return (
+     <View style={styles.screen}>
+-      {/* 中身は伸び縮みする。下のタブは画面の下端に残す(小さい端末でも押せる)。 */}
++      {/* 中身は伸び縮みする。タブバーはナビゲータが画面の下端に置く。 */}
+       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+         <Text style={styles.heading}>設定</Text>
+ 
+@@ -74,8 +70,6 @@ export function SettingsScreen({
+             onPress={onDelete}
+           />
+       </ScrollView>
+-
+-      <TabBar active="settings" onSelect={onSelectTab} />
+     </View>
+   );
+ }
+diff --git a/src/ui/DayView.tsx b/src/ui/DayView.tsx
+index e7e0641..fd1c478 100644
+--- a/src/ui/DayView.tsx
++++ b/src/ui/DayView.tsx
+@@ -5,7 +5,7 @@
+  * 記録した直後は、上に帯を出して「何をしたか」と「買い物の済んだ分はそのまま」の
+  * 2行だけを伝える。目標も残りも出さない。
+  */
+-import { ScrollView, StyleSheet, Text, View } from 'react-native';
++import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+ 
+ import type { MealType } from '../solver/types';
+ import { colors, typography } from '../theme';
+@@ -50,14 +50,15 @@ export function DayView({
+   return (
+     <ScrollView contentContainerStyle={styles.content}>
+       <View style={styles.header}>
+-        <Text
++        <Pressable
+           accessibilityRole="button"
+           accessibilityLabel="戻る"
+           onPress={onBack}
+-          style={styles.back}
++          hitSlop={12}
++          style={({ pressed }) => pressed && styles.pressed}
+         >
+-          ‹
+-        </Text>
++          <Text style={styles.back}>‹</Text>
++        </Pressable>
+         <Text style={styles.date}>{dateLabel}</Text>
+       </View>
+ 
+@@ -91,14 +92,23 @@ export function DayView({
+         ))}
+       </View>
+ 
+-      <Text accessibilityRole="button" onPress={onOpenShopping} style={styles.shopping}>
+-        この日の買い物を見る ›
+-      </Text>
++      <Pressable
++        accessibilityRole="button"
++        accessibilityLabel="この日の買い物を見る"
++        onPress={onOpenShopping}
++        hitSlop={8}
++        style={({ pressed }) => pressed && styles.pressed}
++      >
++        <Text style={styles.shopping}>この日の買い物を見る ›</Text>
++      </Pressable>
+     </ScrollView>
+   );
+ }
+ 
+ const styles = StyleSheet.create({
++  pressed: {
++    opacity: 0.55,
++  },
+   content: {
+     paddingHorizontal: 24,
+     paddingTop: 22,
+diff --git a/src/ui/DeclareSheet.tsx b/src/ui/DeclareSheet.tsx
+index 0b2f214..f222a39 100644
+--- a/src/ui/DeclareSheet.tsx
++++ b/src/ui/DeclareSheet.tsx
+@@ -49,9 +49,14 @@ export function DeclareSheet({
+         <View style={styles.grabber} />
+         <View style={styles.titleRow}>
+           <Text style={styles.title}>食べたものを記録</Text>
+-          <Text accessibilityRole="button" onPress={onCancel} style={styles.cancel}>
+-            やめる
+-          </Text>
++          <Pressable
++            accessibilityRole="button"
++            onPress={onCancel}
++            hitSlop={12}
++            style={({ pressed }) => pressed && styles.pressed}
++          >
++            <Text style={styles.cancel}>やめる</Text>
++          </Pressable>
+         </View>
+         <Text style={styles.context}>{`${dateLabel} ・ ${target}`}</Text>
+ 
+@@ -79,9 +84,15 @@ export function DeclareSheet({
+             style={styles.fieldText}
+           />
+           {query !== '' && (
+-            <Text accessibilityRole="button" accessibilityLabel="入力を消す" onPress={() => onChangeQuery('')} style={styles.clear}>
+-              ×
+-            </Text>
++            <Pressable
++              accessibilityRole="button"
++              accessibilityLabel="入力を消す"
++              onPress={() => onChangeQuery('')}
++              hitSlop={12}
++              style={({ pressed }) => pressed && styles.pressed}
++            >
++              <Text style={styles.clear}>×</Text>
++            </Pressable>
+           )}
+         </View>
+ 
+diff --git a/src/ui/MonthView.tsx b/src/ui/MonthView.tsx
+index 8ac0546..17d27b9 100644
+--- a/src/ui/MonthView.tsx
++++ b/src/ui/MonthView.tsx
+@@ -3,14 +3,18 @@
+  *
+  * 数字を並べるのは日付だけで、その日の栄養は出さない。献立のある日は数字の下に
+  * 短い印を置き、申告した日は琥珀にする(赤は使わない)。選んだ日は1枚のカードに
+- * まとめ、3食の名前を札で見せる。
++ * まとめ、3食の名前を札で見せる。カードが出せない日(献立が無い日)は、カードの
++ * 位置にその旨を出す。
++ *
++ * 選んだ日は地ではなく枠で囲む。地を敷くと、下に置いた印(献立・申告)が地に沈んで
++ * 見えなくなるため。今日だけは地を敷き、選ばれていても今日の見た目を優先する。
++ * 日付の長押しは、その日の買い物リストを開く導線。
+  */
+-import { ScrollView, StyleSheet, Text, View } from 'react-native';
++import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+ 
+ import type { MealType } from '../solver/types';
+ import { colors, typography } from '../theme';
+-import { formatMealType, type MonthCell } from '../plan/view';
+-import { TabBar, type TabKey } from './TabBar';
++import { formatDayLabel, formatMealType, type MonthCell } from '../plan/view';
+ 
+ const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'] as const;
+ 
+@@ -27,28 +31,32 @@ export function MonthView({
+   year,
+   month,
+   today,
++  selected,
+   weeks,
+   summary,
+   onPrevMonth,
+   onNextMonth,
+   onSelectDay,
+   onOpenDay,
++  onOpenShopping,
+   onOpenNutrition,
+-  onSelectTab,
+ }: {
+   year: number;
+   month: number;
+   /** 今日。今日の枠だけ地を敷く。 */
+   today: string;
++  /** 選んでいる日。今日でなくても枠で囲む。 */
++  selected: string;
+   weeks: readonly (MonthCell | null)[][];
+   summary: MonthSummary | null;
+   onPrevMonth: () => void;
+   onNextMonth: () => void;
+   onSelectDay: (date: string) => void;
+   onOpenDay: (date: string) => void;
++  /** その日の買い物リストへ。日付の長押しから入る。 */
++  onOpenShopping: (date: string) => void;
+   /** 栄養画面(#135)へ。デザイン ⑤ の右上の導線。 */
+   onOpenNutrition: () => void;
+-  onSelectTab: (tab: TabKey) => void;
+ }) {
+   return (
+     <View style={styles.screen}>
+@@ -58,20 +66,37 @@ export function MonthView({
+             {year}年{month}月
+           </Text>
+           <View style={styles.arrows}>
+-            <Text accessibilityRole="button" accessibilityLabel="前の月" onPress={onPrevMonth} style={styles.arrow}>
+-              ‹
+-            </Text>
+-            <Text accessibilityRole="button" accessibilityLabel="次の月" onPress={onNextMonth} style={styles.arrow}>
+-              ›
+-            </Text>
++            <Pressable
++              accessibilityRole="button"
++              accessibilityLabel="前の月"
++              onPress={onPrevMonth}
++              hitSlop={12}
++              style={({ pressed }) => pressed && styles.pressed}
++            >
++              <Text style={styles.arrow}>‹</Text>
++            </Pressable>
++            <Pressable
++              accessibilityRole="button"
++              accessibilityLabel="次の月"
++              onPress={onNextMonth}
++              hitSlop={12}
++              style={({ pressed }) => pressed && styles.pressed}
++            >
++              <Text style={styles.arrow}>›</Text>
++            </Pressable>
+           </View>
+         </View>
+ 
+         <View style={styles.captionRow}>
+           <Text style={styles.caption}>今月の献立</Text>
+-          <Text accessibilityRole="button" onPress={onOpenNutrition} style={styles.captionLink}>
+-            今月の栄養 ›
+-          </Text>
++          <Pressable
++            accessibilityRole="button"
++            onPress={onOpenNutrition}
++            hitSlop={10}
++            style={({ pressed }) => pressed && styles.pressed}
++          >
++            <Text style={styles.captionLink}>今月の栄養 ›</Text>
++          </Pressable>
+         </View>
+ 
+         <View style={styles.weekRow}>
+@@ -91,25 +116,28 @@ export function MonthView({
+                   key={day.date}
+                   day={day}
+                   isToday={day.date === today}
+-                  isSelected={day.date === summary?.date}
++                  isSelected={day.date === selected}
+                   onPress={() => onSelectDay(day.date)}
++                  onLongPress={() => onOpenShopping(day.date)}
+                 />
+               );
+             })}
+           </View>
+         ))}
+ 
+-        {summary && (
++        {summary ? (
+           <View style={styles.card}>
+             <View style={styles.cardHead}>
+               <Text style={styles.cardDate}>{summary.dateLabel}</Text>
+-              <Text
++              <Pressable
+                 accessibilityRole="button"
++                accessibilityLabel={`${summary.dateLabel}を開く`}
+                 onPress={() => onOpenDay(summary.date)}
+-                style={styles.cardOpen}
++                hitSlop={10}
++                style={({ pressed }) => pressed && styles.pressed}
+               >
+-                開く ›
+-              </Text>
++                <Text style={styles.cardOpen}>開く ›</Text>
++              </Pressable>
+             </View>
+             <Text style={styles.cardNote}>{summary.mealCount}食</Text>
+             <View style={styles.chips}>
+@@ -122,11 +150,17 @@ export function MonthView({
+               ))}
+             </View>
+           </View>
++        ) : (
++          // 献立の期間の外や、まだ組んでいない日。押しても何も出ないと壊れて見えるので、
++          // カードの位置に「その日を選んだ」ことだけを返す。
++          <View style={styles.card}>
++            <Text style={styles.cardDate}>{formatDayLabel(selected)}</Text>
++            <Text style={styles.cardNote}>この日は献立がありません</Text>
++          </View>
+         )}
+ 
+         <Text style={styles.legend}>琥珀は、申告した日。</Text>
+       </ScrollView>
+-      <TabBar active="plan" onSelect={onSelectTab} />
+     </View>
+   );
+ }
+@@ -136,23 +170,34 @@ function DayNumber({
+   isToday,
+   isSelected,
+   onPress,
++  onLongPress,
+ }: {
+   day: MonthCell;
+   isToday: boolean;
+   isSelected: boolean;
+   onPress: () => void;
++  onLongPress: () => void;
+ }) {
+   const marked = day.cell !== null;
+   const declared = day.cell?.declared ?? false;
+   const markColor = declared ? colors.declared : colors.mark;
+   return (
+     <View style={styles.cell}>
+-      <View style={[styles.pill, isToday && styles.pillToday]}>
++      <Pressable
++        accessibilityRole="button"
++        accessibilityLabel={`${day.dayOfMonth}日${marked ? 'の献立' : ''}`}
++        accessibilityHint="長押しで、この日の買い物リストを開きます"
++        accessibilityState={{ selected: isSelected }}
++        onPress={onPress}
++        onLongPress={onLongPress}
++        style={({ pressed }) => [
++          styles.pill,
++          isToday && styles.pillToday,
++          isSelected && !isToday && styles.pillSelected,
++          pressed && styles.pressed,
++        ]}
++      >
+         <Text
+-          accessibilityRole="button"
+-          accessibilityLabel={`${day.dayOfMonth}日${marked ? 'の献立' : ''}`}
+-          accessibilityState={{ selected: isSelected }}
+-          onPress={onPress}
+           style={[
+             styles.dayNumber,
+             !marked && styles.dayNumberOutside,
+@@ -162,8 +207,10 @@ function DayNumber({
+         >
+           {day.dayOfMonth}
+         </Text>
+-        {marked && <View style={[styles.mark, { backgroundColor: isToday ? colors.surface : markColor }]} />}
+-      </View>
++        {marked && (
++          <View style={[styles.mark, { backgroundColor: isToday ? colors.surface : markColor }]} />
++        )}
++      </Pressable>
+     </View>
+   );
+ }
+@@ -242,10 +289,19 @@ const styles = StyleSheet.create({
+     alignItems: 'center',
+     justifyContent: 'center',
+     borderRadius: 12,
++    // 選んだ日の枠を出す/消すで数字が動かないよう、枠の幅は常に取っておく。
++    borderWidth: 2,
++    borderColor: 'transparent',
+   },
+   pillToday: {
+     backgroundColor: colors.accent,
+   },
++  pillSelected: {
++    borderColor: colors.accent,
++  },
++  pressed: {
++    opacity: 0.55,
++  },
+   dayNumber: {
+     fontSize: 13.5,
+     lineHeight: 18,
+@@ -261,6 +317,7 @@ const styles = StyleSheet.create({
+     color: colors.surface,
+   },
+   dayNumberSelected: {
++    fontWeight: typography.weight.semibold,
+     color: colors.accent,
+   },
+   mark: {
+diff --git a/src/ui/TabBar.tsx b/src/ui/TabBar.tsx
+index f5e1450..9e93264 100644
+--- a/src/ui/TabBar.tsx
++++ b/src/ui/TabBar.tsx
+@@ -1,42 +1,84 @@
+ /**
+  * 画面下のタブ。今日 / 献立 / 買い物 / 設定。
+  *
+- * 4タブは画面の根で、タブを押すとその画面へ移る。押されたあとの移動は画面側が持ち、
+- * この部品は「いまどれが選ばれているか」を色と太さで示すだけにする。
++ * どのタブが選ばれているかはナビゲータ(`expo-router` の `Tabs`)が持ち、押されたらその
++ * タブへ移る。この部品は並びと見た目だけを持つ。下端は `bottom` のぶんを空ける
++ * (Android のナビゲーションバー、iPhone のホームバーに地を敷いて覆う)。
+  */
+ import { Pressable, StyleSheet, Text, View } from 'react-native';
+ 
+ import { colors, typography } from '../theme';
+ import { TabBarIcon, type TabIcon } from './icons';
+ 
+-export type TabKey = 'today' | 'plan' | 'shopping' | 'settings';
++/** タブ1つ。並べた順が、そのままタブバーの順になる。 */
++const TABS = [
++  { route: 'index', label: '今日', icon: 'today' },
++  { route: 'month', label: '献立', icon: 'plan' },
++  { route: 'shopping', label: '買い物', icon: 'shopping' },
++  { route: 'settings', label: '設定', icon: 'settings' },
++] as const satisfies readonly { route: string; label: string; icon: TabIcon }[];
+ 
+-const TABS: readonly { key: TabKey; label: string; icon: TabIcon }[] = [
+-  { key: 'today', label: '今日', icon: 'today' },
+-  { key: 'plan', label: '献立', icon: 'plan' },
+-  { key: 'shopping', label: '買い物', icon: 'shopping' },
+-  { key: 'settings', label: '設定', icon: 'settings' },
+-];
++/** タブの画面のルート名。`(tabs)/` に置いたファイルの名前と1対1。 */
++export type TabRoute = (typeof TABS)[number]['route'];
+ 
++/** タブバーの高さ。下端の余白はこの外側に足す。 */
++const BAR_HEIGHT = 76;
++
++/**
++ * ナビゲータの `tabBar` に渡す形。
++ *
++ * `expo-router/tabs` の `BottomTabBarProps` は画面の記述子まで持つが、この部品が読むのは
++ * この3つだけなので、その3つだけを受け取る。
++ */
+ export function TabBar({
++  state,
++  navigateToTab,
++  insets,
++}: {
++  state: { index: number; routes: readonly { key: string; name: string }[] };
++  navigateToTab: (routeKey: string) => void;
++  insets: { bottom: number };
++}) {
++  return (
++    <TabBarView
++      active={state.routes[state.index].name}
++      bottom={insets.bottom}
++      onSelect={(route) => {
++        const tab = state.routes.find((candidate) => candidate.name === route);
++        if (tab !== undefined) navigateToTab(tab.key);
++      }}
++    />
++  );
++}
++
++/**
++ * 見た目だけのタブバー。
++ *
++ * ナビゲータの外(画面の撮影、`scripts/`)でも、アプリと同じものを並べられるようにする。
++ */
++export function TabBarView({
+   active,
++  bottom,
+   onSelect,
+ }: {
+-  active: TabKey;
+-  onSelect: (tab: TabKey) => void;
++  /** 選ばれているタブのルート名。 */
++  active: string;
++  /** 画面の下端が空ける余白。 */
++  bottom: number;
++  onSelect: (route: TabRoute) => void;
+ }) {
+   return (
+-    <View style={styles.bar}>
++    <View style={[styles.bar, { height: BAR_HEIGHT + bottom, paddingBottom: bottom }]}>
+       {TABS.map((tab) => {
+-        const selected = tab.key === active;
++        const selected = tab.route === active;
+         const color = selected ? colors.accent : colors.quiet;
+         return (
+           <Pressable
+-            key={tab.key}
++            key={tab.route}
+             accessibilityRole="tab"
+             accessibilityState={{ selected }}
+             accessibilityLabel={tab.label}
+-            onPress={() => onSelect(tab.key)}
++            onPress={() => onSelect(tab.route)}
+             style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
+           >
+             <TabBarIcon icon={tab.icon} color={color} />
+@@ -52,7 +94,6 @@ export function TabBar({
+ 
+ const styles = StyleSheet.create({
+   bar: {
+-    height: 76,
+     flexDirection: 'row',
+     alignItems: 'center',
+     borderTopWidth: 1,
+diff --git a/src/ui/TodayView.tsx b/src/ui/TodayView.tsx
+index 4a90021..2440c7a 100644
+--- a/src/ui/TodayView.tsx
++++ b/src/ui/TodayView.tsx
+@@ -5,13 +5,12 @@
+  * 目標も残り kcal も出さない——決めるのはアプリで、利用者が読む数字ではない
+  * (親 Issue #130)。
+  */
+-import { ScrollView, StyleSheet, Text, View } from 'react-native';
++import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+ 
+ import type { MealType } from '../solver/types';
+ import { colors, typography } from '../theme';
+ import { MascotCard } from '../mascot';
+ import { MealSummaryRow, RecordCard } from './rows';
+-import { TabBar, type TabKey } from './TabBar';
+ 
+ /** ホームに出す1食。3食ぶんを食の順で渡す。 */
+ export interface TodayMeal {
+@@ -28,7 +27,6 @@ export function TodayView({
+   onOpenMeal,
+   onRecord,
+   onOpenPlan,
+-  onSelectTab,
+ }: {
+   /** 「12月12日 金曜日」。 */
+   dateLabel: string;
+@@ -42,7 +40,6 @@ export function TodayView({
+   onOpenMeal: (mealType: MealType) => void;
+   onRecord: () => void;
+   onOpenPlan: () => void;
+-  onSelectTab: (tab: TabKey) => void;
+ }) {
+   return (
+     <View style={styles.screen}>
+@@ -67,9 +64,14 @@ export function TodayView({
+ 
+         <View style={styles.sectionRow}>
+           <Text style={styles.section}>今日の3食</Text>
+-          <Text accessibilityRole="button" onPress={onOpenPlan} style={styles.link}>
+-            献立を見る ›
+-          </Text>
++          <Pressable
++            accessibilityRole="button"
++            onPress={onOpenPlan}
++            hitSlop={10}
++            style={({ pressed }) => pressed && styles.pressed}
++          >
++            <Text style={styles.link}>献立を見る ›</Text>
++          </Pressable>
+         </View>
+ 
+         <View style={styles.meals}>
+@@ -87,12 +89,14 @@ export function TodayView({
+           <RecordCard onPress={onRecord} />
+         </View>
+       </ScrollView>
+-      <TabBar active="today" onSelect={onSelectTab} />
+     </View>
+   );
+ }
+ 
+ const styles = StyleSheet.create({
++  pressed: {
++    opacity: 0.55,
++  },
+   screen: {
+     flex: 1,
+     backgroundColor: colors.background,
+diff --git a/src/ui/tabs.ts b/src/ui/tabs.ts
+deleted file mode 100644
+index a0d8c34..0000000
+--- a/src/ui/tabs.ts
++++ /dev/null
+@@ -1,18 +0,0 @@
+-/**
+- * タブの行き先。タブの部品(`TabBar`)は押されたことだけを伝え、移動先はここが持つ。
+- *
+- * 画面のファイルと1対1で並べる。
+- */
+-import type { TabKey } from './TabBar';
+-
+-const ROUTES: Record<TabKey, '/' | '/month' | '/shopping' | '/settings'> = {
+-  today: '/',
+-  plan: '/month',
+-  shopping: '/shopping',
+-  settings: '/settings',
+-};
+-
+-export function tabRoute(tab: TabKey): '/' | '/month' | '/shopping' | '/settings' {
+-
+-  return ROUTES[tab];
+-}
