@@ -35,23 +35,26 @@ const ACTIVITIES: readonly { value: Activity; label: string }[] = [
 
 /** アプリのアイコン。デザインの食器の代わりに、実際に入っている資産を使う。 */
 const ICON = require('../../assets/icon.png');
+/** Google の「G」。gstatic から取った公式のもの(`assets/googleg.png`)。 */
+const GOOGLE_MARK = require('../../assets/googleg.png');
 
 /**
- * 1. ようこそ。アカウントを作らずに始める「はじめる」が主で、Google で入る道は副。
+ * 1. ようこそ。Google でサインインするのが主の道で、アカウントを作らない道は
+ * 下の小さなリンク。
  *
  * App Store の審査では、アカウントが無いと使えないアプリは弾かれる。データ層は
  * サインインしなくても端末の中だけで動き、サインインしたときに手元のデータを
- * 引き継ぐ(`src/data/store.ts`)ので、画面もそれを主の道として出す。
+ * 引き継ぐ(`src/data/store.ts`)ので、アカウントなしでも始められるようにしておく。
  */
 export function WelcomeScreen({
-  onStart,
   onContinue,
+  onStart,
   busy = false,
 }: {
-  /** アカウントを作らず、端末の中だけに保存して始める。 */
-  onStart: () => void;
   /** Google でサインインして始める。 */
   onContinue: () => void;
+  /** アカウントを作らず、端末の中だけに保存して始める。 */
+  onStart: () => void;
   busy?: boolean;
 }) {
   return (
@@ -65,26 +68,24 @@ export function WelcomeScreen({
       </View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="はじめる"
-        onPress={onStart}
-        disabled={busy}
-        style={({ pressed }) => [styles.primaryButton, styles.startButton, pressed && styles.pressed]}
-      >
-        <Text style={styles.primaryLabel}>はじめる</Text>
-      </Pressable>
-      <Text style={styles.caption}>
-        データはこの端末に保存されます。{'\n'}Googleで入れると、どの端末でも続きから。
-      </Text>
-      <Pressable
-        accessibilityRole="button"
         accessibilityLabel="Googleでつづける"
         onPress={onContinue}
         disabled={busy}
         style={({ pressed }) => [styles.googleButton, pressed && styles.pressed]}
       >
-        <Text style={styles.googleMark}>G</Text>
+        <Image source={GOOGLE_MARK} style={styles.googleIcon} accessibilityIgnoresInvertColors />
         <Text style={styles.googleLabel}>{busy ? 'サインインしています' : 'Googleでつづける'}</Text>
       </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="アカウントを作らずに始める"
+        onPress={onStart}
+        disabled={busy}
+        style={({ pressed }) => [styles.guestLink, pressed && styles.pressed]}
+      >
+        <Text style={styles.guestLinkLabel}>アカウントを作らずに始める</Text>
+      </Pressable>
+      <Text style={styles.caption}>データはこの端末に保存されます。</Text>
     </View>
   );
 }
@@ -490,10 +491,9 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.text,
   },
-  // ようこそ画面の主ボタン。アカウントなしの道が先に来たので、鉛直の間隔はここが持つ。
-  startButton: { marginTop: spacing.xxl, alignSelf: 'stretch' },
+  // ようこそ画面の主ボタン。この画面の鉛直の間隔はここが持つ。
   googleButton: {
-    marginTop: spacing.lg,
+    marginTop: spacing.xxl,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -504,18 +504,20 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
-  googleMark: {
-    position: 'absolute',
-    left: spacing.lg,
-    fontSize: typography.size.subtitle,
-    fontWeight: '700',
-    color: '#4285f4',
-  },
+  googleIcon: { width: 20, height: 20, marginRight: spacing.sm },
   googleLabel: {
     fontSize: typography.size.subtitle,
     lineHeight: typography.lineHeight.subtitle,
     fontWeight: '600',
-    color: colors.accent,
+    color: colors.text,
+  },
+  // アカウントなしで始める道。審査のために用意する道で、主ではないので小さく出す。
+  guestLink: { marginTop: spacing.lg, paddingVertical: spacing.sm },
+  guestLinkLabel: {
+    fontSize: typography.size.caption,
+    lineHeight: typography.lineHeight.caption + 4,
+    color: colors.textMuted,
+    textDecorationLine: 'underline',
   },
   caption: {
     marginTop: spacing.lg,
