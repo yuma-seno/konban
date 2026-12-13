@@ -26324,8 +26324,8 @@
   {
     "path": "sessions/issue-165/atomaton.json",
     "agent": "atomaton",
-    "messages": 26,
-    "calls": 13,
+    "messages": 31,
+    "calls": 14,
     "failed": 0,
     "refused": 0,
     "skills": [
@@ -26335,7 +26335,7 @@
     "tools": {
       "search_code": 2,
       "delegate": 1,
-      "read": 5,
+      "read": 6,
       "grep": 3,
       "list": 1,
       "load_skill": 1
@@ -26364,6 +26364,21 @@
           }
         },
         "started": "2026-12-13T06:09:15Z"
+      },
+      {
+        "compactions": 0,
+        "ended": "2026-12-13T06:17:19Z",
+        "ended_because": "completed",
+        "iterations": 2,
+        "loop_recoveries": 0,
+        "messages": 31,
+        "seconds": 23,
+        "server_calls": {
+          "files": {
+            "read": 1
+          }
+        },
+        "started": "2026-12-13T06:16:56Z"
       }
     ]
   },
