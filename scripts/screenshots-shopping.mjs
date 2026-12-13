@@ -2,8 +2,8 @@
 /**
  * 実装した画面のスクリーンショットを撮る(開発用)。
  *
- *   npm run screenshots
- *   npm run screenshots -- --out /tmp/shots --font-dir /path/to/noto-sans-jp
+ *   npm run screenshots:shopping
+ *   npm run screenshots:shopping -- --out /tmp/shots --font-dir /path/to/noto-sans-jp
  *
  * 画面の部品(`src/screens/`)を react-native-web で HTML にし、chromium の
  * ヘッドレスで 390x844 を撮る。`designs/130` のモックと同じ大きさなので、並べて

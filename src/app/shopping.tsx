@@ -17,8 +17,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { openDatabases } from '../db';
 import type { AppDatabase } from '../db/app/driver';
 import { addPantryItem, listPantry, removePantryItem, type StoredPantryItem } from '../db/app/pantry';
-import { listPlans, loadPlan, type PlanSummary, type StoredPlan } from '../db/app/plans';
-import { listProfiles } from '../db/app/profiles';
+import { loadLatestPlan, loadPlan, type StoredPlan } from '../db/app/plans';
+import { loadActiveProfile } from '../db/app/profiles';
 import { loadEngineRecipes } from '../db/recipes/load';
 import { fromPurchase } from '../pantry/items';
 import { RangePicker } from '../screens/shopping/RangePicker';
@@ -210,12 +210,14 @@ function findPurchase(
 /**
  * 画面が読む献立とレシピ。
  *
- * 献立は、`planId` があればそれを、無ければいちばん新しい期間のものを開く。プロフィール
- * は家族ぶん複数ありうるので、どのプロフィールの献立でも開始日がいちばん新しいものを選ぶ。
+ * 献立は、`planId` があればそれを、無ければ表示中のプロフィールのいちばん新しい期間の
+ * ものを開く。家族ぶんの献立から選ぶと、`/profiles` で切り替えた相手ではなく、先頭の
+ * 人の献立でリストを作ってしまう(献立画面は表示中の1人を見ている)。
  */
 async function readSource(planId: number | null): Promise<Source> {
   const { app, recipes } = await openDatabases();
-  const plan = planId === null ? await loadLatestPlan(app) : await loadPlan(app, planId);
+  const plan =
+    planId === null ? await loadLatestPlanForActive(app) : await loadPlan(app, planId);
   return {
     // `loadPlan` は日付順・食タイプ順に返す。集計が見るのは date と recipeId だけ。
     meals: plan?.slots ?? [],
@@ -224,15 +226,10 @@ async function readSource(planId: number | null): Promise<Source> {
   };
 }
 
-async function loadLatestPlan(db: AppDatabase): Promise<StoredPlan | null> {
-  const plans = (
-    await Promise.all((await listProfiles(db)).map((profile) => listPlans(db, profile.id)))
-  ).flat();
-  const latest = plans.reduce<PlanSummary | null>(
-    (best, plan) => (best === null || plan.startDate > best.startDate ? plan : best),
-    null,
-  );
-  return latest === null ? null : loadPlan(db, latest.id);
+/** 表示中のプロフィールの、いちばん新しい献立。まだ誰もいなければ null。 */
+async function loadLatestPlanForActive(db: AppDatabase): Promise<StoredPlan | null> {
+  const profile = await loadActiveProfile(db);
+  return profile === null ? null : loadLatestPlan(db, profile.id);
 }
 
 /** ルートの `planId`。数にならない値は「指定なし」として扱う。 */
