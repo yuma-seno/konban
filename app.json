@@ -28,7 +28,11 @@
       }
     },
     "android": {
-      "package": "com.yumaseno.konban"
+      "package": "com.yumaseno.konban",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-foreground.png",
+        "backgroundImage": "./assets/adaptive-background.png"
+      }
     }
   }
 }
