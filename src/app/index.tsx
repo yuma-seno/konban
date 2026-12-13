@@ -25,7 +25,7 @@ export default function HomeScreen() {
   const view = usePlanView();
   // プロフィールを保存した直後だけ `saved=1` が付いてくる。ホームは帯で知らせる。
   const { saved } = useLocalSearchParams<{ saved?: string }>();
-  // プロフィールが無いのは初回。ようこそ画面(Google で続ける)から始める。
+  // プロフィールが無いのは初回。ようこそ画面から始める。
   if (view.kind === 'no-profile') return <Redirect href="/start" />;
 
   return (

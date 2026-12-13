@@ -68,7 +68,7 @@ function Screen({ name }: { name: string }) {
   if (name === 'welcome') {
     return (
       <View style={{ width: 390, minHeight: 844, backgroundColor: colors.background }}>
-        <WelcomeScreen onContinue={() => {}} />
+        <WelcomeScreen onStart={() => {}} onContinue={() => {}} />
       </View>
     );
   }
