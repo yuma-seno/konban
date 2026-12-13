@@ -671,14 +671,14 @@
     },
     {
       "role": "user",
-      "content": "```diff\ndiff --git a/docs/148-data-layer-decisions.md b/docs/148-data-layer-decisions.md\nnew file mode 100644\nindex 0000000..1e74ff7\n--- /dev/null\n+++ b/docs/148-data-layer-decisions.md\n@@ -0,0 +1,63 @@\n+# #148 データ層接続に先立つ決定(文書スキーマ・id・差し込み口・移行)\n+\n+#148(app.db をやめて `openUserDataStore` のデータ層に画面を接続する)の実装前に確定する事項。#149 で architect の決定を受け、`atomaton/issue-130`(main に #147 として取り込み済み)の `src/data/*` を実読して検証した結果を反映している。**この文書は決定のみを残す。実装は #148 が行う。**\n+\n+## 検証済みの前提(#149 の「要確認」3点)\n+\n+1. **版の不一致時は静かに空扱いし、上書きしない。** `parseUserData` は `version !== DOCUMENT_VERSION` で `null` を返し(`src/data/document.ts:174`)、store はそれを `corrupt` として返し Drive を書き換えない(`src/data/store.ts:106-109`)。版を上げる実装側の追加の防御は不要。\n+2. **トークンが無ければ Drive を呼ばない分岐は既にある。** `sync` は `accessToken() === null` を先に見て `signed-out` で返り(`src/data/store.ts:87-89`)、`deleteAll` も同様(`src/data/store.ts:180`)。テストも既にある(`src/data/store.test.ts:64`)。\n+3. **「移行済み」の印の置き場は無い。** `LocalCache` は文書 1 つだけを扱い、鍵値の置き場を持たない(`src/data/localCache.ts:25-34`)。印は**文書とは別の端末ローカルファイル**に置く。`src/data/device.ts:27-40` の `TextFile` の実装パターンを 2 つ目のファイル(例: `konban-meta.json`)にそのまま使う。印を文書の中のフラグにしない理由: 文書は Drive と同期する対象であり、端末ローカルの事実(移行済みか)を同期すると、他端末の印が自分の移行を止めてしまう。\n+\n+## 1. 文書の形は画面側の保存形に寄せ、`DOCUMENT_VERSION` を 2 に上げる\n+\n+理由: 文書はまだ誰にも書かれていない(版 1 の文書が Drive にある端末は無い)。一方、画面・ソルバー・テストは画面側の形に依存している。`parseUserData` が版違いを `corrupt` として捨てるのは検証済みなので、上げた版で旧文書が静かに無視され、上書きもされない。\n+\n+変える点(文書側を画面側に合わせる):\n+\n+- `Member`(`src/data/document.ts:28-41`): `avoidTags` / `maxPrepMin` は既にある。**足すのは `createdAt`**。プロフィールごとの目標は画面側が持つ形(`src/db/app/profiles.ts:37-53`)に寄せ、`ProfileSection` が持つ単一の `goal` / `targets`(`src/data/document.ts:44-50`)は本人ぶんに限らず家族ぶんもメンバー側へ移す。\n+- `PantryItem`(`src/data/document.ts:79-86`): `amountG` / `expiresOn` を、画面が持つ `quantity` / `unit` / `purchased` / `expiresAt`(`src/db/app/schema.ts:118`、`src/db/app/pantry.ts:16`)に置き換える。\n+- `SavedPlan`(`src/data/document.ts:56-63`): `profileId`(`Member.id` を指す)を足す。1 食は画面側の `fixed` / `label` / `recipeId` を持つ形(`src/db/app/schema.ts:63-83`)とし、日ごとの `target` と `warnings` は保存しない — 解き直しで決まる値であり、現行の `src/db/app/plans.ts:4-8` と同じ方針。\n+\n+`slots` の組み立て・分解は `savePlan` / `loadPlan` の変換を文書側へ移すだけで済むようにし、`StoredPlan` を作る変換は 1 か所に集める。\n+\n+## 2. id は文字列(UUID)に統一する\n+\n+理由: 数値 autoincrement を端末をまたいで使うと、実害は「セクション単位マージで負けた側が消える」だけでは済まない。2 台で最初のプロフィールを作るとどちらも id 1 になり、マージが members と plans を別セクションとして新しい側を丸ごと採る(`src/data/merge.ts`)ため、**片方の端末の献立が、もう片方の端末のプロフィールを指す**。行が消えるより気づきにくい。この説明は `document.ts` の id の定義に書き残す。\n+\n+- 採番は作成時に端末側で UUID を振る。`expo-modules-core` の `uuid` を使う(依存追加なし)。\n+- 1 食ごとの id は持たない。`(date, mealType)` が献立内で一意で、これは `meal_slots_position` と同じ制約(`src/db/app/schema.ts:84`)。\n+- 献立の同一性は `(profileId, startDate, days)`(`plans_period`、`src/db/app/schema.ts:52`)のまま。画面が開いている献立を見失わない `savePlan` の性質(`src/db/app/plans.ts:45-52`)は、献立の id を変えずに 1 食ずつを作り直すことで保つ。\n+\n+## 3. `GoogleAuthProvider` の差し込み口は 1 か所、トークンが無いあいだは Drive に出ない\n+\n+- 差し込み口は `openUserDataStore({ provider })`(`src/data/device.ts:60`)に渡す `GoogleAuthProvider` が唯一。画面は `store.signIn()` / `store.signOut()` しか呼ばない。本物の実装は development build の人作業で、差し替えはこの 1 か所に渡す関数を替えるだけ。#148 の受け入れ基準「差し替え口が 1 つであることがコードで読める」は `device.ts` の構造が既に満たす。\n+- スタブは `restore()` で常にセッション無し、`signIn()` は「この端末では使えない」を返す。welcome 画面はそれを表示し、ローカルだけで先に進める。\n+- セッション無しのとき `save` / `load` は端末のキャッシュだけを読み書きし Drive を呼ばない — 既存の実装とテストで確認済み(前提 2)。\n+- 実アカウントでの Drive 読み書きは CI で検証できないため、development build での手順を #148 の PR に書く。\n+\n+## 4. 移行と削除\n+\n+**移行**は次の 3 条件が全部成り立つときだけ、1 回だけ行う:\n+\n+1. 端末のローカル文書が空である。\n+2. `app.db` の `profiles` に行がある。\n+3. 端末に「移行済み」の印が無い(前提 3 の別ファイルに置く)。\n+\n+- 数値 id はその場で UUID に振り直し、`plans.profile_id` も同じ対応表で写す。\n+- 順序は「ローカル文書に保存 → 印を立てる」で、Drive へのアップロードの成否には依存させない(サインイン前から使える形を保つため)。\n+- 初回サインイン時に Drive 側に文書があれば、既存のセクション単位マージに任せ、`app.db` からの再移行はしない(2 台とも移行すると同じ人が 2 人になるため)。\n+\n+**削除**(設定の「データを削除」)は次の順:\n+\n+1. `store.deleteAll()`。失敗したら `app.db` には触れずエラーを画面に出す(Drive の消去に失敗したのにローカルだけ消えると、次回の同期で復活する)。\n+2. 成功したら `app.db` の `meal_slots` → `plans` → `profiles` を 1 つのトランザクションで消す。\n+3. 「移行済み」の印を戻す。\n+\n+`app.db` のテーブルは今回は落とさない(行を消すだけ)。テーブルを落とすマイグレーションは移行が全端末に行き渡ったあとの別の仕事にする — ロールバックの余地を残すため。\n+\n+## 実装の着手順(#148 を分ける目安)\n+\n+1. 文書スキーマ(1・2)と `DOCUMENT_VERSION` の更新、`store` / `merge` のテスト更新。\n+2. `app.db` を使う `src/db/app/*` の呼び出しをデータ層に差し替える。`src/plan/{ensure,declare,flow}.test.ts` も同時に更新。\n+3. 差し込み口とスタブの挙動(3)、welcome 画面の `store.signIn()`。\n+4. 移行と削除(4)。\n```",
+      "content": "```diff\ndiff --git a/docs/148-data-layer-decisions.md b/docs/148-data-layer-decisions.md\nnew file mode 100644\nindex 0000000..d250af8\n--- /dev/null\n+++ b/docs/148-data-layer-decisions.md\n@@ -0,0 +1,65 @@\n+# #148 データ層接続に先立つ決定(文書スキーマ・id・差し込み口・移行)\n+\n+#148(app.db をやめて `openUserDataStore` のデータ層に画面を接続する)の実装前に確定する事項。#149 で architect の決定を受け、#151(base `atomaton/issue-148`)のツリー上の `src/data/*`・`src/db/app/*` を実読して検証した結果を反映している。**この文書は決定のみを残す。実装は #148 が行う。**\n+\n+## 検証済みの前提(#149 の「要確認」3点)\n+\n+1. **版の不一致時は静かに空扱いし、上書きしない。** `parseUserData` は `version !== DOCUMENT_VERSION` で `null` を返し(`src/data/document.ts:174`)、store はそれを `corrupt` として返し Drive を書き換えない(`src/data/store.ts:106-109`)。版を上げる実装側の追加の防御は不要。\n+2. **トークンが無ければ Drive を呼ばない分岐は既にある。** `sync` は `accessToken() === null` を先に見て `signed-out` で返り(`src/data/store.ts:87-89`)、`deleteAll` も同様(`src/data/store.ts:180`)。テストも既にある(`src/data/store.test.ts:64`)。\n+3. **「移行済み」の印の置き場は無い。** `LocalCache` は文書 1 つだけを扱い、鍵値の置き場を持たない(`src/data/localCache.ts:25-34`)。印は**文書とは別の端末ローカルファイル**に置く。`src/data/device.ts:27-40` の `TextFile` の実装パターンを 2 つ目のファイル(例: `konban-meta.json`)にそのまま使う。印を文書の中のフラグにしない理由: 文書は Drive と同期する対象であり、端末ローカルの事実(移行済みか)を同期すると、他端末の印が自分の移行を止めてしまう。**印は補助であって移行の主条件ではない**(次節)。\n+\n+## 1. 文書の形は画面側の保存形に寄せ、`DOCUMENT_VERSION` を 2 に上げる\n+\n+理由: 文書はまだ誰にも書かれていない(版 1 の文書が Drive にある端末は無い)。一方、画面・ソルバー・テストは画面側の形に依存している。`parseUserData` が版違いを `corrupt` として捨てるのは検証済みなので、上げた版で旧文書が静かに無視され、上書きもされない。\n+\n+変える点(文書側を画面側に合わせる):\n+\n+- `Member`(`src/data/document.ts:28-41`): `avoidTags` / `maxPrepMin` は既にある。**足すのは `createdAt` と `active`**。`active` がないと「いま献立を組んでいる相手」の選択が `profiles[0]` に落ちる — 画面は `profiles.active` で選択中を決めている(`src/db/app/profiles.ts:44`・`:121`、`src/db/app/profiles.ts:126-127` の切り替え)。プロフィールごとの目標は画面側が持つ形(`src/db/app/profiles.ts:37-53`)に寄せ、`ProfileSection` が持つ単一の `goal` / `targets`(`src/data/document.ts:44-50`)は本人ぶんに限らず家族ぶんもメンバー側へ移す。\n+- **`Goal` の値は画面側の `'lose' | 'maintain' | 'build'` に直す。** 文書の `'lose' | 'keep' | 'build'`(`src/data/document.ts:22`)と画面・保存(`src/profile/estimate.ts:34`、`src/db/app/schema.ts:55`)が食い違っている。「画面側に寄せる」なら `keep` は `maintain` になり、固定値を置く `src/data/testing.ts:125` も直す対象。\n+- `PantryItem`(`src/data/document.ts:79-86`): `amountG` / `expiresOn` を、画面が持つ `quantity` / `purchased` / `unit` / `expiresAt`(`src/db/app/schema.ts:122-128`、`src/db/app/pantry.ts:16`)に置き換える。\n+- `SavedPlan`(`src/data/document.ts:56-63`): `profileId`(`Member.id` を指す)を足す。1 食は画面側の `recipeId` / `fixed` / `label` を持つ形(`src/db/app/schema.ts:98`・`:105`・`:107`)とし、日ごとの `target` と `warnings` は保存しない — 解き直しで決まる値であり、現行の `src/db/app/plans.ts:4-8` と同じ方針。\n+\n+`slots` の組み立て・分解は `savePlan` / `loadPlan` の変換を文書側へ移すだけで済むようにし、`StoredPlan` を作る変換は 1 か所に集める。\n+\n+## 2. id は文字列(UUID)に統一する\n+\n+理由: 数値 autoincrement を端末をまたいで使うと、実害は「セクション単位マージで負けた側が消える」だけでは済まない。2 台で最初のプロフィールを作るとどちらも id 1 になり、マージが members と plans を別セクションとして新しい側を丸ごと採る(`src/data/merge.ts`)ため、**片方の端末の献立が、もう片方の端末のプロフィールを指す**。行が消えるより気づきにくい。この説明は `document.ts` の id の定義に書き残す。\n+\n+- **id の生成は `newId` として注入する。** この層は `now`・`TextFile`・`fetch` を注入する作り(`src/data/store.ts:53-59`、`src/data/device.ts:27-40`・`:60`)なので、それに合わせる。端末側(`device.ts`)は `expo-modules-core` の `uuid` を渡す(依存追加なし)、テストは決定的な偽物を注入する。`expo-modules-core` の `uuid` は `globalThis.expo.uuidv4` が無いと例外を投げ、vitest では常に無いため、直呼びすると文書層のテストが落ちる(`node_modules/expo-modules-core/build/uuid/index.js:3-9`)。\n+- 1 食ごとの id は持たない。`(date, mealType)` が献立内で一意で、これは `meal_slots_position` と同じ制約(`src/db/app/schema.ts:109`)。\n+- 献立の同一性は `(profileId, startDate, days)`(`plans_period`、`src/db/app/schema.ts:77`)のまま。画面が開いている献立を見失わない `savePlan` の性質は、献立の id を変えずに 1 食ずつを作り直すことで保つ(その実装は `src/db/app/plans.ts:78-89`)。\n+\n+## 3. `GoogleAuthProvider` の差し込み口は 1 か所、トークンが無いあいだは Drive に出ない\n+\n+- 差し込み口は `openUserDataStore({ provider })`(`src/data/device.ts:60`)に渡す `GoogleAuthProvider` が唯一。画面は `store.signIn()` / `store.signOut()` しか呼ばない。本物の実装は development build の人作業で、差し替えはこの 1 か所に渡す関数を替えるだけ。#148 の受け入れ基準「差し替え口が 1 つであることがコードで読める」は `device.ts` の構造が既に満たす。\n+- **差し替え前の暫定実装(サインインが常に「この端末では使えない」を返すもの)は、この PR にはまだ無いので #148 で作る。** 現在 `src/data/` にある偽物はテスト用だけ(`src/data/store.test.ts:41`、`src/data/auth.test.ts:19`)。暫定実装は `restore()` で常にセッション無し、`signIn()` は「使えない」を返し、welcome 画面はそれを表示してローカルだけで先に進める。\n+- セッション無しのとき `save` / `load` は端末のキャッシュだけを読み書きし Drive を呼ばない — 既存の実装とテストで確認済み(前提 2)。\n+- 実アカウントでの Drive 読み書きは CI で検証できないため、development build での手順を #148 の PR に書く。\n+\n+## 4. 移行と削除\n+\n+**移行**は次の条件が全部成り立つときだけ、1 回だけ行う:\n+\n+1. **同期先のプロフィールセクションが空である。** 最初の `sync` の結果で判定する: Drive に文書が無い、または文書はあるがプロフィールセクションが空のとき。これが無いと 2 台目が移行を走らせ、移行したセクションの更新時刻が now になるため `sync` がセクションごとに新しい側を丸ごと採り(`src/data/store.ts:111`、`src/data/merge.ts:33-35`)、**移行したプロフィールが Drive 側の値を上書きして同じ人が 2 人になる** — 「再移行はしない」(下)が避けようとしている事態そのもの。`src/data/index.ts:12-14` は同じ問題に対し「同期先のプロフィールセクションが空で、手元の `app.db` にプロフィールがあるときだけ写す」と決めている。この文書はそこに端末ローカルの印を補助として足す形で、主条件は同じ「同期先が空」である点が既存の決定との違い。\n+2. 端末のローカル文書が空である。\n+3. `app.db` の `profiles` に行がある。\n+4. 端末に「移行済み」の印が無い(前提 3 の別ファイルに置く)。\n+\n+- 数値 id はその場で UUID に振り直し(§2 の `newId`)、`plans.profile_id` も同じ対応表で写す。\n+- 順序は「ローカル文書に保存 → 印を立てる」で、Drive へのアップロードの成否には依存させない(サインイン前から使える形を保つため)。印が立っていれば、同期先が空に見えても再移行しない。\n+- 初回サインイン時に Drive 側に文書があれば、既存のセクション単位マージに任せ、`app.db` からの再移行はしない(2 台とも移行すると同じ人が 2 人になるため)。\n+\n+**削除**(設定の「データを削除」)は次の順:\n+\n+1. `store.deleteAll()`。失敗したら `app.db` には触れずエラーを画面に出す(Drive の消去に失敗したのにローカルだけ消えると、次回の同期で復活する)。\n+2. 成功したら `app.db` の `meal_slots` → `plans` → `profiles` を 1 つのトランザクションで消す。\n+3. **「移行済み」の印のファイルを消す。** `app.db` の行も消えているので、印を残す意味が無く、消して初回状態に戻すのが単純。\n+\n+`app.db` のテーブルは今回は落とさない(行を消すだけ)。テーブルを落とすマイグレーションは移行が全端末に行き渡ったあとの別の仕事にする — ロールバックの余地を残すため。\n+\n+## 実装の着手順(#148 を分ける目安)\n+\n+1. 文書スキーマ(1・2)と `DOCUMENT_VERSION` の更新、`store` / `merge` のテスト更新。\n+2. `app.db` を使う `src/db/app/*` の呼び出しをデータ層に差し替える。`src/plan/{ensure,declare,flow}.test.ts` も同時に更新。\n+3. 差し込み口と暫定サインイン実装(3)、welcome 画面の `store.signIn()`。\n+4. 移行と削除(4)。\n```",
       "atoma_metadata": {
         "author": "github",
-        "created_at": "2026-12-13T03:48:25Z",
+        "created_at": "2026-12-13T03:54:27Z",
         "event_type": "pr_diff",
         "id": "pr-151-diff",
         "layer": "github-context",
-        "sha": "2ba892e3",
+        "sha": "420f1146",
         "source": "github"
       }
     },
@@ -769,9 +769,93 @@
     {
       "role": "assistant",
       "content": "/reviewer\ndocs/148-data-layer-decisions.md を指摘どおりに修正しました(base `atomaton/issue-148` にコミット済み)。再レビューをお願いします。マージ可ならそのままマージしてください。\n\n<details><summary>修正内容(5点)</summary>\n\n1. 移行の主条件に「同期先のプロフィールセクションが空」を追加し、index.ts:12-14 の既存決定との違い(端末ローカルの印を補助として足す)を 1 行で書きました。削除時は印のファイルを**消す**と決めました。\n2. `Member` に `active` を足すと明記しました(画面の `profiles.active` 対応、`profiles[0]` に落ちる問題)。\n3. `Goal` は画面側の `'lose' | 'maintain' | 'build'` に統一し、`src/data/testing.ts:125` を直す対象に挙げました。\n4. id 採番は `newId` を注入する形に変えました(`now` / `TextFile` / `fetch` と同じ注入の作り)。`expo-modules-core` の uuid が vitest で例外を投げるため直呼びしない、と理由も書きました。\n5. 行番号を 5 か所修正し、暫定サインイン実装が `src/data/` にまだ無く #148 で作るものだと書き直しました。\n\n指摘された行番号・記号は、この PR のツリー上で `profiles.ts:44` / `estimate.ts:34` / `schema.ts:55`・`77`・`98-107`・`122-128` / `index.ts:12-14` を実読して確認済みです。\n\n</details>",
+      "atoma_metadata": {
+        "agent": "atomaton",
+        "github_comment_id": 7665438334
+      },
+      "finish_reason": "stop"
+    },
+    {
+      "role": "user",
+      "content": "/atomaton\n\nあと 1 点、決定 4 の中で条件どうしが両立しない箇所が残っています。そこを決めて書き足せばマージできます。\n\n条件 1(43 行目)を足したことで、サインインしていない端末では移行が起きなくなりました。条件 1 は「最初の `sync` の結果」で判定すると書いてありますが、`sync` は `accessToken()` が null なら Drive を読まずに `signed-out` を返します(`src/data/store.ts:85-89`)。決定 3(35 行目)は、暫定実装の `signIn()` が常に「使えない」を返し、welcome 画面からローカルだけで先に進めると決めています。この 2 つが同時に成り立つ端末、つまり暫定実装のままの全端末では、条件 1 を永久に判定できません。その結果、`app.db` にデータを持つ既存利用者のプロフィールと献立が、#148 の切り替え後に画面から消えます(#148 は画面の読み書きを文書へ差し替えるので、`app.db` の行はもう読まれません)。\n\n決めてほしいのは、サインインしていない端末で移行するかどうかと、移行した場合の初回サインインの扱いです。\n\n移行するなら、その端末のプロフィールセクションは更新時刻が now になるため、初回サインインのマージで Drive 側より新しくなり、別端末のプロフィールと献立を丸ごと置き換えます(`src/data/store.ts:111`、`src/data/merge.ts:33-35`)。移行したセクションを Drive のどの値にも負ける時刻で書く、初回サインインでは Drive 側を採る、のどちらかを決めて書いてください。\n\n移行しないなら、初回サインインまで画面が空になることを受け入れると明記し、決定 3 の「ローカルだけで先に進める」とどう両立させるかを書いてください。\n\n前回の 5 点は修正を確認しました。新しい引用も実読で一致しています(`schema.ts` の 55・77・98・105・107・109・122-128、`plans.ts:78-89`、`profiles.ts:44`・`:121`・`:126-127`、`estimate.ts:34`、`index.ts:12-14`、`testing.ts:125`、`store.test.ts:41`、`auth.test.ts:19`)。`atomaton/issue-130` のブランチ自体は今回も直接見ていないので、その前提が崩れていれば別に確認が要ります。\n\n\n---\n_Tokens: 265514 total (256499 prompt + 9015 completion, 192889 of the prompt cached)_\n_run by [reviewer](https://github.com/yuma-seno/konban/actions/runs/49063684500) · [metrics](https://github.com/yuma-seno/konban/blob/atomaton-data/metrics/report.md)_",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-13T03:53:52Z",
+        "event_type": "pr_comment",
+        "id": 7665469079,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "The people you may call in your closing message: @yuma-seno. @yuma-seno is the one this work belongs to.\n\nA closing message calls at most one thing: one agent, as a line holding nothing but `/name`; or one of those people, as a single `@login`; or nobody, and the machinery tells the person this work belongs to. A mention of one of them is a call — write one only when you are handing the work to them. Two calls, an agent and a person or two of either, are refused: the message is posted with its mentions left as text, nothing in it is started, and the machinery makes the call itself."
+    },
+    {
+      "role": "assistant",
+      "content": "レビュー担当者の指摘は正しいです。これは解決可能なトレードオフです。解決策として、条件 1 が評価可能な場合にのみ適用するようにし、サインアウトしたデバイスについては、first-sign-in adoption ルールを追加します。それを doc に反映します。",
+      "tool_calls": [
+        {
+          "id": "call_f2b836d9b1a14706b6b0b95e",
+          "type": "function",
+          "function": {
+            "name": "edit",
+            "arguments": "{\"new_string\":\"1. **同期先のプロフィールセクションが空である。** 最初の `sync` の結果で判定する: Drive に文書が無い、または文書はあるがプロフィールセクションが空のとき。これが無いと 2 台目が移行を走らせ、移行したセクションの更新時刻が now になるため `sync` がセクションごとに新しい側を丸ごと採り(`src/data/store.ts:111`、`src/data/merge.ts:33-35`)、**移行したプロフィールが Drive 側の値を上書きして同じ人が 2 人になる** — 「再移行はしない」(下)が避けようとしている事態そのもの。`src/data/index.ts:12-14` は同じ問題に対し「同期先のプロフィールセクションが空で、手元の `app.db` にプロフィールがあるときだけ写す」と決めている。この文書はそこに端末ローカルの印を補助として足す形で、主条件は同じ「同期先が空」である点が既存の決定との違い。\\n   - **サインインしていない端末ではこの条件は判定できない**(`sync` は `accessToken()` が null なら Drive を読まず `signed-out` を返す、`src/data/store.ts:85-89`)。判定を待つと、暫定サインイン実装(§3)のままの全端末で移行が永久に起きず、`app.db` にデータを持つ既存利用者の画面が #148 の切り替え後に空になる。そこで **サインインしていない端末は条件 1 を飛ばしてローカル文書への移行だけを行い**(印と `app.db` の行の有無だけを見る)、Drive への反映は初回サインインの採用規則(下)に委ねる。\",\"old_string\":\"1. **同期先のプロフィールセクションが空である。** 最初の `sync` の結果で判定する: Drive に文書が無い、または文書はあるがプロフィールセクションが空のとき。これが無いと 2 台目が移行を走らせ、移行したセクションの更新時刻が now になるため `sync` がセクションごとに新しい側を丸ごと採り(`src/data/store.ts:111`、`src/data/merge.ts:33-35`)、**移行したプロフィールが Drive 側の値を上書きして同じ人が 2 人になる** — 「再移行はしない」(下)が避けようとしている事態そのもの。`src/data/index.ts:12-14` は同じ問題に対し「同期先のプロフィールセクションが空で、手元の `app.db` にプロフィールがあるときだけ写す」と決めている。この文書はそこに端末ローカルの印を補助として足す形で、主条件は同じ「同期先が空」である点が既存の決定との違い。\",\"path\":\"docs/148-data-layer-decisions.md\"}"
+          }
+        }
+      ],
+      "reasoning_content": "The reviewer raises a genuine decision: signed-out devices can't evaluate condition 1. I need to decide and write it. Is this mine to decide or the person's? It's a means-level tradeoff, derivable. Let me reason.\n\nOptions:\nA. Migrate even when signed-out (local only). Then local profile section has updatedAt=now. On first sign-in, merge would pick local over remote, wiping other device's data. Fix: write migrated sections with EMPTY_UPDATED_AT? But then local \"empty beats\" logic... Actually EMPTY_UPDATED_AT makes migrated sections lose to any Drive value — good for merge. But if signed-out device migrates and never signs in, the data stays local — fine. If it signs in on a device that already has cloud data, the cloud wins — migrated local data is discarded... but that data was duplicated from the same user's app.db; the cloud holds the other device's authoritative version. Actually wait — if two devices both migrate signed-out and then sign in, one wins; the loser's local-only additions vanish. Edge case, acceptable-ish. But EMPTY_UPDATED_AT also means: if the cloud document has an empty profile section, the migrated (EMPTY) section loses to empty → migrated data stays invisible forever? Merge picks newer per section; empty cloud section with some updatedAt vs local EMPTY_UPDATED_AT → cloud empty wins, local migration hidden. Hmm, but condition says migrate only when sync result shows profile section empty — on sign-in after migration, the sync would see empty remote profile and write local... Actually sync writes local when remote missing; when remote exists with empty profile section, merge would choose remote (newer than EMPTY). So migration would never reach cloud for a genuinely-empty cloud account. Bad.\n\nBetter: B. Migrate signed-out into local document normally (updatedAt=now), and on sign-in, decide: Drive 側を採る for sections? That loses the local migrated data when cloud has data — but that's the same tradeoff as condition 1 for signed-in devices. Hmm.\n\nAlternative cleaner option: don't migrate signed-out; migrate on first successful sync/sign-in only. But then existing users with no sign-in lose screen data after #148 — unacceptable per reviewer.\n\nThink about what the existing index.ts decision says: migration happens at \"初回のサインインで\". Original plan tied migration to sign-in. The architect decided migrate even pre-signin to keep offline usable.\n\nPractical resolution: migrate locally when signed out, but mark migrated sections' updatedAt normally (now). At first sign-in, before merge, compare: if the local document contains migrated-from-app.db data and the remote has a non-empty profile section, prefer remote (i.e., first sign-in adopts Drive side when it's non-empty; when remote profile is empty, upload local). That's implementable but needs a marker distinguishing \"migrated\" sections — we have the marker file (移行済み印)! The 印 can carry this: on first sign-in, if 印 is present and remote has data, adopt remote and... discard local? Or still merge? Simplest decision: **移行はサインイン前にも行う(ローカル文書へ、updatedAt=now)。初回サインインでは、Drive のプロフィール/献立セクションが空でなければ Drive 側を採る(ローカルの移行データを捨てる)。空ならローカルを上げる。** Rationale: the migrated app.db data and the cloud data represent the same user (another device of theirs); when both exist, cloud is the newer source of truth across devices; losing local migrated data beats silently replacing cloud with stale local. Also matches condition 1 semantics (migrate only when destination empty — applied at sign-in too).\n\nBut losing local edits made while signed out (e.g., user added pantry items during the signed-out period)? Those are also in the same sections. Hmm — adopting Drive wholesale drops them. That's the cost; name it. Alternatively merge with migrated sections losing... same thing per-section.\n\nAlternatively: 決定を変えて、移行は「初回 sync が同期先の文書なし・空を返したとき」だけ — signed-out sync returns signed-out without reading Drive, so condition 1 can't be evaluated → so gate migration on having evaluated it, and defer migration until first sync that actually reads Drive (i.e., sign-in). Screen-empty problem: for signed-out users after #148, screen reads local document which is empty → data gone. Unless... screens could keep reading? No.\n\nSo option A-with-adoption is better. Let me write:\n\n決定: サインインしていない端末でも移行する。条件 1 は「判定できるとき」に評価する — サインインしていない場合、sync は Drive を読まない(`signed-out`)ので、判定を保留し、ローカル文書への移行だけを先に行う(updatedAt は通常どおり now)。印は立てる。\n初回サインインの扱い: サインイン後の最初の sync の前に、印が立っている端末は次を行う — Drive のプロフィール・献立セクションが空なら、移行済みローカルをそのまま使う(そのまま上げる)。空でなければ、Drive 側を採り、移行済みローカルの該当セクションを捨てる。\n理由: 別端末がすでに同じ人のデータを Drive に持っているとき、移行データのほうが古い(端末ローカルで作られた時点まで)。新しいほうを採るのは merge と同じ向き。サインイン前にローカルで加えた変更も同じセクションに入るため一緒に捨てられる — その喪失は「移行をサインインまで遅らせて画面を空にする」ことと引き換えにしないための、明示的に取る代償。買い物・パントリーは…hmm, sections are per-area; adopt-remote applies to all four sections or just profile/plans? Shopping/pantry merge per-section anyway; simpler: apply to all sections. But local edits to pantry lost... Keep it simple: 決定はプロフィール・献立セクションに限る?The overwrite-duplication-person problem is specific to profile/plans (references). Shopping/pantry have no cross-references; section merge with updatedAt is fine there. So: 採用判断はプロフィール・献立セクション。買い物・パントリーは既存のセクション単位マージに任せる。That's more precise and less lossy.\n\nWait but if signed-out device migrated pantry (updatedAt=now) and another device also uses pantry → merge takes newer — fine, same-user data, whichever newer is fine-ish.\n\nAlso condition 1 evaluation when signed out: we can't know remote empty. So signed-out migration skips condition 1 (can't evaluate) and relies on 印 + first-signin adoption rule. Rewrite condition 1 to say: サインインしている端末では最初の sync で判定する(文書なし or プロフィールセクション空)。サインインしていない端末では判定できないので、印と app.db の行の有無だけを見てローカルへ移行し、Drive への反映は初回サインインの採用規則(上)に委ねる。\n\nImplementer-wise: adoption rule needs the 印 to still exist at sign-in — currently plan says 印 removed? No, 印 is removed only at deleteAll. Fine.\n\nHmm, also: \"Drive のプロフィール・献立セクションが空でなければ Drive を採る\" — check emptiness of remote profile section value.members.length===0 && plans empty. Fine as prose.\n\nNow edit the doc: modify condition 1 and add the adoption rule paragraph. Then commit, push, /reviewer again.",
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "Replaced 1 occurrence(s) in docs/148-data-layer-decisions.md.",
+      "tool_call_id": "call_f2b836d9b1a14706b6b0b95e"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_0c069a9fe6034acc9425867e",
+          "type": "function",
+          "function": {
+            "name": "edit",
+            "arguments": "{\"new_string\":\"- 初回サインイン時に Drive 側に文書があれば、既存のセクション単位マージに任せ、`app.db` からの再移行はしない(2 台とも移行すると同じ人が 2 人になるため)。\\n  - **サインインしていない端末で移行したデータの初回サインインの扱い。** 移行済みローカルのセクションは更新時刻が now なので、そのままマージすると Drive 側の値を丸ごと置き換え、別端末のプロフィール・献立を消す(`src/data/store.ts:111`、`src/data/merge.ts:33-35`)。そこで **印が立っている端末の初回サインインでは、Drive のプロフィールセクションと献立セクションが空でなければ Drive 側を採り、移行済みローカルのその 2 セクションを捨てる。空なら移行済みローカルをそのまま上げる。** 理由: Drive にデータがあるということは別端末がすでに同じ人を同期しており、そちらのほうが新しい(端末ローカルの移行データは `app.db` の時点までしかない)。新しいほうを採るのは merge と同じ向き。買い物・パントリーのセクションは参照をまたがないので採用規則の対象にせず、既存のセクション単位マージに任せる(サインイン前にローカルで加えた買い物・パントリーの変更は残る。プロフィール・献立のサインイン前の変更は Drive 側があるときに限って失われる — これを、移行をサインインまで遅らせて画面を空にすることとの引き換えとして明示的に取る)。\",\"old_string\":\"- 初回サインイン時に Drive 側に文書があれば、既存のセクション単位マージに任せ、`app.db` からの再移行はしない(2 台とも移行すると同じ人が 2 人になるため)。\",\"path\":\"docs/148-data-layer-decisions.md\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "Replaced 1 occurrence(s) in docs/148-data-layer-decisions.md.",
+      "tool_call_id": "call_0c069a9fe6034acc9425867e"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_0db1145d58b14e62a7233a3d",
+          "type": "function",
+          "function": {
+            "name": "commit_and_push",
+            "arguments": "{\"message\":\"docs: サインインしていない端末の移行と初回サインインの採用規則を決める\\n\\n条件 1(同期先が空)は sync が Drive を読めないと判定できないため、サインインしていない\\n端末は条件 1 を飛ばしてローカル文書への移行だけを行い、Drive への反映は初回サインインの\\n採用規則に委ねることを決定。採用規則は「印が立っている端末の初回サインインで、Drive の\\nプロフィール・献立セクションが空でなければ Drive 側を採る」— 移行データのほうが古いので\\n新しい側を採る merge と同じ向き。買い物・パントリーはセクションマージに任せる。\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"ok\":true,\"committed\":true,\"pushed\":true}",
+      "tool_call_id": "call_0db1145d58b14e62a7233a3d"
+    },
+    {
+      "role": "assistant",
+      "content": "/reviewer\n両立しない 2 条件の決めを `docs/148-data-layer-decisions.md` に書き足しました(base `atomaton/issue-148` にコミット済み)。再レビューをお願いします。マージ可ならそのままマージしてください。\n\n決めたこと:\n\n- **サインインしていない端末でも移行する。** 条件 1「同期先のプロフィールセクションが空」は `sync` が `signed-out` で Drive を読まないと判定できないため(`store.ts:85-89`)、サインインしていない端末は条件 1 を飛ばしてローカル文書への移行だけを行います。これがないと暫定サインイン実装のままの全端末で移行が起きず、既存利用者の画面が #148 切り替え後に空になります。\n- **初回サインインの採用規則。** 印が立っている端末の初回サインインでは、Drive のプロフィール・献立セクションが空でなければ **Drive 側を採り**、移行済みローカルのその 2 セクションを捨てます。空なら移行済みローカルを上げます。移行データは Drive 側より古い(端末ローカルの `app.db` の時点まで)ので、新しい側を採る merge と同じ向きです。買い物・パントリーは参照をまたがないため採用規則の対象にせず、既存のセクション単位マージに任せます(サインイン前の買い物・パントリーの変更は残る。プロフィール・献立のサインイン前の変更は Drive 側があるときに限って失われる — この喪失を明示的に取ると文書に書きました)。",
       "finish_reason": "stop",
       "atoma_metadata": {
-        "github_comment_id": 7665438334,
+        "github_comment_id": 7665509606,
         "agent": "atomaton"
       }
     }
@@ -779,9 +863,9 @@
   "metadata": {
     "github_context": {
       "agent": "atomaton",
-      "event_count": 7,
+      "event_count": 8,
       "session_number": "149",
-      "snapshot_hash": "ec68fd6b5cb8aadba818d7a5315987065633cda65fdfe837248b35dcbfe27239",
+      "snapshot_hash": "d43f5340003cc54d1ef70de1f49ab2187ab66a224d183979200c2a3e5be9c47f",
       "type": "issue",
       "version": 1
     }
@@ -858,6 +942,24 @@
         }
       },
       "started": "2026-12-13T03:49:24Z"
+    },
+    {
+      "compactions": 0,
+      "ended": "2026-12-13T03:57:03Z",
+      "ended_because": "completed",
+      "iterations": 4,
+      "loop_recoveries": 0,
+      "messages": 86,
+      "seconds": 78,
+      "server_calls": {
+        "files": {
+          "edit": 2
+        },
+        "github": {
+          "commit_and_push": 1
+        }
+      },
+      "started": "2026-12-13T03:55:45Z"
     }
   ]
 }
