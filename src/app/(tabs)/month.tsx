@@ -61,12 +61,14 @@ function Month({ data, requested }: { data: PlanScreenData; requested?: string }
       year={shown.year}
       month={shown.month}
       today={today}
+      selected={selected}
       weeks={monthWeeks(shown.year, shown.month, cells)}
       summary={summary}
       onPrevMonth={() => setShown(shiftMonth(shown, -1))}
       onNextMonth={() => setShown(shiftMonth(shown, 1))}
       onSelectDay={setSelected}
       onOpenDay={(date) => router.push(`/day/${date}`)}
+      onOpenShopping={(date) => router.push({ pathname: '/shopping', params: { from: date } })}
       onOpenNutrition={() => router.push('/nutrition')}
     />
   );

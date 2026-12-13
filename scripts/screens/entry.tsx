@@ -169,6 +169,7 @@ function monthContent() {
           year={2025}
           month={12}
           today={TODAY}
+          selected={TODAY}
           weeks={monthWeeks(2025, 12, cells)}
           summary={{
             date: TODAY,
@@ -180,6 +181,7 @@ function monthContent() {
           onNextMonth={noop}
           onSelectDay={noop}
           onOpenDay={noop}
+          onOpenShopping={noop}
           onOpenNutrition={noop}
         />
         <TabBarView active="month" bottom={0} onSelect={noop} />
