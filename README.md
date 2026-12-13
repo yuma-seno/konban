@@ -329,15 +329,16 @@ scripts/            db:validate / db:recipes などの小さな道具
 
 development build で Google サインインを有効にするには、Google Cloud で OAuth クライアント
 を作り、クライアント ID を development build に渡します。**クライアント ID は公開値**
-(秘密鍵ではない)ですが、環境ごとに違う値をリポジトリに固定しないため、extra は空のまま
-コミットし、値は `app.config.js` または `.env`(EAS の環境変数)で渡します。
+(秘密鍵ではない)ですが、環境ごとに違う値をリポジトリに固定しないため、`app.json` の
+`extra` は空文字でコミットしてあり、build 時に環境変数から上書きします
+(`app.config.js` が `GOOGLE_WEB_CLIENT_ID` / `GOOGLE_IOS_CLIENT_ID` を `extra` に写す)。
 
 1. [Google Cloud Console](https://console.cloud.google.com/apis/credentials)で OAuth
    同意画面を作る(External、アプリ名・サポートメール)。
 2. OAuth クライアント ID を 2 つ作る:
    - **Web アプリケーション**(Android のサインインで使うサーバーのクライアント ID。
-     承認済みのリダイレクト URI は不要)。この値を `googleWebClientId` に渡す。
-   - **iOS**(Bundle ID `com.yumaseno.konban`)。この値を `googleIosClientId` に渡す。
+     承認済みのリダイレクト URI は不要)。この値を `GOOGLE_WEB_CLIENT_ID` に渡す。
+   - **iOS**(Bundle ID `com.yumaseno.konban`)。この値を `GOOGLE_IOS_CLIENT_ID` に渡す。
      同時に発行される **iOS の URL スキーム**(`com.googleusercontent.apps.<id>` で始まる
      反転値)を `ios.infoPlist` の `CFBundleURLSchemes` に足す —
      development build では `app.json` の `plugins` に
@@ -347,19 +348,24 @@ development build で Google サインインを有効にするには、Google Cl
 3. Android は OAuth クライアントを 1 つ作る(Application type: Android、パッケージ名
    `com.yumaseno.konban`、SHA-1 は `eas credentials` で出る開発用証明書のフィンガープリント)。
    このクライアント ID をコードに渡す必要はない(ネイティブ側がパッケージ名で解決する)。
-4. 値の渡し方(development build ごとに):
-   - 手元:`app.json` の `expo.extra` に `googleWebClientId` / `googleIosClientId` を
-     入れてから `npx expo run:[ios|android]`(**コミットする前に消すこと**)。
-   - EAS:`eas secret:create --name GOOGLE_WEB_CLIENT_ID` 等でシークレットに置き、
-     `eas.json` の該当 profile の `env` で参照する。その場合は `eas.json` 側で
-     `EXPO_PUBLIC_` を付けず、`app.config.js` が `process.env` から extra へ写す。
+4. 値の渡し方(build ごとに。変数名は `GOOGLE_WEB_CLIENT_ID` と `GOOGLE_IOS_CLIENT_ID`):
+   - 手元:プロジェクト直下の `.env` に書く(Expo が build 時に読む。**コミットしない**)
+     か、`GOOGLE_WEB_CLIENT_ID=... npx expo run:[ios|android]` のように渡す。
+   - EAS:`eas secret:create --name GOOGLE_WEB_CLIENT_ID --value ...`(local ではなく
+     environment 指定で)置くと、EAS のビルドジョブに環境変数として渡り、
+     `app.config.js` が `extra` に写す。`eas.json` に値を書く必要はないし、
+     **`EXPO_PUBLIC_` を付けない**(`EXPO_PUBLIC_` は JS バンドルへの埋め込み用で、
+     この値はネイティブの configure に渡すものなので経路が違う)。
 5. Drive への書き込みには `drive.appdata` の権限が要る。`src/data/device.ts` の
    `googleSignInProvider` が scope を 1 つだけ要求する(`DRIVE_APPDATA_SCOPE`)。同意画面に
    出るのはその 1 つだけなので、広げないこと。
 
 実機での確認手順:
 
-1. 上の設定を済ませ、`npx expo run:ios` / `npx expo run:android` で development build を作る。
+1. 設定を済ませ、`npx expo run:ios` / `npx expo run:android` で development build を作る。
+   クライアント ID が届いていない(環境変数が無い)と、「Googleでつづける」を押したときに
+   「この端末ではまだ Google サインインを使えません」が出ます — そのときは `.env` や
+   EAS のシークレットの変数名(`GOOGLE_WEB_CLIENT_ID` / `GOOGLE_IOS_CLIENT_ID`)を確認してください。
 2. ようこそ画面の「Googleでつづける」を押す → Google の同意画面が出る。承認すると
    画面が初回設定に進む。
 3. 設定 → アカウントでサインイン状態が見える。サインアウトして、もう一度
