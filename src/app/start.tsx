@@ -1,10 +1,14 @@
 /**
  * ようこそ・はじめの設定(#135、デザイン designs/130/02-start)。
  *
- * 1. ようこそ → Google でサインイン(`store.signIn()`。この端末ではまだ使えないので、
- *    結果を出して端末の中だけで先に進む)
+ * 1. ようこそ → アカウントを作らずに「はじめる」(端末の中だけに保存)、または
+ *    Google でサインイン(`store.signIn()`。この端末ではまだ使えないので、結果を
+ *    出して端末の中だけで先に進む)
  * 2. 何を目指しますか(3択)
  * 3. からだのこと(5つ) → 保存して献立の画面へ
+ *
+ * アカウントなしでも使えることが App Store の審査条件なので、主の道はサインイン
+ * しないほうで、サインインは副に置く。データ層はどちらでも同じように動く。
  *
  * サインインの実装(同意画面)はデータ層の `GoogleAuthProvider` が持つ。この画面が
  * 触るのは `openAppData().signIn()` だけで、差し替え口を知らない。
@@ -90,6 +94,9 @@ export default function StartRoute() {
     edited,
   });
 
+  // アカウントを作らずに始める道。サインインも通信も呼ばない。
+  const start = () => setStep('goal');
+
   const signIn = async () => {
     setBusy(true);
     try {
@@ -97,7 +104,7 @@ export default function StartRoute() {
       // 取り消しは利用者の意思なので何も出さない。この端末ではまだ使えないときと、
       // 実装が失敗したときだけ理由を出す — どちらの場合も端末の中だけで先に進める。
       if (result.status === 'unavailable') {
-        setNotice('この端末ではまだ Google サインインを使えません。端末の中だけに保存して続けます。');
+        setNotice('この端末ではまだ Google サインインを使えません。データは端末の中だけに保存して、そのまま続けます。');
       } else if (result.status === 'failed') {
         setNotice(messageOf(result.error));
       }
@@ -158,7 +165,9 @@ export default function StartRoute() {
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       <View style={styles.inner}>
-        {step === 'welcome' && <WelcomeScreen onContinue={signIn} busy={busy} />}
+        {step === 'welcome' && (
+          <WelcomeScreen onStart={start} onContinue={signIn} busy={busy} />
+        )}
         {step === 'goal' && (
           <GoalScreen
             goal={goal}

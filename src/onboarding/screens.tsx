@@ -36,11 +36,21 @@ const ACTIVITIES: readonly { value: Activity; label: string }[] = [
 /** アプリのアイコン。デザインの食器の代わりに、実際に入っている資産を使う。 */
 const ICON = require('../../assets/icon.png');
 
-/** 1. ようこそ。主ボタンは「Googleで続ける」の1つだけ。 */
+/**
+ * 1. ようこそ。アカウントを作らずに始める「はじめる」が主で、Google で入る道は副。
+ *
+ * App Store の審査では、アカウントが無いと使えないアプリは弾かれる。データ層は
+ * サインインしなくても端末の中だけで動き、サインインしたときに手元のデータを
+ * 引き継ぐ(`src/data/store.ts`)ので、画面もそれを主の道として出す。
+ */
 export function WelcomeScreen({
+  onStart,
   onContinue,
   busy = false,
 }: {
+  /** アカウントを作らず、端末の中だけに保存して始める。 */
+  onStart: () => void;
+  /** Google でサインインして始める。 */
   onContinue: () => void;
   busy?: boolean;
 }) {
@@ -55,15 +65,26 @@ export function WelcomeScreen({
       </View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Googleで続ける"
+        accessibilityLabel="はじめる"
+        onPress={onStart}
+        disabled={busy}
+        style={({ pressed }) => [styles.primaryButton, styles.startButton, pressed && styles.pressed]}
+      >
+        <Text style={styles.primaryLabel}>はじめる</Text>
+      </Pressable>
+      <Text style={styles.caption}>
+        データはこの端末に保存されます。{'\n'}Googleで入れると、どの端末でも続きから。
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Googleでつづける"
         onPress={onContinue}
         disabled={busy}
         style={({ pressed }) => [styles.googleButton, pressed && styles.pressed]}
       >
         <Text style={styles.googleMark}>G</Text>
-        <Text style={styles.googleLabel}>{busy ? 'サインインしています' : 'Googleで続ける'}</Text>
+        <Text style={styles.googleLabel}>{busy ? 'サインインしています' : 'Googleでつづける'}</Text>
       </Pressable>
-      <Text style={styles.caption}>アカウントで入れば、どの端末でも続きから始まります。</Text>
     </View>
   );
 }
@@ -469,8 +490,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.text,
   },
+  // ようこそ画面の主ボタン。アカウントなしの道が先に来たので、鉛直の間隔はここが持つ。
+  startButton: { marginTop: spacing.xxl, alignSelf: 'stretch' },
   googleButton: {
-    marginTop: spacing.xxl,
+    marginTop: spacing.lg,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
