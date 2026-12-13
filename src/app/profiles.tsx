@@ -65,7 +65,7 @@ export default function ProfilesRoute() {
           onEdit={() =>
             router.push(activeId === null ? '/profile' : `/profile?id=${activeId}`)
           }
-          onRebuild={() => router.replace('/')}
+          onRebuild={() => router.dismissTo('/')}
           onBack={() => {
             if (router.canGoBack()) {
               router.back();

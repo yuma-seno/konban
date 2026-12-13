@@ -10,7 +10,6 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { MealType } from '../solver/types';
 import { colors, typography } from '../theme';
 import { formatMealType, type MonthCell } from '../plan/view';
-import { TabBar, type TabKey } from './TabBar';
 
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'] as const;
 
@@ -34,7 +33,6 @@ export function MonthView({
   onSelectDay,
   onOpenDay,
   onOpenNutrition,
-  onSelectTab,
 }: {
   year: number;
   month: number;
@@ -48,7 +46,6 @@ export function MonthView({
   onOpenDay: (date: string) => void;
   /** 栄養画面(#135)へ。デザイン ⑤ の右上の導線。 */
   onOpenNutrition: () => void;
-  onSelectTab: (tab: TabKey) => void;
 }) {
   return (
     <View style={styles.screen}>
@@ -126,7 +123,6 @@ export function MonthView({
 
         <Text style={styles.legend}>琥珀は、申告した日。</Text>
       </ScrollView>
-      <TabBar active="plan" onSelect={onSelectTab} />
     </View>
   );
 }

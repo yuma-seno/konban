@@ -214,9 +214,10 @@ export default function ProfileScreen() {
         // 追加した人は一覧に出る。どの人の献立を組むかは一覧で選ぶ。
         router.replace('/profiles');
       } else {
-        // 保存できたら献立画面へ移る。`/` は保存済みのプロフィールを見て月間の献立を出す。
+        // 保存できたら献立画面へ戻る。`/` は保存済みのプロフィールを見て月間の献立を出す。
         // 保存できたことは移動先でも分かるよう、`saved` を渡して `/` に知らせを出させる。
-        router.replace({ pathname: '/', params: { saved: '1' } });
+        // タブの画面はスタックに残っているので、置き換えずに戻る(作り直さない)。
+        router.dismissTo({ pathname: '/', params: { saved: '1' } });
       }
     } catch (error) {
       console.error('プロフィールを保存できませんでした', error);

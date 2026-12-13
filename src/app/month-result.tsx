@@ -30,7 +30,7 @@ export default function MonthResultRoute() {
             input={input}
             date={date}
             onBack={() => router.back()}
-            onGoHome={() => router.replace('/')}
+            onGoHome={() => router.dismissTo('/')}
           />
         ))}
     </SafeAreaView>

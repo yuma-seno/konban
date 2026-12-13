@@ -18,12 +18,11 @@ import {
   listProfiles,
   openAppData,
   type StoredProfile,
-} from '../data';
-import { openDatabases } from '../db';
-import { clearAppData } from '../db/app/reset';
-import { SettingsScreen } from '../settings/screens';
-import { Shell } from '../ui/Shell';
-import { tabRoute } from '../ui/tabs';
+} from '../../data';
+import { openDatabases } from '../../db';
+import { clearAppData } from '../../db/app/reset';
+import { SettingsScreen } from '../../settings/screens';
+import { Shell } from '../../ui/Shell';
 
 export default function SettingsRoute() {
   const [profiles, setProfiles] = useState<StoredProfile[]>([]);
@@ -107,7 +106,6 @@ export default function SettingsRoute() {
         onOpenAccount={openAccount}
         onOpenBody={() => router.push({ pathname: '/start', params: { step: 'body' } })}
         onOpenProfiles={() => router.push('/profiles')}
-        onSelectTab={(tab) => router.replace(tabRoute(tab))}
         onDelete={remove}
       />
     </Shell>
