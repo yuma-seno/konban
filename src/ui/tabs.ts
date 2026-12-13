@@ -1,18 +1,17 @@
 /**
  * タブの行き先。タブの部品(`TabBar`)は押されたことだけを伝え、移動先はここが持つ。
  *
- * 画面のファイルと1対1で並べる。設定を押した先は、いまはプロフィールの画面
- * (目標・家族の編集)で、#135 が設定の画面を入れたらここを差し替える。
+ * 画面のファイルと1対1で並べる。
  */
 import type { TabKey } from './TabBar';
 
-const ROUTES: Record<TabKey, '/' | '/month' | '/shopping' | '/profile'> = {
+const ROUTES: Record<TabKey, '/' | '/month' | '/shopping' | '/settings'> = {
   today: '/',
   plan: '/month',
   shopping: '/shopping',
-  settings: '/profile',
+  settings: '/settings',
 };
 
-export function tabRoute(tab: TabKey): '/' | '/month' | '/shopping' | '/profile' {
+export function tabRoute(tab: TabKey): '/' | '/month' | '/shopping' | '/settings' {
   return ROUTES[tab];
 }

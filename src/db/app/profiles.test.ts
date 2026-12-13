@@ -27,6 +27,10 @@ describe('profiles', () => {
         maxPrepMin: null,
         sex: null,
         age: null,
+        goal: null,
+        heightCm: null,
+        weightKg: null,
+        activity: null,
         createdAt: expect.any(String),
       },
       {
@@ -37,6 +41,10 @@ describe('profiles', () => {
         maxPrepMin: 20,
         sex: null,
         age: null,
+        goal: null,
+        heightCm: null,
+        weightKg: null,
+        activity: null,
         createdAt: expect.any(String),
       },
     ]);
@@ -61,6 +69,49 @@ describe('profiles', () => {
     // 画面から性別を選ばずに保存し直しても、既定値で埋まらない。
     await updateProfile(db, id, { name: 'ゆうま', targets: TARGETS, age: 34 });
     expect(await loadProfile(db, id)).toMatchObject({ sex: null, age: 34 });
+  });
+
+  it('目的(3択)を保存して読み出せる(#135 の初期設定)', async () => {
+    const { db } = await openTestAppDb();
+    const id = await saveProfile(db, { name: 'ゆうま', targets: TARGETS, goal: 'build' });
+
+    expect(await loadProfile(db, id)).toMatchObject({ goal: 'build' });
+
+    await updateProfile(db, id, { name: 'ゆうま', targets: TARGETS, goal: 'lose' });
+    expect(await loadProfile(db, id)).toMatchObject({ goal: 'lose' });
+  });
+
+  it('からだのこと(身長・体重・活動量)を保存して読み出せる(#135)', async () => {
+    const { db } = await openTestAppDb();
+    const id = await saveProfile(db, {
+      name: 'ゆうま',
+      targets: TARGETS,
+      sex: 'male',
+      age: 41,
+      goal: 'lose',
+      heightCm: 178,
+      weightKg: 74.5,
+      activity: 'high',
+    });
+
+    expect(await loadProfile(db, id)).toMatchObject({
+      heightCm: 178,
+      weightKg: 74.5,
+      activity: 'high',
+    });
+
+    await updateProfile(db, id, {
+      name: 'ゆうま',
+      targets: TARGETS,
+      heightCm: 179,
+      weightKg: 73,
+      activity: 'normal',
+    });
+    expect(await loadProfile(db, id)).toMatchObject({
+      heightCm: 179,
+      weightKg: 73,
+      activity: 'normal',
+    });
   });
 
   it('1件ずつ読み出せる。無い id は null', async () => {
@@ -108,6 +159,10 @@ describe('profiles', () => {
         maxPrepMin: 15,
         sex: null,
         age: null,
+        goal: null,
+        heightCm: null,
+        weightKg: null,
+        activity: null,
         createdAt: before.createdAt,
       },
     ]);
