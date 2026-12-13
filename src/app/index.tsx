@@ -50,7 +50,9 @@ function Home({ data }: { data: PlanScreenData }) {
       initial={data.profile.name.slice(0, 1)}
       meals={meals}
       onOpenMeal={() => router.push(`/day/${today}`)}
-      onRecord={() => router.push(`/day/${today}`)}
+      onRecord={() =>
+        router.push({ pathname: '/day/[date]', params: { date: today, declare: 'dinner' } })
+      }
       onOpenPlan={() => router.push(tabRoute('plan'))}
       onSelectTab={(tab) => router.push(tabRoute(tab))}
     />

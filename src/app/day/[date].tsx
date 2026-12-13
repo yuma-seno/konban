@@ -26,13 +26,13 @@ import {
 import { searchFoods, type Food } from '../../plan/foods';
 import { usePlanView, type PlanScreenData } from '../../plan/usePlanView';
 import { dayMeals, formatDayLabel, formatKcal, formatMealMeta } from '../../plan/view';
-import type { MealType } from '../../solver/types';
+import { MEAL_TYPES, type MealType } from '../../solver/types';
 import { DeclareSheet } from '../../ui/DeclareSheet';
 import { DayView } from '../../ui/DayView';
 import { Notice, Shell } from '../../ui/Shell';
 
 export default function DayScreen() {
-  const params = useLocalSearchParams<{ date: string }>();
+  const params = useLocalSearchParams<{ date: string; declare?: string }>();
   const date = typeof params.date === 'string' ? params.date : '';
   const view = usePlanView();
 
@@ -42,18 +42,29 @@ export default function DayScreen() {
     <Shell>
       {view.kind === 'loading' && <Notice text="献立を用意しています" busy />}
       {view.kind === 'failed' && <Notice text={view.message} />}
-      {view.kind === 'ready' && <Day data={view.data} date={date} />}
+      {view.kind === 'ready' && <Day data={view.data} date={date} declare={params.declare} />}
     </Shell>
   );
 }
 
-function Day({ data, date }: { data: PlanScreenData; date: string }) {
+function Day({
+  data,
+  date,
+  declare,
+}: {
+  data: PlanScreenData;
+  date: string;
+  /** ホームの「食べたものを記録」から来たときの食タイプ。シートを開いた状態で出す。 */
+  declare?: string;
+}) {
   /** 申告で差し替えた献立。null なら読み込んだ献立のまま。 */
   const [recomputed, setRecomputed] = useState<RecomputedPlan | null>(null);
   const plan = recomputed?.plan ?? data.plan;
 
   /** シートを開いている枠。null なら閉じている。 */
-  const [sheetFor, setSheetFor] = useState<MealType | null>(null);
+  const [sheetFor, setSheetFor] = useState<MealType | null>(() =>
+    MEAL_TYPES.find((mealType) => mealType === declare) ?? null,
+  );
   const [path, setPath] = useState<DeclarePath>('replace');
   const [query, setQuery] = useState('');
   const [food, setFood] = useState<Food | null>(null);
