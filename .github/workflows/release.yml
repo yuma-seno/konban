@@ -1,0 +1,455 @@
+# Release — one button: declare a version in `app.json`, merge the pull
+# request that declares it, and let the store CD ship it.
+#
+# ## Why this file is hand-written
+#
+# It is not part of what Atomaton ships, so the update machinery never touches
+# it. It lives in `.github/workflows/` beside the generated ones, and it is a
+# file an agent cannot merge — `.github/**` is in `merge.governed_paths` —
+# which is the right owner for a button that ships the app. Atoma's and
+# hisho's release workflows are hand-written for the same reasons; this is
+# that file, adapted to where this repository keeps its version.
+#
+# ## What a release is here
+#
+# `app.json`'s `expo.version` is the single declaration. The store CD gates
+# on it: `scripts/eas-store-cd.sh` builds and submits only a version that has
+# not been submitted yet, so declaring a version and merging IS the release:
+#
+#     app.json expo.version -> deploy.on_merge -> recipes
+#                                               -> android-preview
+#                                               -> stores-android (Play)
+#                                               -> stores-ios (TestFlight)
+#
+# `package.json`'s `version` is not read by the gate and is not kept in step.
+# Nothing else declares a version, so this workflow exists to make the one
+# edit that starts that chain, and to refuse the edits that should never
+# start it: a downgrade, and re-declaring the current version, which the
+# gate would silently skip as already submitted.
+#
+# ## What an empty input means
+#
+# An empty `version` means the bump input decides: `patch` moves the last
+# segment (`0.2.0` -> `0.2.1`), `minor` the middle, `major` the first. With
+# neither given, the run refuses rather than guessing a number nobody chose.
+#
+# ## Why there is no PAT
+#
+# Every write here runs on `GITHUB_TOKEN`, and events never fire for the
+# token's own actions -- each one is bridged explicitly, the same way the
+# machinery bridges an agent's own merges:
+#
+# - the release pull request fires no `pull_request` event, so its required
+#   check would never start: `dispatch-pr-validation.ts` starts it, through
+#   the same bridge an agent's pull request is validated with;
+# - the merge fires no `push`, so `deploy.on_merge` would never run:
+#   `dispatch-cd.ts` starts the deploy, through `dispatchCd`.
+#
+# No secret is read here. The deploy jobs read their own (`EXPO_TOKEN` and
+# friends) when they run.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release, e.g. 0.2.0 (a leading "v" is accepted). Names the version directly; leave empty to derive it from the bump.'
+        required: false
+        default: ''
+        type: string
+      bump:
+        description: 'Which part of the declared version to bump. Required unless "version" names one.'
+        required: false
+        default: '(choose)'
+        type: choice
+        options:
+          - '(choose)'
+          - patch
+          - minor
+          - major
+
+# Read-only at the workflow level; each job grants exactly what its steps need.
+permissions:
+  contents: read
+
+# One release at a time, and the second waits rather than cancelling the first: a
+# release is a version of the whole of main, and two interleaved declarations would
+# race for which version the next one is derived from.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  refuse-bot:
+    name: Refuse a non-human trigger
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Refuse a non-human trigger
+        env:
+          ACTOR: ${{ github.triggering_actor }}
+        run: |
+          case "$ACTOR" in
+            *'[bot]'|github-actions)
+              echo "::error::$ACTOR is not a person. This workflow is dispatched by hand, on purpose."
+              exit 1
+              ;;
+          esac
+          echo "dispatched by $ACTOR"
+
+  release:
+    name: Prepare the release pull request, and start its check
+    needs: refuse-bot
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The branch push, the pull request, and the check dispatch: three writes the
+    # job makes itself, all on the workflow's own token.
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    outputs:
+      version: ${{ steps.version.outputs.new }}
+      tag: ${{ steps.version.outputs.tag }}
+      changed: ${{ steps.write.outputs.changed }}
+      pr: ${{ steps.open.outputs.pr }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        with:
+          bun-version: 1.4.2
+        uses: oven-sh/setup-bun@v2
+
+      - name: Validate the version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED: ${{ inputs.version }}
+          BUMP: ${{ inputs.bump }}
+        run: |
+          set -euo pipefail
+
+          # The declared version, read the same way the store gate reads it:
+          # `app.json`'s `expo.version`, through a JSON parser, not a grep, so
+          # this workflow and `scripts/eas-store-cd.sh` can never disagree
+          # about what is declared.
+          CURRENT=$(jq -r '.expo.version' app.json)
+
+          # A leading `v` is how a tag is written and how a person says it out
+          # loud; the declaration is bare. Accept both, store one.
+          #
+          # With no version named, the bump is required -- the input is a choice
+          # whose first option is a sentinel, so a person pressing the button picks
+          # which segment moves. '(choose)' reaching here means it was not picked,
+          # and a run that guessed would release under a number nobody chose. The
+          # segment being bumped is required to be a number so that a prerelease
+          # with no number to bump fails loudly rather than deriving nonsense -- a
+          # person names that one.
+          if [ -n "$REQUESTED" ]; then
+            NEW="${REQUESTED#v}"
+          else
+            case "$BUMP" in
+              patch)
+                LAST="${CURRENT##*.}"
+                if ! [[ "$LAST" =~ ^[0-9]+$ ]]; then
+                  echo "::error::cannot bump the last segment of '${CURRENT}': it is not a number. Name the version explicitly."
+                  exit 1
+                fi
+                NEW="${CURRENT%.*}.$(( LAST + 1 ))"
+                ;;
+              minor)
+                MIDDLE="${CURRENT#*.}"; MIDDLE="${MIDDLE%%.*}"
+                if ! [[ "$MIDDLE" =~ ^[0-9]+$ ]]; then
+                  echo "::error::cannot bump the middle segment of '${CURRENT}': it is not a number. Name the version explicitly."
+                  exit 1
+                fi
+                NEW="${CURRENT%%.*}.$(( MIDDLE + 1 )).0"
+                ;;
+              major)
+                FIRST="${CURRENT%%.*}"
+                if ! [[ "$FIRST" =~ ^[0-9]+$ ]]; then
+                  echo "::error::cannot bump the first segment of '${CURRENT}': it is not a number. Name the version explicitly."
+                  exit 1
+                fi
+                NEW="$(( FIRST + 1 )).0.0"
+                ;;
+              *)
+                echo "::error::no version was named and no bump was chosen. Pick 'patch', 'minor' or 'major' in the form, or type the version. Nothing has been derived."
+                exit 1
+                ;;
+            esac
+            echo "::notice::bumping ${BUMP}: ${CURRENT} -> ${NEW}"
+          fi
+
+          if ! [[ "$NEW" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::'${NEW}' is not a plain semver version. Expected X.Y.Z, optionally with a -prerelease suffix."
+            exit 1
+          fi
+
+          # The one thing that is not a judgement: does the number go up? Equal
+          # is allowed -- re-declaring the same version is how a release whose
+          # publish failed is retried.
+          #
+          # Not `sort -V` on the whole string. GNU version sort orders a
+          # prerelease ABOVE its release, so it would call 1.0.0-rc.1 -> 1.0.0 a
+          # downgrade. The core is compared with it; the prerelease is not.
+          is_downgrade() {
+            local cur="$1" new="$2"
+            local cur_core="${cur%%-*}" new_core="${new%%-*}"
+            local lower_core
+            lower_core=$(printf '%s\n%s\n' "$cur_core" "$new_core" | sort -V | head -n1)
+            if [ "$lower_core" != "$cur_core" ]; then
+              return 0
+            fi
+            if [ "$cur_core" != "$new_core" ]; then
+              return 1
+            fi
+
+            # Equal cores. A prerelease is below its release, so a final version
+            # is never below its own prerelease, and the reverse is a downgrade.
+            local cur_pre="" new_pre=""
+            if [ "$cur" != "$cur_core" ]; then cur_pre="${cur#*-}"; fi
+            if [ "$new" != "$new_core" ]; then new_pre="${new#*-}"; fi
+            if [ -z "$cur_pre" ] && [ -n "$new_pre" ]; then return 0; fi
+            if [ -n "$cur_pre" ] && [ -z "$new_pre" ]; then return 1; fi
+            if [ -z "$cur_pre" ] && [ -z "$new_pre" ]; then return 1; fi
+
+            local lower_pre
+            lower_pre=$(printf '%s\n%s\n' "$cur_pre" "$new_pre" | sort -V | head -n1)
+            if [ "$lower_pre" != "$cur_pre" ]; then
+              return 0
+            fi
+            return 1
+          }
+
+          if is_downgrade "$CURRENT" "$NEW"; then
+            echo "::error::${NEW} is below the declared ${CURRENT}. A release does not go backwards; if this is a correction, ship it as a new version."
+            exit 1
+          fi
+
+          if [ "$NEW" = "$CURRENT" ]; then
+            echo "::error::${NEW} is already declared. The store gate skips a submitted version, so re-declaring it would release nothing."
+            exit 1
+          fi
+
+          echo "current=${CURRENT}" >> "$GITHUB_OUTPUT"
+          echo "new=${NEW}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${NEW}" >> "$GITHUB_OUTPUT"
+          echo "declaring ${CURRENT} -> ${NEW}"
+
+      - name: Write the version
+        id: write
+        env:
+          NEW: ${{ steps.version.outputs.new }}
+          CURRENT: ${{ steps.version.outputs.current }}
+        run: |
+          set -euo pipefail
+
+          # Line-anchored, and matched against the exact current value: the
+          # manifest's own `version` is the only line of this shape, so the one
+          # line this can touch is the declaration itself. A JSON rewrite through
+          # jq would reformat the whole file and bury the one-line diff.
+          sed -i "s/^    \"version\": \"${CURRENT}\",/    \"version\": \"${NEW}\",/" app.json
+
+          CHANGED_LINES=$(git diff --numstat -- app.json | awk '{print $1 + $2}')
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::app.json already declares ${NEW}; nothing to open a pull request for."
+          elif [ "$CHANGED_LINES" != "2" ]; then
+            echo "::error::the version edit touched ${CHANGED_LINES} lines of app.json, not the one declaration line. Refusing to open a pull request for it."
+            git --no-pager diff -- app.json
+            exit 1
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git --no-pager diff -- app.json
+          fi
+
+      - name: Open the pull request, and start its check
+        id: open
+        if: steps.write.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEW: ${{ steps.version.outputs.new }}
+          CURRENT: ${{ steps.version.outputs.current }}
+          ACTOR: ${{ github.triggering_actor }}
+        run: |
+          set -euo pipefail
+          BRANCH="release/v${NEW}"
+
+          git config user.name "konban-release"
+          git config user.email "konban-release@users.noreply.github.com"
+          git checkout -q -b "$BRANCH"
+          git add app.json
+
+          # Through a file, not `-m`: a multi-line message written inline has to
+          # start its continuation lines at column 0 to keep them out of the
+          # commit body's indentation -- and column 0 leaves this block scalar,
+          # which makes the whole workflow unparseable.
+          MSG=$(mktemp)
+          {
+            echo "release: declare ${NEW}"
+            echo
+            echo "Prepared by .github/workflows/release.yml, dispatched by ${ACTOR}."
+            echo
+            echo "app.json expo.version ${CURRENT} -> ${NEW}. Merging this ships it"
+            echo "to the stores; nothing else declares a version."
+          } > "$MSG"
+          git commit -q -F "$MSG"
+          rm -f "$MSG"
+
+          # Force, because the branch is derived from the input: re-running for the
+          # same version should reproduce it rather than conflict with the previous
+          # attempt. Nothing hand-written belongs here.
+          #
+          # The push is made with GITHUB_TOKEN, so it fires no event -- that is
+          # why the check is dispatched below rather than waited for.
+          git push -q --force origin "$BRANCH"
+
+          {
+            echo "Declares version \`${NEW}\` in \`app.json\` (was \`${CURRENT}\`)."
+            echo
+            echo "Prepared by \`.github/workflows/release.yml\`, dispatched by @${ACTOR}. No agent was involved."
+            echo
+            echo "Merging this **is** the release: \`deploy.on_merge\` runs recipes, android-preview, stores-android and stores-ios in order, and the store gate submits this version because it has not been submitted yet."
+            echo
+            echo "This workflow merges the pull request itself once the required check has run and passed, and waits for the deploy run to finish."
+          } > /tmp/body.md
+
+          EXISTING=$(gh pr list --head "$BRANCH" --state open --json number -q '.[0].number // empty')
+          if [ -n "$EXISTING" ]; then
+            gh pr edit "$EXISTING" --body-file /tmp/body.md
+            echo "::notice::updated pull request #${EXISTING}"
+          else
+            gh pr create \
+              --title "release: declare ${NEW}" \
+              --body-file /tmp/body.md \
+              --head "$BRANCH"
+          fi
+
+          # Read back rather than parsed out of `gh pr create`: the URL is what it
+          # prints, and an edit prints nothing at all.
+          PR=$(gh pr list --head "$BRANCH" --state open --json number -q '.[0].number // empty')
+          if [ -z "$PR" ]; then
+            echo "::error::the release pull request for ${BRANCH} could not be found after it was created."
+            exit 1
+          fi
+          echo "pr=${PR}" >> "$GITHUB_OUTPUT"
+
+          # A pull request opened with GITHUB_TOKEN fires no event, so nothing
+          # starts the check the ruleset requires. Through the validator's bridge:
+          # `atomaton-validate-pr.yml` holds `checks: write` and writes the
+          # required `atomaton-check` run itself, the same script an agent's pull
+          # request is validated through. No `--ask`: the release body names no
+          # `/<agent>`, so validation dispatches nobody.
+          bun .github/atomaton-runtime/scripts/dispatch-pr-validation.ts \
+            --repo "$GITHUB_REPOSITORY" --number "$PR" --branch "$BRANCH" --asked-by-person true
+
+  merge-release:
+    name: Merge the release pull request, and wait for the deploy
+    needs: release
+    runs-on: ubuntu-latest
+    # The merge's own Deploy run: recipes, an Android preview build, and two
+    # store builds with submits, in sequence. A budget shorter than that path
+    # reports a timeout as a failed release.
+    timeout-minutes: 180
+    # The merge is made with the workflow's own token, so it fires no `push` --
+    # the deploy is dispatched through the bridge below, which is why
+    # `actions: write` is here too.
+    permissions:
+      contents: write
+      pull-requests: write
+      checks: read
+      actions: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        with:
+          bun-version: 1.4.2
+        uses: oven-sh/setup-bun@v2
+
+      - name: Merge the release pull request, and wait for the deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ needs.release.outputs.pr }}
+          CHANGED: ${{ needs.release.outputs.changed }}
+          TAG: ${{ needs.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "$PR" ]; then
+            echo "::error::Release reported a changed version but no pull request number."
+            exit 1
+          fi
+
+          # Wait for the REQUIRED check to EXIST, not for the visible checks to
+          # finish. It is written by the validator once CI has concluded, so on a
+          # pull request opened moments ago `atomaton-check` is not in the rollup
+          # yet, and every check that IS visible can be green while the deciding
+          # one does not exist. The measured failure was a merge the base branch
+          # policy refused in exactly that state.
+          SEEN=""
+          for _ in $(seq 1 90); do
+            SEEN=$(gh pr view "$PR" --repo "$REPO" --json statusCheckRollup --jq '[.statusCheckRollup[] | select(.name == "atomaton-check")] | length')
+            if [ "$SEEN" != "0" ] && [ -n "$SEEN" ]; then break; fi
+            sleep 10
+          done
+          if [ "$SEEN" = "0" ] || [ -z "$SEEN" ]; then
+            echo "::error::the required check never registered on #$PR in fifteen minutes. Read the check workflow's run; once it has run, merge by hand and re-run this job."
+            exit 1
+          fi
+
+          # Now that the deciding check exists, watch everything on the pull
+          # request. A red change is not merged: this fails and leaves the pull
+          # request open.
+          gh pr checks "$PR" --repo "$REPO" --watch --fail-fast --interval 10
+
+          # The merge is made with GITHUB_TOKEN, so it fires no `push`, and
+          # `deploy.on_merge` never runs on its own -- the dispatch below is the
+          # bridge for that, the same one the machinery's own merges go through.
+          gh pr merge "$PR" --repo "$REPO" --merge
+
+          # The merge commit is the fact the next stage needs; poll rather than
+          # assume the command's exit means the merge happened.
+          SHA=""
+          for _ in $(seq 1 60); do
+            SHA=$(gh pr view "$PR" --repo "$REPO" --json mergeCommit --jq '.mergeCommit.oid // empty')
+            if [ -n "$SHA" ]; then break; fi
+            sleep 10
+          done
+          if [ -z "$SHA" ]; then
+            echo "::error::#${PR} merged but GitHub reported no merge commit, so the Deploy run cannot be found."
+            exit 1
+          fi
+
+          # Through the bridge, with `trigger=merge` behind it: the deploy plans
+          # the `on_merge` entries, and the store gate submits the version this
+          # pull request declared.
+          bun .github/atomaton-runtime/scripts/dispatch-cd.ts --repo "$REPO" --ref main
+
+          # The dispatched run is the one to watch. It may not exist for a few
+          # seconds; the first match for this commit is the right one.
+          RUN=""
+          for _ in $(seq 1 60); do
+            RUN=$(gh run list --repo "$REPO" --workflow atomaton-deploy.yml --event workflow_dispatch --commit "$SHA" --limit 1 --json databaseId --jq '.[0].databaseId // empty' 2>/dev/null || true)
+            if [ -n "$RUN" ]; then break; fi
+            sleep 10
+          done
+          if [ -z "$RUN" ]; then
+            echo "::error::No Deploy run appeared for ${SHA}. See https://github.com/${REPO}/actions"
+            exit 1
+          fi
+
+          echo "Waiting for Deploy run ${RUN} for ${SHA}."
+          if ! gh run watch "$RUN" --repo "$REPO" --exit-status --interval 10; then
+            echo "::error::The Deploy run for ${SHA} failed: https://github.com/${REPO}/actions/runs/${RUN}"
+            exit 1
+          fi
+
+          echo "Deploy run ${RUN} finished; ${TAG} is submitted."
