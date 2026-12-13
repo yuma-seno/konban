@@ -1,0 +1,32 @@
+{
+  "messages": [
+    {
+      "role": "user",
+      "content": "Issue #154: #148 実装(2/4): 画面の読み書きをデータ層に差し替える\n**Labels:** atomaton/sub-issue, atomaton/launched\n**Sub-issue of:** #148\n\n`docs/148-data-layer-decisions.md`（`atomaton/issue-148` ブランチにマージ済み、PR #151）の §4 を実装する。#148 の実装 4 段のうちの第 2 段。**先に兄弟 issue（文書スキーマ・UUID 化）がマージ済みであること。**\n\n## スコープ\n\n- `src/db/app/*` を直接読み書きしている画面を、`openUserDataStore` が返すデータ層に差し替える:\n  - プロフィール: `src/app/start.tsx` の `saveProfile` / `updateProfile`、プロフィール一覧・切り替え。\n  - 献立: `src/plan/usePlanView.ts` の `loadActiveProfile` → `ensurePlanForDate` → `savePlan`。\n  - 買い物: `src/app/shopping.tsx` の読み書き。\n  - パントリー: `src/app/pantry.tsx` の読み書き。\n  - 設定の「データを削除」: `store.deleteAll()` を呼び、成功後に `app.db` の `meal_slots` → `plans` → `profiles` を 1 つのトランザクションで消し、移行済み印のファイルを消す。`deleteAll` が失敗したら `app.db` には触れずエラーを画面に出す。\n- `savePlan` / `loadPlan` 相当の変換（`slots` の組み立て・分解、`StoredPlan` を作る変換）は 1 か所に集める。\n- `app.db` のテーブルへの**新規書き込みが無くなる**こと（行の読み出しは移行用に残す）。テーブル自体は落とさない。\n- `src/db/app/*.test.ts` と `src/plan/{ensure,declare,flow}.test.ts` を新しい保存先に合わせる。移行後も献立・買い物・パントリーが同じ内容で開けることをテストで固定する。\n\n## 受け入れ基準\n\n- 画面のプロフィール・献立・買い物・パントリーの読み書きがすべてデータ層を通る。`app.db` の当該テーブルへの新規書き込みが無い（grep で確認できる）。\n- 設定の「データを削除」が決定文書 §4 の順で動くことをテストで固定。\n- `npm test` / `npm run typecheck` / `npm run lint` がクリーン。\n\n## 制約\n\n- 作業ブランチは `atomaton/issue-148` から切る。最初に `docs/148-data-layer-decisions.md` と親 #148 を読むこと。\n- 差し込み口・暫定サインイン実装・移行の印は、この issue では行わない（第 3・4 段の仕事）。\n\n## 完了条件\n\nPR が `atomaton/issue-148` にマージされ、マージ後のブランチで上の受け入れ基準が観察できること。",
+      "atoma_metadata": {
+        "source": "github",
+        "layer": "github-context",
+        "event_type": "issue_opened",
+        "id": "issue-154",
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-13T04:03:36Z"
+      }
+    },
+    {
+      "role": "user",
+      "content": "The people you may call in your closing message: @yuma-seno. @yuma-seno is the one this work belongs to.\n\nA closing message calls at most one thing: one agent, as a line holding nothing but `/name`; or one of those people, as a single `@login`; or nobody, and the machinery tells the person this work belongs to. A mention of one of them is a call — write one only when you are handing the work to them. Two calls, an agent and a person or two of either, are refused: the message is posted with its mentions left as text, nothing in it is started, and the machinery makes the call itself."
+    },
+    {
+      "role": "user",
+      "content": "This run was started by the `atomaton` agent, which is waiting on your result. When you finish, report back to it: end your response with a line holding nothing but `/atomaton`, followed by what you concluded and what it should do next. Do not end with a plain comment and no such line -- the agent that started you would never be told the work is done."
+    }
+  ],
+  "metadata": {
+    "github_context": {
+      "version": 1,
+      "snapshot_hash": "eb71e853241783bd8fee2011897a6b32809e0b3d47f8c7e3db80d03e0fff2a47",
+      "event_count": 1,
+      "agent": "engineer"
+    }
+  }
+}
