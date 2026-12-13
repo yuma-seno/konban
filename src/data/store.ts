@@ -52,6 +52,13 @@ export type UserDataStore = {
   save<K extends SectionKey>(key: K, value: SectionValues[K]): Promise<SaveResult>;
   /** サインインして同期先から復元する。初めてなら手元の内容で登録する。 */
   signIn(): Promise<SignInResult>;
+  /**
+   * サインインしているか。
+   *
+   * アカウントの表示名は返さない。要求する権限は `drive.appdata` だけで、名前も
+   * メールアドレスも読めない(`auth.ts` の `DRIVE_APPDATA_SCOPE`)。
+   */
+  signInStatus(): Promise<{ signedIn: boolean }>;
   signOut(): Promise<void>;
   /** アプリデータと端末のキャッシュを消す。 */
   deleteAll(): Promise<DeleteResult>;
@@ -288,6 +295,11 @@ export function createUserDataStore(options: {
         const result = await sync();
         return { status: 'signed-in', data: result.data, pending: result.reason };
       });
+    },
+
+    async signInStatus() {
+      // トークンがあればサインインしている。直列化は要らない(端末も同期先も触らない)。
+      return { signedIn: (await options.auth.accessToken()) !== null };
     },
 
     async signOut() {

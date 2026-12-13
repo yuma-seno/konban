@@ -9,12 +9,25 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing, typography } from '../theme';
 import { TabBar, type TabKey } from '../ui/TabBar';
 
-/** 本物のサインインが入るまで、画面に出せるアカウントは無い。 */
+/** サインインしていないときの、名前の位置。 */
 const SIGNED_OUT_NAME = 'ゲスト';
+
+/**
+ * サインイン済みのときの、名前の位置。
+ *
+ * 表示名は出さない。要求する権限は `drive.appdata` だけで、アカウントの名前も
+ * メールアドレスも読めない(`src/data/auth.ts` の `DRIVE_APPDATA_SCOPE`)。
+ */
+const SIGNED_IN_NAME = 'サインイン済み';
+
+/** サインアウトで何が起きるか。アカウント行のキャプションと確認ダイアログで言う。 */
+export const SIGN_OUT_NOTE =
+  '端末のデータは消え、Drive に残ったデータはまたサインインすれば戻せます。';
 
 export function SettingsScreen({
   profileCount,
   bodyReady,
+  signedIn,
   onOpenAccount,
   onOpenBody,
   onOpenProfiles,
@@ -25,6 +38,8 @@ export function SettingsScreen({
   profileCount: number;
   /** 年齢と性別が入っていれば、目安を出せている。 */
   bodyReady: boolean;
+  /** サインインしていれば、アカウント行はサインアウトの入口になる。 */
+  signedIn: boolean;
   onOpenAccount: () => void;
   onOpenBody: () => void;
   onOpenProfiles: () => void;
@@ -32,7 +47,7 @@ export function SettingsScreen({
   onSelectTab: (tab: TabKey) => void;
   onDelete: () => void;
 }) {
-  const name = SIGNED_OUT_NAME;
+  const name = signedIn ? SIGNED_IN_NAME : SIGNED_OUT_NAME;
 
   return (
     <View style={styles.screen}>
@@ -47,16 +62,20 @@ export function SettingsScreen({
           style={({ pressed }) => [styles.accountCard, pressed && styles.pressed]}
         >
           <View style={styles.avatar}>
-            <Text style={styles.avatarMark}>{name.slice(0, 1)}</Text>
+            <Text style={styles.avatarMark}>{signedIn ? '✓' : name.slice(0, 1)}</Text>
           </View>
           <View style={styles.accountText}>
             <Text style={styles.accountName}>{name}</Text>
-            <Text style={styles.accountCaption}>Google アカウントでログイン</Text>
+            <Text style={styles.accountCaption}>
+              {signedIn ? SIGN_OUT_NOTE : 'Google アカウントでログイン'}
+            </Text>
           </View>
           <Text style={styles.chevron}>›</Text>
         </Pressable>
 
-        <Text style={styles.lead}>アカウントで入れば、{'\n'}どの端末でも続きから始まります。</Text>
+        {!signedIn && (
+          <Text style={styles.lead}>アカウントで入れば、{'\n'}どの端末でも続きから始まります。</Text>
+        )}
 
         <Text style={styles.sectionLabel}>あなたの設定</Text>
         <Row

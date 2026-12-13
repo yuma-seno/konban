@@ -130,6 +130,24 @@ function Screen({ name }: { name: string }) {
         <SettingsScreen
           profileCount={2}
           bodyReady
+          signedIn={false}
+          onOpenAccount={() => {}}
+          onOpenBody={() => {}}
+          onOpenProfiles={() => {}}
+          onSelectTab={() => {}}
+          onDelete={() => {}}
+        />
+      </View>
+    );
+  }
+
+  if (name === 'settings-signed-in') {
+    return (
+      <View style={{ width: 390, height: 844, backgroundColor: colors.background }}>
+        <SettingsScreen
+          profileCount={2}
+          bodyReady
+          signedIn
           onOpenAccount={() => {}}
           onOpenBody={() => {}}
           onOpenProfiles={() => {}}
