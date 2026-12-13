@@ -18008,24 +18008,17 @@ var MAX_FILE_BYTES = 1024 * 1024;
 // src/entrypoints/tools/mcp/lib/fetch-body.ts
 var FETCH_BODY_DIR = `${WORKSPACE_PATH}/fetch`;
 var FETCH_BODY_FILE_BUDGET = Math.floor(MAX_FILE_BYTES / 3);
-var FETCH_BODY_LINE_WIDTH = 500;
-function isHighSurrogate(code) {
-  return code >= 55296 && code <= 56319;
-}
-function wrap(text, width) {
+// A line is what the response itself breaks at: the file gets no newline the response did
+// not have, so a one-line body (an SVG, a minified script) is saved as it arrived and still
+// reads by line number -- `read` splits a line too long for one result and names the
+// character to continue from, which is why nothing here needs to break a line itself.
+function wrap(text) {
   const lines = [];
   let at = 0;
-  for (const paragraph of text.split(`
+  for (const line of text.split(`
 `)) {
-    let from = 0;
-    do {
-      let to = Math.min(from + width, paragraph.length);
-      if (to < paragraph.length && isHighSurrogate(paragraph.charCodeAt(to - 1)))
-        to -= 1;
-      lines.push({ text: paragraph.slice(from, to), start: at + from });
-      from = to;
-    } while (from < paragraph.length);
-    at += paragraph.length + 1;
+    lines.push({ text: line, start: at });
+    at += line.length + 1;
   }
   return lines;
 }
@@ -18043,21 +18036,29 @@ function droppedMarker(dropped) {
 }
 function saveFetchBody(request, text, budget = TOOL_OUTPUT_BUDGET) {
   const saved_to = fetchBodyPath(request);
-  const wrapped = wrap(text, FETCH_BODY_LINE_WIDTH);
+  const wrapped = wrap(text);
   const room = FETCH_BODY_FILE_BUDGET - droppedMarker(text.length).length;
+  const kept = [];
   let used = 0;
   let saved = 0;
-  let kept = 0;
   for (const line of wrapped) {
     const through = used + line.text.length;
-    if (through > room)
+    if (through > room) {
+      // A line wider than the room left is kept as far as it fits: the front of the
+      // response is what the file is for, and the marker says where the rest went.
+      const take = room - used;
+      if (take > 0) {
+        kept.push({ text: line.text.slice(0, take), start: line.start });
+        saved = line.start + take;
+      }
       break;
+    }
+    kept.push(line);
     used = through + 1;
     saved = line.start + line.text.length;
-    kept += 1;
   }
   const dropped = text.length - saved;
-  const file = wrapped.slice(0, kept).map((line) => line.text).join(`
+  const file = kept.map((line) => line.text).join(`
 `) + (dropped > 0 ? droppedMarker(dropped) : "");
   try {
     mkdirSync(FETCH_BODY_DIR, { recursive: true });
@@ -18066,12 +18067,12 @@ function saveFetchBody(request, text, budget = TOOL_OUTPUT_BUDGET) {
     throw new Error(`the response from ${request.url} could not be saved to ${saved_to}: ${error.message}`);
   }
   let boundary = 0;
-  for (let i = 1;i < kept; i += 1) {
-    if (wrapped[i].start > budget)
+  for (let i = 1;i < kept.length; i += 1) {
+    if (kept[i].start > budget)
       break;
     boundary = i;
   }
-  const shown = boundary === 0 ? Math.min(budget, saved) : wrapped[boundary].start;
+  const shown = boundary === 0 ? Math.min(budget, saved) : kept[boundary].start;
   const fileLines = file.split(`
 `);
   if (fileLines.length > 0 && fileLines[fileLines.length - 1] === "")
