@@ -1,0 +1,32 @@
+{
+  "messages": [
+    {
+      "role": "user",
+      "content": "Issue #155: #148 実装(3・4/4): 暫定サインインと app.db からの移行・削除\n**Labels:** atomaton/sub-issue, atomaton/launched\n**Sub-issue of:** #148\n\n`docs/148-data-layer-decisions.md`（`atomaton/issue-148` ブランチにマージ済み、PR #151）の §3・§4 を実装する。#148 の実装 4 段のうちの第 3・4 段。**先に兄弟 issue 2 件（文書スキーマ・画面差し替え）がマージ済みであること。**\n\n## スコープ\n\n1. **暫定サインイン実装**（決定 §3）:\n   - `GoogleAuthProvider` の暫定実装を作る: `restore()` は常にセッション無し、`signIn()` は「使えない」を返す。`device.ts` の `openUserDataStore({ provider })` に渡す。\n   - ようこそ画面のサインインが `store.signIn()` を通る。スタブのままでは結果を表示してローカルだけで先に進める。\n   - セッション無しのとき `save` / `load` は端末のキャッシュだけを読み書きし Drive を呼ばない（既存実装の分岐を利用）。\n   - 差し替え口が `GoogleAuthProvider` 1 つであることがコードで読めること。\n2. **移行**（決定 §4）:\n   - 移行済み印は文書とは別の端末ローカルファイル（例: `konban-meta.json`、`TextFile` パターン）に置く。\n   - 移行は決定文書の条件 1〜4 が全部成り立つときだけ、1 回だけ。数値 id は `newId` で UUID に振り直し、`plans.profile_id` も同じ対応表で写す。順序は「ローカル文書に保存 → 印を立てる」。\n   - サインインしていない端末は条件 1（同期先が空）を飛ばしてローカル移行だけ行う。\n   - **初回サインインの採用規則**: 印が立っている端末の初回サインインでは、Drive のプロフィール・献立セクションが空でなければ Drive 側を採り移行済みローカルのその 2 セクションを捨てる。空なら移行済みローカルを上げる。この「1 度だけ効かせる」状態は印そのものでは表せないため、実装の詳細としてここで決めてよい（reviewer 指摘）。\n   - 初回サインイン後は既存のセクション単位マージに任せ、`app.db` からの再移行はしない。\n   - 移行後も献立・買い物・パントリーが同じ内容で開けることをテストで固定する。\n\n## 受け入れ基準\n\n- ようこそ画面のサインインが `store.signIn()` を通る。スタブのままでも差し替え口が 1 つであることがコードで読める。\n- 既存 `app.db` のデータが決定文書 §4 の条件どおり文書へ移ることをテストで固定（サインイン済み・未サインイン・Drive に既存データありの 3 ケース以上）。\n- 設定の「データを削除」が `deleteAll` → `app.db` 破棄 → 印消去の順で動く。\n- `npm test` / `npm run typecheck` / `npm run lint` がクリーン。\n\n## 制約\n\n- 作業ブランチは `atomaton/issue-148` から切る。最初に `docs/148-data-layer-decisions.md` と親 #148 を読むこと。\n- 実アカウントでの Drive 読み書き検証は CI でできないため、development build での手順を PR 本文に書く（受け入れ基準の一部）。\n\n## 完了条件\n\nPR が `atomaton/issue-148` にマージされ、マージ後のブランチで上の受け入れ基準が観察できること。",
+      "atoma_metadata": {
+        "source": "github",
+        "layer": "github-context",
+        "event_type": "issue_opened",
+        "id": "issue-155",
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-13T04:03:54Z"
+      }
+    },
+    {
+      "role": "user",
+      "content": "The people you may call in your closing message: @yuma-seno. @yuma-seno is the one this work belongs to.\n\nA closing message calls at most one thing: one agent, as a line holding nothing but `/name`; or one of those people, as a single `@login`; or nobody, and the machinery tells the person this work belongs to. A mention of one of them is a call — write one only when you are handing the work to them. Two calls, an agent and a person or two of either, are refused: the message is posted with its mentions left as text, nothing in it is started, and the machinery makes the call itself."
+    },
+    {
+      "role": "user",
+      "content": "This run was started by the `atomaton` agent, which is waiting on your result. When you finish, report back to it: end your response with a line holding nothing but `/atomaton`, followed by what you concluded and what it should do next. Do not end with a plain comment and no such line -- the agent that started you would never be told the work is done."
+    }
+  ],
+  "metadata": {
+    "github_context": {
+      "version": 1,
+      "snapshot_hash": "6960a8fa800dbffe7ecaeabf9d3b265dc6678a57334337ba6a8bad7062144828",
+      "event_count": 1,
+      "agent": "engineer"
+    }
+  }
+}
