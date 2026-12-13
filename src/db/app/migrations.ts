@@ -72,6 +72,17 @@ export const appMigrations: readonly Migration[] = [
       CREATE UNIQUE INDEX meal_slots_position ON meal_slots (plan_id, date, meal_type);
     `,
   },
+  {
+    // ビタミン・ミネラルの基準値(食事摂取基準)を引くための年齢と性別(#135)。
+    // からだの情報のうち、保存するのはこの2つだけ。身長・体重・活動量は目標 kcal を
+    // 出すための入力で、出した目標そのものを保存しているので持たない。
+    // 既にある行は null のまま(基準値が出せないので、画面が入力を促す)。
+    version: 3,
+    sql: `
+      ALTER TABLE profiles ADD COLUMN sex TEXT;
+      ALTER TABLE profiles ADD COLUMN age INTEGER;
+    `,
+  },
 ];
 
 /**
