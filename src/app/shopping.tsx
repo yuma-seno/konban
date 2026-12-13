@@ -40,9 +40,15 @@ type Load =
   | { status: 'failed' };
 
 export default function ShoppingScreen() {
-  const planId = parsePlanId(useLocalSearchParams().planId);
+  const params = useLocalSearchParams();
+  const planId = parsePlanId(params.planId);
+  // 1日詳細の「この日の買い物を見る」から来たときは、その日だけの範囲で開く。
+  // 渡されなければ今日から日曜まで(この画面の既定)。
+  const from = parseIsoDate(params.from);
 
-  const [range, setRange] = useState<ShoppingRange>(() => defaultRange(todayIso(new Date())));
+  const [range, setRange] = useState<ShoppingRange>(() =>
+    from === null ? defaultRange(todayIso(new Date())) : { from, to: from },
+  );
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
@@ -249,6 +255,12 @@ async function loadLatestPlan(db: AppDatabase): Promise<StoredPlan | null> {
 }
 
 /** ルートの `planId`。数にならない値は「指定なし」として扱う。 */
+/** `YYYY-MM-DD` のときだけ日付として返す。URL から来る値なので、形を確かめてから使う。 */
+function parseIsoDate(value: string | string[] | undefined): string | null {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return raw !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null;
+}
+
 function parsePlanId(value: string | string[] | undefined): number | null {
   const raw = Array.isArray(value) ? value[0] : value;
   const id = Number(raw);

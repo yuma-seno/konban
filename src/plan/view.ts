@@ -7,7 +7,7 @@
  * 残るようにするため(`app.db` のスキーマの注記を参照)。
  */
 import type { StoredMealSlot, StoredPlan } from '../db/app/plans';
-import { NUTRIENTS, type EngineRecipe, type NutritionTargets } from '../solver/types';
+import { NUTRIENTS, type EngineRecipe, type MealType, type NutritionTargets } from '../solver/types';
 import { subtractNutrition, zeroNutrition } from '../solver/model';
 
 /** 月間俯瞰の1日ぶんのカード。 */
@@ -27,6 +27,13 @@ export interface DayCell {
    * だからカードの差は素の日次目標(`StoredProfile.targets`)と比べる。
    */
   gap: NutritionTargets;
+  /**
+   * その日に申告した食事がある。カレンダーの印を琥珀にする(親 Issue #130)。
+   *
+   * レシピを持たない食事(`recipeId` が null)が申告の印。済んだ食事を再計算で固定
+   * した枠はレシピを持ったままなので、これとは区別できる。
+   */
+  declared: boolean;
 }
 
 /** 1日詳細の1食。 */
@@ -53,10 +60,12 @@ export interface DayMeal {
 /** 保存済み献立を、日付ごとのカードにする。日付順。 */
 export function dayCells(plan: StoredPlan, targets: NutritionTargets): DayCell[] {
   const totals = new Map<string, NutritionTargets>();
+  const declared = new Set<string>();
   for (const slot of plan.slots) {
     const total = totals.get(slot.date) ?? zeroNutrition();
     for (const nutrient of NUTRIENTS) total[nutrient] += slot.nutrition[nutrient];
     totals.set(slot.date, total);
+    if (slot.recipeId === null) declared.add(slot.date);
   }
 
   return [...totals.entries()]
@@ -66,6 +75,7 @@ export function dayCells(plan: StoredPlan, targets: NutritionTargets): DayCell[]
       dayOfMonth: Number(date.slice(8, 10)),
       actual,
       gap: subtractNutrition(actual, targets),
+      declared: declared.has(date),
     }));
 }
 
@@ -123,7 +133,95 @@ function weekdayOf(date: string): number {
   return new Date(`${date}T00:00:00Z`).getUTCDay();
 }
 
+/** 食タイプの表示名。献立の並びと同じ順で使う。 */
+const MEAL_TYPE_LABELS: Record<MealType, string> = {
+  breakfast: '朝食',
+  lunch: '昼食',
+  dinner: '夕食',
+  snack: '間食',
+};
+
+export function formatMealType(mealType: MealType): string {
+  return MEAL_TYPE_LABELS[mealType];
+}
+
 const WEEKDAY_LABELS = ['日', '月', '火', '水', '木', '金', '土'] as const;
+
+/** カレンダーの1日。`cell` が null なら、その日は献立の期間に無い。 */
+export interface MonthCell {
+  date: string;
+  dayOfMonth: number;
+  cell: DayCell | null;
+}
+
+/**
+ * 1か月ぶんのカレンダーを日曜始まりの週に組む。1日目の前と月末の後ろは null。
+ *
+ * `dayCells` は献立のある日しか返さないので、そのまま並べると月の初めがずれる。
+ * 月の1日から末日までを並べ、献立の無い日は印を持たない枠として残す。期間の外の日も
+ * 数字だけは出す(月が欠けて見えると、献立の無い日と月の終わりが区別できない)。
+ */
+export function monthWeeks(
+  year: number,
+  month: number,
+  cells: readonly DayCell[],
+): (MonthCell | null)[][] {
+  const byDate = new Map(cells.map((cell) => [cell.date, cell]));
+  const first = `${year}-${String(month).padStart(2, '0')}-01`;
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+
+  const padded: (MonthCell | null)[] = Array.from({ length: weekdayOf(first) }, () => null);
+  for (let day = 1; day <= daysInMonth; day++) {
+    const date = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    padded.push({ date, dayOfMonth: day, cell: byDate.get(date) ?? null });
+  }
+  while (padded.length % 7 !== 0) padded.push(null);
+
+  const weeks: (MonthCell | null)[][] = [];
+  for (let start = 0; start < padded.length; start += 7) {
+    weeks.push(padded.slice(start, start + 7));
+  }
+  return weeks;
+}
+
+/** `YYYY-MM-DD` の年月。カレンダーの見出しと月送りに使う。 */
+export function monthOf(date: string): { year: number; month: number } {
+  const parsed = parseDate(date);
+  return { year: parsed.year, month: parsed.month };
+}
+
+/** 画面に出す日付。「12月12日 金曜日」。 */
+export function formatLongDate(date: string): string {
+  const parsed = parseDate(date);
+  return `${parsed.month}月${parsed.day}日 ${WEEKDAY_LONGS[weekdayOf(date)]}`;
+}
+
+const WEEKDAY_LONGS = ['日曜日', '月曜日', '火曜日', '水曜日', '木曜日', '金曜日', '土曜日'] as const;
+
+/**
+ * 時間帯の挨拶。時刻は端末の時計から渡す。
+ *
+ * 朝のうちは「おはよう」、昼は「こんにちは」、夜は「こんばんは」。深夜0〜4時も夜の
+ * 挨拶にする(その時間に開く人は、まだ前の晩の続きとして食べたものを記録する)。
+ */
+export function greetingFor(hour: number): string {
+  if (hour >= 5 && hour < 11) return 'おはよう';
+  if (hour >= 11 && hour < 18) return 'こんにちは';
+  return 'こんばんは';
+}
+
+/**
+ * 1食の栄養の1行。「900 kcal ・ P 42 ・ F 16 ・ C 72」。
+ *
+ * 目標も残りも画面に出さない(親 Issue #130)ので、その場の1食ぶんだけを出す。
+ * 小数は丸める。0.5g の桁は献立を選ぶ役に立たない。
+ */
+export function formatMealMeta(nutrition: NutritionTargets): string {
+  const p = Math.round(nutrition.proteinG);
+  const f = Math.round(nutrition.fatG);
+  const c = Math.round(nutrition.carbsG);
+  return `${formatKcal(nutrition.kcal)} kcal ・ P ${p} ・ F ${f} ・ C ${c}`;
+}
 
 /** 桁区切りの数。端末の Intl 設定に表記を委ねると、同じ値が端末で違って見える。 */
 export function formatKcal(value: number): string {

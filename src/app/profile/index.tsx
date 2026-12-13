@@ -171,7 +171,7 @@ export default function ProfileScreen() {
       }
 
       // 保存できたら献立画面へ移る。`/` は保存済みのプロフィールを見て月間の献立を出す。
-      // 保存できたことは移動先でも分かるよう、`saved` を渡して `/` に知らせを出させる。
+      // 保存できたことは移動先のホームが帯で知らせるので、`saved` を渡す(ホームが読む)。
       router.replace({ pathname: '/', params: { saved: '1' } });
     } catch (error) {
       console.error('プロフィールを保存できませんでした', error);

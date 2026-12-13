@@ -26,7 +26,8 @@ import type {
   MealSlot,
   MealType,
 } from '../solver/types';
-import { declarationOptionsFor, recomputeAndSave, toDeclaration } from './declare';
+import { declarationFrom, recomputeAndSave } from './declare';
+import { FOODS } from './foods';
 
 /** 1日に組む食。間食は買い物リストの重複集計に効かないので3食で足りる。 */
 const MEALS: readonly MealType[] = ['breakfast', 'lunch', 'dinner'];
@@ -265,13 +266,11 @@ describe('プロフィール保存→献立生成→申告→再計算→買い�
       mealsOf(plan).map((meal) => ({ ...meal, label: meal.recipeId === null ? meal.name : null })),
     );
 
-    // 3. 3日目の夕食に「飲み会だった」と1タップで申告し、5日目の昼を選び直して
-    //    組み直す(§3.3)。申告は画面と同じく、既定の選択肢から作る。
+    // 3. 3日目の夕食に「牛丼」と申告し、5日目の昼を選び直して組み直す(§3.3)。
+    //    申告は画面と同じく、食べものの表から選んだ1品で作る。
     const declaredOn = addDays(START, 2);
-    const nightOut = declarationOptionsFor('dinner').find(
-      (option) => option.label === '飲み会だった',
-    )!;
-    const declaration = toDeclaration(nightOut, declaredOn, 'dinner');
+    const beefBowl = FOODS.find((food) => food.name === '牛丼')!;
+    const declaration = declarationFrom({ food: beefBowl, date: declaredOn, mealType: 'dinner' });
     const selectedOn = addDays(START, 4);
     const selection: FixedRecipeMeal = { date: selectedOn, mealType: 'lunch', recipeId: 'l-saba' };
 
@@ -356,7 +355,7 @@ describe('プロフィール保存→献立生成→申告→再計算→買い�
     expect(again.warnings).toEqual([]);
     // 引き継いだ申告は外食のまま、引き継いだ選び直しもそのレシピのまま。
     expect(storedMealOn(again.plan, declaredOn, 'dinner').recipeId).toBeNull();
-    expect(storedMealOn(again.plan, declaredOn, 'dinner').name).toBe(nightOut.label);
+    expect(storedMealOn(again.plan, declaredOn, 'dinner').name).toBe(beefBowl.name);
     expect(storedMealOn(again.plan, selectedOn, 'lunch').recipeId).toBe('l-saba');
     // 今回選び直した枠が反映される。
     expect(storedMealOn(again.plan, reselectedOn, 'dinner').recipeId).toBe('d-pork');
