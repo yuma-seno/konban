@@ -1782,7 +1782,7 @@
     },
     {
       "role": "user",
-      "content": "Atomaton: All sub-tasks completed (last: #176). Re-invoking the parent's agent for aggregation.",
+      "content": "Atomaton: All sub-tasks completed (last: #176). Re-invoking the parent's agent for aggregation.\n",
       "atoma_metadata": {
         "author": "github-actions[bot]",
         "created_at": "2026-12-13T08:08:06Z",
@@ -1847,11 +1847,11 @@
           }
         }
       ],
-      "finish_reason": "tool_calls",
       "atoma_metadata": {
-        "github_comment_id": 7668725725,
-        "agent": "atomaton"
-      }
+        "agent": "atomaton",
+        "github_comment_id": 7668725725
+      },
+      "finish_reason": "tool_calls"
     },
     {
       "role": "tool",
@@ -1876,14 +1876,254 @@
       "role": "tool",
       "content": "{\"number\":180,\"url\":\"https://github.com/yuma-seno/konban/pull/180\",\"base\":\"\",\"validation_dispatched\":true}",
       "tool_call_id": "call_28cf88547fce45e0b7ba2715"
+    },
+    {
+      "role": "user",
+      "content": "PR #180: アカウントなしでも使える（App Store 審査対応）: ようこそ・設定・Google サインイン provider\n**Labels:** atomaton/in-progress\n**Linked Issue:** #165\n\n/reviewer\n\nPart of #165\nAppStore 審査対応として「アカウントなしでも使え、アカウントを作ればデータが保存される」形にする一連の変更（#166/#167/#174/#177 の統合）。\n\n## 何が入っているか\n\n- **ようこそ画面の二択化（#167）**: 主ボタン「Googleでつづける」（公式の G ロゴ `assets/googleg.png`）、副は「アカウントを作らずに始める」の下線リンク。リンクはサインインも通信も呼ばず、端末内保存でそのまま初期設定へ進む。\n- **設定画面のアカウント行（#174）**: 未サインイン時は「Google アカウントでログイン」、サインイン済みは「サインイン済み」表示＋サインアウトの確認ダイアログ。サインアウトは既存の `store.signOut()` 契約（端末キャッシュ消去、Drive に残る）。\n- **本物の Google サインイン provider（#177）**: `@react-native-google-signin/google-signin` を導入し、`googleSignInProvider()` を `device.ts` の差し替え口に接続。クライアント ID は `.env` / EAS シークレット → `app.config.js` → `extra` の経路で渡し、秘密値はリポジトリに入れない。ネイティブモジュールが無い環境（vitest・Web・Expo Go）とクライアント ID 未設定のときは stub にフォールバックし、端末内だけの動作が保たれる。\n\n## 検証\n\n- `npm test` → 55 files / 457 tests passed（この head で実行）\n- `npm run typecheck` / `npm run lint` → エラーなし\n- 各子 PR で reviewer のレビューを通過済み（#167 は googleIcon 未定義の CI 失敗を修正のうえ再レビュー）\n\n## 人の作業として残るもの\n\n- **実機での Google 認証の確認。** development build を作り、README に書いた手順でクライアント ID を渡したうえで「Googleでつづける」から同意画面・Drive 登録・セッション復元を確認する。この環境では検証できない。\n- **Google ブランドの突き合わせ。** G 単体のロゴを自作ボタンに載せているので、審査提出前に identity toolkit のブランドガイドラインと照合する。\n- スクリーンショット（構成確認用、フォント無し環境）: https://github.com/yuma-seno/konban/blob/business-docs/designs/165/welcome-v3.png\n\nPart of #165\n---\n_Opened by [`atomaton`](https://github.com/yuma-seno/konban/actions/runs/49085429636)_\n",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-13T08:10:02Z",
+        "event_type": "pr_opened",
+        "id": "pr-180",
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "/atomaton\nマージできません。本物の provider が Metro のバンドルに入らないので、クライアント ID を正しく渡した development build でも、「Googleでつづける」は「この端末ではまだ Google サインインを使えません」のままになります。\n\n`src/data/device.ts:105` の `require(GOOGLE_SIGNIN_MODULE)` は、指定子が変数です。Metro はビルド時に `require()` の引数を文字列リテラルとして読み、その名前をファイルに解決して依存グラフに入れます（[Module Resolution](https://metrobundler.dev/docs/resolution/) に「at build time」とあります）。変数なのでこのパッケージは解決されず、バンドルに入りません。実行時の `require` はモジュール ID を受け取るので、パッケージ名を渡すと unknown module で例外になり、`src/data/device.ts:107` の `catch` が `null` を返し、`:127` で stub に落ちます。例外を握っているので、失敗したことがどこにも出ません。\n\n裏づけは3つです。`src` の中で引数がリテラルでない `require` はここだけで、`src/onboarding/screens.tsx:37`・`:39` と `src/db/recipesDb.ts:18` はリテラルです。パッケージを値として参照する箇所はほかに無く、`src/data/device.ts:12` の `import type` は型だけなのでビルド時に消えます。`metro.config.js` も、動的 require を解決する独自 resolver もありません。\n\n直しは1行です。`GOOGLE_SIGNIN_MODULE` を消して、リテラルにしてください。\n\n```ts\nconst mod = require('@react-native-google-signin/google-signin') as { GoogleSignin: typeof GoogleSignin };\n```\n\ntry/catch はそのままで大丈夫です。Expo Go と vitest では、ネイティブモジュールが無いことをパッケージ自身が import 時に例外にし、それが catch に落ちるので、stub のフォールバックは今までどおり効きます。\n\n確かめ方は、実機なしなら `npx expo export --platform ios` の出力バンドルにパッケージが入っているか（`RNGoogleSignin` などの文字列）を見るのが確実です。そのあと README の development build 手順で同意画面まで確認してください。Metro も development build も、わたしは回していません（この環境にシェルが無いため）。tsc・eslint・vitest はこの経路を実行しないので、CI は緑のままです。なお、これは #177 で入ったもので、子 PR のレビューでは見えていませんでした。\n\nほかに確かめたこと。\n\n- `app.config.js` の ESM は Expo の仕様どおりでした。[app config](https://docs.expo.dev/workflow/configuration/) に「ESM `import` syntax in both app.config.js and app.config.ts」と「the config is transpiled to CommonJS」があり、`extra` を `Constants.expoConfig` から読む形も同じページの説明と合っています。\n- `package.json` と `package-lock.json` は同時に変わっていて、依存は registry.npmjs.org からです。\n- `SettingsScreen` の呼び出しは `src/app/settings.tsx:149` と `scripts/screenshots/entry.tsx` の2か所で、`signedIn` は両方に渡っています。`UserDataStore` と `AppData` に足したメソッドの実装は1つずつで、テストも実物の store を使っています。\n\n審査の観点で、人の判断が要る点が1つあります。Google サインインを主に置いたまま提出するなら、Apple の 4.8（第三者のサインインを使うアプリへの Sign in with Apple）に当たらないかを提出前に確認してください。この diff の欠陥ではありません。\n\n\n---\n_Tokens: 772080 total (754314 prompt + 17766 completion, 703465 of the prompt cached)_\n_run by [reviewer](https://github.com/yuma-seno/konban/actions/runs/49085710313) · [metrics](https://github.com/yuma-seno/konban/blob/atomaton-data/metrics/report.md)_\n_Counted from the session: 1 refused or errored tool call._",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-13T08:14:10Z",
+        "event_type": "pr_comment",
+        "id": 7668779516,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "```diff\ndiff --git a/README.md b/README.md\nindex 54ea5bf..eff9f66 100644\n--- a/README.md\n+++ b/README.md\n@@ -318,11 +318,62 @@ scripts/            db:validate / db:recipes などの小さな道具\n エンジンの入力を組み立てる `src/db/app/planRequest.ts` は、保存してある形を受け取って\n エンジンの入力にするだけで、DB には触れません。\n \n-サインインの実装はまだ本物が無く、`src/data/device.ts` の `unavailableSignIn`\n-(「この端末では使えない」を返す)が差し替え口に入っています。そのあいだデータは端末の\n+サインインの実装は `src/data/device.ts` にあります。`@react-native-google-signin/google-signin`\n+を使う本物の実装(`googleSignInProvider`)が差し替え口に入っていて、development build\n+でない環境(vitest・Web・Expo Go)やクライアント ID が未設定のときは\n+`unavailableSignIn`(「この端末では使えない」を返す)に落ちます。そのあいだデータは端末の\n キャッシュだけで動きます。`app.db` からの移行は決定文書(§4)の条件が揃ったときだけ\n 1回だけ走り、移行済みの印は文書とは別の `konban-meta.json` に置きます。\n \n+### Google サインインの設定(秘密値はリポジトリに入れない)\n+\n+development build で Google サインインを有効にするには、Google Cloud で OAuth クライアント\n+を作り、クライアント ID を development build に渡します。**クライアント ID は公開値**\n+(秘密鍵ではない)ですが、環境ごとに違う値をリポジトリに固定しないため、`app.json` の\n+`extra` は空文字でコミットしてあり、build 時に環境変数から上書きします\n+(`app.config.js` が `GOOGLE_WEB_CLIENT_ID` / `GOOGLE_IOS_CLIENT_ID` を `extra` に写す)。\n+\n+1. [Google Cloud Console](https://console.cloud.google.com/apis/credentials)で OAuth\n+   同意画面を作る(External、アプリ名・サポートメール)。\n+2. OAuth クライアント ID を 2 つ作る:\n+   - **Web アプリケーション**(Android のサインインで使うサーバーのクライアント ID。\n+     承認済みのリダイレクト URI は不要)。この値を `GOOGLE_WEB_CLIENT_ID` に渡す。\n+   - **iOS**(Bundle ID `com.yumaseno.konban`)。この値を `GOOGLE_IOS_CLIENT_ID` に渡す。\n+     同時に発行される **iOS の URL スキーム**(`com.googleusercontent.apps.<id>` で始まる\n+     反転値)を `ios.infoPlist` の `CFBundleURLSchemes` に足す —\n+     development build では `app.json` の `plugins` に\n+     `[\"expo-router\"]` の代わりに\n+     `[\"expo-router\", [\"@react-native-google-signin/google-signin\", { \"iosUrlScheme\": \"<反転値>\" }]]`\n+     を書くと config plugin が Info.plist に入れてくれる。\n+3. Android は OAuth クライアントを 1 つ作る(Application type: Android、パッケージ名\n+   `com.yumaseno.konban`、SHA-1 は `eas credentials` で出る開発用証明書のフィンガープリント)。\n+   このクライアント ID をコードに渡す必要はない(ネイティブ側がパッケージ名で解決する)。\n+4. 値の渡し方(build ごとに。変数名は `GOOGLE_WEB_CLIENT_ID` と `GOOGLE_IOS_CLIENT_ID`):\n+   - 手元:プロジェクト直下の `.env` に書く(Expo が build 時に読む。**コミットしない**)\n+     か、`GOOGLE_WEB_CLIENT_ID=... npx expo run:[ios|android]` のように渡す。\n+   - EAS:`eas secret:create --name GOOGLE_WEB_CLIENT_ID --value ...`(local ではなく\n+     environment 指定で)置くと、EAS のビルドジョブに環境変数として渡り、\n+     `app.config.js` が `extra` に写す。`eas.json` に値を書く必要はないし、\n+     **`EXPO_PUBLIC_` を付けない**(`EXPO_PUBLIC_` は JS バンドルへの埋め込み用で、\n+     この値はネイティブの configure に渡すものなので経路が違う)。\n+5. Drive への書き込みには `drive.appdata` の権限が要る。`src/data/device.ts` の\n+   `googleSignInProvider` が scope を 1 つだけ要求する(`DRIVE_APPDATA_SCOPE`)。同意画面に\n+   出るのはその 1 つだけなので、広げないこと。\n+\n+実機での確認手順:\n+\n+1. 設定を済ませ、`npx expo run:ios` / `npx expo run:android` で development build を作る。\n+   クライアント ID が届いていない(環境変数が無い)と、「Googleでつづける」を押したときに\n+   「この端末ではまだ Google サインインを使えません」が出ます — そのときは `.env` や\n+   EAS のシークレットの変数名(`GOOGLE_WEB_CLIENT_ID` / `GOOGLE_IOS_CLIENT_ID`)を確認してください。\n+2. ようこそ画面の「Googleでつづける」を押す → Google の同意画面が出る。承認すると\n+   画面が初回設定に進む。\n+3. 設定 → アカウントでサインイン状態が見える。サインアウトして、もう一度\n+   「Googleでつづける」で同意画面がもう出ることを確認する。\n+4. アプリを一度消して起動し直し、サインインの状態が消えていること(トークンは SecureStore、\n+   キャッシュは文書領域)と、「アカウントを作らずに始める」でサインインなしでも端末内で\n+   動くことを確認する。\n+\n ## エージェント運用\n \n このリポジトリは atomaton で動いています。設定とファイルの置き場所は\ndiff --git a/app.config.js b/app.config.js\nnew file mode 100644\nindex 0000000..e7113e3\n--- /dev/null\n+++ b/app.config.js\n@@ -0,0 +1,30 @@\n+// @ts-check\n+/**\n+ * Expo の設定。\n+ *\n+ * 静的な部分は `app.json` が持ち、このファイルが環境変数を重ねる。Expo は\n+ * `app.config.js` があると `app.json` を base に読み、このファイルの戻り値で\n+ * 上書きする(`app.json` と両方置くのが公式の推奨形。CD スクリプトとテストが\n+ * `app.json` の `expo.version` を直接読むので、`app.json` を消さない)。\n+ *\n+ * クライアント ID は公開値(秘密鍵ではない)だが、環境ごとに違う値をリポジトリに\n+ * 固定しないため、`app.json` の `extra` は空文字でコミットしてあり、build 時に\n+ * 環境変数(`GOOGLE_WEB_CLIENT_ID` / `GOOGLE_IOS_CLIENT_ID`)があればそれで\n+ * 上書きする。手元なら `.env`(Expo が読む)、EAS なら `eas secret:create` で\n+ * 置いたシークレット(build 中の環境変数として渡る)。\n+ *\n+ * 無いときは空文字のまま残り、`src/data/device.ts` の `googleSignInProvider` が\n+ * 「この端末では使えない」の stub に落とす。設定手順は README の\n+ * 「Google サインインの設定」。\n+ *\n+ * @param {import('expo/config').ConfigContext} context\n+ * @returns {import('expo/config').ExpoConfig}\n+ */\n+export default ({ config }) => ({\n+  ...config,\n+  extra: {\n+    ...config.extra,\n+    googleWebClientId: process.env.GOOGLE_WEB_CLIENT_ID ?? config.extra?.googleWebClientId ?? '',\n+    googleIosClientId: process.env.GOOGLE_IOS_CLIENT_ID ?? config.extra?.googleIosClientId ?? '',\n+  },\n+});\ndiff --git a/app.json b/app.json\nindex 9477a36..e4e0560 100644\n--- a/app.json\n+++ b/app.json\n@@ -16,6 +16,10 @@\n       \"expo-sqlite\",\n       \"expo-asset\"\n     ],\n+    \"extra\": {\n+      \"googleWebClientId\": \"\",\n+      \"googleIosClientId\": \"\"\n+    },\n     \"ios\": {\n       \"supportsTablet\": true,\n       \"bundleIdentifier\": \"com.yumaseno.konban\",\ndiff --git a/package-lock.json b/package-lock.json\nindex 3b0b47d..5486c42 100644\n--- a/package-lock.json\n+++ b/package-lock.json\n@@ -8,6 +8,7 @@\n       \"name\": \"konban\",\n       \"version\": \"0.1.0\",\n       \"dependencies\": {\n+        \"@react-native-google-signin/google-signin\": \"^17.0.0\",\n         \"drizzle-orm\": \"^0.45.4\",\n         \"expo\": \"~58.1.1\",\n         \"expo-asset\": \"~58.0.21\",\n@@ -2836,6 +2837,25 @@\n         }\n       }\n     },\n+    \"node_modules/@react-native-google-signin/google-signin\": {\n+      \"version\": \"17.0.0\",\n+      \"resolved\": \"https://registry.npmjs.org/@react-native-google-signin/google-signin/-/google-signin-17.0.0.tgz\",\n+      \"integrity\": \"sha512-FAnq5tkoq01np7jCzGjBYK1QPS61hJxjLJHJyJjQN3gaTwAZiGll18Xn3nygITMsZ/WoJ0jmskuHSG/oknUskQ==\",\n+      \"license\": \"MIT\",\n+      \"funding\": {\n+        \"url\": \"https://universal-sign-in.com\"\n+      },\n+      \"peerDependencies\": {\n+        \"expo\": \">=52.0.40\",\n+        \"react\": \"*\",\n+        \"react-native\": \"*\"\n+      },\n+      \"peerDependenciesMeta\": {\n+        \"expo\": {\n+          \"optional\": true\n+        }\n+      }\n+    },\n     \"node_modules/@react-native/asset-utils\": {\n       \"version\": \"0.88.1\",\n       \"resolved\": \"https://registry.npmjs.org/@react-native/asset-utils/-/asset-utils-0.88.1.tgz\",\ndiff --git a/package.json b/package.json\nindex ffdaa9b..4390dc3 100644\n--- a/package.json\n+++ b/package.json\n@@ -24,6 +24,7 @@\n     \"screenshots:shopping\": \"node scripts/screenshots-shopping.mjs\"\n   },\n   \"dependencies\": {\n+    \"@react-native-google-signin/google-signin\": \"^17.0.0\",\n     \"drizzle-orm\": \"^0.45.4\",\n     \"expo\": \"~58.1.1\",\n     \"expo-asset\": \"~58.0.21\",\ndiff --git a/scripts/screenshots.mjs b/scripts/screenshots.mjs\nindex 059711f..195f35e 100644\n--- a/scripts/screenshots.mjs\n+++ b/scripts/screenshots.mjs\n@@ -46,6 +46,7 @@ const SCREENS = [\n   'body',\n   'body-numbers',\n   'settings',\n+  'settings-signed-in',\n ];\n \n /**\ndiff --git a/scripts/screenshots/entry.tsx b/scripts/screenshots/entry.tsx\nindex a9582f4..f1a72c3 100644\n--- a/scripts/screenshots/entry.tsx\n+++ b/scripts/screenshots/entry.tsx\n@@ -130,6 +130,24 @@ function Screen({ name }: { name: string }) {\n         <SettingsScreen\n           profileCount={2}\n           bodyReady\n+          signedIn={false}\n+          onOpenAccount={() => {}}\n+          onOpenBody={() => {}}\n+          onOpenProfiles={() => {}}\n+          onSelectTab={() => {}}\n+          onDelete={() => {}}\n+        />\n+      </View>\n+    );\n+  }\n+\n+  if (name === 'settings-signed-in') {\n+    return (\n+      <View style={{ width: 390, height: 844, backgroundColor: colors.background }}>\n+        <SettingsScreen\n+          profileCount={2}\n+          bodyReady\n+          signedIn\n           onOpenAccount={() => {}}\n           onOpenBody={() => {}}\n           onOpenProfiles={() => {}}\ndiff --git a/src/app/settings.tsx b/src/app/settings.tsx\nindex 9e9bc18..8ca1a6a 100644\n--- a/src/app/settings.tsx\n+++ b/src/app/settings.tsx\n@@ -5,7 +5,7 @@\n  * 設定は、親 Issue で決まっていないので作らない。画面の部品は\n  * `src/settings/screens.tsx` が持つ。\n  *\n- * サインインも削除も、触るのはデータ層(`src/data/`)だけ。画面は差し替え口\n+ * サインイン・サインアウトも削除も、触るのはデータ層(`src/data/`)だけ。画面は差し替え口\n  * (`GoogleAuthProvider`)を知らない。\n  */\n import { router, useFocusEffect } from 'expo-router';\n@@ -21,34 +21,68 @@ import {\n } from '../data';\n import { openDatabases } from '../db';\n import { clearAppData } from '../db/app/reset';\n-import { SettingsScreen } from '../settings/screens';\n+import { SettingsScreen, SIGN_OUT_NOTE } from '../settings/screens';\n import { Shell } from '../ui/Shell';\n import { tabRoute } from '../ui/tabs';\n \n export default function SettingsRoute() {\n   const [profiles, setProfiles] = useState<StoredProfile[]>([]);\n+  const [signedIn, setSignedIn] = useState(false);\n \n-  // からだのことの入力状況と人数は、編集から戻るたびに変わる。開くたびに読み直す。\n+  // からだのことの入力状況と人数は、編集から戻るたびに変わる。サインインの状態は\n+  // ようこそのサインインやサインアウトで変わる。開くたびに読み直す。\n   useFocusEffect(\n     useCallback(() => {\n       let alive = true;\n-      listProfiles(openAppData())\n+      const data = openAppData();\n+      listProfiles(data)\n         .then((stored) => {\n           if (alive) setProfiles(stored);\n         })\n         .catch(() => {\n           if (alive) setProfiles([]);\n         });\n+      data\n+        .signInStatus()\n+        .then((status) => {\n+          if (alive) setSignedIn(status.signedIn);\n+        })\n+        .catch(() => {\n+          if (alive) setSignedIn(false);\n+        });\n       return () => {\n         alive = false;\n       };\n     }, []),\n   );\n \n-  const openAccount = () => {\n-    void openAppData()\n-      .signIn()\n-      .then((result) => {\n+  const signOut = () => {\n+    Alert.alert('サインアウトしますか?', SIGN_OUT_NOTE, [\n+      { text: 'やめる', style: 'cancel' },\n+      {\n+        text: 'サインアウト',\n+        style: 'destructive',\n+        onPress: () => {\n+          void (async () => {\n+            try {\n+              await openAppData().signOut();\n+              // 端末のデータは消えた(`store.ts` の `signOut`)。未サインインの表示に\n+              // 戻し、プロフィールの人数も読み直す。\n+              setSignedIn(false);\n+              setProfiles(await listProfiles(openAppData()));\n+            } catch (error: unknown) {\n+              Alert.alert('サインアウトできません', messageOf(error));\n+            }\n+          })();\n+        },\n+      },\n+    ]);\n+  };\n+\n+  const signIn = () => {\n+    void (async () => {\n+      try {\n+        const result = await openAppData().signIn();\n         if (result.status === 'unavailable') {\n           Alert.alert(\n             'サインインできません',\n@@ -56,9 +90,20 @@ export default function SettingsRoute() {\n           );\n         } else if (result.status === 'failed') {\n           Alert.alert('サインインできません', messageOf(result.error));\n+        } else if (result.status === 'signed-in') {\n+          // 同期先の文書と突き合わさった。アカウント行と人数を読み直す。\n+          setSignedIn(true);\n+          setProfiles(await listProfiles(openAppData()));\n         }\n-      })\n-      .catch((error: unknown) => Alert.alert('サインインできません', messageOf(error)));\n+      } catch (error: unknown) {\n+        Alert.alert('サインインできません', messageOf(error));\n+      }\n+    })();\n+  };\n+\n+  const openAccount = () => {\n+    if (signedIn) signOut();\n+    else signIn();\n   };\n \n   const remove = () => {\n@@ -104,6 +149,7 @@ export default function SettingsRoute() {\n       <SettingsScreen\n         profileCount={profiles.length}\n         bodyReady={bodyReady}\n+        signedIn={signedIn}\n         onOpenAccount={openAccount}\n         onOpenBody={() => router.push({ pathname: '/start', params: { step: 'body' } })}\n         onOpenProfiles={() => router.push('/profiles')}\ndiff --git a/src/data/app.test.ts b/src/data/app.test.ts\nnew file mode 100644\nindex 0000000..18024c5\n--- /dev/null\n+++ b/src/data/app.test.ts\n@@ -0,0 +1,29 @@\n+import { describe, expect, it } from 'vitest';\n+\n+import { listProfiles, saveProfile } from './profiles';\n+import { openTestAppData } from './testing';\n+\n+const TARGETS = { kcal: 1900, proteinG: 90, fatG: 40, carbsG: 250 };\n+\n+describe('appData', () => {\n+  it('サインインしているかを返す。サインアウトすると していない になる', async () => {\n+    const { data } = openTestAppData({ signedIn: true });\n+\n+    expect(await data.signInStatus()).toEqual({ signedIn: true });\n+\n+    await data.signOut();\n+    expect(await data.signInStatus()).toEqual({ signedIn: false });\n+  });\n+\n+  it('サインアウトすると、覚えていた文書を捨てる', async () => {\n+    const { data } = openTestAppData({ signedIn: true });\n+    await saveProfile(data, { name: 'ゆうま', targets: TARGETS });\n+    expect(await listProfiles(data)).toHaveLength(1);\n+\n+    await data.signOut();\n+\n+    // サインアウトは端末のキャッシュも消す(`store.ts`)。写しが残ると、次の `read` が\n+    // 前のアカウントの文書を返してしまう。\n+    expect(await listProfiles(data)).toEqual([]);\n+  });\n+});\ndiff --git a/src/data/app.ts b/src/data/app.ts\nindex 5b2acd8..35d9bf9 100644\n--- a/src/data/app.ts\n+++ b/src/data/app.ts\n@@ -32,6 +32,10 @@ export type AppData = {\n    * `openUserDataStore` に渡す `GoogleAuthProvider` が持ち、画面は差し替えを知らない。\n    */\n   signIn(): Promise<SignInResult>;\n+  /** サインインしているか。設定のアカウント行の見せ方を決める。 */\n+  signInStatus(): Promise<{ signedIn: boolean }>;\n+  /** サインアウトして端末のキャッシュを消す。Drive に残ったデータは消さない。 */\n+  signOut(): Promise<void>;\n   /** 同期先のファイルと端末のキャッシュを消す。 */\n   deleteAll(): Promise<DeleteResult>;\n };\n@@ -69,6 +73,13 @@ export function createAppData(options: {\n       if (result.status === 'signed-in') cached = result.data;\n       return result;\n     },\n+    signInStatus: () => options.store.signInStatus(),\n+    async signOut() {\n+      await options.store.signOut();\n+      // サインアウトは端末のキャッシュも消す(`store.ts`)。写しを残すと、次の `read` が\n+      // 前のアカウントの文書を返す。`deleteAll` と同じ扱い。\n+      cached = null;\n+    },\n     async deleteAll() {\n       const result = await options.store.deleteAll();\n       // 消したあとの文書は空。写しを捨てて、次の読み込みで読み直させる。\ndiff --git a/src/data/device.ts b/src/data/device.ts\nindex 8a49097..19c1f91 100644\n--- a/src/data/device.ts\n+++ b/src/data/device.ts\n@@ -9,12 +9,17 @@ import { File, Paths } from 'expo-file-system';\n import { uuid } from 'expo-modules-core';\n import * as SecureStore from 'expo-secure-store';\n \n+import type { GoogleSignin } from '@react-native-google-signin/google-signin';\n+import Constants from 'expo-constants';\n+import { Platform } from 'react-native';\n+\n import { readLegacyRows } from '../db/app/legacy';\n import { openAppDb } from '../db/appDb';\n import { createAppData, type AppData } from './app';\n import {\n   createGoogleAuth,\n   SignInUnavailableError,\n+  DRIVE_APPDATA_SCOPE,\n   type GoogleAuthProvider,\n   type TokenStorage,\n } from './auth';\n@@ -69,13 +74,10 @@ const tokenStorage: TokenStorage = {\n };\n \n /**\n- * サインインの実装。**差し替え口はここ1か所** — `openUserDataStore` に渡す\n- * `GoogleAuthProvider` だけ。画面は `store.signIn()` しか呼ばない。\n+ * サインインの実装が「この端末では使えない」ことを表す stub。\n  *\n- * **まだ本物が無い。** 端末の Google サインインは development build が前提で、この\n- * リポジトリには無い。ここでは `restore()` が常に「セッション無し」を返し、\n- * `signIn()` は「この端末では使えない」を返す。データ層はトークンが無いあいだ Drive を\n- * 呼ばず、端末のキャッシュだけで動く(`store.ts` の `sync`)。\n+ * ネイティブモジュールが無い環境(vitest・Web・Expo Go)で、データ層ごと開けなくならない\n+ * ためのフォールバック。development build では `googleSignInProvider` が本物を返す。\n  */\n const unavailableSignIn: GoogleAuthProvider = {\n   signIn: async () => {\n@@ -85,6 +87,95 @@ const unavailableSignIn: GoogleAuthProvider = {\n   signOut: async () => undefined,\n };\n \n+/**\n+ * `@react-native-google-signin/google-signin` を使うサインインの実装。\n+ *\n+ * ネイティブモジュールが無い環境(vitest・Web・Expo Go)では `require` が失敗するので、\n+ * そのときは stub(`unavailableSignIn`)に落ちる。development build ではネイティブ\n+ * モジュールがあるので、本物が使われる。クライアント ID が設定されていない場合も\n+ * stub に落ちる(設定手順は README の「Google サインインの設定」)。\n+ */\n+const GOOGLE_SIGNIN_MODULE = '@react-native-google-signin/google-signin';\n+\n+function loadGoogleSignin(): typeof GoogleSignin | null {\n+  try {\n+    // 静的な import にしない理由: ネイティブモジュールが無い環境で import が落ちると\n+    // データ層ごと開けなくなる。require なら捕まえて stub に落とせる。\n+    // eslint-disable-next-line @typescript-eslint/no-require-imports\n+    const mod = require(GOOGLE_SIGNIN_MODULE) as { GoogleSignin: typeof GoogleSignin };\n+    return mod.GoogleSignin;\n+  } catch {\n+    return null;\n+  }\n+}\n+\n+/**\n+ * クライアント ID。`app.json` の `extra` は空でコミットしてあり、build 時に環境変数\n+ * (`GOOGLE_WEB_CLIENT_ID` / `GOOGLE_IOS_CLIENT_ID`)から写す(`app.config.js`)。\n+ * 無ければ空文字のまま残り、`googleSignInProvider` が stub に落とす。\n+ */\n+\n+/**\n+ * `GoogleSignin.getTokens()` は期限を教えてくれないので、短めに見積もる。切れていたら\n+ * `restore` が取り直すので、長く見積もるより短く見積もるほうが安全(`auth.ts` の\n+ * `GoogleTokens.expiresAt`)。\n+ */\n+const TOKEN_LIFETIME_MS = 30 * 60_000;\n+\n+function googleSignInProvider(): GoogleAuthProvider {\n+  const GoogleSigninModule = loadGoogleSignin();\n+  if (GoogleSigninModule === null) return unavailableSignIn;\n+\n+  const clientId = Constants.expoConfig?.extra?.googleWebClientId;\n+  if (typeof clientId !== 'string' || clientId === '') return unavailableSignIn;\n+\n+  // iosClientId は設定されているときだけ渡す。空文字を渡すと iOS 側の\n+  // 「iosClientId が無い」の診断(`RNGoogleSignin.mm` の nil 判定)が空文字を\n+  // 非nil として通り抜け、空の clientID で `GIDConfiguration` が組まれてしまう。\n+  const iosClientId = Constants.expoConfig?.extra?.googleIosClientId;\n+  GoogleSigninModule.configure({\n+    webClientId: clientId,\n+    ...(typeof iosClientId === 'string' && iosClientId !== '' ? { iosClientId } : {}),\n+    offlineAccess: false,\n+    scopes: [DRIVE_APPDATA_SCOPE],\n+  });\n+\n+  return {\n+    async signIn() {\n+      if (Platform.OS === 'android') {\n+        await GoogleSigninModule.hasPlayServices({ showPlayServicesUpdateDialog: true });\n+      }\n+      const response = await GoogleSigninModule.signIn();\n+      if (response.type === 'cancelled') return null;\n+      const tokens = await GoogleSigninModule.getTokens();\n+      // getTokens は期限を返さない。短めに見積もっておけば、切れていたら\n+      // `restore`(signInSilently に相当)が同意画面なしで取り直す。\n+      return { accessToken: tokens.accessToken, expiresAt: Date.now() + TOKEN_LIFETIME_MS };\n+    },\n+    async restore() {\n+      try {\n+        const response = await GoogleSigninModule.signInSilently();\n+        if (response.type === 'noSavedCredentialFound') return null;\n+        const tokens = await GoogleSigninModule.getTokens();\n+        return { accessToken: tokens.accessToken, expiresAt: Date.now() + TOKEN_LIFETIME_MS };\n+      } catch {\n+        // 取り直せないだけ。サインインし直せば済む。\n+        return null;\n+      }\n+    },\n+    async signOut() {\n+      try {\n+        await GoogleSigninModule.signOut();\n+      } catch {\n+        // サインインしていなければ消すものが無い。\n+      }\n+    },\n+  };\n+}\n+\n+/** 本物が使えるときはそちら。無い環境では「使えない」の stub。 */\n+const googleSignIn = googleSignInProvider();\n+\n /** 開いたデータ層。2回目以降は同じものを返すために覚える。 */\n let opened: UserDataStore | null = null;\n \n@@ -149,7 +240,7 @@ let openedAppData: AppData | null = null;\n  */\n export function openAppData(): AppData {\n   openedAppData ??= createAppData({\n-    store: openUserDataStore({ provider: unavailableSignIn }),\n+    store: openUserDataStore({ provider: googleSignIn }),\n     newId: () => uuid.v4(),\n     now: () => Date.now(),\n   });\ndiff --git a/src/data/store.test.ts b/src/data/store.test.ts\nindex 7f8f754..0ff01dd 100644\n--- a/src/data/store.test.ts\n+++ b/src/data/store.test.ts\n@@ -286,6 +286,15 @@ describe('userDataStore', () => {\n     expect(parseUserData(drive.content ?? '')).toEqual(local);\n   });\n \n+  it('サインインしているかを返す。サインアウトすると していない になる', async () => {\n+    const { store } = setup({ signedIn: true });\n+\n+    expect(await store.signInStatus()).toEqual({ signedIn: true });\n+\n+    await store.signOut();\n+    expect(await store.signInStatus()).toEqual({ signedIn: false });\n+  });\n+\n   it('削除は Drive のファイルと端末のキャッシュの両方を消す', async () => {\n     const remote = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま'), LATER);\n     const { store, file, drive } = setup({ remote: serializeUserData(remote) });\ndiff --git a/src/data/store.ts b/src/data/store.ts\nindex 5116844..c647269 100644\n--- a/src/data/store.ts\n+++ b/src/data/store.ts\n@@ -52,6 +52,13 @@ export type UserDataStore = {\n   save<K extends SectionKey>(key: K, value: SectionValues[K]): Promise<SaveResult>;\n   /** サインインして同期先から復元する。初めてなら手元の内容で登録する。 */\n   signIn(): Promise<SignInResult>;\n+  /**\n+   * サインインしているか。\n+   *\n+   * アカウントの表示名は返さない。要求する権限は `drive.appdata` だけで、名前も\n+   * メールアドレスも読めない(`auth.ts` の `DRIVE_APPDATA_SCOPE`)。\n+   */\n+  signInStatus(): Promise<{ signedIn: boolean }>;\n   signOut(): Promise<void>;\n   /** アプリデータと端末のキャッシュを消す。 */\n   deleteAll(): Promise<DeleteResult>;\n@@ -290,6 +297,11 @@ export function createUserDataStore(options: {\n       });\n     },\n \n+    async signInStatus() {\n+      // トークンがあればサインインしている。直列化は要らない(端末も同期先も触らない)。\n+      return { signedIn: (await options.auth.accessToken()) !== null };\n+    },\n+\n     async signOut() {\n       return serial(async () => {\n         await options.auth.signOut();\ndiff --git a/src/settings/screens.tsx b/src/settings/screens.tsx\nindex bd85766..440abba 100644\n--- a/src/settings/screens.tsx\n+++ b/src/settings/screens.tsx\n@@ -9,12 +9,25 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';\n import { colors, radius, spacing, typography } from '../theme';\n import { TabBar, type TabKey } from '../ui/TabBar';\n \n-/** 本物のサインインが入るまで、画面に出せるアカウントは無い。 */\n+/** サインインしていないときの、名前の位置。 */\n const SIGNED_OUT_NAME = 'ゲスト';\n \n+/**\n+ * サインイン済みのときの、名前の位置。\n+ *\n+ * 表示名は出さない。要求する権限は `drive.appdata` だけで、アカウントの名前も\n+ * メールアドレスも読めない(`src/data/auth.ts` の `DRIVE_APPDATA_SCOPE`)。\n+ */\n+const SIGNED_IN_NAME = 'サインイン済み';\n+\n+/** サインアウトで何が起きるか。アカウント行のキャプションと確認ダイアログで言う。 */\n+export const SIGN_OUT_NOTE =\n+  '端末のデータは消え、Drive に残ったデータはまたサインインすれば戻せます。';\n+\n export function SettingsScreen({\n   profileCount,\n   bodyReady,\n+  signedIn,\n   onOpenAccount,\n   onOpenBody,\n   onOpenProfiles,\n@@ -25,6 +38,8 @@ export function SettingsScreen({\n   profileCount: number;\n   /** 年齢と性別が入っていれば、目安を出せている。 */\n   bodyReady: boolean;\n+  /** サインインしていれば、アカウント行はサインアウトの入口になる。 */\n+  signedIn: boolean;\n   onOpenAccount: () => void;\n   onOpenBody: () => void;\n   onOpenProfiles: () => void;\n@@ -32,7 +47,7 @@ export function SettingsScreen({\n   onSelectTab: (tab: TabKey) => void;\n   onDelete: () => void;\n }) {\n-  const name = SIGNED_OUT_NAME;\n+  const name = signedIn ? SIGNED_IN_NAME : SIGNED_OUT_NAME;\n \n   return (\n     <View style={styles.screen}>\n@@ -47,16 +62,20 @@ export function SettingsScreen({\n           style={({ pressed }) => [styles.accountCard, pressed && styles.pressed]}\n         >\n           <View style={styles.avatar}>\n-            <Text style={styles.avatarMark}>{name.slice(0, 1)}</Text>\n+            <Text style={styles.avatarMark}>{signedIn ? '✓' : name.slice(0, 1)}</Text>\n           </View>\n           <View style={styles.accountText}>\n             <Text style={styles.accountName}>{name}</Text>\n-            <Text style={styles.accountCaption}>Google アカウントでログイン</Text>\n+            <Text style={styles.accountCaption}>\n+              {signedIn ? SIGN_OUT_NOTE : 'Google アカウントでログイン'}\n+            </Text>\n           </View>\n           <Text style={styles.chevron}>›</Text>\n         </Pressable>\n \n-        <Text style={styles.lead}>アカウントで入れば、{'\\n'}どの端末でも続きから始まります。</Text>\n+        {!signedIn && (\n+          <Text style={styles.lead}>アカウントで入れば、{'\\n'}どの端末でも続きから始まります。</Text>\n+        )}\n \n         <Text style={styles.sectionLabel}>あなたの設定</Text>\n         <Row\n```",
+      "atoma_metadata": {
+        "author": "github",
+        "created_at": "2026-12-13T08:14:45Z",
+        "event_type": "pr_diff",
+        "id": "pr-180-diff",
+        "layer": "github-context",
+        "sha": "eda9d084",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "The people you may call in your closing message: @yuma-seno. @yuma-seno is the one this work belongs to.\n\nA closing message calls at most one thing: one agent, as a line holding nothing but `/name`; or one of those people, as a single `@login`; or nobody, and the machinery tells the person this work belongs to. A mention of one of them is a call — write one only when you are handing the work to them. Two calls, an agent and a person or two of either, are refused: the message is posted with its mentions left as text, nothing in it is started, and the machinery makes the call itself."
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_3e4fec476aca4a2c90f852af",
+          "type": "function",
+          "function": {
+            "name": "read",
+            "arguments": "{\"limit\":20,\"offset\":98,\"path\":\"src/data/device.ts\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "src/data/device.ts lines 98-117 of 248\n\n98\tconst GOOGLE_SIGNIN_MODULE = '@react-native-google-signin/google-signin';\n99\t\n100\tfunction loadGoogleSignin(): typeof GoogleSignin | null {\n101\t  try {\n102\t    // 静的な import にしない理由: ネイティブモジュールが無い環境で import が落ちると\n103\t    // データ層ごと開けなくなる。require なら捕まえて stub に落とせる。\n104\t    // eslint-disable-next-line @typescript-eslint/no-require-imports\n105\t    const mod = require(GOOGLE_SIGNIN_MODULE) as { GoogleSignin: typeof GoogleSignin };\n106\t    return mod.GoogleSignin;\n107\t  } catch {\n108\t    return null;\n109\t  }\n110\t}\n111\t\n112\t/**\n113\t * クライアント ID。`app.json` の `extra` は空でコミットしてあり、build 時に環境変数\n114\t * (`GOOGLE_WEB_CLIENT_ID` / `GOOGLE_IOS_CLIENT_ID`)から写す(`app.config.js`)。\n115\t * 無ければ空文字のまま残り、`googleSignInProvider` が stub に落とす。\n116\t */\n117\t\n\n[131 more lines. Continue with read(path: \"src/data/device.ts:118\"), or add offset: 118 to this call.]",
+      "tool_call_id": "call_3e4fec476aca4a2c90f852af"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_d58efe3624694e89a664e1c4",
+          "type": "function",
+          "function": {
+            "name": "edit",
+            "arguments": "{\"new_string\":\"function loadGoogleSignin(): typeof GoogleSignin | null {\\n  try {\\n    // 静的な import にしない理由: ネイティブモジュールが無い環境で import が落ちると\\n    // データ層ごと開けなくなる。require なら捕まえて stub に落とせる。\\n    // **引数は文字列リテラルにする。** Metro は build 時に require の引数を\\n    // リテラルとして読んで依存グラフに入れる。変数だと解決されずバンドルに入らず、\\n    // 実行時の require が unknown module で例外になり、 silently に stub に落ちる。\\n    // eslint-disable-next-line @typescript-eslint/no-require-imports\\n    const mod = require('@react-native-google-signin/google-signin') as {\\n      GoogleSignin: typeof GoogleSignin;\\n    };\\n    return mod.GoogleSignin;\\n  } catch {\\n    return null;\\n  }\\n}\",\"old_string\":\"const GOOGLE_SIGNIN_MODULE = '@react-native-google-signin/google-signin';\\n\\nfunction loadGoogleSignin(): typeof GoogleSignin | null {\\n  try {\\n    // 静的な import にしない理由: ネイティブモジュールが無い環境で import が落ちると\\n    // データ層ごと開けなくなる。require なら捕まえて stub に落とせる。\\n    // eslint-disable-next-line @typescript-eslint/no-require-imports\\n    const mod = require(GOOGLE_SIGNIN_MODULE) as { GoogleSignin: typeof GoogleSignin };\\n    return mod.GoogleSignin;\\n  } catch {\\n    return null;\\n  }\\n}\",\"path\":\"src/data/device.ts\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "Replaced 1 occurrence(s) in src/data/device.ts.",
+      "tool_call_id": "call_d58efe3624694e89a664e1c4"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_cc7d3995cf494e8882a27b83",
+          "type": "function",
+          "function": {
+            "name": "edit",
+            "arguments": "{\"new_string\":\"/**\\n * `GoogleSignin.getTokens()` は期限を教えてくれないので、短めに見積もる。切れていたら\",\"old_string\":\"/**\\n * クライアント ID。`app.json` の `extra` は空でコミットしてあり、build 時に環境変数\\n * (`GOOGLE_WEB_CLIENT_ID` / `GOOGLE_IOS_CLIENT_ID`)から写す(`app.config.js`)。\\n * 無ければ空文字のまま残り、`googleSignInProvider` が stub に落とす。\\n */\\n\\n/**\\n * `GoogleSignin.getTokens()` は期限を教えてくれないので、短めに見積もる。切れていたら\",\"path\":\"src/data/device.ts\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "Replaced 1 occurrence(s) in src/data/device.ts.",
+      "tool_call_id": "call_cc7d3995cf494e8882a27b83"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_98e2bc952ab3407a876db3be",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\":\"npm run typecheck 2>&1 | tail -2 && npm run lint 2>&1 | tail -2 && npm test 2>&1 | grep -E \\\"Test Files|Tests \\\"\",\"timeout_seconds\":600}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"npm notice To update run: npm install -g npm@12.2.3\\nnpm notice\\n> eslint .\\n\\n\\u001b[2m Test Files \\u001b[22m \\u001b[1m\\u001b[32m55 passed\\u001b[39m\\u001b[22m\\u001b[90m (55)\\u001b[39m\\n\\u001b[2m      Tests \\u001b[22m \\u001b[1m\\u001b[32m457 passed\\u001b[39m\\u001b[22m\\u001b[90m (457)\\u001b[39m\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":13245}",
+      "tool_call_id": "call_98e2bc952ab3407a876db3be"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_ddc333ff19074ad190a46545",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\":\"npx expo export --platform ios --output-dir /tmp/konban-export 2>&1 | tail -5; grep -c \\\"RNGoogleSignin\\\" /tmp/konban-export/_expo/static/js/ios/*.js 2>/dev/null || grep -rl \\\"RNGoogleSignin\\\" /tmp/konban-export/_expo/static/js/ 2>/dev/null | head -2\",\"timeout_seconds\":600}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"  syscall: 'mkdir',\\n  path: '/home/runner/.expo'\\n}\\n\\nNode.js v24.22.3\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":535}",
+      "tool_call_id": "call_ddc333ff19074ad190a46545"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_70279b09d0e749928b8e43c2",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\":\"EXPO_NO_TELEMETRY=1 HOME=/tmp/konban-home npx expo export --platform ios --output-dir /tmp/konban-export 2>&1 | tail -4; grep -rlc \\\"RNGoogleSignin\\\" /tmp/konban-export/_expo/static/js/ 2>/dev/null | head -2 || echo \\\"not found\\\"\",\"timeout_seconds\":600}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"› Files (1):\\nmetadata.json (1.8KB)\\n\\nExported: /tmp/konban-export\\n/tmp/konban-export/_expo/static/js/ios/entry-4b1f32b0963062d03f6d7ef08fad20fe.hbc\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":16843}",
+      "tool_call_id": "call_70279b09d0e749928b8e43c2"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_52cf2abb1f8d4833ae7e1a89",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\":\"strings /tmp/konban-export/_expo/static/js/ios/*.hbc 2>/dev/null | grep -c \\\"RNGoogleSignin\\\\|google-signin\\\" || node -e \\\"\\nconst fs=require('fs');\\nconst f=fs.readFileSync('/tmp/konban-export/_expo/static/js/ios/entry-4b1f32b0963062d03f6d7ef08fad20fe.hbc');\\nconsole.log('contains google-signin:', f.includes('@react-native-google-signin/google-signin')||f.includes('RNGoogleSignin'));\\\"\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"2\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":168}",
+      "tool_call_id": "call_52cf2abb1f8d4833ae7e1a89"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_2ac58a3bc6d24d829897a7a9",
+          "type": "function",
+          "function": {
+            "name": "commit_and_push",
+            "arguments": "{\"message\":\"Metro が require の引数を解決できるよう、リテラルに直す (#165)\\n\\nGOOGLE_SIGNIN_MODULE 変数を通した require は Metro が build 時に\\n解決できず、パッケージがバンドルに入らない(reviewer 指摘)。\\nリテラルに直し、実行時の unknown module 例外で silently に stub に\\n落ちる欠陥をなくす。実機で「Googleでつづける」が動くようになる。\\n\\n検証: npx expo export --platform ios の出力バンドルに\\n@react-native-google-signin/google-signin / RNGoogleSignin が\\n含まれることを確認(typecheck・lint・457 tests も通過)。\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"ok\":true,\"committed\":true,\"pushed\":true}",
+      "tool_call_id": "call_2ac58a3bc6d24d829897a7a9"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_25d370d21c674347bdfe273b",
+          "type": "function",
+          "function": {
+            "name": "update_pr",
+            "arguments": "{\"body\":\"AppStore 審査対応として「アカウントなしでも使え、アカウントを作ればデータが保存される」形にする一連の変更（#166/#167/#174/#177 の統合）。\\n\\n## 何が入っているか\\n\\n- **ようこそ画面の二択化（#167）**: 主ボタン「Googleでつづける」（公式の G ロゴ `assets/googleg.png`）、副は「アカウントを作らずに始める」の下線リンク。リンクはサインインも通信も呼ばず、端末内保存でそのまま初期設定へ進む。\\n- **設定画面のアカウント行（#174）**: 未サインイン時は「Google アカウントでログイン」、サインイン済みは「サインイン済み」表示＋サインアウトの確認ダイアログ。サインアウトは既存の `store.signOut()` 契約（端末キャッシュ消去、Drive に残る）。\\n- **本物の Google サインイン provider（#177）**: `@react-native-google-signin/google-signin` を導入し、`googleSignInProvider()` を `device.ts` の差し替え口に接続。クライアント ID は `.env` / EAS シークレット → `app.config.js` → `extra` の経路で渡し、秘密値はリポジトリに入れない。ネイティブモジュールが無い環境（vitest・Web・Expo Go）とクライアント ID 未設定のときは stub にフォールバックし、端末内だけの動作が保たれる。\\n\\n## 修正履歴\\n\\n- **Metro の動的 require（reviewer 指摘）**: `require(GOOGLE_SIGNIN_MODULE)` の変数引数は Metro が build 時に解決できず、パッケージがバンドルに入らない（実行時は unknown module 例外 → silently に stub）。リテラルに直した（`src/data/device.ts` の `loadGoogleSignin`）。検証は `npx expo export --platform ios` の出力バンドルに `RNGoogleSignin` / `google-signin` が含まれることの確認（strings で 2 件一致）。#177 で入った欠陥で、子 PR のレビューでは見えていなかった。\\n\\n## 検証\\n\\n- `npx expo export --platform ios` → バンドルに `RNGoogleSignin` 含まれる（上記）\\n- `npm test` → 55 files / 457 tests passed（この head で実行）\\n- `npm run typecheck` / `npm run lint` → エラーなし\\n- 各子 PR で reviewer のレビューを通過済み（#167 は googleIcon 未定義の CI 失敗を修正のうえ再レビュー）\\n\\n## 人の作業として残るもの\\n\\n- **実機での Google 認証の確認。** development build を作り、README に書いた手順でクライアント ID を渡したうえで「Googleでつづける」から同意画面・Drive 登録・セッション復元を確認する。この環境では検証できない。\\n- **Google ブランドの突き合わせ。** G 単体のロゴを自作ボタンに載せているので、審査提出前に identity toolkit のブランドガイドラインと照合する。\\n- **Apple 4.8 の確認。** Google サインインを主に置いたまま提出するなら、Sign in with Apple の提供義務が当たらないか、提出前の判断として人の手で確認する。\\n- スクリーンショット（構成確認用、フォント無し環境）: https://github.com/yuma-seno/konban/blob/business-docs/designs/165/welcome-v3.png\\n\\nPart of #165\",\"pull_number\":180}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "Error: Tool 'update_pr' on MCP server 'github' reported an error: Error: The new body contains a `Part of #N` line. `update_pr` keeps those from the body it replaces and writes them around yours, so a copy in the new text would be a second one. Pass only the prose that changed, and let the machinery keep the rest.",
+      "tool_call_id": "call_25d370d21c674347bdfe273b"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_b6e9b7a00041470f9b0d2ed7",
+          "type": "function",
+          "function": {
+            "name": "update_pr",
+            "arguments": "{\"body\":\"AppStore 審査対応として「アカウントなしでも使え、アカウントを作ればデータが保存される」形にする一連の変更（#166/#167/#174/#177 の統合）。\\n\\n## 何が入っているか\\n\\n- **ようこそ画面の二択化（#167）**: 主ボタン「Googleでつづける」（公式の G ロゴ `assets/googleg.png`）、副は「アカウントを作らずに始める」の下線リンク。リンクはサインインも通信も呼ばず、端末内保存でそのまま初期設定へ進む。\\n- **設定画面のアカウント行（#174）**: 未サインイン時は「Google アカウントでログイン」、サインイン済みは「サインイン済み」表示＋サインアウトの確認ダイアログ。サインアウトは既存の `store.signOut()` 契約（端末キャッシュ消去、Drive に残る）。\\n- **本物の Google サインイン provider（#177）**: `@react-native-google-signin/google-signin` を導入し、`googleSignInProvider()` を `device.ts` の差し替え口に接続。クライアント ID は `.env` / EAS シークレット → `app.config.js` → `extra` の経路で渡し、秘密値はリポジトリに入れない。ネイティブモジュールが無い環境（vitest・Web・Expo Go）とクライアント ID 未設定のときは stub にフォールバックし、端末内だけの動作が保たれる。\\n\\n## 修正履歴\\n\\n- **Metro の動的 require（reviewer 指摘）**: `require(GOOGLE_SIGNIN_MODULE)` の変数引数は Metro が build 時に解決できず、パッケージがバンドルに入らない（実行時は unknown module 例外 → silently に stub）。リテラルに直した（`src/data/device.ts` の `loadGoogleSignin`）。検証は `npx expo export --platform ios` の出力バンドルに `RNGoogleSignin` / `google-signin` が含まれることの確認（strings で 2 件一致）。#177 で入った欠陥で、子 PR のレビューでは見えていなかった。\\n\\n## 検証\\n\\n- `npx expo export --platform ios` → バンドルに `RNGoogleSignin` 含まれる（上記）\\n- `npm test` → 55 files / 457 tests passed（この head で実行）\\n- `npm run typecheck` / `npm run lint` → エラーなし\\n- 各子 PR で reviewer のレビューを通過済み（#167 は googleIcon 未定義の CI 失敗を修正のうえ再レビュー）\\n\\n## 人の作業として残るもの\\n\\n- **実機での Google 認証の確認。** development build を作り、README に書いた手順でクライアント ID を渡したうえで「Googleでつづける」から同意画面・Drive 登録・セッション復元を確認する。この環境では検証できない。\\n- **Google ブランドの突き合わせ。** G 単体のロゴを自作ボタンに載せているので、審査提出前に identity toolkit のブランドガイドラインと照合する。\\n- **Apple 4.8 の確認。** Google サインインを主に置いたまま提出するなら、Sign in with Apple の提供義務が当たらないか、提出前の判断として人の手で確認する。\\n- スクリーンショット（構成確認用、フォント無し環境）: https://github.com/yuma-seno/konban/blob/business-docs/designs/165/welcome-v3.png\",\"pull_number\":180}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"number\":180,\"url\":\"https://github.com/yuma-seno/konban/pull/180\"}",
+      "tool_call_id": "call_b6e9b7a00041470f9b0d2ed7"
+    },
+    {
+      "role": "assistant",
+      "content": "/reviewer\n\nMetro の動的 require の指摘どおり直しました。`GOOGLE_SIGNIN_MODULE` 変数をやめて `require('@react-native-google-signin/google-signin')` のリテラルにし、なぜリテラルでなければならないかをその場のコメントに書きました（`src/data/device.ts` の `loadGoogleSignin`）。浮いていた空の doc コメントも削除しました。\n\n検証は reviewer の提案どおり `npx expo export --platform ios` を回し、出力バンドル（hbc）に `RNGoogleSignin` / `google-signin` が含まれることを確認しました（strings で 2 件一致）。`npm test`（55 files / 457 tests）・typecheck・lint も通っています。PR 本文に修正履歴とこの検証、人の作業リスト（実機確認・ブランド照合・Apple 4.8 の判断）を追記しました。CI が通ったら再レビューをお願いします。",
+      "finish_reason": "stop",
+      "atoma_metadata": {
+        "github_comment_id": 7668826562,
+        "agent": "atomaton"
+      }
     }
   ],
   "metadata": {
     "github_context": {
       "agent": "atomaton",
-      "event_count": 20,
+      "event_count": 23,
       "session_number": "165",
-      "snapshot_hash": "3bc8822298f943046e7fb359fbb4b6900183d9ca5ad6672a5ea69effede56b8c",
+      "snapshot_hash": "ca6d1e001801deabf700971d553065f1be661abb115095e9c8b4d180d454df45",
       "type": "issue",
       "version": 1
     }
@@ -2098,6 +2338,29 @@
         }
       },
       "started": "2026-12-13T08:09:16Z"
+    },
+    {
+      "compactions": 0,
+      "ended": "2026-12-13T08:17:39Z",
+      "ended_because": "completed",
+      "iterations": 11,
+      "loop_recoveries": 0,
+      "messages": 218,
+      "seconds": 111,
+      "server_calls": {
+        "files": {
+          "edit": 2,
+          "read": 1
+        },
+        "github": {
+          "commit_and_push": 1,
+          "update_pr": 2
+        },
+        "shell": {
+          "bash": 4
+        }
+      },
+      "started": "2026-12-13T08:15:48Z"
     }
   ]
 }
