@@ -1,0 +1,399 @@
+diff --git a/src/data/device.ts b/src/data/device.ts
+index 6cbc381..2281d87 100644
+--- a/src/data/device.ts
++++ b/src/data/device.ts
+@@ -6,6 +6,7 @@
+  * 置く。画面は `openUserDataStore` に Google サインインの実装を渡すだけでよい。
+  */
+ import { File, Paths } from 'expo-file-system';
++import { uuid } from 'expo-modules-core';
+ import * as SecureStore from 'expo-secure-store';
+ 
+ import { createGoogleAuth, type GoogleAuthProvider, type TokenStorage } from './auth';
+@@ -74,5 +75,8 @@ function create(options: { provider: GoogleAuthProvider }): UserDataStore {
+     remote: createDriveFileStore({ fetch: globalThis.fetch, accessToken: () => auth.accessToken() }),
+     auth,
+     now: () => Date.now(),
++    // 文書の id は端末が採番する。`expo-modules-core` の UUID は development build で
++    // ネイティブの生成器を使う。
++    newId: () => uuid.v4(),
+   });
+ }
+diff --git a/src/data/document.test.ts b/src/data/document.test.ts
+index bec6c84..d675dd5 100644
+--- a/src/data/document.test.ts
++++ b/src/data/document.test.ts
+@@ -9,7 +9,7 @@ import {
+   serializeUserData,
+   updateSection,
+ } from './document';
+-import { LATER, samplePantry, sampleProfile } from './testing';
++import { LATER, samplePantry, samplePlans, sampleProfile } from './testing';
+ 
+ describe('document', () => {
+   it('空の文書は4つのセクションを持ち、どれも最古の更新時刻', () => {
+@@ -32,11 +32,29 @@ describe('document', () => {
+   });
+ 
+   it('書き出した文書をそのまま読み戻せる', () => {
+-    const data = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま'), LATER);
++    const data = updateSection(
++      updateSection(
++        updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま'), LATER),
++        'plans',
++        samplePlans('2026-01-05'),
++        LATER,
++      ),
++      'pantry',
++      { items: samplePantry('卵') },
++      LATER,
++    );
+ 
+     expect(parseUserData(serializeUserData(data))).toEqual(data);
+   });
+ 
++  it('版 1 の文書は読まない', () => {
++    const data = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま'), LATER);
++    const previous = JSON.parse(serializeUserData(data));
++    previous.version = 1;
++
++    expect(parseUserData(JSON.stringify(previous))).toBeNull();
++  });
++
+   it('読めない文書は null', () => {
+     const data = updateSection(emptyUserData(), 'plans', { plans: [] }, LATER);
+     const edited = (edit: (value: Record<string, any>) => void) => {
+diff --git a/src/data/document.ts b/src/data/document.ts
+index eedd393..0e42d2a 100644
+--- a/src/data/document.ts
++++ b/src/data/document.ts
+@@ -12,21 +12,41 @@
+  *
+  * 平文の JSON で、暗号化はしない(`designs/130/docs/handoff.md` の方針)。
+  */
++import type { PantryUnit } from '../pantry/items';
++import type { Activity, Goal } from '../profile/estimate';
+ import type { MealSlot, NutritionTargets } from '../solver/types';
+ 
++/**
++ * 目的と身体活動の語彙は、目標の計算(`profile/estimate.ts`)と同じものを使う。この層で
++ * 定義し直すと片方だけ値が変わり、保存した値がそのまま計算に通らなくなる。
++ */
++export type { Activity, Goal };
++
+ /** 同期の単位。競合もこの単位で解く。 */
+ export const SECTION_KEYS = ['profile', 'plans', 'shopping', 'pantry'] as const;
+ export type SectionKey = (typeof SECTION_KEYS)[number];
+ 
+-/** 初回に選ぶ目標(痩せたい／健康でいたい／体を鍛えたい)。 */
+-export type Goal = 'lose' | 'keep' | 'build';
+-/** 身体活動の量。1日の目安の計算に使う。 */
+-export type Activity = 'low' | 'normal' | 'high';
++/**
++ * この文書に置く識別子。すべて文字列の UUID。
++ *
++ * 数値の autoincrement を端末をまたいで使わない理由: 2台の端末が同じ数値 id を採番すると
++ * (どちらでも最初のプロフィールが id 1 になる)、同期はセクション単位で負けた側の値を
++ * 丸ごと捨てる(`merge.ts`)ため、**片方の端末の献立が、もう片方の端末のプロフィールを
++ * 指す**。行が消えるより気づきにくい壊れ方をする。採番が重ならなければこの食い違いは
++ * 起きない。
++ *
++ * 値を作るのは端末側で、`newId` として注入する(`now` と同じ)。この文書を扱う純粋な
++ * モジュールは採番そのものを持たない — 端末の UUID 生成は `expo-modules-core` にあり、
++ * `globalThis.expo` の無い環境(テスト)では呼ぶと例外になるため。
++ */
++export type Id = string;
++
++/** 性別。目標の計算(`profile/estimate.ts`)は男女の2つだけを扱う。 */
+ export type Sex = 'female' | 'male' | 'other';
+ 
+ /** 家族の1人。本人も `relation: 'self'` で同じ配列に入れる。 */
+ export interface Member {
+-  id: string;
++  id: Id;
+   name: string;
+   relation: 'self' | 'family';
+   age: number | null;
+@@ -34,27 +54,41 @@ export interface Member {
+   heightCm: number | null;
+   weightKg: number | null;
+   activity: Activity | null;
++  /** 目的。目標を出した入力でもあるので、選んだ3択をそのまま残す。 */
++  goal: Goal | null;
++  /** 1日の目安。計算した結果を持ち、画面は計算しない。 */
++  targets: NutritionTargets | null;
+   /** 避けたい食材・アレルギー。 */
+   avoidTags: string[];
+   /** 1食の調理時間の上限(分)。制限しないときは null。 */
+   maxPrepMin: number | null;
++  /**
++   * いま献立を組んでいる相手。家族ぶん複数あっても、画面が見ているのは1人だけ。
++   * どれも false なら先頭の人を使う。
++   */
++  active: boolean;
++  /** 作った時刻(ISO 8601)。 */
++  createdAt: string;
+ }
+ 
+-/** プロフィールと家族、本人の目標。 */
++/** プロフィールと家族。目標は人ごとに `Member` が持つ。 */
+ export interface ProfileSection {
+   members: Member[];
+-  /** 本人の目標。未設定なら null。 */
+-  goal: Goal | null;
+-  /** 本人の1日の目安。計算した結果を持ち、画面は計算しない。 */
+-  targets: NutritionTargets | null;
+ }
+ 
+ /** 保存した献立の1食。`label` は外食などの申告名で、レシピの食事は null。 */
+ export type SavedMeal = MealSlot & { label: string | null };
+ 
+-/** 保存した献立。 */
++/**
++ * 保存した献立。
++ *
++ * 日ごとの目標(持ち越し補正つき)と `warnings` は持たない。どちらも解き直しで決まる
++ * 値で、保存すると献立を開き直したときに古い補正が残る。
++ */
+ export interface SavedPlan {
+-  id: string;
++  id: Id;
++  /** どのプロフィールの献立か(`Member.id`)。 */
++  profileId: Id;
+   /** 期間の初日(YYYY-MM-DD)。 */
+   startDate: string;
+   days: number;
+@@ -77,12 +111,16 @@ export interface ShoppingSection {
+ 
+ /** 家にあるもの1品。 */
+ export interface PantryItem {
+-  id: string;
++  id: Id;
+   name: string;
+-  /** 残量(g)。推定値なので確定値ではない。分からなければ null。 */
+-  amountG: number | null;
+-  /** 消費期限(YYYY-MM-DD)。分からなければ null。 */
+-  expiresOn: string | null;
++  /** いまある量。 */
++  quantity: number;
++  /** 買ったときの量。残量の割合はこの値に対する比。 */
++  purchased: number;
++  /** いまある量の単位。レシピから戻したものは g。 */
++  unit: PantryUnit;
++  /** 消費期限(YYYY-MM-DD)。 */
++  expiresAt: string;
+ }
+ 
+ /** 家にあるもの。 */
+@@ -104,8 +142,13 @@ export interface Section<T> {
+   value: T;
+ }
+ 
+-/** この層が書く文書の版。 */
+-export const DOCUMENT_VERSION = 1;
++/**
++ * この層が書く文書の版。
++ *
++ * 文書の形を変えたら上げる。版が違う文書は `parseUserData` が読めないものとして
++ * 捨て、同期先のファイルも上書きしない(古いアプリが新しい形を壊さない)。
++ */
++export const DOCUMENT_VERSION = 2;
+ 
+ /** Drive に置く JSON 1ファイルの中身。 */
+ export type UserData = {
+@@ -131,7 +174,7 @@ export function emptyUserData(): UserData {
+   return {
+     version: DOCUMENT_VERSION,
+     sections: {
+-      profile: emptySection<ProfileSection>({ members: [], goal: null, targets: null }),
++      profile: emptySection<ProfileSection>({ members: [] }),
+       plans: emptySection<PlansSection>({ plans: [] }),
+       shopping: emptySection<ShoppingSection>({ range: null, purchased: {} }),
+       pantry: emptySection<PantrySection>({ items: [] }),
+diff --git a/src/data/index.ts b/src/data/index.ts
+index 9ea58a7..046e6d0 100644
+--- a/src/data/index.ts
++++ b/src/data/index.ts
+@@ -25,6 +25,7 @@ export type { GoogleAuthProvider, GoogleTokens } from './auth';
+ export type {
+   Activity,
+   Goal,
++  Id,
+   Member,
+   PantryItem,
+   PantrySection,
+diff --git a/src/data/localCache.test.ts b/src/data/localCache.test.ts
+index e6e4961..2412ec1 100644
+--- a/src/data/localCache.test.ts
++++ b/src/data/localCache.test.ts
+@@ -39,8 +39,8 @@ describe('localCache', () => {
+ 
+   it('別の版が保存した文書は読まない', async () => {
+     const data = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま'), LATER);
+-    const next = JSON.stringify({ ...JSON.parse(serializeUserData(data)), version: 2 });
+-    const cache = createLocalCache(memoryFile(next));
++    const previous = JSON.stringify({ ...JSON.parse(serializeUserData(data)), version: 1 });
++    const cache = createLocalCache(memoryFile(previous));
+ 
+     expect(await cache.read()).toEqual(emptyUserData());
+   });
+diff --git a/src/data/store.test.ts b/src/data/store.test.ts
+index 00a9d47..955f96e 100644
+--- a/src/data/store.test.ts
++++ b/src/data/store.test.ts
+@@ -12,6 +12,7 @@ import {
+   memoryTokenStorage,
+   samplePantry,
+   sampleProfile,
++  sequentialIds,
+ } from './testing';
+ 
+ const NOW = Date.parse('2026-01-02T00:00:00.000Z');
+@@ -45,7 +46,13 @@ function setup(
+     ...options.provider,
+   };
+   const auth = createGoogleAuth({ provider, storage: tokens, now });
+-  const store = createUserDataStore({ local: createLocalCache(file), remote: drive, auth, now });
++  const store = createUserDataStore({
++    local: createLocalCache(file),
++    remote: drive,
++    auth,
++    now,
++    newId: sequentialIds(),
++  });
+   return { store, file, drive, tokens };
+ }
+ 
+@@ -178,7 +185,7 @@ describe('userDataStore', () => {
+   });
+ 
+   it('Drive のファイルが読めないときは、上書きしない', async () => {
+-    const broken = '{"version":1,"sections":';
++    const broken = '{"version":2,"sections":';
+     const { store, drive } = setup({ remote: broken });
+ 
+     expect(await store.load()).toEqual({
+@@ -195,6 +202,22 @@ describe('userDataStore', () => {
+     expect(drive.writes).toEqual([]);
+   });
+ 
++  it('版 1 の文書は読めないものとして扱い、上書きしない', async () => {
++    const previous = JSON.parse(
++      serializeUserData(updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま'), LATER)),
++    );
++    previous.version = 1;
++    const { store, drive } = setup({ remote: JSON.stringify(previous) });
++
++    expect(await store.load()).toEqual({
++      status: 'local',
++      data: emptyUserData(),
++      reason: 'corrupt',
++    });
++    expect(drive.writes).toEqual([]);
++    expect(drive.content).toBe(JSON.stringify(previous));
++  });
++
+   it('サインインすると Drive から復元する', async () => {
+     const remote = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま'), LATER);
+     const { store, tokens } = setup({ remote: serializeUserData(remote), signedIn: false });
+diff --git a/src/data/store.ts b/src/data/store.ts
+index fecbc16..05e2b8c 100644
+--- a/src/data/store.ts
++++ b/src/data/store.ts
+@@ -56,6 +56,13 @@ export function createUserDataStore(options: {
+   auth: GoogleAuth;
+   /** 現在時刻(epoch ミリ秒)。文書には ISO 8601 で入れる。 */
+   now: () => number;
++  /**
++   * 文書に置く id を1つ作る(UUID)。
++   *
++   * 端末にしか無いものなので、時刻と同じく注入する。`expo-modules-core` の UUID 生成は
++   * vitest では呼ぶと例外になるため、この層のモジュールから直接は呼ばない(`Id` の説明)。
++   */
++  newId: () => string;
+ }): UserDataStore {
+   /**
+    * 読み書きを1本の鎖に通す。
+diff --git a/src/data/testing.ts b/src/data/testing.ts
+index 9777f82..c5b966a 100644
+--- a/src/data/testing.ts
++++ b/src/data/testing.ts
+@@ -7,7 +7,7 @@
+ import type { TokenStorage } from './auth';
+ import type { DriveFileStore } from './drive';
+ import type { TextFile } from './localCache';
+-import type { PantryItem, ProfileSection } from './document';
++import type { PantryItem, PlansSection, ProfileSection } from './document';
+ 
+ /** 読み書きに時間がかかる状況を作る。並行した呼び出しの窓を広げる。 */
+ function wait(ms: number): Promise<void> {
+@@ -105,6 +105,12 @@ export function memoryDrive(initial: string | null = null, delayMs = 0): MemoryD
+   return drive;
+ }
+ 
++/** テスト用の id 採番。呼ぶたびに違う値を返す。 */
++export function sequentialIds(prefix = 'id'): () => string {
++  let issued = 0;
++  return () => `${prefix}-${(issued += 1)}`;
++}
++
+ /** テスト用のプロフィール。中身の意味は画面群の issue が決めるので、形だけ作る。 */
+ export function sampleProfile(name: string): ProfileSection {
+   return {
+@@ -118,16 +124,53 @@ export function sampleProfile(name: string): ProfileSection {
+         heightCm: 160,
+         weightKg: 55,
+         activity: 'normal',
++        goal: 'maintain',
++        targets: { kcal: 1900, proteinG: 65, fatG: 55, carbsG: 260 },
+         avoidTags: [],
+         maxPrepMin: null,
++        active: true,
++        createdAt: EARLIER,
++      },
++    ],
++  };
++}
++
++/** テスト用の献立。1食はレシピの食事で、`profileId` は `sampleProfile` の本人を指す。 */
++export function samplePlans(startDate: string): PlansSection {
++  return {
++    plans: [
++      {
++        id: 'plan-1',
++        profileId: 'member-1',
++        startDate,
++        days: 1,
++        createdAt: EARLIER,
++        meals: [
++          {
++            date: startDate,
++            mealType: 'breakfast',
++            recipeId: 'recipe-1',
++            name: 'ごはんと味噌汁',
++            nutrition: { kcal: 400, proteinG: 15, fatG: 8, carbsG: 65 },
++            fixed: false,
++            label: null,
++          },
++        ],
+       },
+     ],
+-    goal: 'keep',
+-    targets: { kcal: 1900, proteinG: 65, fatG: 55, carbsG: 260 },
+   };
+ }
+ 
+ /** テスト用のパントリー1品。 */
+ export function samplePantry(name: string): PantryItem[] {
+-  return [{ id: `pantry-${name}`, name, amountG: 200, expiresOn: null }];
++  return [
++    {
++      id: `pantry-${name}`,
++      name,
++      quantity: 200,
++      purchased: 200,
++      unit: 'g',
++      expiresAt: '2026-01-05',
++    },
++  ];
+ }
