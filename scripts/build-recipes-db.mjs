@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { COMPOSITION_NUTRIENTS, nutrientsOfIngredients } from '../src/nutrition/composition.ts';
 import { loadRecipes } from './validate-recipes.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -24,6 +25,20 @@ if (errors.length > 0) {
   console.error(`レシピの検証に失敗しました(${errors.length} 件)`);
   for (const error of errors) console.error(`  ${error}`);
   process.exit(1);
+}
+
+/**
+ * レシピのビタミン・ミネラル(#135)。食材のグラムから食品群の代表値を積み上げる。
+ * 食塩は `salt_g` が持つので、ここには入れない(二重に数えない)。
+ */
+function nutrientsJson(data) {
+  const amounts = nutrientsOfIngredients(data.ingredients);
+  const stored = {};
+  for (const nutrient of COMPOSITION_NUTRIENTS) {
+    // 小数第2位まで。µg の小さい値が 0 に丸まらない程度に残す。
+    stored[nutrient] = Math.round(amounts[nutrient] * 100) / 100;
+  }
+  return JSON.stringify(stored);
 }
 
 /** SQL 文字列として安全な形にする。数値は YAML 検証で型を見ている。 */
@@ -54,7 +69,8 @@ function emitSql(recipes, version) {
     '  prep_min INTEGER NOT NULL,',
     '  fiber_g REAL,',
     '  salt_g REAL,',
-    '  tags TEXT NOT NULL',
+    '  tags TEXT NOT NULL,',
+    '  nutrients TEXT NOT NULL',
     ');',
     '',
     'CREATE TABLE ingredients (',
@@ -70,7 +86,7 @@ function emitSql(recipes, version) {
     '  text TEXT NOT NULL',
     ');',
     '',
-    'INSERT INTO recipes (id, name, kcal, protein_g, fat_g, carbs_g, meal_type, prep_min, fiber_g, salt_g, tags) VALUES',
+    'INSERT INTO recipes (id, name, kcal, protein_g, fat_g, carbs_g, meal_type, prep_min, fiber_g, salt_g, tags, nutrients) VALUES',
     sorted
       .map(({ data }) => {
         const optional = (key) => (data[key] === undefined ? 'NULL' : sqlValue(data[key]));
@@ -86,6 +102,7 @@ function emitSql(recipes, version) {
           optional('fiberG'),
           optional('saltG'),
           sqlValue(JSON.stringify(data.tags)),
+          sqlValue(nutrientsJson(data)),
         ].join(', ')})`;
       })
       .join(',\n'),

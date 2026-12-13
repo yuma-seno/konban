@@ -26,6 +26,8 @@ describe('profiles', () => {
         avoidTags: [],
         maxPrepMin: null,
         active: true,
+        sex: null,
+        age: null,
         createdAt: expect.any(String),
       },
       {
@@ -35,9 +37,32 @@ describe('profiles', () => {
         avoidTags: ['卵', '乳'],
         maxPrepMin: 20,
         active: false,
+        sex: null,
+        age: null,
         createdAt: expect.any(String),
       },
     ]);
+  });
+
+  it('年齢と性別を保存して読み出せる(#135 の基準値に使う)', async () => {
+    const { db } = await openTestAppDb();
+    const id = await saveProfile(db, { name: 'ゆうま', targets: TARGETS, sex: 'female', age: 34 });
+
+    expect(await loadProfile(db, id)).toMatchObject({ sex: 'female', age: 34 });
+
+    await updateProfile(db, id, { name: 'ゆうま', targets: TARGETS, sex: 'male', age: 35 });
+    expect(await loadProfile(db, id)).toMatchObject({ sex: 'male', age: 35 });
+  });
+
+  it('性別を渡さなければ null のまま。あとから入れた値で上書きされない(#135)', async () => {
+    const { db } = await openTestAppDb();
+    const id = await saveProfile(db, { name: 'ゆうま', targets: TARGETS });
+
+    expect(await loadProfile(db, id)).toMatchObject({ sex: null, age: null });
+
+    // 画面から性別を選ばずに保存し直しても、既定値で埋まらない。
+    await updateProfile(db, id, { name: 'ゆうま', targets: TARGETS, age: 34 });
+    expect(await loadProfile(db, id)).toMatchObject({ sex: null, age: 34 });
   });
 
   it('1件ずつ読み出せる。無い id は null', async () => {
@@ -84,6 +109,8 @@ describe('profiles', () => {
         avoidTags: ['えび', '卵'],
         maxPrepMin: 15,
         active: true,
+        sex: null,
+        age: null,
         createdAt: before.createdAt,
       },
     ]);

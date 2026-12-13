@@ -73,9 +73,21 @@ export const appMigrations: readonly Migration[] = [
     `,
   },
   {
+    // ビタミン・ミネラルの基準値(食事摂取基準)を引くための年齢と性別(#135)。
+    // からだの情報のうち、保存するのはこの2つだけ。身長・体重・活動量は目標 kcal を
+    // 出すための入力で、出した目標そのものを保存しているので持たない。
+    // 既にある行は null のまま(基準値が出せないので、画面が入力を促す)。
+    version: 3,
+    sql: `
+      ALTER TABLE profiles ADD COLUMN sex TEXT;
+      ALTER TABLE profiles ADD COLUMN age INTEGER;
+    `,
+  },
+  {
     // 家にあるもの(パントリー)。買うたびに行が増え、レシピで使うたびに残量が減る。
     // 買ったときの量を別に持つのは、残量を割合で出すため(調味料の20%判定)。
-    version: 3,
+    // `active` は家族ぶんのプロフィールのうち、いま献立を組んでいる1人(#134)。
+    version: 4,
     sql: `
       ALTER TABLE profiles ADD COLUMN active INTEGER NOT NULL DEFAULT 0;
       UPDATE profiles SET active = 1 WHERE id = (SELECT MIN(id) FROM profiles);

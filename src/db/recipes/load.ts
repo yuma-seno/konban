@@ -9,6 +9,7 @@
  */
 import { asc, eq } from 'drizzle-orm';
 
+import { fillAmounts } from '../../nutrition/nutrients';
 import type { EngineRecipe, RecipeIngredient } from '../../solver/types';
 import type { RecipesDatabase } from './driver';
 import { ingredients, recipes, steps } from './schema';
@@ -36,6 +37,7 @@ export async function loadEngineRecipes(db: RecipesDatabase): Promise<EngineReci
       fiberG: recipes.fiberG,
       saltG: recipes.saltG,
       tags: recipes.tags,
+      nutrients: recipes.nutrients,
       ingredientName: ingredients.name,
       ingredientG: ingredients.g,
     })
@@ -59,6 +61,7 @@ export async function loadEngineRecipes(db: RecipesDatabase): Promise<EngineReci
         fiberG: row.fiberG,
         saltG: row.saltG,
         tags: parseTags(row.tags),
+        nutrients: withSalt(row.nutrients, row.saltG),
         ingredients: [],
       };
       byId.set(row.id, recipe);
@@ -103,6 +106,20 @@ export async function loadRecipeSteps(db: RecipesDatabase): Promise<Map<string, 
 export async function loadTags(db: RecipesDatabase): Promise<string[]> {
   const rows = await db.select({ tags: recipes.tags }).from(recipes);
   return [...new Set(rows.flatMap((row) => parseTags(row.tags)))].sort();
+}
+
+/**
+ * ビタミン・ミネラルに、レシピの食塩相当量を足して全項目の形にする。
+ *
+ * 食塩はレシピの `salt_g` が正で、生成側は栄養素の JSON に入れていない(二重に
+ * 数えないため)。画面は食塩も他のミネラルと同じ表に並べるので、読むときに1か所で
+ * 合流させる。
+ */
+function withSalt(
+  nutrients: Partial<Record<string, number>>,
+  saltG: number | null,
+): EngineRecipe['nutrients'] {
+  return fillAmounts({ ...nutrients, salt: saltG ?? 0 });
 }
 
 /** `tags` 列は YAML の検証を通した配列を JSON にしたもの。 */

@@ -8,7 +8,7 @@
  * 日次の乖離は淡い表現で示す。達成感が先の画面なので、警告色も「未達」の強調も
  * 置かない(親 Issue §3.2)。
  *
- * ここが画面群の入口でもある。買い物リスト(§3.4)とプロフィールの編集(§3.1)へは、
+ * ここが画面群の入口でもある。買い物リスト(§3.4)と栄養(#135)、プロフィールの編集(§3.1)へは、
  * この画面の上端の導線から入る。プロフィールは未保存なら `Redirect` で初期設定へ送るが、
  * 保存済みだとその `Redirect` は走らないので、編集に戻る道はこの導線だけになる。
  */
@@ -66,6 +66,14 @@ function NavLinks() {
         style={({ pressed }) => [styles.nav, pressed && styles.pressed]}
       >
         <Text style={styles.navText}>買い物リスト</Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="栄養を見る"
+        onPress={() => router.push('/nutrition')}
+        style={({ pressed }) => [styles.nav, pressed && styles.pressed]}
+      >
+        <Text style={styles.navText}>栄養</Text>
       </Pressable>
       <Pressable
         accessibilityRole="button"

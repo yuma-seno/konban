@@ -8,6 +8,7 @@
  */
 import { asc, eq } from 'drizzle-orm';
 
+import type { Sex } from '../../profile/estimate';
 import type { NutritionProfile, NutritionTargets } from '../../solver/types';
 import type { AppDatabase } from './driver';
 import { profiles, type Profile } from './schema';
@@ -21,6 +22,9 @@ export interface ProfileInput {
   avoidTags?: readonly string[];
   /** 1食の調理時間の上限(分)。省略時は制限なし。 */
   maxPrepMin?: number;
+  /** 性別と年齢。ビタミン・ミネラルの基準値を引くのに使う(#135)。 */
+  sex?: Sex;
+  age?: number;
 }
 
 /** 保存済みのプロフィール。 */
@@ -32,6 +36,9 @@ export interface StoredProfile {
   maxPrepMin: number | null;
   /** いま献立を組んでいる相手か。 */
   active: boolean;
+  /** 未入力なら null(基準値を引けない)。 */
+  sex: Sex | null;
+  age: number | null;
   createdAt: string;
 }
 
@@ -48,6 +55,8 @@ export async function saveProfile(db: AppDatabase, input: ProfileInput): Promise
       avoidTags: [...(input.avoidTags ?? [])],
       maxPrepMin: input.maxPrepMin ?? null,
       active: false,
+      sex: input.sex ?? null,
+      age: input.age ?? null,
       createdAt: new Date().toISOString(),
     })
     .returning({ id: profiles.id });
@@ -79,6 +88,8 @@ export async function updateProfile(
       carbsG: input.targets.carbsG,
       avoidTags: [...(input.avoidTags ?? [])],
       maxPrepMin: input.maxPrepMin ?? null,
+      sex: input.sex ?? null,
+      age: input.age ?? null,
     })
     .where(eq(profiles.id, profileId));
 }
@@ -142,6 +153,8 @@ function toStoredProfile(row: Profile): StoredProfile {
     avoidTags: row.avoidTags,
     maxPrepMin: row.maxPrepMin,
     active: row.active,
+    sex: row.sex,
+    age: row.age,
     createdAt: row.createdAt,
   };
 }

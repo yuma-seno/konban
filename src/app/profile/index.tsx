@@ -39,7 +39,7 @@ const ACTIVITIES: readonly { value: Activity; label: string }[] = [
 /**
  * プロフィールの初期設定と編集(親 Issue §3.1)。
  *
- * 保存は名前・目標 PFC・避けたいタグ・調理時間の上限の4つ。はじめの1回は
+ * 保存は名前・目標 PFC・年齢と性別・避けたいタグ・調理時間の上限。はじめの1回は
  * `saveProfile` で行を作り、2回目以降は `updateProfile` で同じ行を書き換える
  * (編集で行を増やさないと決めてある)。
  *
@@ -58,7 +58,10 @@ export default function ProfileScreen() {
   const [profileId, setProfileId] = useState<number | null>(null);
   const [name, setName] = useState('');
   const [mode, setMode] = useState<Mode>('beginner');
-  const [sex, setSex] = useState<Sex>('male');
+  // 未選択は null のまま保存する。既定を male にすると、選んでいない性別が
+  // 事実として保存され、栄養の基準値がその人のものでなくなる(#135)。
+  const [sex, setSex] = useState<Sex | null>(null);
+  const [age, setAge] = useState('');
   const [weight, setWeight] = useState('60');
   const [activity, setActivity] = useState<Activity>('normal');
   const [typed, setTyped] = useState({ kcal: '', proteinG: '', fatG: '', carbsG: '' });
@@ -93,6 +96,8 @@ export default function ProfileScreen() {
           fatG: String(existing.targets.fatG),
           carbsG: String(existing.targets.carbsG),
         });
+        setSex(existing.sex);
+        setAge(existing.age === null ? '' : String(existing.age));
         setAvoidTags(existing.avoidTags);
         setMaxPrepMin(existing.maxPrepMin === null ? '' : String(existing.maxPrepMin));
       }
@@ -112,7 +117,9 @@ export default function ProfileScreen() {
 
   const weightKg = parsePositive(weight);
   const estimated =
-    mode === 'beginner' && weightKg !== null ? estimateTargets({ sex, weightKg, activity }) : null;
+    mode === 'beginner' && sex !== null && weightKg !== null
+      ? estimateTargets({ sex, weightKg, activity })
+      : null;
   // レシピDBのタグに、自分で足したタグを足して並べる(選択中のものは全部出す)。
   const shownTags = [...tagOptions, ...avoidTags.filter((tag) => !tagOptions.includes(tag))];
 
@@ -123,6 +130,11 @@ export default function ProfileScreen() {
       return;
     }
 
+    if (mode === 'beginner' && sex === null) {
+      setNotice('性別を選ぶと、目安を計算できます。');
+      return;
+    }
+
     const targets = mode === 'beginner' ? estimated : typedTargets();
     if (targets === null) {
       setNotice(
@@ -130,6 +142,14 @@ export default function ProfileScreen() {
           ? '体重を数値で入れてください。'
           : 'kcal と P / F / C を数値で入れてください。',
       );
+      return;
+    }
+
+    // 年齢は任意入力。空なら null で保存し、栄養画面が入力を促す。
+    const ageText = age.trim();
+    const ageYears = ageText === '' ? undefined : parseAge(ageText);
+    if (ageText !== '' && ageYears === undefined) {
+      setNotice('年齢は 15〜120 の整数で入れてください。');
       return;
     }
 
@@ -148,6 +168,8 @@ export default function ProfileScreen() {
         name: trimmedName,
         targets,
         avoidTags,
+        ...(sex === null ? {} : { sex }),
+        ...(ageYears === undefined ? {} : { age: ageYears }),
         ...(limited === undefined ? {} : { maxPrepMin: limited }),
       };
 
@@ -231,12 +253,19 @@ function parseId(value: string | string[] | undefined): number | null {
             />
           </Section>
 
+          <Section
+            title="年齢と性別"
+            note="ビタミン・ミネラルの基準値(日本人の食事摂取基準 2025)を引くのに使います。"
+          >
+            <NumberField label="年齢" unit="歳" value={age} onChangeText={setAge} />
+            <Choice label="性別" options={SEXES} value={sex} onChange={setSex} />
+          </Section>
+
           <Section title="目標の決め方" note="身体情報から目安を出すか、数値を直接入れるかを選べます。">
             <Choice label="入力のしかた" options={MODES} value={mode} onChange={setMode} />
 
             {mode === 'beginner' ? (
               <>
-                <Choice label="性別" options={SEXES} value={sex} onChange={setSex} />
                 <NumberField label="体重" unit="kg" value={weight} onChangeText={setWeight} />
                 <Choice label="運動量" options={ACTIVITIES} value={activity} onChange={setActivity} />
                 <Text style={styles.note}>低い=座り中心 / ふつう=週2〜3回 / 高い=週4回以上</Text>
@@ -339,7 +368,8 @@ function Choice<T extends string>({
 }: {
   label: string;
   options: readonly { value: T; label: string }[];
-  value: T;
+  /** 未選択を許すため null も受ける(選ばれていない選択肢はどれも強調しない)。 */
+  value: T | null;
   onChange: (value: T) => void;
 }) {
   return (
@@ -415,6 +445,13 @@ function Tag({ label, selected, onPress }: { label: string; selected: boolean; o
 function parsePositive(text: string): number | null {
   const value = Number(text.trim());
   return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/** 年齢(歳)。整数のみ。食事摂取基準の区分(18〜75歳以上)に載る範囲だけ受ける。 */
+function parseAge(text: string): number | undefined {
+  const value = Number(text.trim());
+  if (!Number.isInteger(value) || value < 15 || value > 120) return undefined;
+  return value;
 }
 
 const styles = StyleSheet.create({
