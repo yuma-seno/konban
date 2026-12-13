@@ -26703,6 +26703,50 @@
     ]
   },
   {
+    "path": "sessions/issue-168/atomaton.json",
+    "agent": "atomaton",
+    "messages": 63,
+    "calls": 30,
+    "failed": 1,
+    "refused": 2,
+    "skills": [],
+    "reported": true,
+    "tools": {
+      "read": 4,
+      "bash": 25,
+      "request_close_issue": 1
+    },
+    "acts": {
+      "open": 4,
+      "other": 9,
+      "verify": 1,
+      "search": 11
+    },
+    "runs": [
+      {
+        "compactions": 0,
+        "ended": "2026-12-13T07:24:38Z",
+        "ended_because": "completed",
+        "iterations": 29,
+        "loop_recoveries": 0,
+        "messages": 63,
+        "seconds": 175,
+        "server_calls": {
+          "atomaton": {
+            "request_close_issue": 1
+          },
+          "files": {
+            "read": 4
+          },
+          "shell": {
+            "bash": 25
+          }
+        },
+        "started": "2026-12-13T07:21:43Z"
+      }
+    ]
+  },
+  {
     "path": "sessions/issue-169/atomaton.json",
     "agent": "atomaton",
     "messages": 19,
