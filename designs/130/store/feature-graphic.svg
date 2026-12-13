@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 500">
+  <!-- Google Play のフィーチャーグラフィック 1024x500。地はアイコンの緑、マークは実装のもの。 -->
+  <rect width="1024" height="500" fill="#1F4D42"/>
+  <g transform="translate(11.67 34.96) scale(0.42000)"><circle cx="512" cy="432" r="208" fill="#E2B271"/><path d="M143 432.5H880C880 776.5 646 799.5 656 799.5H367C377 799.5 143 776.5 143 432.5Z" fill="#F3F1E9"/></g>
+  <text x="440" y="252" font-family="Noto Sans JP" font-size="96" font-weight="700" fill="#F3F1E9">コンバン</text>
+  <rect x="440" y="284" width="96" height="6" rx="3" fill="#E2B271"/>
+  <text x="440" y="344" font-family="Noto Sans JP" font-size="34" font-weight="500" fill="#CFE0D5">今夜のごはんを、決めておく。</text>
+</svg>
