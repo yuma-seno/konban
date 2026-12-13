@@ -10,8 +10,8 @@ import { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
 
 import { currentAccount, signInWithGoogle, signOutOfGoogle, type GoogleAccount } from '../auth/google';
+import { deleteEverything, listProfiles, openAppData, type StoredProfile } from '../data';
 import { openDatabases } from '../db';
-import { listProfiles, type StoredProfile } from '../db/app/profiles';
 import { clearAppData } from '../db/app/reset';
 import { SettingsScreen } from '../settings/screens';
 import { Shell } from '../ui/Shell';
@@ -25,9 +25,8 @@ export default function SettingsRoute() {
   useFocusEffect(
     useCallback(() => {
       let alive = true;
-      openDatabases()
-        .then(async ({ app }) => {
-          const stored = await listProfiles(app);
+      listProfiles(openAppData())
+        .then((stored) => {
           if (alive) setProfiles(stored);
         })
         .catch(() => {
@@ -52,8 +51,18 @@ export default function SettingsRoute() {
         style: 'destructive',
         onPress: () => {
           void (async () => {
-            const { app } = await openDatabases();
-            await clearAppData(app);
+            // 同期先を消せたときだけ、端末に残る app.db の行も消す(`src/data/reset.ts`)。
+            const result = await deleteEverything(openAppData(), async () => {
+              const { app } = await openDatabases();
+              await clearAppData(app);
+            });
+            if (result.status !== 'deleted') {
+              Alert.alert(
+                '削除できませんでした',
+                '同期先のデータを消せませんでした。通信できるときに、もう一度お試しください。',
+              );
+              return;
+            }
             signOutOfGoogle();
             setAccount(null);
             router.replace('/start');

@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 
 import { openDatabases } from '../../db';
-import { listProfiles, saveProfile, updateProfile } from '../../db/app/profiles';
+import { listProfiles, openAppData, saveProfile, updateProfile } from '../../data';
 import { loadTags } from '../../db/recipes/load';
 import { carriedBody } from '../../onboarding/body';
 import { estimateTargets, type Activity, type Goal, type Sex } from '../../profile/estimate';
@@ -56,7 +56,7 @@ export default function ProfileScreen() {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const [profileId, setProfileId] = useState<number | null>(null);
+  const [profileId, setProfileId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [mode, setMode] = useState<Mode>('beginner');
   // 未選択は null のまま保存する。既定を male にすると、選んでいない性別が
@@ -89,8 +89,11 @@ export default function ProfileScreen() {
     let alive = true;
 
     (async () => {
-      const { app, recipes } = await openDatabases();
-      const [tags, profiles] = await Promise.all([loadTags(recipes), listProfiles(app)]);
+      const [{ recipes }, profiles] = await Promise.all([
+        openDatabases(),
+        listProfiles(openAppData()),
+      ]);
+      const tags = await loadTags(recipes);
       if (!alive) return;
 
       setTagOptions(tags);
@@ -187,7 +190,7 @@ export default function ProfileScreen() {
     setSaving(true);
     setNotice(null);
     try {
-      const { app } = await openDatabases();
+      const data = openAppData();
       const input = {
         name: trimmedName,
         targets,
@@ -202,9 +205,9 @@ export default function ProfileScreen() {
       };
 
       if (profileId === null) {
-        setProfileId(await saveProfile(app, input));
+        setProfileId(await saveProfile(data, input));
       } else {
-        await updateProfile(app, profileId, input);
+        await updateProfile(data, profileId, input);
       }
 
       if (adding) {
@@ -236,11 +239,10 @@ export default function ProfileScreen() {
     setCustomTag('');
   }
 
-  /** ルートの `id`。数にならない値は「指定なし」として扱う。 */
-function parseId(value: string | string[] | undefined): number | null {
+  /** ルートの `id`。空なら「指定なし」として扱う。 */
+function parseId(value: string | string[] | undefined): string | null {
   const raw = Array.isArray(value) ? value[0] : value;
-  const id = Number(raw);
-  return Number.isInteger(id) && id > 0 ? id : null;
+  return raw === undefined || raw === '' ? null : raw;
 }
 
 /** 玄人モードの4つの入力。DB の目標値は整数なので、四捨五入して返す。 */

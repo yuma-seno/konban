@@ -17,7 +17,7 @@ import { PantryScreen } from '../src/screens/pantry/PantryScreen';
 import { ProfileListScreen } from '../src/screens/profile/ProfileListScreen';
 import { RangePicker } from '../src/screens/shopping/RangePicker';
 import { ShoppingScreen } from '../src/screens/shopping/ShoppingScreen';
-import type { StoredPantryItem } from '../src/db/app/pantry';
+import type { PantryItem } from '../src/data';
 import { pantryGroups } from '../src/pantry/view';
 import { colors } from '../src/theme';
 import { TabBar } from '../src/ui/TabBar';
@@ -82,22 +82,22 @@ const RANGE = {
   onCancel: () => undefined,
 };
 
-const PANTRY: StoredPantryItem[] = [
-  { id: 1, name: 'キャベツ', quantity: 500, purchased: 1000, unit: 'g', expiresAt: '2025-12-14' },
-  { id: 2, name: 'にんじん', quantity: 200, purchased: 400, unit: 'g', expiresAt: '2025-12-17' },
-  { id: 3, name: '玉ねぎ', quantity: 300, purchased: 600, unit: 'g', expiresAt: '2025-12-18' },
-  { id: 4, name: '鶏むね肉', quantity: 200, purchased: 400, unit: 'g', expiresAt: '2025-12-14' },
-  { id: 5, name: '鮭', quantity: 120, purchased: 240, unit: 'g', expiresAt: '2025-12-15' },
-  { id: 6, name: '牛乳', quantity: 200, purchased: 1000, unit: 'g', expiresAt: '2025-12-13' },
-  { id: 7, name: '卵', quantity: 200, purchased: 400, unit: 'g', expiresAt: '2025-12-19' },
-  { id: 8, name: 'しょうゆ', quantity: 90, purchased: 500, unit: 'g', expiresAt: '2026-03-31' },
-  { id: 9, name: 'みりん', quantity: 300, purchased: 500, unit: 'g', expiresAt: '2026-05-31' },
-  { id: 10, name: '塩', quantity: 200, purchased: 500, unit: 'g', expiresAt: '2027-01-31' },
+const PANTRY: PantryItem[] = [
+  { id: 'pantry-1', name: 'キャベツ', quantity: 500, purchased: 1000, unit: 'g', expiresAt: '2025-12-14' },
+  { id: 'pantry-2', name: 'にんじん', quantity: 200, purchased: 400, unit: 'g', expiresAt: '2025-12-17' },
+  { id: 'pantry-3', name: '玉ねぎ', quantity: 300, purchased: 600, unit: 'g', expiresAt: '2025-12-18' },
+  { id: 'pantry-4', name: '鶏むね肉', quantity: 200, purchased: 400, unit: 'g', expiresAt: '2025-12-14' },
+  { id: 'pantry-5', name: '鮭', quantity: 120, purchased: 240, unit: 'g', expiresAt: '2025-12-15' },
+  { id: 'pantry-6', name: '牛乳', quantity: 200, purchased: 1000, unit: 'g', expiresAt: '2025-12-13' },
+  { id: 'pantry-7', name: '卵', quantity: 200, purchased: 400, unit: 'g', expiresAt: '2025-12-19' },
+  { id: 'pantry-8', name: 'しょうゆ', quantity: 90, purchased: 500, unit: 'g', expiresAt: '2026-03-31' },
+  { id: 'pantry-9', name: 'みりん', quantity: 300, purchased: 500, unit: 'g', expiresAt: '2026-05-31' },
+  { id: 'pantry-10', name: '塩', quantity: 200, purchased: 500, unit: 'g', expiresAt: '2027-01-31' },
 ];
 
 const PROFILES = [
   {
-    id: 1,
+    id: 'member-1',
     name: 'せの',
     kcal: 1900,
     proteinG: 110,
@@ -106,7 +106,7 @@ const PROFILES = [
     avoidTags: ['乳製品', '辛いもの'],
     active: true,
   },
-  { id: 2, name: 'ゆう', kcal: 2400, proteinG: 130, fatG: 70, carbsG: 300, avoidTags: [], active: false },
+  { id: 'member-2', name: 'ゆう', kcal: 2400, proteinG: 130, fatG: 70, carbsG: 300, avoidTags: [], active: false },
 ];
 
 function Screen({ name }: { name: string }) {

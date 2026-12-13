@@ -14,8 +14,13 @@ import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { currentAccount, signInWithGoogle, type GoogleAccount } from '../auth/google';
-import { openDatabases } from '../db';
-import { listProfiles, saveProfile, updateProfile, type StoredProfile } from '../db/app/profiles';
+import {
+  listProfiles,
+  openAppData,
+  saveProfile,
+  updateProfile,
+  type StoredProfile,
+} from '../data';
 import {
   DEFAULT_BODY,
   LIMITS,
@@ -51,9 +56,9 @@ export default function StartRoute() {
   // 既にプロフィールがあるかを読む。無ければようこそから、あれば指定の段から。
   useEffect(() => {
     let alive = true;
-    openDatabases()
-      .then(async ({ app }) => {
-        const [profile] = await listProfiles(app);
+    listProfiles(openAppData())
+      .then((profiles) => {
+        const [profile] = profiles;
         if (!alive) return;
         if (!profile) return;
         setExisting(profile);
@@ -127,11 +132,11 @@ export default function StartRoute() {
     };
 
     try {
-      const { app } = await openDatabases();
+      const data = openAppData();
       if (existing === null) {
-        await saveProfile(app, input);
+        await saveProfile(data, input);
       } else {
-        await updateProfile(app, existing.id, input);
+        await updateProfile(data, existing.id, input);
       }
       // 初回設定はそのまま献立の画面へ。設定から開いたときは設定に戻す。
       if (stepParam === 'body') router.back();

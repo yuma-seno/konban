@@ -6,10 +6,10 @@
  * `savePlan` の3手を画面ごとに書くと、片方の画面だけが選び直しを渡し忘れ、申告の
  * たびに選び直しが解き直しへ戻る。再計算に何を渡すかの決め方もここに1か所だけ置く。
  */
-import type { AppDatabase } from '../db/app/driver';
+import type { AppData } from '../data/app';
+import { loadPlan, savePlan, type StoredPlan } from '../data/plans';
+import type { StoredProfile } from '../data/profiles';
 import { buildRecoveryPlanRequest } from '../db/app/planRequest';
-import { loadPlan, savePlan, type StoredPlan } from '../db/app/plans';
-import type { StoredProfile } from '../db/app/profiles';
 import { planMeals } from '../solver/plan';
 import type {
   EngineRecipe,
@@ -128,7 +128,7 @@ export function carriedFixed(plan: StoredPlan, recipes: readonly EngineRecipe[])
 }
 
 export interface RecomputeInput {
-  app: AppDatabase;
+  data: AppData;
   /** `recipes.db` から読んだレシピプール。 */
   recipes: readonly EngineRecipe[];
   profile: StoredProfile;
@@ -177,8 +177,8 @@ export async function recomputeAndSave(input: RecomputeInput): Promise<Recompute
     }),
   );
 
-  const planId = await savePlan(input.app, { profileId: input.profile.id, plan });
-  const stored = await loadPlan(input.app, planId);
+  const planId = await savePlan(input.data, { profileId: input.profile.id, plan });
+  const stored = await loadPlan(input.data, planId);
   if (!stored) throw new Error('保存した献立を読み出せませんでした');
   return { plan: stored, warnings: plan.warnings };
 }

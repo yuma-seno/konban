@@ -1,7 +1,7 @@
 /**
  * プロフィール(画面 07 の右)。家族ぶんの一覧から、献立を組む相手を選ぶ。
  *
- * 選んだ1人は app.db の `active` に残るので、献立画面はその人の献立を開く。追加と
+ * 選んだ1人は文書の `Member.active` に残るので、献立画面はその人の献立を開く。追加と
  * 編集は `profile/index.tsx`(入力の画面)に任せ、ここは選ぶことだけを持つ。
  */
 import { router } from 'expo-router';
@@ -10,19 +10,19 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { openDatabases } from '../db';
 import {
   listProfiles,
   loadActiveProfile,
+  openAppData,
   setActiveProfile,
   type StoredProfile,
-} from '../db/app/profiles';
+} from '../data';
 import { ProfileListScreen } from '../screens/profile/ProfileListScreen';
 import { colors, spacing } from '../theme';
 
 export default function ProfilesRoute() {
   const [profiles, setProfiles] = useState<StoredProfile[] | null>(null);
-  const [activeId, setActiveId] = useState<number | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -78,18 +78,18 @@ export default function ProfilesRoute() {
     </SafeAreaView>
   );
 
-  async function select(id: number) {
-    const { app } = await openDatabases();
-    await setActiveProfile(app, id);
-    setProfiles(await listProfiles(app));
+  async function select(id: string) {
+    const data = openAppData();
+    await setActiveProfile(data, id);
+    setProfiles(await listProfiles(data));
     setActiveId(id);
   }
 }
 
 /** 一覧と、いま献立を組んでいる1人。誰も選んでいなければ先頭(`loadActiveProfile`)。 */
-async function read(): Promise<{ profiles: StoredProfile[]; activeId: number | null }> {
-  const { app } = await openDatabases();
-  const [profiles, active] = await Promise.all([listProfiles(app), loadActiveProfile(app)]);
+async function read(): Promise<{ profiles: StoredProfile[]; activeId: string | null }> {
+  const data = openAppData();
+  const [profiles, active] = await Promise.all([listProfiles(data), loadActiveProfile(data)]);
   return { profiles, activeId: active?.id ?? null };
 }
 

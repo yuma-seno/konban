@@ -14,8 +14,8 @@ import {
   type MealType,
   type PlanRequest,
 } from '../../solver/types';
-import type { StoredMealSlot, StoredPlan } from './plans';
-import { toNutritionProfile, type StoredProfile } from './profiles';
+import type { StoredMealSlot, StoredPlan } from '../../data/plans';
+import { toNutritionProfile, type StoredProfile } from '../../data/profiles';
 
 /** 新しく献立を組むときの入力。 */
 export interface NewPlanRequestInput {

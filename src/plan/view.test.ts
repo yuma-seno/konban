@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { StoredMealSlot, StoredPlan } from '../db/app/plans';
+import type { StoredMealSlot, StoredPlan } from '../data/plans';
 import type { EngineRecipe, MealType, NutritionTargets } from '../solver/types';
 import {
   calendarWeeks,
@@ -45,7 +45,7 @@ function slot(
 }
 
 function plan(slots: StoredMealSlot[]): StoredPlan {
-  return { id: 1, profileId: 1, startDate: slots[0].date, days: 28, createdAt: '', slots };
+  return { id: 'plan-1', profileId: 'member-1', startDate: slots[0].date, days: 28, createdAt: '', slots };
 }
 
 describe('dayCells', () => {

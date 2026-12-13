@@ -4,10 +4,13 @@
  * 端末のファイル・鍵置き場・Drive をメモリで満たす。`src/db/testing.ts` と同じ
  * 考え方で、判断をテストできる側に寄せてある。
  */
-import type { TokenStorage } from './auth';
+import type { AppData } from './app';
+import { createAppData } from './app';
+import { createGoogleAuth, type TokenStorage } from './auth';
 import type { DriveFileStore } from './drive';
-import type { TextFile } from './localCache';
-import type { PantryItem, PlansSection, ProfileSection } from './document';
+import { createLocalCache, type TextFile } from './localCache';
+import { serializeUserData, type PantryItem, type PlansSection, type ProfileSection, type UserData } from './document';
+import { createUserDataStore } from './store';
 
 /** 読み書きに時間がかかる状況を作る。並行した呼び出しの窓を広げる。 */
 function wait(ms: number): Promise<void> {
@@ -17,6 +20,9 @@ function wait(ms: number): Promise<void> {
 /** 更新時刻の目安。テストの中ではこの2つで新旧を作る。 */
 export const EARLIER = '2026-01-01T00:00:00.000Z';
 export const LATER = '2026-01-02T00:00:00.000Z';
+
+/** テストの中の「いま」。文書の作成日時がこれになる。 */
+const NOW = Date.parse('2026-01-02T00:00:00.000Z');
 
 /** 端末のファイルの代わり。 */
 export function memoryFile(
@@ -109,6 +115,55 @@ export function memoryDrive(initial: string | null = null, delayMs = 0): MemoryD
 export function sequentialIds(prefix = 'id'): () => string {
   let issued = 0;
   return () => `${prefix}-${(issued += 1)}`;
+}
+
+/**
+ * テスト用の画面向けデータ層。
+ *
+ * 端末のファイル・Drive・トークンをメモリで満たし、id は連番、時刻は固定する。
+ * 既定はサインインしていない状態(端末のキャッシュだけを読み書きし、Drive を呼ばない)。
+ */
+export function openTestAppData(
+  options: {
+    /** 端末に置いてある文書。 */
+    local?: UserData;
+    /** 同期先に置いてある文書。 */
+    remote?: string | null;
+    signedIn?: boolean;
+    now?: number;
+    /** 保存が失敗する状況を作る。 */
+    driveFailure?: Error | null;
+  } = {},
+): {
+  data: AppData;
+  /** 端末に置いてある文書。 */
+  file: TextFile & { content: string | null };
+  drive: MemoryDrive;
+} {
+  const now = options.now ?? NOW;
+  const file = memoryFile(
+    options.local === undefined ? null : serializeUserData(options.local),
+  );
+  const drive = memoryDrive(options.remote ?? null);
+  drive.failure = options.driveFailure ?? null;
+  const tokens = memoryTokenStorage(
+    options.signedIn === true
+      ? JSON.stringify({ accessToken: 'token', expiresAt: now + 3_600_000 })
+      : null,
+  );
+  const at = () => now;
+  const store = createUserDataStore({
+    local: createLocalCache(file),
+    remote: drive,
+    auth: createGoogleAuth({
+      provider: { signIn: async () => null, restore: async () => null, signOut: async () => {} },
+      storage: tokens,
+      now: at,
+    }),
+    now: at,
+    newId: sequentialIds('store'),
+  });
+  return { data: createAppData({ store, newId: sequentialIds(), now: at }), file, drive };
 }
 
 /** テスト用のプロフィール。中身の意味は画面群の issue が決めるので、形だけ作る。 */

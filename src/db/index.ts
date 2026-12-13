@@ -8,7 +8,10 @@ export type { RecipesDatabase } from './recipesDb';
 
 /** アプリが使う2つの DB。役割が違うので、置き場所も寿命も別にしてある。 */
 export type Databases = {
-  /** ユーザーデータ。マイグレーションで版を上げる。 */
+  /**
+   * 旧ユーザーデータ。画面はもう書かない(設定の削除と #148 の移行だけが触る)。
+   * スキーマとマイグレーションは `src/db/app/`。
+   */
   app: AppDatabase;
   /** 同梱のレシピ。読み取り専用で、アプリの版か配信された新しい版に入れ替わる。 */
   recipes: RecipesDatabase;

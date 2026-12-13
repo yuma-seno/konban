@@ -10,10 +10,10 @@ import type {
   MealSlot,
   MealType,
 } from '../../solver/types';
-import { openTestAppDb } from '../testing';
+import { loadPlan, savePlan, type StoredPlan } from '../../data/plans';
+import { loadProfile, saveProfile } from '../../data/profiles';
+import { openTestAppData } from '../../data/testing';
 import { buildPlanRequest, buildRecoveryPlanRequest } from './planRequest';
-import { loadPlan, savePlan, type StoredPlan } from './plans';
-import { loadProfile, saveProfile } from './profiles';
 
 /** レシピはアプリと同じ経路(recipes/*.yaml から作った recipes.db)から読む。 */
 const RECIPES = loadRecipePool();
@@ -28,9 +28,9 @@ const TARGETS = { kcal: 1600, proteinG: 60, fatG: 50, carbsG: 230 };
 
 /** 保存済みのプロフィールから献立を組み、DB に往復させたところまでを用意する。 */
 async function savedPlan(mealTypes?: readonly MealType[]) {
-  const { db } = await openTestAppDb();
-  const profileId = await saveProfile(db, { name: 'ゆうま', targets: TARGETS, avoidTags: ['卵'] });
-  const profile = (await loadProfile(db, profileId))!;
+  const { data } = openTestAppData();
+  const profileId = await saveProfile(data, { name: 'ゆうま', targets: TARGETS, avoidTags: ['卵'] });
+  const profile = (await loadProfile(data, profileId))!;
   const plan = planMeals(
     buildPlanRequest({
       recipes: RECIPES,
@@ -40,9 +40,9 @@ async function savedPlan(mealTypes?: readonly MealType[]) {
       ...(mealTypes === undefined ? {} : { mealTypes }),
     }),
   );
-  const planId = await savePlan(db, { profileId, plan });
-  const stored = (await loadPlan(db, planId))!;
-  return { db, profile, plan, stored };
+  const planId = await savePlan(data, { profileId, plan });
+  const stored = (await loadPlan(data, planId))!;
+  return { data, profile, plan, stored };
 }
 
 const mealsOn = (plan: MealPlan, date: string): MealSlot[] =>

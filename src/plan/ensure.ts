@@ -9,16 +9,10 @@
 import { addDays } from '../solver/model';
 import { planMeals } from '../solver/plan';
 import type { EngineRecipe } from '../solver/types';
-import type { AppDatabase } from '../db/app/driver';
+import type { AppData } from '../data/app';
+import { listPlans, loadPlan, savePlan, type PlanSummary, type StoredPlan } from '../data/plans';
+import type { StoredProfile } from '../data/profiles';
 import { buildPlanRequest } from '../db/app/planRequest';
-import {
-  listPlans,
-  loadPlan,
-  savePlan,
-  type PlanSummary,
-  type StoredPlan,
-} from '../db/app/plans';
-import type { StoredProfile } from '../db/app/profiles';
 
 /**
  * 初回に組む期間(日)。
@@ -29,7 +23,7 @@ import type { StoredProfile } from '../db/app/profiles';
 export const DEFAULT_PLAN_DAYS = 28;
 
 export interface EnsurePlanInput {
-  app: AppDatabase;
+  data: AppData;
   /** `recipes.db` から読んだレシピプール。 */
   recipes: readonly EngineRecipe[];
   profile: StoredProfile;
@@ -52,9 +46,9 @@ export interface EnsuredPlan {
 
 /** 今日を含む献立があれば読み出し、無ければ今日から組んで保存する。 */
 export async function ensurePlanForDate(input: EnsurePlanInput): Promise<EnsuredPlan> {
-  const existing = findPlanForDate(await listPlans(input.app, input.profile.id), input.today);
+  const existing = findPlanForDate(await listPlans(input.data, input.profile.id), input.today);
   if (existing) {
-    const plan = await loadPlan(input.app, existing.id);
+    const plan = await loadPlan(input.data, existing.id);
     if (plan) return { plan, warnings: [] };
   }
 
@@ -67,8 +61,8 @@ export async function ensurePlanForDate(input: EnsurePlanInput): Promise<Ensured
       days,
     }),
   );
-  const planId = await savePlan(input.app, { profileId: input.profile.id, plan: generated });
-  const plan = await loadPlan(input.app, planId);
+  const planId = await savePlan(input.data, { profileId: input.profile.id, plan: generated });
+  const plan = await loadPlan(input.data, planId);
   if (!plan) throw new Error('保存した献立を読み出せませんでした');
   return { plan, warnings: generated.warnings };
 }

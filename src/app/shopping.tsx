@@ -16,11 +16,18 @@ import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { openDatabases } from '../db';
-import type { AppDatabase } from '../db/app/driver';
-import { addPantryItem, listPantry, removePantryItem, type StoredPantryItem } from '../db/app/pantry';
-import { loadLatestPlan, loadPlan, type StoredPlan } from '../db/app/plans';
-import { loadActiveProfile } from '../db/app/profiles';
 import { loadEngineRecipes } from '../db/recipes/load';
+import {
+  addPantryItem,
+  listPantry,
+  loadActiveProfile,
+  loadLatestPlan,
+  loadPlan,
+  openAppData,
+  removePantryItem,
+  type PantryItem,
+  type StoredPlan,
+} from '../data';
 import { fromPurchase } from '../pantry/items';
 import { RangePicker } from '../screens/shopping/RangePicker';
 import { ShoppingScreen } from '../screens/shopping/ShoppingScreen';
@@ -37,7 +44,7 @@ import { tabRoute } from '../ui/tabs';
 type Source = {
   meals: ShoppingMeal[];
   recipes: EngineRecipe[];
-  pantry: StoredPantryItem[];
+  pantry: PantryItem[];
 };
 
 type Load = { status: 'loading' } | { status: 'ready'; source: Source } | { status: 'failed' };
@@ -56,7 +63,7 @@ export default function ShoppingRoute() {
   const [picking, setPicking] = useState(false);
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   /** 買ったしるし。名前 → パントリーの行の id(しるしを外したら行も消す)。 */
-  const [bought, setBought] = useState<Record<string, number>>({});
+  const [bought, setBought] = useState<Record<string, string>>({});
 
   // タブは切り替えなので、積まずに置き換える(献立・今日の画面と同じ)。
   const selectTab = (tab: TabKey) => router.replace(tabRoute(tab));
@@ -101,10 +108,10 @@ export default function ShoppingRoute() {
   const summary = shoppingSummary(range, view);
 
   async function onCheck(name: string) {
-    const { app } = await openDatabases();
+    const data = openAppData();
     const existing = bought[name];
     if (existing !== undefined) {
-      await removePantryItem(app, existing);
+      await removePantryItem(data, existing);
       setBought((current) => {
         const rest = { ...current };
         delete rest[name];
@@ -122,7 +129,7 @@ export default function ShoppingRoute() {
     const purchase = findPurchase(view, name);
     if (!purchase) return;
     const item = fromPurchase(purchase, today);
-    const id = await addPantryItem(app, item);
+    const id = await addPantryItem(data, item);
     setBought((current) => ({ ...current, [name]: id }));
     setLoad((current) =>
       current.status === 'ready'
@@ -204,7 +211,7 @@ function noticeOf(view: ReturnType<typeof shoppingView>) {
 }
 
 /** 買ったしるしの取り消しで、パントリーの行を落とす。 */
-function without(pantry: StoredPantryItem[], id: number): StoredPantryItem[] {
+function without(pantry: PantryItem[], id: string): PantryItem[] {
   return pantry.filter((item) => item.id !== id);
 }
 
@@ -228,22 +235,24 @@ function findPurchase(
  * ものを開く。家族ぶんの献立から選ぶと、`/profiles` で切り替えた相手ではなく、先頭の
  * 人の献立でリストを作ってしまう(献立画面は表示中の1人を見ている)。
  */
-async function readSource(planId: number | null): Promise<Source> {
-  const { app, recipes } = await openDatabases();
+async function readSource(planId: string | null): Promise<Source> {
+  const data = openAppData();
+  const { recipes } = await openDatabases();
   const plan =
-    planId === null ? await loadLatestPlanForActive(app) : await loadPlan(app, planId);
+    planId === null ? await loadLatestPlanForActive() : await loadPlan(data, planId);
   return {
     // `loadPlan` は日付順・食タイプ順に返す。集計が見るのは date と recipeId だけ。
     meals: plan?.slots ?? [],
     recipes: await loadEngineRecipes(recipes),
-    pantry: await listPantry(app),
+    pantry: await listPantry(data),
   };
 }
 
 /** 表示中のプロフィールの、いちばん新しい献立。まだ誰もいなければ null。 */
-async function loadLatestPlanForActive(db: AppDatabase): Promise<StoredPlan | null> {
-  const profile = await loadActiveProfile(db);
-  return profile === null ? null : loadLatestPlan(db, profile.id);
+async function loadLatestPlanForActive(): Promise<StoredPlan | null> {
+  const data = openAppData();
+  const profile = await loadActiveProfile(data);
+  return profile === null ? null : loadLatestPlan(data, profile.id);
 }
 
 /** `YYYY-MM-DD` のときだけ日付として返す。URL から来る値なので、形を確かめてから使う。 */
@@ -252,11 +261,10 @@ function parseIsoDate(value: string | string[] | undefined): string | null {
   return raw !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null;
 }
 
-/** ルートの `planId`。数にならない値は「指定なし」として扱う。 */
-function parsePlanId(value: string | string[] | undefined): number | null {
+/** ルートの `planId`。空なら「指定なし」として扱う。 */
+function parsePlanId(value: string | string[] | undefined): string | null {
   const raw = Array.isArray(value) ? value[0] : value;
-  const id = Number(raw);
-  return Number.isInteger(id) && id > 0 ? id : null;
+  return raw === undefined || raw === '' ? null : raw;
 }
 
 const styles = StyleSheet.create({
