@@ -5,7 +5,7 @@
  * 設定は、親 Issue で決まっていないので作らない。画面の部品は
  * `src/settings/screens.tsx` が持つ。
  *
- * サインインも削除も、触るのはデータ層(`src/data/`)だけ。画面は差し替え口
+ * サインイン・サインアウトも削除も、触るのはデータ層(`src/data/`)だけ。画面は差し替え口
  * (`GoogleAuthProvider`)を知らない。
  */
 import { router, useFocusEffect } from 'expo-router';
@@ -21,22 +21,33 @@ import {
 } from '../../data';
 import { openDatabases } from '../../db';
 import { clearAppData } from '../../db/app/reset';
-import { SettingsScreen } from '../../settings/screens';
+import { SettingsScreen, SIGN_OUT_NOTE } from '../../settings/screens';
 import { Shell } from '../../ui/Shell';
 
 export default function SettingsRoute() {
   const [profiles, setProfiles] = useState<StoredProfile[]>([]);
+  const [signedIn, setSignedIn] = useState(false);
 
-  // からだのことの入力状況と人数は、編集から戻るたびに変わる。開くたびに読み直す。
+  // からだのことの入力状況と人数は、編集から戻るたびに変わる。サインインの状態は
+  // ようこそのサインインやサインアウトで変わる。開くたびに読み直す。
   useFocusEffect(
     useCallback(() => {
       let alive = true;
-      listProfiles(openAppData())
+      const data = openAppData();
+      listProfiles(data)
         .then((stored) => {
           if (alive) setProfiles(stored);
         })
         .catch(() => {
           if (alive) setProfiles([]);
+        });
+      data
+        .signInStatus()
+        .then((status) => {
+          if (alive) setSignedIn(status.signedIn);
+        })
+        .catch(() => {
+          if (alive) setSignedIn(false);
         });
       return () => {
         alive = false;
@@ -44,10 +55,33 @@ export default function SettingsRoute() {
     }, []),
   );
 
-  const openAccount = () => {
-    void openAppData()
-      .signIn()
-      .then((result) => {
+  const signOut = () => {
+    Alert.alert('サインアウトしますか?', SIGN_OUT_NOTE, [
+      { text: 'やめる', style: 'cancel' },
+      {
+        text: 'サインアウト',
+        style: 'destructive',
+        onPress: () => {
+          void (async () => {
+            try {
+              await openAppData().signOut();
+              // 端末のデータは消えた(`store.ts` の `signOut`)。未サインインの表示に
+              // 戻し、プロフィールの人数も読み直す。
+              setSignedIn(false);
+              setProfiles(await listProfiles(openAppData()));
+            } catch (error: unknown) {
+              Alert.alert('サインアウトできません', messageOf(error));
+            }
+          })();
+        },
+      },
+    ]);
+  };
+
+  const signIn = () => {
+    void (async () => {
+      try {
+        const result = await openAppData().signIn();
         if (result.status === 'unavailable') {
           Alert.alert(
             'サインインできません',
@@ -55,9 +89,20 @@ export default function SettingsRoute() {
           );
         } else if (result.status === 'failed') {
           Alert.alert('サインインできません', messageOf(result.error));
+        } else if (result.status === 'signed-in') {
+          // 同期先の文書と突き合わさった。アカウント行と人数を読み直す。
+          setSignedIn(true);
+          setProfiles(await listProfiles(openAppData()));
         }
-      })
-      .catch((error: unknown) => Alert.alert('サインインできません', messageOf(error)));
+      } catch (error: unknown) {
+        Alert.alert('サインインできません', messageOf(error));
+      }
+    })();
+  };
+
+  const openAccount = () => {
+    if (signedIn) signOut();
+    else signIn();
   };
 
   const remove = () => {
@@ -103,6 +148,7 @@ export default function SettingsRoute() {
       <SettingsScreen
         profileCount={profiles.length}
         bodyReady={bodyReady}
+        signedIn={signedIn}
         onOpenAccount={openAccount}
         onOpenBody={() => router.push({ pathname: '/start', params: { step: 'body' } })}
         onOpenProfiles={() => router.push('/profiles')}
