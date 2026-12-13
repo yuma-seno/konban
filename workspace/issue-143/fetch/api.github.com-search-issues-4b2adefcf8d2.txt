@@ -1,0 +1,95 @@
+{
+  "total_count": 1,
+  "incomplete_results": false,
+  "items": [
+    {
+      "url": "https://api.github.com/repos/yuma-seno/atomaton/issues/1005",
+      "repository_url": "https://api.github.com/repos/yuma-seno/atomaton",
+      "labels_url": "https://api.github.com/repos/yuma-seno/atomaton/issues/1005/labels{/name}",
+      "comments_url": "https://api.github.com/repos/yuma-seno/atomaton/issues/1005/comments",
+      "events_url": "https://api.github.com/repos/yuma-seno/atomaton/issues/1005/events",
+      "html_url": "https://github.com/yuma-seno/atomaton/pull/1005",
+      "id": 6827073261,
+      "node_id": "PR_kwDOUudl8s8AAAABUksqMA",
+      "number": 1005,
+      "title": "fetch: save a response over the budget, and name the file so its tail is one read away",
+      "user": {
+        "login": "github-actions[bot]",
+        "id": 41898282,
+        "node_id": "MDM6Qm90NDE4OTgyODI=",
+        "avatar_url": "https://avatars.githubusercontent.com/in/15368?v=4",
+        "gravatar_id": "",
+        "url": "https://api.github.com/users/github-actions%5Bbot%5D",
+        "html_url": "https://github.com/apps/github-actions",
+        "followers_url": "https://api.github.com/users/github-actions%5Bbot%5D/followers",
+        "following_url": "https://api.github.com/users/github-actions%5Bbot%5D/following{/other_user}",
+        "gists_url": "https://api.github.com/users/github-actions%5Bbot%5D/gists{/gist_id}",
+        "starred_url": "https://api.github.com/users/github-actions%5Bbot%5D/starred{/owner}{/repo}",
+        "subscriptions_url": "https://api.github.com/users/github-actions%5Bbot%5D/subscriptions",
+        "organizations_url": "https://api.github.com/users/github-actions%5Bbot%5D/orgs",
+        "repos_url": "https://api.github.com/users/github-actions%5Bbot%5D/repos",
+        "events_url": "https://api.github.com/users/github-actions%5Bbot%5D/events{/privacy}",
+        "received_events_url": "https://api.github.com/users/github-actions%5Bbot%5D/received_events",
+        "type": "Bot",
+        "user_view_type": "public",
+        "site_admin": false
+      },
+      "labels": [
+
+      ],
+      "state": "closed",
+      "locked": false,
+      "assignees": [
+
+      ],
+      "milestone": null,
+      "comments": 12,
+      "created_at": "2026-12-06T12:54:07Z",
+      "updated_at": "2026-12-06T13:28:42Z",
+      "closed_at": "2026-12-06T13:27:38Z",
+      "assignee": null,
+      "author_association": "CONTRIBUTOR",
+      "issue_field_values": [
+
+      ],
+      "type": null,
+      "active_lock_reason": null,
+      "draft": false,
+      "pull_request": {
+        "url": "https://api.github.com/repos/yuma-seno/atomaton/pulls/1005",
+        "html_url": "https://github.com/yuma-seno/atomaton/pull/1005",
+        "diff_url": "https://github.com/yuma-seno/atomaton/pull/1005.diff",
+        "patch_url": "https://github.com/yuma-seno/atomaton/pull/1005.patch",
+        "merged_at": "2026-12-06T13:27:38Z"
+      },
+      "body": "/reviewer\n\n<!-- atomaton:parent-issue=1004 -->\n<!-- atomaton:origin-agent=engineer -->\nPart of #1004\n<!-- atomaton:notify=yuma-seno -->\n`fetch` no longer discards what it cannot return. A response past the 8,000-character budget is written whole to `/tmp/atomaton-workspace/fetch/<host+path>-<hash>.txt`, and the result carries the response's beginning plus that path, the number of lines, and the line to continue from — readable with the existing `read` tool's offset. No new a
+rgument on `fetch`; `MAX_TEXT_CHARS` and the schema are unchanged apart from the description.\n\n### What the caller sees\n\n```\nShowing the first 8000 of 40981 characters. The whole response is saved at\n/tmp/atomaton-workspace/fetch/127.0.0.1-46351-api-files-c3236f73cca3.txt, 82 lines:\ncontinue with read(path: \".../127.0.0.1-46351-api-files-c3236f73cca3.txt:17\"), or read\nfrom near the end of the file when the end is what you want.\n```\n\nA response within the budget is returned exactly a
+s before and writes nothing.\n\n### Three decisions worth the reviewer's attention\n\n**The saved file's lines are wrapped at 500 characters.** `read` returns lines and stops when one line would take the whole of its own 8,000-character budget. Measured against the real `read` tool: a file holding one 30,000-character line is answered with `lines 1-0 of 1` and `Continue with read(path: \"...:1\")` — the offset it was just given, so no offset ever gets past it. A minified JSON body is exactly tha
+t shape, and a minified body is what konban #17 reported. Opening the file verbatim would therefore have fixed nothing for that case. The cost is that the file is not byte-for-byte the response (a value copied out of it may have a line break in it), which is stated in `src/entrypoints/tools/mcp/lib/fetch-body.ts`.\n\n**The head ends at a line start of the file, not at exactly `MAX_TEXT_CHARS`.** `read`'s offset counts lines, so a head cut mid-line cannot be resumed exactly: resuming at the line 
+containing the cut repeats up to a line, resuming at the next line drops part of one. Ending the head up to 500 characters early buys a continuation with nothing dropped and nothing repeated, and the result states how many characters it actually showed rather than claiming the budget.\n\n**The file budget is derived from the workspace ceiling in bytes** — corrected after review. It was 900,000 characters with a comment claiming that was under the 1 MB single-file limit \"with room for a body wri
+tten mostly in Japanese\"; three times 900,000 is 2.7 MB, so a Japanese response could be written past the ceiling and cost the whole workspace its carry into the next run. It is now `Math.floor(MAX_FILE_BYTES / 3)` from `domain/work/workspace-size.ts`: a UTF-16 code unit is at most three UTF-8 bytes and `capText` returns at most the budget in code units, so the file cannot exceed the ceiling whatever it holds. What that costs — an ASCII body kept at a third of what the workspace would have carr
+ied — is stated at the constant, and the ceiling test now writes a Japanese body and asserts `Buffer.byteLength(file)` rather than `file.length`.\n\nThe file name also hashes the method and the POST body along with the URL: two POSTs to one URL are two different answers, and one shared path would hand a caller the wrong one. Same request, same path, overwritten — `pr-diff.ts`'s reasoning.\n\n### Verification\n\n- `bun test src/entrypoints/tools/mcp/lib/fetch-body.test.ts` — 5 pass: head/tail sea
+m is exact for a listing with natural breaks and for a minified single-line body; no line exceeds the wrap width; an emoji is never split across lines; a second call overwrites and a different POST body gets its own path; a Japanese body past the file budget keeps its front, stays under `MAX_FILE_BYTES` in bytes, and the file records the drop.\n- `bun test src/entrypoints/tools/mcp/mcp.test.ts -t \"mcp/web.ts\"` — 6 pass, including two new round trips against a local `Bun.serve`: a 41k-character
+ minified listing comes back as a head plus a path, the file's named line continues at exactly the next character, and its last line holds the listing's last entry; a short body is returned unchanged and writes no file.\n- End to end by hand, `fetch` then the real `read` at the named offset: `read` answered `lines 17-31 of 82` and its text was a prefix of the response from character 8000.\n- `bun run typecheck` clean, `bun run synth` clean, and the full `bun run test` on this head — 3415 pass, 0
+ fail.\n\nNot established here: `bun run src/entrypoints/machinery/scan-secrets.ts` could not run in this sandbox — it resolves the gitleaks release through `gh`, which is confined to the github tools, and reported `gh exited 4`. The check itself is unchanged by this pull request; CI runs it with a credential. Also unverified: the file is created by the `web` server's own OS user. In production the tool servers run as one non-root user and the workspace is written by others there already (the `p
+r-diffs` directory), so this should hold the same way, but this run only proves it on the test runner, where both are the same user.\n\n---\n_Opened by [`engineer`](https://github.com/yuma-seno/atomaton/actions/runs/47650591554)_\n",
+      "reactions": {
+        "url": "https://api.github.com/repos/yuma-seno/atomaton/issues/1005/reactions",
+        "total_count": 0,
+        "+1": 0,
+        "-1": 0,
+        "laugh": 0,
+        "hooray": 0,
+        "confused": 0,
+        "heart": 0,
+        "rocket": 0,
+        "eyes": 0
+      },
+      "timeline_url": "https://api.github.com/repos/yuma-seno/atomaton/issues/1005/timeline",
+      "performed_via_github_app": null,
+      "state_reason": null,
+      "score": 1.0
+    }
+  ],
+  "search_type": "lexical"
+}

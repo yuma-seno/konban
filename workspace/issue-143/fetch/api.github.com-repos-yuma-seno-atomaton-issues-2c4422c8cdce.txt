@@ -1,0 +1,537 @@
+[
+  {
+    "url": "https://api.github.com/repos/yuma-seno/atomaton/issues/1298",
+    "repository_url": "https://api.github.com/repos/yuma-seno/atomaton",
+    "labels_url": "https://api.github.com/repos/yuma-seno/atomaton/issues/1298/labels{/name}",
+    "comments_url": "https://api.github.com/repos/yuma-seno/atomaton/issues/1298/comments",
+    "events_url": "https://api.github.com/repos/yuma-seno/atomaton/issues/1298/events",
+    "html_url": "https://github.com/yuma-seno/atomaton/pull/1298",
+    "id": 6970581644,
+    "node_id": "PR_kwDOUudl8s8AAAABWYFC7A",
+    "number": 1298,
+    "title": "Publish a stalled run's repeated report once",
+    "user": {
+      "login": "github-actions[bot]",
+      "id": 41898282,
+      "node_id": "MDM6Qm90NDE4OTgyODI=",
+      "avatar_url": "https://avatars.githubusercontent.com/in/15368?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/github-actions%5Bbot%5D",
+      "html_url": "https://github.com/apps/github-actions",
+      "followers_url": "https://api.github.com/users/github-actions%5Bbot%5D/followers",
+      "following_url": "https://api.github.com/users/github-actions%5Bbot%5D/following{/other_user}",
+      "gists_url": "https://api.github.com/users/github-actions%5Bbot%5D/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/github-actions%5Bbot%5D/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/github-actions%5Bbot%5D/subscriptions",
+      "organizations_url": "https://api.github.com/users/github-actions%5Bbot%5D/orgs",
+      "repos_url": "https://api.github.com/users/github-actions%5Bbot%5D/repos",
+      "events_url": "https://api.github.com/users/github-actions%5Bbot%5D/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/github-actions%5Bbot%5D/received_events",
+      "type": "Bot",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "labels": [
+      {
+        "id": 12821900437,
+        "node_id": "LA_kwDOUudl8s8AAAAC_D6slQ",
+        "url": "https://api.github.com/repos/yuma-seno/atomaton/labels/atomaton/waiting-for-person",
+        "name": "atomaton/waiting-for-person",
+        "color": "fbca04",
+        "default": false,
+        "description": "The turn is with a person on this issue or pull request",
+        "archived_at": null,
+        "archived_by": null
+      }
+    ],
+    "state": "open",
+    "locked": false,
+    "assignees": [
+
+    ],
+    "milestone": null,
+    "comments": 9,
+    "created_at": "2026-12-12T20:26:42Z",
+    "updated_at": "2026-12-13T02:18:00Z",
+    "closed_at": null,
+    "assignee": null,
+    "author_association": "CONTRIBUTOR",
+    "issue_field_values": [
+
+    ],
+    "type": null,
+    "active_lock_reason": null,
+    "draft": false,
+    "pull_request": {
+      "url": "https://api.github.com/repos/yuma-seno/atomaton/pulls/1298",
+      "html_url": "https://github.com/yuma-seno/atomaton/pull/1298",
+      "diff_url": "https://github.com/yuma-seno/atomaton/pull/1298.diff",
+      "patch_url": "https://github.com/yuma-seno/atomaton/pull/1298.patch",
+      "merged_at": null
+    },
+    "body": "/reviewer\n\n<!-- atomaton:parent-issue=1297 -->\n<!-- atomaton:origin-agent=engineer -->\nPart of #1297\n<!-- atomaton:notify=yuma-seno -->\n## What changed\n\nThe stalled re-ask is gone: a run that ended on a sentence having changed nothing now ends where it stood (#1297 policy change, replacing the earlier duplicate-detection approach in this pull request). `ending` and `loop` are unchanged.\n\nThe reason for removing rather than repairing it: the stalled shape — `completed`, a t
+ext-only last turn, nothing changed, nobody called — is the same four facts as a finished report. That is why the checker could not tell them apart, why the earlier commit on this branch needed a trigram measure to decide whether the second message repeated the first, and how the two became one answer shown twice. No measure fixes a shape that does not carry the difference.\n\n- **Deleted:** `src/domain/work/stalled-continuation.ts` (predicate, note, message joining) and `src/entrypoints/machine
+ry/inject-stalled-continuation.ts`, each with its test file.\n- **`src/domain/work/reask-decision.ts`:** `ReaskReason` is `\"\" | \"ending\" | \"loop\"`. A run that exited 0 is asked only when its closing message broke the one-call rule; the stalled branch and the `shouldAskToContinue` import are gone, and the header says why the shape is not asked.\n- **`src/entrypoints/machinery/decide-reask.ts`:** no stalled branch, no `inject-stalled-continuation` spawn, no no-time warning for it. `ending` a
+nd `loop` keep their budget decision, their notes and their step wiring exactly as they were.\n- **`src/entrypoints/machinery/ask-again.ts`:** the success branch writes the second message for both remaining reasons — each of those first messages is a fault (two calls, a line no reader starts, an abandoned turn), so publishing it beside the second would publish the fault. `beside()` stays for the stop branch (#1209).\n- **`src/domain/work/run-record.ts`:** `changed` existed for the stalled predic
+ate and goes with it; `summarize-run.ts` still answers it through `changedSoFar` for the no-progress guard, which is the reader that acts on it. The contract pin in `tests/contract/generated-workflows.test.ts` now names that one reader.\n- **Comment-only:** `loop-continuation.ts`, `inject-loop-continuation.ts`, `lib/agent-env.ts`, `lib/atoma-launch.ts`. The historical mention of `should-continue-stalled.ts` in `run-record.ts` stays as history.\n\n## Verification\n\n- `bun run typecheck` — clean.
+\n- `bun run test` — 4036 pass, 0 fail across 260 files (28 fewer than before: the tests deleted with the stalled files).\n- New: `decide-reask.test.ts` — \"a run that stopped on a sentence is not asked any more\" (the stalled shape answers `reask=\"\"`, budget `0`, session untouched, nothing kept to restore). `reask-decision.test.ts` — the same shape answers `\"\"` from `decideReask`, and a broken ending still answers `\"ending\"`.\n- Unchanged and still passing: the `ending`/`loop` replacement
+ tests, the stop branch (`ask-again.test.ts`, #1209), the fail branch, the loop-abort no-time case, and the thread-gate tests (now driven by the loop fixture).\n- `grep -rE \"\\bstalled\" src/` leaves only unrelated senses of the word — the aggregation gate, the no-progress counter, and `run-record.ts`'s history of the deleted script.\n\n## Limits\n\nA run that stops on a sentence announcing its next step is no longer recovered. That is the accepted cost of the decision: one lost announced step 
+against a second turn paid on every legitimately finished report.\n\n---\n_Opened by [`engineer`](https://github.com/yuma-seno/atomaton/actions/runs/49020689638)_\n",
+    "closed_by": null,
+    "reactions": {
+      "url": "https://api.github.com/repos/yuma-seno/atomaton/issues/1298/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "timeline_url": "https://api.github.com/repos/yuma-seno/atomaton/issues/1298/timeline",
+    "performed_via_github_app": null,
+    "state_reason": null
+  },
+  {
+    "url": "https://api.github.com/repos/yuma-seno/atomaton/issues/1297",
+    "repository_url": "https://api.github.com/repos/yuma-seno/atomaton",
+    "labels_url": "https://api.github.com/repos/yuma-seno/atomaton/issues/1297/labels{/name}",
+    "comments_url": "https://api.github.com/repos/yuma-seno/atomaton/issues/1297/comments",
+    "events_url": "https://api.github.com/repos/yuma-seno/atomaton/issues/1297/events",
+    "html_url": "https://github.com/yuma-seno/atomaton/issues/1297",
+    "id": 6970299098,
+    "node_id": "I_kwDOUudl8s8AAAABn3ZS2g",
+    "number": 1297,
+    "title": "stalled re-askが完成済みの回答を連結し、終了コメントに応答が二重表示される",
+    "user": {
+      "login": "yuma-seno",
+      "id": 118330057,
+      "node_id": "U_kgDOBw2SyQ",
+      "avatar_url": "https://avatars.githubusercontent.com/u/118330057?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/yuma-seno",
+      "html_url": "https://github.com/yuma-seno",
+      "followers_url": "https://api.github.com/users/yuma-seno/followers",
+      "following_url": "https://api.github.com/users/yuma-seno/following{/other_user}",
+      "gists_url": "https://api.github.com/users/yuma-seno/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/yuma-seno/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/yuma-seno/subscriptions",
+      "organizations_url": "https://api.github.com/users/yuma-seno/orgs",
+      "repos_url": "https://api.github.com/users/yuma-seno/repos",
+      "events_url": "https://api.github.com/users/yuma-seno/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/yuma-seno/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "labels": [
+      {
+        "id": 12401968548,
+        "node_id": "LA_kwDOUudl8s8AAAAC4zcFpA",
+        "url": "https://api.github.com/repos/yuma-seno/atomaton/labels/atomaton/in-progress",
+        "name": "atomaton/in-progress",
+        "color": "0366d6",
+        "default": false,
+        "description": "Issue is being worked on by an Atomaton agent",
+        "archived_at": null,
+        "archived_by": null
+      }
+    ],
+    "state": "open",
+    "locked": false,
+    "assignees": [
+
+    ],
+    "milestone": null,
+    "comments": 19,
+    "created_at": "2026-12-12T20:04:31Z",
+    "updated_at": "2026-12-13T02:19:12Z",
+    "closed_at": null,
+    "assignee": null,
+    "author_association": "OWNER",
+    "issue_field_values": [
+
+    ],
+    "type": null,
+    "status": {
+      "id": 2,
+      "name": "Backlog",
+      "category": "backlog"
+    },
+    "active_lock_reason": null,
+    "sub_issues_summary": {
+      "total": 0,
+      "completed": 0,
+      "percent_completed": 0
+    },
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "total_blocked_by": 0,
+      "blocking": 0,
+      "total_blocking": 0
+    },
+    "body": "atoma #143/#146の実走で、終了コメントに同じ応答が2回続けて表示されました。\n\natoma #145の調査で、decide-reaskのstalled判定が完成した報告も拾い、ask-againが1回目と2回目の出力を連結していることが原因と分かりました。\n\n完成済みの回答で終わった正常ランをstalledと判定しない、または連結しない形に直してください。",
+    "closed_by": null,
+    "reactions": {
+      "url": "https://api.github.com/repos/yuma-seno/atomaton/issues/1297/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "timeline_url": "https://api.github.com/repos/yuma-seno/atomaton/issues/1297/timeline",
+    "performed_via_github_app": null,
+    "state_reason": null,
+    "pinned_comment": null
+  },
+  {
+    "url": "https://api.github.com/repos/yuma-seno/atomaton/issues/430",
+    "repository_url": "https://api.github.com/repos/yuma-seno/atomaton",
+    "labels_url": "https://api.github.com/repos/yuma-seno/atomaton/issues/430/labels{/name}",
+    "comments_url": "https://api.github.com/repos/yuma-seno/atomaton/issues/430/comments",
+    "events_url": "https://api.github.com/repos/yuma-seno/atomaton/issues/430/events",
+    "html_url": "https://github.com/yuma-seno/atomaton/issues/430",
+    "id": 6183847537,
+    "node_id": "I_kwDOUudl8s8AAAABcJYGcQ",
+    "number": 430,
+    "title": "大きなファイルをエージェントに渡す一般経路の検討",
+    "user": {
+      "login": "github-actions[bot]",
+      "id": 41898282,
+      "node_id": "MDM6Qm90NDE4OTgyODI=",
+      "avatar_url": "https://avatars.githubusercontent.com/in/15368?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/github-actions%5Bbot%5D",
+      "html_url": "https://github.com/apps/github-actions",
+      "followers_url": "https://api.github.com/users/github-actions%5Bbot%5D/followers",
+      "following_url": "https://api.github.com/users/github-actions%5Bbot%5D/following{/other_user}",
+      "gists_url": "https://api.github.com/users/github-actions%5Bbot%5D/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/github-actions%5Bbot%5D/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/github-actions%5Bbot%5D/subscriptions",
+      "organizations_url": "https://api.github.com/users/github-actions%5Bbot%5D/orgs",
+      "repos_url": "https://api.github.com/users/github-actions%5Bbot%5D/repos",
+      "events_url": "https://api.github.com/users/github-actions%5Bbot%5D/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/github-actions%5Bbot%5D/received_events",
+      "type": "Bot",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "labels": [
+
+    ],
+    "state": "open",
+    "locked": false,
+    "assignees": [
+
+    ],
+    "milestone": null,
+    "comments": 0,
+    "created_at": "2026-11-03T13:45:56Z",
+    "updated_at": "2026-11-06T01:52:06Z",
+    "closed_at": null,
+    "assignee": null,
+    "author_association": "CONTRIBUTOR",
+    "issue_field_values": [
+
+    ],
+    "type": null,
+    "status": null,
+    "active_lock_reason": null,
+    "sub_issues_summary": {
+      "total": 0,
+      "completed": 0,
+      "percent_completed": 0
+    },
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "total_blocked_by": 0,
+      "blocking": 0,
+      "total_blocking": 0
+    },
+    "body": "<!-- atomaton:notify=yuma-seno -->\n## 背景\n\n#12（クローズ済み）で、設計書スキルの 25MB 超の様式については「圧縮を first resort、それでも超過なら git で配置」として処理済み。ただし設計書に限らず、人が**大きなファイル**（データセット、画像一式、ZIP、動画など）をエージェントに渡したいケースは一般にあり、チャット添付は GitHub のブラウザ上限 25MB（ドキュメント値・未実測）で最初から通らない。\n\n## ゴール\n\n開発者以外でも UI だけで完結する「大きなファイルの受け渡し経路」を用意する。\n\n## 確定済みの制約\n\n- **credential を送らない**（PAT は使わない — #12 で人の確定判断）\n- **概念を汚さない**（リリース asset は #12 で却下済み — 「概念を汚す」を理由に人の明示的判断。再提案しない）\n- **UI フレンドリー**: 開発者以外がブラウザだけで渡せること（git push は「開発者には素直だが U
+I からできない」との評価）\n\n## 候補経路（#12 スレッド 2026-11 の検討より）\n\n| 経路 | 評価 |\n| --- | --- |\n| **① 設定で許可した外部ホストからの取得（本命）** | SharePoint / Google Drive / S3 署名付き URL など、人が日常でやる「共有リンクを貼る」がそのまま経路になる。機械側は `fetch_attachment` の allowlist を「GitHub の 2 ホスト固定」→「既定 2 ホスト + 設定で宣言されたホスト」に広げるだけ。`branch: business-docs` と同じ信頼モデル（宣言するのは人のマージ）。署名付きリンクはリンク自体が認証を持つので credential を送らない原則を守れる。「GitHub の中で完結」哲学からは外れるが、大きな一時ファイルはリポジトリ履歴に入れる物ではないので経路の性格としては合う |\n| ② git（開発者ケース） | run のブランチに push → `sync_branch` で作業ツリーに反映。既存ツールだけで今日動
+く。LFS は runner 側導入が要るため定番化は難しい |\n| ③ 作法: 全体ではなく要諦を聞く | 大きなファイルの多くは「全体」が要らず要諦は小さい — 「このファイルのどこが要るのか」を最初に人に問うフローは道具ではなく作法としてスキルに足せる |\n| ✕ 分割 zip | 人の PC でもツールが要るため不友好 — #12 で取り下げ済み |\n| ✕ リリース asset | 上記のとおり却下済み |\n\n## 決めるべきこと（設計フェーズの論点）\n\n1. 設定の置き場所と形式 — attachments サーバーの settings 配下か、別の鍵か\n2. 許可ホストの信頼モデル — 署名 URL の寿命、private リポでの扱い、リンク rot\n3. guard / SSRF の線引き — `fetch_attachment` は「書く」道具でありホスト固定に意義がある。設定宣言制でどこまで緩めるか\n4. 契約テストと実測の対象 — 新ホスト形の拒否文・リダイレクト・サイズ上限\n\n## 状態\n\n検討待ち。着手のご指示があれば設計（arc
+hitect / atomaton）から開始する。\n\n## 関連\n\n- #12（クローズ済み — 本件の候補検討は同スレッドに記録）\n- `fetch_attachment` の現契約: 2 ホストのみ、credential を送らない、25MB 上限、markup 拒否",
+    "closed_by": null,
+    "reactions": {
+      "url": "https://api.github.com/repos/yuma-seno/atomaton/issues/430/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "timeline_url": "https://api.github.com/repos/yuma-seno/atomaton/issues/430/timeline",
+    "performed_via_github_app": null,
+    "state_reason": null,
+    "pinned_comment": null
+  },
+  {
+    "url": "https://api.github.com/repos/yuma-seno/atomaton/issues/390",
+    "repository_url": "https://api.github.com/repos/yuma-seno/atomaton",
+    "labels_url": "https://api.github.com/repos/yuma-seno/atomaton/issues/390/labels{/name}",
+    "comments_url": "https://api.github.com/repos/yuma-seno/atomaton/issues/390/comments",
+    "events_url": "https://api.github.com/repos/yuma-seno/atomaton/issues/390/events",
+    "html_url": "https://github.com/yuma-seno/atomaton/issues/390",
+    "id": 6025588254,
+    "node_id": "I_kwDOUudl8s8AAAABZycuHg",
+    "number": 390,
+    "title": "新しいツールを本物の secrets で事前検証する経路が無い（machinery は常に default branch から）",
+    "user": {
+      "login": "yuma-seno",
+      "id": 118330057,
+      "node_id": "U_kgDOBw2SyQ",
+      "avatar_url": "https://avatars.githubusercontent.com/u/118330057?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/yuma-seno",
+      "html_url": "https://github.com/yuma-seno",
+      "followers_url": "https://api.github.com/users/yuma-seno/followers",
+      "following_url": "https://api.github.com/users/yuma-seno/following{/other_user}",
+      "gists_url": "https://api.github.com/users/yuma-seno/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/yuma-seno/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/yuma-seno/subscriptions",
+      "organizations_url": "https://api.github.com/users/yuma-seno/orgs",
+      "repos_url": "https://api.github.com/users/yuma-seno/repos",
+      "events_url": "https://api.github.com/users/yuma-seno/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/yuma-seno/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "labels": [
+
+    ],
+    "state": "open",
+    "locked": false,
+    "assignees": [
+
+    ],
+    "milestone": null,
+    "comments": 0,
+    "created_at": "2026-10-25T14:35:21Z",
+    "updated_at": "2026-10-25T14:35:21Z",
+    "closed_at": null,
+    "assignee": null,
+    "author_association": "OWNER",
+    "issue_field_values": [
+
+    ],
+    "type": null,
+    "status": null,
+    "active_lock_reason": null,
+    "sub_issues_summary": {
+      "total": 0,
+      "completed": 0,
+      "percent_completed": 0
+    },
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "total_blocked_by": 0,
+      "blocking": 0,
+      "total_blocking": 0
+    },
+    "body": "<!-- atomaton:notify=yuma-seno -->\n# 新しいツールを本物の secrets で検証する経路が存在しない\n\n## 現状（2026-10-25 実測）\n\n- **machinery は常に default branch から取られる**: `atomaton-runner.yml` の checkout は `ref: ${{ github.event.repository.default_branch }}` でハードコード。`machinery_ref` のような入力は存在せず、**人が手動 dispatch しても PR の machinery で run を回せない**。PR の run で PR head に checkout されるのはリポジトリの中身だけで、machinery（tools・config・agent 定義）は別途 default branch から取られ work tree の外へ移される\n- この設計自体は正しい。理由は `src/adapters/runner/machinery.ts
+`: \"the runner sets the variable so a pull request cannot choose how the agent reviewing it behaves\" — PR が自分を審査する agent の挙動を選べない\n- **PR の CI は設計により secretless**: `atomaton-check` の PR 側アームは secrets を渡さない。credentialed な検証アームは default branch への push 後にしか走らない\n\n## ギャップ\n\n上記の結果、**新しいツール（や資格情報に触る変更）が初めて本物の secrets に触れるのは、マージ + self-deploy 後 = 本番**になる。事前検証の経路が一つも無い:\n\n1. PR CI では secrets 無しでしか試せない\n2. run の machinery は常に main なので、PR の新ツールを run で試せない\n3. よって「secrets を入れてツールをテストする」パターンが不可能 — 初検証が
+本番\n\nセキュリティ設計（machinery は常に main）は妥当だが、運用として「ツール追加の初接触が本番」は別の問題。#107 が workflow 側（self-deploy まで緑は何も証明しない）を追跡済み。本 issue は**ツール・machinery の secrets 付き事前検証経路**を扱う。\n\n## 選択肢（判断待ち）\n\n- **A. 人の承認付き machinery_ref**: runner に `machinery_ref` 入力を追加し、人の手動 dispatch のみ受付（PR 自動経路では拒否）。実行報告に大きく明記。「machinery を変える PR を人がマージできる」以上の信頼は要さないので設計と矛盾しない。トレードオフ: secrets がマージ前に PR コードへ流れる（人の判断1回が壁）\n- **B. サンドボックス資格情報**: テスト用の限定トークン（サンドボックス repo のみに効く fine-grained PAT 等）を渡す専用 dispatch。本番 secrets は渡さない。トレードオフ: 本番相当に
+ならない場合がある、トークン運用が増える\n- **C. A+B の併用**: machinery_ref は人 dispatch のみ + 資格情報はサンドボックス既定、明示時のみ本番。最も堅いが作り込みが増える\n- **D. 現状受入れ**: 「初接触はマージ後」を明文化。self-deploy が速く revert も可能。トレードオフ: 本番でしか壊れないツールを増やす\n\n## 決めること\n\n1. A〜D のどれか（判断: 保管・未決）\n2. A を取る場合: `machinery_ref` の受理条件（このリポジトリの PR ref のみか、人 dispatch のみか、報告への明記の仕方）\n3. B を取る場合: サンドボックストークンの発行・保管・スコープの運用\n\n## 関連\n\n- #107 — workflow の変更は self-deploy まで実証されない（workflow 側の同型問題）\n- #333 — ツールが資格情報で何をしてよいかの壁（本件は PR の machinery が資格情報に触れてよいかの壁。別の層）\n- #96 — 
+マージチェックをどのレベルで効かせるか（兄弟の治理の論点）",
+    "closed_by": null,
+    "reactions": {
+      "url": "https://api.github.com/repos/yuma-seno/atomaton/issues/390/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "timeline_url": "https://api.github.com/repos/yuma-seno/atomaton/issues/390/timeline",
+    "performed_via_github_app": null,
+    "state_reason": null,
+    "pinned_comment": null
+  },
+  {
+    "url": "https://api.github.com/repos/yuma-seno/atomaton/issues/333",
+    "repository_url": "https://api.github.com/repos/yuma-seno/atomaton",
+    "labels_url": "https://api.github.com/repos/yuma-seno/atomaton/issues/333/labels{/name}",
+    "comments_url": "https://api.github.com/repos/yuma-seno/atomaton/issues/333/comments",
+    "events_url": "https://api.github.com/repos/yuma-seno/atomaton/issues/333/events",
+    "html_url": "https://github.com/yuma-seno/atomaton/issues/333",
+    "id": 6016153331,
+    "node_id": "I_kwDOUudl8s8AAAABZpc28w",
+    "number": 333,
+    "title": "フォルダ・ファイルごとにOS レベルの強烈なアクセス制御をかけたい。",
+    "user": {
+      "login": "yuma-seno",
+      "id": 118330057,
+      "node_id": "U_kgDOBw2SyQ",
+      "avatar_url": "https://avatars.githubusercontent.com/u/118330057?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/yuma-seno",
+      "html_url": "https://github.com/yuma-seno",
+      "followers_url": "https://api.github.com/users/yuma-seno/followers",
+      "following_url": "https://api.github.com/users/yuma-seno/following{/other_user}",
+      "gists_url": "https://api.github.com/users/yuma-seno/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/yuma-seno/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/yuma-seno/subscriptions",
+      "organizations_url": "https://api.github.com/users/yuma-seno/orgs",
+      "repos_url": "https://api.github.com/users/yuma-seno/repos",
+      "events_url": "https://api.github.com/users/yuma-seno/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/yuma-seno/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "labels": [
+
+    ],
+    "state": "open",
+    "locked": false,
+    "assignees": [
+
+    ],
+    "milestone": null,
+    "comments": 7,
+    "created_at": "2026-10-24T18:22:24Z",
+    "updated_at": "2026-12-09T15:22:28Z",
+    "closed_at": null,
+    "assignee": null,
+    "author_association": "OWNER",
+    "issue_field_values": [
+
+    ],
+    "type": null,
+    "status": null,
+    "active_lock_reason": null,
+    "sub_issues_summary": {
+      "total": 0,
+      "completed": 0,
+      "percent_completed": 0
+    },
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "total_blocked_by": 0,
+      "blocking": 0,
+      "total_blocking": 0
+    },
+    "body": "#8と被るが、ユーザ権限レベルの制御をかけたい。\n例えば、atomaton自体をコピーしてプロジェクトを開発するSIの自動化Saasを構築する時など、EDDを一部無効化したい時がある。CI/CD、スキルあたりの3つぐらいが触れれば十分で、エージェント定義やワークフローを編集されることによる環境自体の破壊を強制的にブロックして、人間の確認を不要にすることが重要な場合を想定している。",
+    "closed_by": null,
+    "reactions": {
+      "url": "https://api.github.com/repos/yuma-seno/atomaton/issues/333/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "timeline_url": "https://api.github.com/repos/yuma-seno/atomaton/issues/333/timeline",
+    "performed_via_github_app": null,
+    "state_reason": null,
+    "pinned_comment": null
+  },
+  {
+    "url": "https://api.github.com/repos/yuma-seno/atomaton/issues/10",
+    "repository_url": "https://api.github.com/repos/yuma-seno/atomaton",
+    "labels_url": "https://api.github.com/repos/yuma-seno/atomaton/issues/10/labels{/name}",
+    "comments_url": "https://api.github.com/repos/yuma-seno/atomaton/issues/10/comments",
+    "events_url": "https://api.github.com/repos/yuma-seno/atomaton/issues/10/events",
+    "html_url": "https://github.com/yuma-seno/atomaton/issues/10",
+    "id": 5603556812,
+    "node_id": "I_kwDOUudl8s8AAAABTf99zA",
+    "number": 10,
+    "title": "セルフホステッドランナーの現実的な構成を決めてドキュメントにする",
+    "user": {
+      "login": "yuma-seno",
+      "id": 118330057,
+      "node_id": "U_kgDOBw2SyQ",
+      "avatar_url": "https://avatars.githubusercontent.com/u/118330057?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/yuma-seno",
+      "html_url": "https://github.com/yuma-seno",
+      "followers_url": "https://api.github.com/users/yuma-seno/followers",
+      "following_url": "https://api.github.com/users/yuma-seno/following{/other_user}",
+      "gists_url": "https://api.github.com/users/yuma-seno/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/yuma-seno/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/yuma-seno/subscriptions",
+      "organizations_url": "https://api.github.com/users/yuma-seno/orgs",
+      "repos_url": "https://api.github.com/users/yuma-seno/repos",
+      "events_url": "https://api.github.com/users/yuma-seno/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/yuma-seno/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "labels": [
+
+    ],
+    "state": "open",
+    "locked": false,
+    "assignees": [
+
+    ],
+    "milestone": null,
+    "comments": 0,
+    "created_at": "2026-09-27T14:44:00Z",
+    "updated_at": "2026-09-27T15:35:44Z",
+    "closed_at": null,
+    "assignee": null,
+    "author_association": "OWNER",
+    "issue_field_values": [
+
+    ],
+    "type": null,
+    "status": null,
+    "active_lock_reason": null,
+    "sub_issues_summary": {
+      "total": 0,
+      "completed": 0,
+      "percent_completed": 0
+    },
+    "issue_dependencies_summary": {
+      "blocked_by": 0,
+      "total_blocked_by": 0,
+      "blocking": 0,
+      "total_blocking": 0
+    },
+    "body": "プライベートリポジトリでは GitHub ホストランナーの分課金がそのまま効くので、セルフホステッドは「できれば」ではなく**前提になる**。ところが閉じ込めの実装はホストランナーの性質にいくつも寄りかかっていて、それが**どこにも書かれていない**。\n\n想定する構成は決まっている。**ランナーを Docker の中で動かし、1ジョブごとにコンテナを作り直す**（`config.sh --ephemeral` で1ジョブ登録解除、`docker run --rm` で破棄・再作成）。\n\n## イメージは自前で組まない（決定）\n\n**`catthehacker/ubuntu` 系**（`act` が使うホストイメージの近似）を使う。非公式であることは自前で1から組む理由にならない — **ホストイメージの近似としてメンテされているものが既にある**ほうが、こちらの列挙より間違いが少ない。GitHub のホストイメージ自体はコンテナイメージとして配布されていない。\n\nしたがってこの Issue の作業は「イメージを設計する」ではなく、**現在の構成
+が動かない箇所を直す**こと。足りないものがあれば1レイヤ足すだけで、成果物は**短い Dockerfile と `docker run` の引数**になる。\n\n## 直す対象（セルフホステッド以前の、単独の欠陥）\n\n| 場所 | いま | どうする |\n|---|---|---|\n| `prepare_shell_confinement.ts` | `OVERLAY_ROOT = \"/mnt/atoma-shell-overlay\"` | `/mnt` 固定をやめ、環境から決める（`$HOME` の外、`$RUNNER_TEMP` の外、書けて広い） |\n| `prepare_shell_confinement.ts` | `IDS_IN_THIS_CONTAINER = 65536` | **ホストランナーの `/proc/self/uid_map` から測った定数**。実行時に読む |\n| 全ワークフロー | `runs-on: ubuntu-latest` | 設定から届くようにする。**これが無いとセルフホステッドはそもそも指定できない** |\n\n3つ
+とも「環境依存の値をハードコードしている」という、セルフホステッドと独立した欠陥。\n\n## 確認が必要な点（イメージ側・実機が要る）\n\n- 各タグに `podman` / `uidmap`（`newuidmap`・`newgidmap`）/ `fuse-overlayfs` が入っているか。無ければ足す\n- パスワード無し `sudo` が使えるか（`sudo mount -t overlay` を通す必要がある）\n- ランナーコンテナに `mount` を許す形 — `--privileged` か、`--cap-add SYS_ADMIN --device /dev/fuse --security-opt seccomp=unconfined --security-opt apparmor=unconfined` か\n\n**特権は判断であって既定ではない。** 特権付きのランナーコンテナはホストとの隔離を弱める。一方でこの構成では**コンテナが1ジョブで捨てられる**ので持続的な足場にはならない。**「毎ジョブ破棄」が特権を許す根拠になっている**という関係を、ドキ
+ュメントに書く。\n\n代案の「閉じ込めを諦めて `shell` を素で動かす」は、閉じ込めが閉じたものを開ける。**どちらを選ぶかは採用者が知って選ぶべきことで、黙って劣化させてはいけない。**\n\n## 順序と成果物\n\n**3つのハードコード修正 → `runs-on` を設定から → doctor → 実機で測る → ドキュメント。**\n\nこれはローカルでは測れない。実機を1台立てて測るまで、書いたドキュメントは**推測**でしかない。`scripts/probe-nested-containers.ts` が既に「そのランナーの上で閉じ込めが成立するか」を測る形になっているので、**doctor を先に作って新しいイメージに対して走らせるのが正しい順序**。ドキュメントの各行が doctor の1項目に対応すれば、読む人が自分の環境で確かめられる。\n\n- `docs/` に1本（構成、Dockerfile、起動方法、必要権限、確認手順）\n- `examples/self-hosted-runner/` に Dockerfile。**書いてあるだけで動いたことのな
+い Dockerfile にはしない**\n\n**着手は据え置き。** 実機が要るうえに時間がかかる。\n",
+    "closed_by": null,
+    "reactions": {
+      "url": "https://api.github.com/repos/yuma-seno/atomaton/issues/10/reactions",
+      "total_count": 0,
+      "+1": 0,
+      "-1": 0,
+      "laugh": 0,
+      "hooray": 0,
+      "confused": 0,
+      "heart": 0,
+      "rocket": 0,
+      "eyes": 0
+    },
+    "timeline_url": "https://api.github.com/repos/yuma-seno/atomaton/issues/10/timeline",
+    "performed_via_github_app": null,
+    "state_reason": null,
+    "pinned_comment": null
+  }
+]
