@@ -1,5 +1,7 @@
 import { integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
+import type { Micronutrient } from '../../nutrition/nutrients';
+
 /**
  * 同梱レシピDBのレシピ。1食ぶんの栄養素を持つ。
  *
@@ -25,6 +27,17 @@ export const recipes = sqliteTable('recipes', {
   saltG: real('salt_g'),
   /** JSON 配列。食べたい/避けたい食材フィルターや絞り込みはタグでやる。 */
   tags: text('tags').notNull(),
+  /**
+   * ビタミン・ミネラル(#135)。JSON オブジェクトで、食塩は含まない(`saltG` が正)。
+   *
+   * 21項目を列にすると、栄養素を足すたびにマイグレーションと SELECT が増える。
+   * 値は充足率でしか使わず、栄養素で検索もしないので、1列の JSON で足りる。
+   * 中身はレシピの食材から `src/nutrition/composition.ts` の食品群代表値を
+   * 積み上げたもの(生成側 `scripts/build-recipes-db.mjs` が計算する)。
+   */
+  nutrients: text('nutrients', { mode: 'json' })
+    .$type<Partial<Record<Micronutrient, number>>>()
+    .notNull(),
 });
 
 /**
