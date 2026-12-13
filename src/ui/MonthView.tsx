@@ -3,13 +3,18 @@
  *
  * 数字を並べるのは日付だけで、その日の栄養は出さない。献立のある日は数字の下に
  * 短い印を置き、申告した日は琥珀にする(赤は使わない)。選んだ日は1枚のカードに
- * まとめ、3食の名前を札で見せる。
+ * まとめ、3食の名前を札で見せる。カードが出せない日(献立が無い日)は、カードの
+ * 位置にその旨を出す。
+ *
+ * 選んだ日は地ではなく枠で囲む。地を敷くと、下に置いた印(献立・申告)が地に沈んで
+ * 見えなくなるため。今日だけは地を敷き、選ばれていても今日の見た目を優先する。
+ * 日付の長押しは、その日の買い物リストを開く導線。
  */
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { MealType } from '../solver/types';
 import { colors, typography } from '../theme';
-import { formatMealType, type MonthCell } from '../plan/view';
+import { formatDayLabel, formatMealType, type MonthCell } from '../plan/view';
 
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'] as const;
 
@@ -26,24 +31,30 @@ export function MonthView({
   year,
   month,
   today,
+  selected,
   weeks,
   summary,
   onPrevMonth,
   onNextMonth,
   onSelectDay,
   onOpenDay,
+  onOpenShopping,
   onOpenNutrition,
 }: {
   year: number;
   month: number;
   /** 今日。今日の枠だけ地を敷く。 */
   today: string;
+  /** 選んでいる日。今日でなくても枠で囲む。 */
+  selected: string;
   weeks: readonly (MonthCell | null)[][];
   summary: MonthSummary | null;
   onPrevMonth: () => void;
   onNextMonth: () => void;
   onSelectDay: (date: string) => void;
   onOpenDay: (date: string) => void;
+  /** その日の買い物リストへ。日付の長押しから入る。 */
+  onOpenShopping: (date: string) => void;
   /** 栄養画面(#135)へ。デザイン ⑤ の右上の導線。 */
   onOpenNutrition: () => void;
 }) {
@@ -88,15 +99,16 @@ export function MonthView({
                   key={day.date}
                   day={day}
                   isToday={day.date === today}
-                  isSelected={day.date === summary?.date}
+                  isSelected={day.date === selected}
                   onPress={() => onSelectDay(day.date)}
+                  onLongPress={() => onOpenShopping(day.date)}
                 />
               );
             })}
           </View>
         ))}
 
-        {summary && (
+        {summary ? (
           <View style={styles.card}>
             <View style={styles.cardHead}>
               <Text style={styles.cardDate}>{summary.dateLabel}</Text>
@@ -119,6 +131,13 @@ export function MonthView({
               ))}
             </View>
           </View>
+        ) : (
+          // 献立の期間の外や、まだ組んでいない日。押しても何も出ないと壊れて見えるので、
+          // カードの位置に「その日を選んだ」ことだけを返す。
+          <View style={styles.card}>
+            <Text style={styles.cardDate}>{formatDayLabel(selected)}</Text>
+            <Text style={styles.cardNote}>この日は献立がありません</Text>
+          </View>
         )}
 
         <Text style={styles.legend}>琥珀は、申告した日。</Text>
@@ -132,23 +151,34 @@ function DayNumber({
   isToday,
   isSelected,
   onPress,
+  onLongPress,
 }: {
   day: MonthCell;
   isToday: boolean;
   isSelected: boolean;
   onPress: () => void;
+  onLongPress: () => void;
 }) {
   const marked = day.cell !== null;
   const declared = day.cell?.declared ?? false;
   const markColor = declared ? colors.declared : colors.mark;
   return (
     <View style={styles.cell}>
-      <View style={[styles.pill, isToday && styles.pillToday]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${day.dayOfMonth}日${marked ? 'の献立' : ''}`}
+        accessibilityHint="長押しで、この日の買い物リストを開きます"
+        accessibilityState={{ selected: isSelected }}
+        onPress={onPress}
+        onLongPress={onLongPress}
+        style={({ pressed }) => [
+          styles.pill,
+          isToday && styles.pillToday,
+          isSelected && !isToday && styles.pillSelected,
+          pressed && styles.pressed,
+        ]}
+      >
         <Text
-          accessibilityRole="button"
-          accessibilityLabel={`${day.dayOfMonth}日${marked ? 'の献立' : ''}`}
-          accessibilityState={{ selected: isSelected }}
-          onPress={onPress}
           style={[
             styles.dayNumber,
             !marked && styles.dayNumberOutside,
@@ -158,8 +188,10 @@ function DayNumber({
         >
           {day.dayOfMonth}
         </Text>
-        {marked && <View style={[styles.mark, { backgroundColor: isToday ? colors.surface : markColor }]} />}
-      </View>
+        {marked && (
+          <View style={[styles.mark, { backgroundColor: isToday ? colors.surface : markColor }]} />
+        )}
+      </Pressable>
     </View>
   );
 }
@@ -238,9 +270,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 12,
+    // 選んだ日の枠を出す/消すで数字が動かないよう、枠の幅は常に取っておく。
+    borderWidth: 2,
+    borderColor: 'transparent',
   },
   pillToday: {
     backgroundColor: colors.accent,
+  },
+  pillSelected: {
+    borderColor: colors.accent,
+  },
+  pressed: {
+    opacity: 0.55,
   },
   dayNumber: {
     fontSize: 13.5,
@@ -257,6 +298,7 @@ const styles = StyleSheet.create({
     color: colors.surface,
   },
   dayNumberSelected: {
+    fontWeight: typography.weight.semibold,
     color: colors.accent,
   },
   mark: {
