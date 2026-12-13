@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { MOTION_IDS, motions } from './motions';
 import { poseAt, valueAt, type PosedFaces, type PosedGroup, type PosedNode } from './pose';
-import type { Group, MascotNode, Motion } from './types';
+import type { Group, MascotNode, Motion, Track } from './types';
 
 /**
  * データの木と評価結果の木を並べて歩く。評価は木の形を変えないので、同じ添字が
@@ -41,6 +41,33 @@ function facesAt(motion: Motion, elapsedMs: number): PosedFaces[] {
     if (result.kind === 'faces') found.push(result);
   });
   return found;
+}
+
+function gcd(a: number, b: number): number {
+  return b === 0 ? a : gcd(b, a % b);
+}
+
+/**
+ * 動きが元の姿に戻るまでの時間。トラックはそれぞれ自分の尺で回る(SMIL の
+ * `repeatCount="indefinite"` はアニメーションごとの時計)ので、全部がそろうのは
+ * 動き全体の長さとトラックの尺の最小公倍数。09 は 3400 と 900 で 30600ms。
+ */
+function periodOf(motion: Motion): number {
+  let period = motion.durationMs;
+  walk(motion.nodes, poseAt(motion, 0), (node) => {
+    if (node.kind !== 'g') return;
+    const tracks: (Track | undefined)[] = [
+      node.tracks?.translate,
+      node.tracks?.rotate,
+      node.tracks?.scale,
+      node.tracks?.fade,
+    ];
+    for (const track of tracks) {
+      const span = track?.durationMs;
+      if (span !== undefined) period = (period / gcd(period, span)) * span;
+    }
+  });
+  return period;
 }
 
 describe('動きのデータ', () => {
@@ -98,11 +125,12 @@ describe('キーフレームの評価', () => {
     expect(posed[index].transform).toBe('translate(160 106)');
   });
 
-  it('周期で折り返す', () => {
+  it('周期で折り返す(尺の違うトラックがそろうまで)', () => {
     for (const id of MOTION_IDS) {
       const motion = motions[id];
-      expect(poseAt(motion, motion.durationMs)).toEqual(poseAt(motion, 0));
-      expect(poseAt(motion, -100)).toEqual(poseAt(motion, motion.durationMs - 100));
+      const period = periodOf(motion);
+      expect(poseAt(motion, period), id).toEqual(poseAt(motion, 0));
+      expect(poseAt(motion, -100), id).toEqual(poseAt(motion, period - 100));
     }
   });
 
@@ -112,6 +140,19 @@ describe('キーフレームの評価', () => {
     expect(index).toBeGreaterThanOrEqual(0);
     // 0.9 秒の 0.25 は designs のキーフレームで 18 度。
     expect(posed[index].transform).toBe('rotate(18)');
+  });
+
+  it('てをふるの手は、本体が折り返しても 0.9 秒の時計で続く', () => {
+    // 手の位相を本体の 3.4 秒で折り返すと、3400ms とその次の間で 23 度飛ぶ。手の時計は
+    // 本体とは別(SMIL の dur はアニメーションごと)なので、位相は経過時刻から取る。
+    const handAt = (ms: number) => {
+      const { data, posed } = posedGroups(motions.wave, ms);
+      const index = data.findIndex((node) => node.tracks?.rotate?.durationMs === 900);
+      return posed[index].transform;
+    };
+    // 3400ms は手の 3 周と 700ms。折り返し地点でも手は 0.78 周の途中にいる。
+    expect(handAt(motions.wave.durationMs)).not.toBe(handAt(0));
+    expect(handAt(motions.wave.durationMs)).toBe(handAt(700));
   });
 });
 

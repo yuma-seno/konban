@@ -2,8 +2,8 @@
  * 動きのデータを、その時刻の props に落とす。
  *
  * SMIL の意味をそのまま実装してある: `keyTimes` の区間を `easing`(keySplines)で
- * 補間し、区間の外は端の値で止める。`repeatCount="indefinite"` は呼ぶ側が
- * `elapsedMs` を周期で折り返すことで表す。
+ * 補間し、区間の外は端の値で止める。`repeatCount="indefinite"` はトラックごとに自分の
+ * 尺(`durationMs`、無ければ動き全体の長さ)で経過時刻を折り返して表す。
  */
 import type { Easing, Faces, Motion, MascotNode, Shape, Track } from './types';
 
@@ -71,21 +71,29 @@ function round(value: number): number {
   return Math.round(value * 1000) / 1000;
 }
 
-function trackProgress(track: Track, cycleMs: number, motionMs: number): number {
-  const span = track.durationMs ?? motionMs;
-  return (cycleMs % span) / span;
+/**
+ * トラックの進み具合(0〜1)。SMIL の各アニメーションは `dur` ごとに自分の時計で回るので、
+ * 位相は経過時刻そのものから取る。折り返した周期から取ると、尺の違うトラック(09 の手)
+ * が周期の変わり目で飛ぶ——3400ms とその次の 0ms で位相が 0.778 と 0 になる。
+ */
+function phase(ms: number, span: number): number {
+  return (((ms % span) + span) % span) / span;
 }
 
-function transformOf(node: MascotNode & { kind: 'g' }, cycleMs: number, motionMs: number): string | undefined {
+function trackPhase(track: Track, elapsedMs: number, motionMs: number): number {
+  return phase(elapsedMs, track.durationMs ?? motionMs);
+}
+
+function transformOf(node: MascotNode & { kind: 'g' }, elapsedMs: number, motionMs: number): string | undefined {
   const parts: string[] = [];
   const translate = node.tracks?.translate;
   if (translate) {
-    const [x, y] = valueAt(translate, trackProgress(translate, cycleMs, motionMs));
+    const [x, y] = valueAt(translate, trackPhase(translate, elapsedMs, motionMs));
     parts.push(`translate(${round(x)} ${round(y)})`);
   }
   const rotate = node.tracks?.rotate;
   if (rotate) {
-    const value = valueAt(rotate, trackProgress(rotate, cycleMs, motionMs));
+    const value = valueAt(rotate, trackPhase(rotate, elapsedMs, motionMs));
     parts.push(
       value.length === 3
         ? `rotate(${round(value[0])} ${round(value[1])} ${round(value[2])})`
@@ -94,25 +102,25 @@ function transformOf(node: MascotNode & { kind: 'g' }, cycleMs: number, motionMs
   }
   const scale = node.tracks?.scale;
   if (scale) {
-    const [x, y] = valueAt(scale, trackProgress(scale, cycleMs, motionMs));
+    const [x, y] = valueAt(scale, trackPhase(scale, elapsedMs, motionMs));
     parts.push(`scale(${round(x)} ${round(y)})`);
   }
   if (parts.length > 0) return parts.join(' ');
   return node.transform;
 }
 
-function fadeOf(node: MascotNode & { kind: 'g' }, cycleMs: number, motionMs: number): number | undefined {
+function fadeOf(node: MascotNode & { kind: 'g' }, elapsedMs: number, motionMs: number): number | undefined {
   const fade = node.tracks?.fade;
   if (!fade) return undefined;
-  return valueAt(fade, trackProgress(fade, cycleMs, motionMs))[0];
+  return valueAt(fade, trackPhase(fade, elapsedMs, motionMs))[0];
 }
 
-function poseFaces(node: Faces, cycleMs: number, motionMs: number): PosedFaces {
-  const progress = (cycleMs % motionMs) / motionMs;
+function poseFaces(node: Faces, elapsedMs: number, motionMs: number): PosedFaces {
+  const progress = phase(elapsedMs, motionMs);
   return {
     kind: 'faces',
     layers: node.layers.map((layer) => ({
-      face: layer.face.map((child) => poseNode(child, cycleMs, motionMs)),
+      face: layer.face.map((child) => poseNode(child, elapsedMs, motionMs)),
       opacity: round(
         valueAt(
           {
@@ -127,22 +135,23 @@ function poseFaces(node: Faces, cycleMs: number, motionMs: number): PosedFaces {
   };
 }
 
-function poseNode(node: MascotNode, cycleMs: number, motionMs: number): PosedNode {
-  if (node.kind === 'faces') return poseFaces(node, cycleMs, motionMs);
+function poseNode(node: MascotNode, elapsedMs: number, motionMs: number): PosedNode {
+  if (node.kind === 'faces') return poseFaces(node, elapsedMs, motionMs);
   if (node.kind === 'g') {
     return {
       kind: 'g',
-      transform: transformOf(node, cycleMs, motionMs),
-      opacity: fadeOf(node, cycleMs, motionMs),
-      children: node.children.map((child) => poseNode(child, cycleMs, motionMs)),
+      transform: transformOf(node, elapsedMs, motionMs),
+      opacity: fadeOf(node, elapsedMs, motionMs),
+      children: node.children.map((child) => poseNode(child, elapsedMs, motionMs)),
     };
   }
   return node;
 }
 
-/** 動きの `elapsedMs` 時点の姿。周期で折り返す。 */
+/**
+ * 動きの `elapsedMs` 時点の姿。折り返しはトラックごとの `phase` が行うので、ここでは
+ * 経過時刻をそのまま渡す。09 の手は 0.9 秒、本体は 3.4 秒で、互いに素な別の時計を持つ。
+ */
 export function poseAt(motion: Motion, elapsedMs: number): readonly PosedNode[] {
-  const { durationMs } = motion;
-  const cycle = ((elapsedMs % durationMs) + durationMs) % durationMs;
-  return motion.nodes.map((node) => poseNode(node, cycle, durationMs));
+  return motion.nodes.map((node) => poseNode(node, elapsedMs, motion.durationMs));
 }
