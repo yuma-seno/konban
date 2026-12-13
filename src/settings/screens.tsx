@@ -4,7 +4,7 @@
  * 並べるのは、アカウント・からだのこと・プロフィール・データ削除だけ。
  * 同期や保存先の設定は作らない(親 Issue で決まっていない)。
  */
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { GoogleAccount } from '../auth/google';
 import { colors, radius, spacing, typography } from '../theme';
@@ -36,43 +36,46 @@ export function SettingsScreen({
 
   return (
     <View style={styles.screen}>
-      <Text style={styles.heading}>設定</Text>
+      {/* 中身は伸び縮みする。下のタブは画面の下端に残す(小さい端末でも押せる)。 */}
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+        <Text style={styles.heading}>設定</Text>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`アカウント(${name})`}
-        onPress={onOpenAccount}
-        style={({ pressed }) => [styles.accountCard, pressed && styles.pressed]}
-      >
-        <View style={styles.avatar}>
-          <Text style={styles.avatarMark}>{name.slice(0, 1)}</Text>
-        </View>
-        <View style={styles.accountText}>
-          <Text style={styles.accountName}>{name}</Text>
-          <Text style={styles.accountCaption}>
-            {account === null ? 'Google アカウントでログイン' : 'Google アカウントでログイン中'}
-          </Text>
-        </View>
-        <Text style={styles.chevron}>›</Text>
-      </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`アカウント(${name})`}
+          onPress={onOpenAccount}
+          style={({ pressed }) => [styles.accountCard, pressed && styles.pressed]}
+        >
+          <View style={styles.avatar}>
+            <Text style={styles.avatarMark}>{name.slice(0, 1)}</Text>
+          </View>
+          <View style={styles.accountText}>
+            <Text style={styles.accountName}>{name}</Text>
+            <Text style={styles.accountCaption}>
+              {account === null ? 'Google アカウントでログイン' : 'Google アカウントでログイン中'}
+            </Text>
+          </View>
+          <Text style={styles.chevron}>›</Text>
+        </Pressable>
 
-      <Text style={styles.lead}>アカウントで入れば、{'\n'}どの端末でも続きから始まります。</Text>
+        <Text style={styles.lead}>アカウントで入れば、{'\n'}どの端末でも続きから始まります。</Text>
 
-      <Text style={styles.sectionLabel}>あなたの設定</Text>
-      <Row
-        label="からだのこと"
-        value={bodyReady ? '目安を計算済み' : '未入力'}
-        onPress={onOpenBody}
-      />
-      <Row label="プロフィール" value={`${profileCount}人`} onPress={onOpenProfiles} />
+        <Text style={styles.sectionLabel}>あなたの設定</Text>
+        <Row
+          label="からだのこと"
+          value={bodyReady ? '目安を計算済み' : '未入力'}
+          onPress={onOpenBody}
+        />
+        <Row label="プロフィール" value={`${profileCount}人`} onPress={onOpenProfiles} />
 
-      <Text style={styles.sectionLabel}>データ</Text>
-      <Row
-        label="データを削除"
-        note="アプリのデータと、この端末から消えます"
-        tone="notice"
-        onPress={onDelete}
-      />
+        <Text style={styles.sectionLabel}>データ</Text>
+          <Row
+            label="データを削除"
+            note="アプリのデータと、この端末から消えます"
+            tone="notice"
+            onPress={onDelete}
+          />
+      </ScrollView>
 
       <TabBar active="settings" onSelect={onSelectTab} />
     </View>
@@ -111,13 +114,9 @@ function Row({
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.background,
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.sm,
-  },
+  screen: { flex: 1, backgroundColor: colors.background },
+  scroll: { flex: 1 },
+  content: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg, paddingBottom: spacing.lg },
   heading: {
     fontSize: typography.size.heading,
     lineHeight: typography.lineHeight.heading,
