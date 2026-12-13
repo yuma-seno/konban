@@ -1058,7 +1058,7 @@ index 00000000..3eef3037
 +  },
 +});
 diff --git a/src/app/profile/index.tsx b/src/app/profile/index.tsx
-index 38768a16..7bff61bc 100644
+index cc7cba80..087b1db9 100644
 --- a/src/app/profile/index.tsx
 +++ b/src/app/profile/index.tsx
 @@ -1,4 +1,4 @@
@@ -1067,7 +1067,7 @@ index 38768a16..7bff61bc 100644
  import { useEffect, useState, type ReactNode } from 'react';
  import {
    ActivityIndicator,
-@@ -43,9 +43,14 @@ const ACTIVITIES: readonly { value: Activity; label: string }[] = [
+@@ -44,9 +44,14 @@ const ACTIVITIES: readonly { value: Activity; label: string }[] = [
   * `saveProfile` で行を作り、2回目以降は `updateProfile` で同じ行を書き換える
   * (編集で行を増やさないと決めてある)。
   *
@@ -1083,7 +1083,7 @@ index 38768a16..7bff61bc 100644
    const [loading, setLoading] = useState(true);
    const [saving, setSaving] = useState(false);
    const [notice, setNotice] = useState<string | null>(null);
-@@ -75,7 +80,11 @@ export default function ProfileScreen() {
+@@ -90,7 +95,11 @@ export default function ProfileScreen() {
  
        setTagOptions(tags);
  
@@ -1096,7 +1096,7 @@ index 38768a16..7bff61bc 100644
        if (existing) {
          setProfileId(existing.id);
          setName(existing.name);
-@@ -104,7 +113,7 @@ export default function ProfileScreen() {
+@@ -128,7 +137,7 @@ export default function ProfileScreen() {
      return () => {
        alive = false;
      };
@@ -1105,7 +1105,7 @@ index 38768a16..7bff61bc 100644
  
    const weightKg = parsePositive(weight);
    const estimated =
-@@ -170,9 +179,14 @@ export default function ProfileScreen() {
+@@ -198,9 +207,14 @@ export default function ProfileScreen() {
          await updateProfile(app, profileId, input);
        }
  
@@ -1123,7 +1123,7 @@ index 38768a16..7bff61bc 100644
      } catch (error) {
        console.error('プロフィールを保存できませんでした', error);
        setNotice('保存できませんでした。もう一度試してください。');
-@@ -194,7 +208,14 @@ export default function ProfileScreen() {
+@@ -222,7 +236,14 @@ export default function ProfileScreen() {
      setCustomTag('');
    }
  
@@ -1139,7 +1139,7 @@ index 38768a16..7bff61bc 100644
    function typedTargets(): NutritionTargets | null {
      const kcal = parsePositive(typed.kcal);
      const proteinG = parsePositive(typed.proteinG);
-@@ -215,7 +236,7 @@ export default function ProfileScreen() {
+@@ -243,7 +264,7 @@ export default function ProfileScreen() {
        contentContainerStyle={styles.content}
        keyboardShouldPersistTaps="handled"
      >
@@ -1258,6 +1258,19 @@ index 00000000..b352c178
 +    marginTop: spacing.xxl,
 +  },
 +});
+diff --git a/src/app/settings.tsx b/src/app/settings.tsx
+index 6cf1af02..3d9ec506 100644
+--- a/src/app/settings.tsx
++++ b/src/app/settings.tsx
+@@ -74,7 +74,7 @@ export default function SettingsRoute() {
+         bodyReady={bodyReady}
+         onOpenAccount={openAccount}
+         onOpenBody={() => router.push({ pathname: '/start', params: { step: 'body' } })}
+-        onOpenProfiles={() => router.push('/profile')}
++        onOpenProfiles={() => router.push('/profiles')}
+         onSelectTab={(tab) => router.replace(tabRoute(tab))}
+         onDelete={remove}
+       />
 diff --git a/src/app/shopping.tsx b/src/app/shopping.tsx
 index c38cea5f..c569a3bf 100644
 --- a/src/app/shopping.tsx
@@ -1817,7 +1830,7 @@ index c38cea5f..c569a3bf 100644
    },
  });
 diff --git a/src/db/app/migrations.test.ts b/src/db/app/migrations.test.ts
-index d0ba1949..155c3d3d 100644
+index d0ba1949..95fdd84c 100644
 --- a/src/db/app/migrations.test.ts
 +++ b/src/db/app/migrations.test.ts
 @@ -76,6 +76,7 @@ describe('migrateAppDb', () => {
@@ -1828,19 +1841,45 @@ index d0ba1949..155c3d3d 100644
        'plans',
        'profiles',
      ]);
+@@ -84,6 +85,25 @@ describe('migrateAppDb', () => {
+     ]);
+   });
+ 
++  it('版5の端末にも、あとから足した列と表が入る', async () => {
++    const db = new DatabaseSync(':memory:');
++    const runner = nodeSqlRunner(db);
++    // からだのこと(#135)まで適用した端末。ここへ `active` とパントリーが後追いで入る。
++    await migrateAppDb(runner, appMigrations.slice(0, 5));
++    db.exec(
++      `INSERT INTO profiles (name, kcal_target, protein_g, fat_g, carbs_g, created_at)
++       VALUES ('ゆうま', 1600, 60, 50, 230, '2026-01-01T00:00:00.000Z')`,
++    );
++    expect(tableColumnNames(db, 'profiles')).not.toContain('active');
++
++    await expect(migrateAppDb(runner)).resolves.toBe(latestVersion);
++
++    expect(tableColumnNames(db, 'profiles')).toContain('active');
++    expect(tableNames(db)).toContain('pantry_items');
++    // 既にいる1人が、そのまま献立を組む相手になる。
++    expect(db.prepare('SELECT active FROM profiles').all()).toEqual([{ active: 1 }]);
++  });
++
+   it('版は 1 からの連番(飛び番や重複は静かに飛ばされる)', () => {
+     expect(appMigrations.map((migration) => migration.version)).toEqual(
+       appMigrations.map((_, index) => index + 1),
 diff --git a/src/db/app/migrations.ts b/src/db/app/migrations.ts
-index ab56b3a4..52beb77f 100644
+index 0facccb9..9dd14a92 100644
 --- a/src/db/app/migrations.ts
 +++ b/src/db/app/migrations.ts
-@@ -83,6 +83,26 @@ export const appMigrations: readonly Migration[] = [
-       ALTER TABLE profiles ADD COLUMN age INTEGER;
+@@ -104,6 +104,26 @@ export const appMigrations: readonly Migration[] = [
+       ALTER TABLE profiles ADD COLUMN activity TEXT;
      `,
    },
 +  {
 +    // 家にあるもの(パントリー)。買うたびに行が増え、レシピで使うたびに残量が減る。
 +    // 買ったときの量を別に持つのは、残量を割合で出すため(調味料の20%判定)。
 +    // `active` は家族ぶんのプロフィールのうち、いま献立を組んでいる1人(#134)。
-+    version: 4,
++    version: 6,
 +    sql: `
 +      ALTER TABLE profiles ADD COLUMN active INTEGER NOT NULL DEFAULT 0;
 +      UPDATE profiles SET active = 1 WHERE id = (SELECT MIN(id) FROM profiles);
@@ -2056,7 +2095,7 @@ index 5d22202f..5e0365c0 100644
  export async function loadPlan(db: AppDatabase, planId: number): Promise<StoredPlan | null> {
    const plan = await db.select().from(plans).where(eq(plans.id, planId)).get();
 diff --git a/src/db/app/profiles.test.ts b/src/db/app/profiles.test.ts
-index e5f2f0da..9c9663c0 100644
+index 2da75c1e..1cf03e32 100644
 --- a/src/db/app/profiles.test.ts
 +++ b/src/db/app/profiles.test.ts
 @@ -25,6 +25,7 @@ describe('profiles', () => {
@@ -2066,28 +2105,28 @@ index e5f2f0da..9c9663c0 100644
 +        active: true,
          sex: null,
          age: null,
-         createdAt: expect.any(String),
-@@ -35,6 +36,7 @@ describe('profiles', () => {
+         goal: null,
+@@ -39,6 +40,7 @@ describe('profiles', () => {
          targets: { kcal: 1800, proteinG: 55, fatG: 55, carbsG: 250 },
          avoidTags: ['卵', '乳'],
          maxPrepMin: 20,
 +        active: false,
          sex: null,
          age: null,
-         createdAt: expect.any(String),
-@@ -106,6 +108,7 @@ describe('profiles', () => {
+         goal: null,
+@@ -157,6 +159,7 @@ describe('profiles', () => {
          targets: { kcal: 1500, proteinG: 90, fatG: 40, carbsG: 150 },
          avoidTags: ['えび', '卵'],
          maxPrepMin: 15,
 +        active: true,
          sex: null,
          age: null,
-         createdAt: before.createdAt,
+         goal: null,
 diff --git a/src/db/app/profiles.ts b/src/db/app/profiles.ts
-index 11885828..ea9baaeb 100644
+index 6d034e32..0f99a7d3 100644
 --- a/src/db/app/profiles.ts
 +++ b/src/db/app/profiles.ts
-@@ -34,6 +34,8 @@ export interface StoredProfile {
+@@ -40,6 +40,8 @@ export interface StoredProfile {
    targets: NutritionTargets;
    avoidTags: string[];
    maxPrepMin: number | null;
@@ -2096,13 +2135,15 @@ index 11885828..ea9baaeb 100644
    /** 未入力なら null(基準値を引けない)。 */
    sex: Sex | null;
    age: number | null;
-@@ -52,11 +54,15 @@ export async function saveProfile(db: AppDatabase, input: ProfileInput): Promise
+@@ -62,6 +64,7 @@ export async function saveProfile(db: AppDatabase, input: ProfileInput): Promise
        carbsG: input.targets.carbsG,
        avoidTags: [...(input.avoidTags ?? [])],
        maxPrepMin: input.maxPrepMin ?? null,
 +      active: false,
        sex: input.sex ?? null,
        age: input.age ?? null,
+       goal: input.goal ?? null,
+@@ -71,6 +74,9 @@ export async function saveProfile(db: AppDatabase, input: ProfileInput): Promise
        createdAt: new Date().toISOString(),
      })
      .returning({ id: profiles.id });
@@ -2112,7 +2153,7 @@ index 11885828..ea9baaeb 100644
    return row.id;
  }
  
-@@ -88,6 +94,30 @@ export async function updateProfile(
+@@ -106,6 +112,30 @@ export async function updateProfile(
      .where(eq(profiles.id, profileId));
  }
  
@@ -2143,16 +2184,16 @@ index 11885828..ea9baaeb 100644
  /** 保存してあるプロフィールを、保存した順に返す。 */
  export async function listProfiles(db: AppDatabase): Promise<StoredProfile[]> {
    const rows = await db.select().from(profiles).orderBy(asc(profiles.id));
-@@ -122,6 +152,7 @@ function toStoredProfile(row: Profile): StoredProfile {
+@@ -140,6 +170,7 @@ function toStoredProfile(row: Profile): StoredProfile {
      },
      avoidTags: row.avoidTags,
      maxPrepMin: row.maxPrepMin,
 +    active: row.active,
      sex: row.sex,
      age: row.age,
-     createdAt: row.createdAt,
+     goal: row.goal,
 diff --git a/src/db/app/schema.ts b/src/db/app/schema.ts
-index 03cdf882..7c8993e3 100644
+index d0eea432..de1b895e 100644
 --- a/src/db/app/schema.ts
 +++ b/src/db/app/schema.ts
 @@ -28,6 +28,11 @@ export const profiles = sqliteTable('profiles', {
@@ -2165,9 +2206,9 @@ index 03cdf882..7c8993e3 100644
 +   */
 +  active: integer('active', { mode: 'boolean' }).notNull(),
    /**
-    * 性別と年齢(#135)。ビタミン・ミネラルの基準値(食事摂取基準)を引くのに要る。
-    *
-@@ -93,9 +98,30 @@ export const mealSlots = sqliteTable(
+    * からだのこと(#135)。性別と年齢は、ビタミン・ミネラルの基準値
+    * (食事摂取基準)を引くのに要る。
+@@ -104,9 +109,30 @@ export const mealSlots = sqliteTable(
    (table) => [uniqueIndex('meal_slots_position').on(table.planId, table.date, table.mealType)],
  );
  
@@ -5329,30 +5370,13 @@ index 8546e0e4..66047272 100644
 +  };
  }
 diff --git a/src/ui/tabs.ts b/src/ui/tabs.ts
-index 1701458c..6dc21ccc 100644
+index 27e4848b..a0d8c34f 100644
 --- a/src/ui/tabs.ts
 +++ b/src/ui/tabs.ts
-@@ -1,18 +1,18 @@
- /**
-  * タブの行き先。タブの部品(`TabBar`)は押されたことだけを伝え、移動先はここが持つ。
-  *
-- * 画面のファイルと1対1で並べる。設定を押した先は、いまはプロフィールの画面
-- * (目標・家族の編集)で、#135 が設定の画面を入れたらここを差し替える。
-+ * 画面のファイルと1対1で並べる。設定を押した先は家族の一覧(`/profiles`)で、そこから
-+ * 1人ずつ目標を編集する。設定の画面ができたらここを差し替える。
-  */
- import type { TabKey } from './TabBar';
- 
--const ROUTES: Record<TabKey, '/' | '/month' | '/shopping' | '/profile'> = {
-+const ROUTES: Record<TabKey, '/' | '/month' | '/shopping' | '/profiles'> = {
-   today: '/',
-   plan: '/month',
-   shopping: '/shopping',
--  settings: '/profile',
-+  settings: '/profiles',
+@@ -13,5 +13,6 @@ const ROUTES: Record<TabKey, '/' | '/month' | '/shopping' | '/settings'> = {
  };
  
--export function tabRoute(tab: TabKey): '/' | '/month' | '/shopping' | '/profile' {
-+export function tabRoute(tab: TabKey): '/' | '/month' | '/shopping' | '/profiles' {
+ export function tabRoute(tab: TabKey): '/' | '/month' | '/shopping' | '/settings' {
++
    return ROUTES[tab];
  }
