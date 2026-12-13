@@ -10,8 +10,9 @@
 ## いまの状態
 
 環境構築・基盤、レシピデータ、献立生成エンジン、買い物リスト抽出、`app.db` の
-データ層(プロフィール・献立・申告の保存と読み出し)、レシピDBの差分更新(受け取り側だけ)が
-入っています。画面と課金・同期は未実装で、レシピDBの配信先(Cloudflare R2 の CD)も
+データ層(プロフィール・献立・申告の保存と読み出し)、レシピDBの差分更新(受け取り側だけ)、
+Google サインインと Drive 同期のデータ層(`src/data/`。画面からはまだ繋いでいない)が
+入っています。画面と課金は未実装で、レシピDBの配信先(Cloudflare R2 の CD)も
 まだ繋がっていません。
 
 | 層 | 選択 |
@@ -19,6 +20,7 @@
 | 言語 / UI | React Native + Expo + TypeScript |
 | 画面遷移 | Expo Router(`src/app/` 配下のファイルが画面) |
 | ローカルDB | expo-sqlite + Drizzle ORM |
+| ユーザーデータの同期 | Drive の `appDataFolder` に JSON 1ファイル(平文。`src/data/`) |
 | LPソルバー | YALPS |
 | レシピデータ | `recipes/*.yaml`(正)→ `npm run db:recipes` で同梱DBを生成 |
 | 状態管理 / 課金 | Zustand / RevenueCat(いずれも未導入) |

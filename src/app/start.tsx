@@ -1,0 +1,212 @@
+/**
+ * ようこそ・はじめの設定(#135、デザイン designs/130/02-start)。
+ *
+ * 1. ようこそ → Google でサインイン(スタブ。#132 のデータ層が入るまで通信しない)
+ * 2. 何を目指しますか(3択)
+ * 3. からだのこと(5つ) → 保存して献立の画面へ
+ *
+ * 保存は既存の `saveProfile` / `updateProfile`。プロフィールが既にある人が
+ * `?step=body` で開いたときは、設定の「からだのこと」として3だけを出す。
+ */
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { currentAccount, signInWithGoogle, type GoogleAccount } from '../auth/google';
+import { openDatabases } from '../db';
+import { listProfiles, saveProfile, updateProfile, type StoredProfile } from '../db/app/profiles';
+import {
+  DEFAULT_BODY,
+  LIMITS,
+  inRange,
+  targetsFor,
+  targetsToSave,
+  typedFrom,
+  type BodyMode,
+  type BodyValues,
+} from '../onboarding/body';
+import { BodyScreen, GoalScreen, WelcomeScreen } from '../onboarding/screens';
+import type { Goal } from '../profile/estimate';
+import type { NutritionTargets } from '../solver/types';
+import { colors } from '../theme';
+
+type Step = 'welcome' | 'goal' | 'body';
+
+export default function StartRoute() {
+  const { step: stepParam } = useLocalSearchParams<{ step?: string }>();
+  const [step, setStep] = useState<Step>(stepParam === 'body' ? 'body' : 'welcome');
+  const [goal, setGoal] = useState<Goal>('maintain');
+  const [values, setValues] = useState<BodyValues>(DEFAULT_BODY);
+  const [mode, setMode] = useState<BodyMode>('easy');
+  // 身体の値か目的を触ったか。触っていない間は、保存済みの目標をそのまま出す
+  // (設定から開いて何も変えずに保存しても、目標が置き換わらない)。
+  const [edited, setEdited] = useState(false);
+  const [typed, setTyped] = useState<NutritionTargets>(typedFrom(targetsFor(DEFAULT_BODY, 'maintain')));
+  const [existing, setExisting] = useState<StoredProfile | null>(null);
+  const [account, setAccount] = useState<GoogleAccount | null>(currentAccount());
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // 既にプロフィールがあるかを読む。無ければようこそから、あれば指定の段から。
+  useEffect(() => {
+    let alive = true;
+    openDatabases()
+      .then(async ({ app }) => {
+        const [profile] = await listProfiles(app);
+        if (!alive) return;
+        if (!profile) return;
+        setExisting(profile);
+        setGoal(profile.goal ?? 'maintain');
+        setValues({
+          age: profile.age ?? DEFAULT_BODY.age,
+          sex: profile.sex ?? DEFAULT_BODY.sex,
+          heightCm: profile.heightCm ?? DEFAULT_BODY.heightCm,
+          weightKg: profile.weightKg ?? DEFAULT_BODY.weightKg,
+          activity: profile.activity ?? DEFAULT_BODY.activity,
+        });
+        setTyped(typedFrom(profile.targets));
+        // ようこそと3択は初回だけ。設定からからだのことを開いたときは3段目だけ出す。
+        if (stepParam !== 'body') router.replace('/');
+      })
+      .catch((error: unknown) => setNotice(messageOf(error)));
+    return () => {
+      alive = false;
+    };
+  }, [stepParam]);
+
+  const targets = targetsToSave({
+    mode,
+    typed,
+    derived: targetsFor(values, goal),
+    stored: existing?.targets ?? null,
+    edited,
+  });
+
+  const signIn = async () => {
+    setBusy(true);
+    try {
+      const next = await signInWithGoogle();
+      setAccount(next);
+      setStep('goal');
+    } catch (error: unknown) {
+      setNotice(messageOf(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const save = async () => {
+    const message = check(values, mode, typed);
+    if (message !== null) {
+      setNotice(message);
+      return;
+    }
+
+    setBusy(true);
+    const targets = targetsToSave({
+      mode,
+      typed,
+      derived: targetsFor(values, goal),
+      stored: existing?.targets ?? null,
+      edited,
+    });
+    const input = {
+      name: existing?.name ?? account?.name ?? 'ゲスト',
+      targets,
+      // 編集のときは、この画面が聞かない項目をそのまま残す。
+      ...(existing === null
+        ? {}
+        : { avoidTags: existing.avoidTags, ...(existing.maxPrepMin === null ? {} : { maxPrepMin: existing.maxPrepMin }) }),
+      sex: values.sex,
+      age: values.age,
+      goal,
+      heightCm: values.heightCm,
+      weightKg: values.weightKg,
+      activity: values.activity,
+    };
+
+    try {
+      const { app } = await openDatabases();
+      if (existing === null) {
+        await saveProfile(app, input);
+      } else {
+        await updateProfile(app, existing.id, input);
+      }
+      // 初回設定はそのまま献立の画面へ。設定から開いたときは設定に戻す。
+      if (stepParam === 'body') router.back();
+      else router.replace('/');
+    } catch (error: unknown) {
+      setNotice(messageOf(error));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+      <View style={styles.inner}>
+        {step === 'welcome' && <WelcomeScreen onContinue={signIn} busy={busy} />}
+        {step === 'goal' && (
+          <GoalScreen
+            goal={goal}
+            onChangeGoal={setGoal}
+            onNext={() => setStep('body')}
+            onBack={() => setStep('welcome')}
+          />
+        )}
+        {step === 'body' && (
+          <BodyScreen
+            values={values}
+            goal={goal}
+            mode={mode}
+            typed={typed}
+            targets={targets}
+            onChangeValues={(next) => {
+              setEdited(true);
+              setValues(next);
+            }}
+            onChangeGoal={(next) => {
+              setEdited(true);
+              setGoal(next);
+            }}
+            onChangeMode={setMode}
+            onChangeTyped={setTyped}
+            onSave={save}
+            onBack={() => (existing === null ? setStep('goal') : router.back())}
+            busy={busy}
+            notice={notice}
+          />
+        )}
+      </View>
+    </SafeAreaView>
+  );
+}
+
+/** 保存前の確認。問題があればその理由を返す。 */
+function check(values: BodyValues, mode: BodyMode, typed: NutritionTargets): string | null {
+  if (mode === 'numbers') {
+    if (typed.kcal <= 0 || typed.proteinG < 0 || typed.fatG < 0 || typed.carbsG < 0) {
+      return '目標の数値を入れてください。';
+    }
+    return null;
+  }
+  if (!inRange('age', values.age)) {
+    return `年齢は ${LIMITS.age.min}〜${LIMITS.age.max} 歳で入れてください。`;
+  }
+  if (!inRange('heightCm', values.heightCm)) {
+    return `身長は ${LIMITS.heightCm.min}〜${LIMITS.heightCm.max} cm で入れてください。`;
+  }
+  if (!inRange('weightKg', values.weightKg)) {
+    return `体重は ${LIMITS.weightKg.min}〜${LIMITS.weightKg.max} kg で入れてください。`;
+  }
+  return null;
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  inner: { flex: 1 },
+});

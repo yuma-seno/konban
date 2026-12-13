@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { MealPlan, MealSlot, MealType, NutritionTargets } from '../../solver/types';
 import { openTestAppDb } from '../testing';
-import { listPlans, loadPlan, savePlan } from './plans';
+import { listPlans, loadLatestPlan, loadPlan, savePlan } from './plans';
 import { saveProfile } from './profiles';
 
 const nutrition = (kcal: number): NutritionTargets => ({ kcal, proteinG: 20, fatG: 10, carbsG: 40 });
@@ -119,5 +119,31 @@ describe('plans', () => {
   it('無い id は null', async () => {
     const { db } = await setup();
     expect(await loadPlan(db, 42)).toBeNull();
+  });
+
+  it('いちばん新しい献立は、そのプロフィールの中から選ぶ', async () => {
+    const { db, profileId } = await setup();
+    const other = await saveProfile(db, {
+      name: 'ゆう',
+      targets: { kcal: 2400, proteinG: 90, fatG: 70, carbsG: 300 },
+    });
+
+    const mine = await savePlan(db, {
+      profileId,
+      plan: planOf([[slot('2026-01-05', 'dinner', 'chicken-curry', 700)]]),
+    });
+    // 別の人の、もっと新しい期間の献立。混ぜて選ぶとこちらが返ってしまう。
+    await savePlan(db, {
+      profileId: other,
+      plan: planOf([[slot('2026-03-02', 'dinner', 'chicken-curry', 700)]]),
+    });
+
+    expect((await loadLatestPlan(db, profileId))?.id).toBe(mine);
+    expect(await loadLatestPlan(db, other)).toMatchObject({ startDate: '2026-03-02' });
+  });
+
+  it('まだ献立が無いプロフィールは null', async () => {
+    const { db, profileId } = await setup();
+    expect(await loadLatestPlan(db, profileId)).toBeNull();
   });
 });

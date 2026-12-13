@@ -8,6 +8,7 @@
  */
 import { asc, eq } from 'drizzle-orm';
 
+import type { Activity, Goal, Sex } from '../../profile/estimate';
 import type { NutritionProfile, NutritionTargets } from '../../solver/types';
 import type { AppDatabase } from './driver';
 import { profiles, type Profile } from './schema';
@@ -21,6 +22,15 @@ export interface ProfileInput {
   avoidTags?: readonly string[];
   /** 1食の調理時間の上限(分)。省略時は制限なし。 */
   maxPrepMin?: number;
+  /** 性別と年齢。ビタミン・ミネラルの基準値を引くのに使う(#135)。 */
+  sex?: Sex;
+  age?: number;
+  /** 目的。省略時は null(目標は渡された値をそのまま使う)。 */
+  goal?: Goal;
+  /** からだのこと。身長・体重・活動量。省略時は null。 */
+  heightCm?: number;
+  weightKg?: number;
+  activity?: Activity;
 }
 
 /** 保存済みのプロフィール。 */
@@ -30,6 +40,15 @@ export interface StoredProfile {
   targets: NutritionTargets;
   avoidTags: string[];
   maxPrepMin: number | null;
+  /** いま献立を組んでいる相手か。 */
+  active: boolean;
+  /** 未入力なら null(基準値を引けない)。 */
+  sex: Sex | null;
+  age: number | null;
+  goal: Goal | null;
+  heightCm: number | null;
+  weightKg: number | null;
+  activity: Activity | null;
   createdAt: string;
 }
 
@@ -45,9 +64,19 @@ export async function saveProfile(db: AppDatabase, input: ProfileInput): Promise
       carbsG: input.targets.carbsG,
       avoidTags: [...(input.avoidTags ?? [])],
       maxPrepMin: input.maxPrepMin ?? null,
+      active: false,
+      sex: input.sex ?? null,
+      age: input.age ?? null,
+      goal: input.goal ?? null,
+      heightCm: input.heightCm ?? null,
+      weightKg: input.weightKg ?? null,
+      activity: input.activity ?? null,
       createdAt: new Date().toISOString(),
     })
     .returning({ id: profiles.id });
+
+  // 最初の1人は、そのまま献立を組む相手にする。2人目以降は、選んだときに切り替える。
+  if ((await activeId(db)) === null) await setActiveProfile(db, row.id);
   return row.id;
 }
 
@@ -73,8 +102,38 @@ export async function updateProfile(
       carbsG: input.targets.carbsG,
       avoidTags: [...(input.avoidTags ?? [])],
       maxPrepMin: input.maxPrepMin ?? null,
+      sex: input.sex ?? null,
+      age: input.age ?? null,
+      goal: input.goal ?? null,
+      heightCm: input.heightCm ?? null,
+      weightKg: input.weightKg ?? null,
+      activity: input.activity ?? null,
     })
     .where(eq(profiles.id, profileId));
+}
+
+/**
+ * 献立を組む相手を切り替える。家族ぶんあっても、画面が見るのは1人だけ。
+ * 誰も選んでいなければ、先頭の1人を使う(列が無かったころの振る舞いと同じ)。
+ */
+export async function loadActiveProfile(db: AppDatabase): Promise<StoredProfile | null> {
+  const saved = await listProfiles(db);
+  return saved.find((profile) => profile.active) ?? saved[0] ?? null;
+}
+
+/** 選んだ1人だけを「表示中」にする。 */
+export async function setActiveProfile(db: AppDatabase, profileId: number): Promise<void> {
+  await db.update(profiles).set({ active: false });
+  await db.update(profiles).set({ active: true }).where(eq(profiles.id, profileId));
+}
+
+async function activeId(db: AppDatabase): Promise<number | null> {
+  const row = await db
+    .select({ id: profiles.id })
+    .from(profiles)
+    .where(eq(profiles.active, true))
+    .get();
+  return row?.id ?? null;
 }
 
 /** 保存してあるプロフィールを、保存した順に返す。 */
@@ -111,6 +170,13 @@ function toStoredProfile(row: Profile): StoredProfile {
     },
     avoidTags: row.avoidTags,
     maxPrepMin: row.maxPrepMin,
+    active: row.active,
+    sex: row.sex,
+    age: row.age,
+    goal: row.goal,
+    heightCm: row.heightCm,
+    weightKg: row.weightKg,
+    activity: row.activity,
     createdAt: row.createdAt,
   };
 }

@@ -25,11 +25,21 @@ export type Sex = 'male' | 'female';
 /** 身体活動レベル。値そのものではなく、どのくらい動くかの3段階。 */
 export type Activity = 'low' | 'normal' | 'high';
 
+/**
+ * 目的。ようこそ画面の3択(デザイン 02-start)。
+ *
+ * 目的は目標 kcal の増減と、たんぱく質の量に効く。維持の見積りに幅を足すだけなので、
+ * 「何kcalにするか」を人に決めさせずに済む。
+ */
+export type Goal = 'lose' | 'maintain' | 'build';
+
 export interface EstimateInput {
   sex: Sex;
   /** 体重(kg)。正の数を渡す。 */
   weightKg: number;
   activity: Activity;
+  /** 省略時は維持。 */
+  goal?: Goal;
 }
 
 /** 身体活動レベル。1日の消費は RMR にこれを掛けたもの。 */
@@ -44,8 +54,19 @@ function restingEnergy(sex: Sex, weightKg: number): number {
   return sex === 'male' ? 879 + 10.2 * weightKg : 795 + 7.18 * weightKg;
 }
 
-/** 体重 1kg あたりのたんぱく質(g)。 */
-const PROTEIN_PER_KG = 1.6;
+/** 目的ごとの、維持の見積りからの増減(kcal)とたんぱく質の係数(g/kg)。 */
+const GOAL_ADJUST: Record<Goal, { kcal: number; proteinPerKg: number }> = {
+  // 減量は 1日 250kcal 減。0.5kg/週 のペースに近い。
+  lose: { kcal: -250, proteinPerKg: 1.6 },
+  maintain: { kcal: 0, proteinPerKg: 1.6 },
+  // 増量は 1日 300kcal 増。たんぱく質も体づくり寄りに上げる。
+  build: { kcal: 300, proteinPerKg: 1.8 },
+};
+
+/** 目的ごとの増減。画面が「1日 −250 kcal」と見せるのにも使う。 */
+export function goalAdjust(goal: Goal): { kcal: number; proteinPerKg: number } {
+  return GOAL_ADJUST[goal];
+}
 
 /** 脂質に充てる kcal の割合。 */
 const FAT_ENERGY_SHARE = 0.2;
@@ -54,9 +75,18 @@ const FAT_ENERGY_SHARE = 0.2;
 const KCAL_PER_GRAM = { proteinG: 4, fatG: 9, carbsG: 4 } as const;
 
 /** 1日の目標 kcal / PFC の近傍値。 */
-export function estimateTargets({ sex, weightKg, activity }: EstimateInput): NutritionTargets {
-  const kcal = roundTo(restingEnergy(sex, weightKg) * ACTIVITY_LEVEL[activity], 10);
-  const proteinG = roundTo(PROTEIN_PER_KG * weightKg, 1);
+export function estimateTargets({
+  sex,
+  weightKg,
+  activity,
+  goal = 'maintain',
+}: EstimateInput): NutritionTargets {
+  const adjust = GOAL_ADJUST[goal];
+  const kcal = Math.max(
+    1000,
+    roundTo(restingEnergy(sex, weightKg) * ACTIVITY_LEVEL[activity] + adjust.kcal, 10),
+  );
+  const proteinG = roundTo(adjust.proteinPerKg * weightKg, 1);
   const fatG = roundTo((kcal * FAT_ENERGY_SHARE) / KCAL_PER_GRAM.fatG, 1);
   // 炭水化物は残り。たんぱく質と脂質だけで kcal を超える体重では 0 にする。
   const carbsKcal = kcal - proteinG * KCAL_PER_GRAM.proteinG - fatG * KCAL_PER_GRAM.fatG;

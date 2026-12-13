@@ -28,6 +28,31 @@ export const profiles = sqliteTable('profiles', {
   avoidTags: text('avoid_tags', { mode: 'json' }).$type<string[]>().notNull(),
   /** 1食の調理時間の上限(分)。制限しないときは null。 */
   maxPrepMin: integer('max_prep_min'),
+  /**
+   * いま献立を組んでいる相手。家族ぶん複数あっても、画面が見ているのは1人だけ。
+   * どの行も 0 のときは先頭の行を使う(列が無かったころの振る舞いと同じ)。
+   */
+  active: integer('active', { mode: 'boolean' }).notNull(),
+  /**
+   * からだのこと(#135)。性別と年齢は、ビタミン・ミネラルの基準値
+   * (食事摂取基準)を引くのに要る。
+   *
+   * 身長・体重・活動量も残す。目標 kcal は `kcalTarget` などに保存しているが、
+   * それだけだと「からだのこと」を開き直したときに既定値が出て、何も変えずに
+   * 保存しただけで目標が置き換わる。
+   * 列を足す前に保存された行は null のまま。
+   */
+  sex: text('sex', { enum: ['male', 'female'] }),
+  age: integer('age'),
+  heightCm: integer('height_cm'),
+  weightKg: real('weight_kg'),
+  activity: text('activity', { enum: ['low', 'normal', 'high'] }),
+  /**
+   * 目的(#135)。目標 kcal を出すための入力だが、3択の選択そのものも残す。
+   * 保存しないと、からだのこと画面を開き直したときに選択が失われ、保存し直した
+   * ときに目標が黙って変わる。列を足す前に保存された行は null。
+   */
+  goal: text('goal', { enum: ['lose', 'maintain', 'build'] }),
   createdAt: text('created_at').notNull(),
 });
 
@@ -84,9 +109,30 @@ export const mealSlots = sqliteTable(
   (table) => [uniqueIndex('meal_slots_position').on(table.planId, table.date, table.mealType)],
 );
 
+/**
+ * 家にあるもの(パントリー)。1品1行で、買うたびに行が増える。
+ *
+ * 残量は「買った量 − レシピで使った量」の推定なので、`purchased`(買ったときの量)と
+ * `quantity`(いまある量)を分けて持つ。ずれは画面から直す(行を書き換える)。
+ */
+export const pantryItems = sqliteTable('pantry_items', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  name: text('name').notNull(),
+  /** いまある量。 */
+  quantity: real('quantity').notNull(),
+  /** 買ったときの量。残量の割合はこの値に対する比。 */
+  purchased: real('purchased').notNull(),
+  /** 残量の単位。レシピから戻したものは g。 */
+  unit: text('unit').notNull(),
+  /** 消費期限。`YYYY-MM-DD`。 */
+  expiresAt: text('expires_at').notNull(),
+  createdAt: text('created_at').notNull(),
+});
+
 export type Profile = typeof profiles.$inferSelect;
 export type NewProfile = typeof profiles.$inferInsert;
 export type Plan = typeof plans.$inferSelect;
 export type NewPlan = typeof plans.$inferInsert;
 export type MealSlotRow = typeof mealSlots.$inferSelect;
 export type NewMealSlotRow = typeof mealSlots.$inferInsert;
+export type PantryItemRow = typeof pantryItems.$inferSelect;

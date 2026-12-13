@@ -9,7 +9,12 @@ import {
   formatDayLabel,
   formatGap,
   formatKcal,
+  formatLongDate,
+  formatMealMeta,
+  formatMealType,
   formatPeriodLabel,
+  greetingFor,
+  monthWeeks,
 } from './view';
 
 const TARGETS: NutritionTargets = { kcal: 1600, proteinG: 60, fatG: 50, carbsG: 230 };
@@ -60,6 +65,42 @@ describe('dayCells', () => {
     expect(cells[0].gap.kcal).toBe(0);
     expect(cells[1].actual.kcal).toBe(1000);
     expect(cells[1].gap.kcal).toBe(-600);
+  });
+
+  it('申告した日(レシピを持たない食事のある日)に印を付ける', () => {
+    const cells = dayCells(
+      plan([
+        slot('2026-01-05', 'breakfast', 'oats', 400),
+        slot('2026-01-06', 'dinner', null, 1000, '牛丼'),
+      ]),
+      TARGETS,
+    );
+
+    expect(cells.map((cell) => cell.declared)).toEqual([false, true]);
+  });
+});
+
+describe('monthWeeks', () => {
+  it('月の1日から末日までを日曜始まりで並べ、献立の無い日は印を持たない', () => {
+    // 2026年2月1日は日曜。28日まで。
+    const cells = dayCells(
+      plan([slot('2026-02-10', 'dinner', 'chicken', 600)]),
+      TARGETS,
+    );
+    const weeks = monthWeeks(2026, 2, cells);
+
+    expect(weeks).toHaveLength(4);
+    expect(weeks[0][0]).toMatchObject({ date: '2026-02-01', dayOfMonth: 1, cell: null });
+    expect(weeks[1][1]).toMatchObject({ date: '2026-02-09', dayOfMonth: 9, cell: null });
+    expect(weeks[1][2]).toMatchObject({ date: '2026-02-10', dayOfMonth: 10 });
+    expect(weeks[1][2]?.cell?.date).toBe('2026-02-10');
+  });
+
+  it('月初の曜日ぶんを空の枠で埋める(水曜始まりの月)', () => {
+    // 2026年4月1日は水曜。前を3枠、後ろを2枠ぶん埋める。
+    const weeks = monthWeeks(2026, 4, []);
+    expect(weeks[0].map((day) => day?.dayOfMonth ?? null)).toEqual([null, null, null, 1, 2, 3, 4]);
+    expect(weeks.at(-1)?.map((day) => day?.dayOfMonth ?? null)).toEqual([26, 27, 28, 29, 30, null, null]);
   });
 });
 
@@ -177,5 +218,28 @@ describe('表記', () => {
     expect(formatGap(-20.3)).toBe('-20');
     expect(formatGap(15)).toBe('+15');
     expect(formatGap(0.2)).toBe('±0');
+  });
+
+  it('ホームの日付は曜日まで書く', () => {
+    expect(formatLongDate('2026-01-05')).toBe('1月5日 月曜日');
+  });
+
+  it('食タイプは日本語で出す', () => {
+    expect(formatMealType('breakfast')).toBe('朝食');
+    expect(formatMealType('snack')).toBe('間食');
+  });
+
+  it('挨拶は時間帯で変わる', () => {
+    expect(greetingFor(6)).toBe('おはよう');
+    expect(greetingFor(12)).toBe('こんにちは');
+    expect(greetingFor(21)).toBe('こんばんは');
+    // 深夜はまだ前の晩の続きとして扱う。
+    expect(greetingFor(2)).toBe('こんばんは');
+  });
+
+  it('1食の栄養は1行にまとめ、小数は丸める', () => {
+    expect(
+      formatMealMeta({ kcal: 900.4, proteinG: 41.6, fatG: 16, carbsG: 71.5 }),
+    ).toBe('900 kcal ・ P 42 ・ F 16 ・ C 72');
   });
 });

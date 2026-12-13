@@ -76,12 +76,32 @@ describe('migrateAppDb', () => {
     // AUTOINCREMENT を使うと SQLite 自身が sqlite_sequence を作る。
     expect(tableNames(db).filter((name) => !name.startsWith('sqlite_'))).toEqual([
       'meal_slots',
+      'pantry_items',
       'plans',
       'profiles',
     ]);
     expect(db.prepare('SELECT name, avoid_tags, max_prep_min FROM profiles').all()).toEqual([
       { name: 'ゆうま', avoid_tags: '[]', max_prep_min: null },
     ]);
+  });
+
+  it('版5の端末にも、あとから足した列と表が入る', async () => {
+    const db = new DatabaseSync(':memory:');
+    const runner = nodeSqlRunner(db);
+    // からだのこと(#135)まで適用した端末。ここへ `active` とパントリーが後追いで入る。
+    await migrateAppDb(runner, appMigrations.slice(0, 5));
+    db.exec(
+      `INSERT INTO profiles (name, kcal_target, protein_g, fat_g, carbs_g, created_at)
+       VALUES ('ゆうま', 1600, 60, 50, 230, '2026-01-01T00:00:00.000Z')`,
+    );
+    expect(tableColumnNames(db, 'profiles')).not.toContain('active');
+
+    await expect(migrateAppDb(runner)).resolves.toBe(latestVersion);
+
+    expect(tableColumnNames(db, 'profiles')).toContain('active');
+    expect(tableNames(db)).toContain('pantry_items');
+    // 既にいる1人が、そのまま献立を組む相手になる。
+    expect(db.prepare('SELECT active FROM profiles').all()).toEqual([{ active: 1 }]);
   });
 
   it('版は 1 からの連番(飛び番や重複は静かに飛ばされる)', () => {

@@ -1,3 +1,5 @@
+import type { NutrientAmounts } from '../nutrition/nutrients';
+
 /**
  * 献立生成エンジンの入出力型。
  *
@@ -27,7 +29,12 @@ export interface RecipeIngredient {
   g: number;
 }
 
-/** エンジンが受け取るレシピ。`src/db/recipes/schema.ts` の行と同じ項目。 */
+/**
+ * エンジンが受け取るレシピ。`src/db/recipes/schema.ts` の行と同じ項目。
+ *
+ * `nutrients` はビタミン・ミネラル(#135)。エンジンは最適化に使わないが、栄養画面が
+ * 同じレシピの束から充足率を出すので、ここに載せて DB からの読み出しを1回で済ませる。
+ */
 export interface EngineRecipe {
   id: string;
   name: string;
@@ -41,6 +48,8 @@ export interface EngineRecipe {
   prepMin: number;
   fiberG?: number | null;
   saltG?: number | null;
+  /** ビタミン・ミネラル。食塩は `saltG` が持つのでこちらには入らない。 */
+  nutrients?: NutrientAmounts;
   tags: readonly string[];
   ingredients: readonly RecipeIngredient[];
 }

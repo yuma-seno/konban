@@ -19,16 +19,101 @@ describe('profiles', () => {
     });
 
     expect(await listProfiles(db)).toEqual([
-      { id: first, name: 'ゆうま', targets: TARGETS, avoidTags: [], maxPrepMin: null, createdAt: expect.any(String) },
+      {
+        id: first,
+        name: 'ゆうま',
+        targets: TARGETS,
+        avoidTags: [],
+        maxPrepMin: null,
+        active: true,
+        sex: null,
+        age: null,
+        goal: null,
+        heightCm: null,
+        weightKg: null,
+        activity: null,
+        createdAt: expect.any(String),
+      },
       {
         id: second,
         name: '妹',
         targets: { kcal: 1800, proteinG: 55, fatG: 55, carbsG: 250 },
         avoidTags: ['卵', '乳'],
         maxPrepMin: 20,
+        active: false,
+        sex: null,
+        age: null,
+        goal: null,
+        heightCm: null,
+        weightKg: null,
+        activity: null,
         createdAt: expect.any(String),
       },
     ]);
+  });
+
+  it('年齢と性別を保存して読み出せる(#135 の基準値に使う)', async () => {
+    const { db } = await openTestAppDb();
+    const id = await saveProfile(db, { name: 'ゆうま', targets: TARGETS, sex: 'female', age: 34 });
+
+    expect(await loadProfile(db, id)).toMatchObject({ sex: 'female', age: 34 });
+
+    await updateProfile(db, id, { name: 'ゆうま', targets: TARGETS, sex: 'male', age: 35 });
+    expect(await loadProfile(db, id)).toMatchObject({ sex: 'male', age: 35 });
+  });
+
+  it('性別を渡さなければ null のまま。あとから入れた値で上書きされない(#135)', async () => {
+    const { db } = await openTestAppDb();
+    const id = await saveProfile(db, { name: 'ゆうま', targets: TARGETS });
+
+    expect(await loadProfile(db, id)).toMatchObject({ sex: null, age: null });
+
+    // 画面から性別を選ばずに保存し直しても、既定値で埋まらない。
+    await updateProfile(db, id, { name: 'ゆうま', targets: TARGETS, age: 34 });
+    expect(await loadProfile(db, id)).toMatchObject({ sex: null, age: 34 });
+  });
+
+  it('目的(3択)を保存して読み出せる(#135 の初期設定)', async () => {
+    const { db } = await openTestAppDb();
+    const id = await saveProfile(db, { name: 'ゆうま', targets: TARGETS, goal: 'build' });
+
+    expect(await loadProfile(db, id)).toMatchObject({ goal: 'build' });
+
+    await updateProfile(db, id, { name: 'ゆうま', targets: TARGETS, goal: 'lose' });
+    expect(await loadProfile(db, id)).toMatchObject({ goal: 'lose' });
+  });
+
+  it('からだのこと(身長・体重・活動量)を保存して読み出せる(#135)', async () => {
+    const { db } = await openTestAppDb();
+    const id = await saveProfile(db, {
+      name: 'ゆうま',
+      targets: TARGETS,
+      sex: 'male',
+      age: 41,
+      goal: 'lose',
+      heightCm: 178,
+      weightKg: 74.5,
+      activity: 'high',
+    });
+
+    expect(await loadProfile(db, id)).toMatchObject({
+      heightCm: 178,
+      weightKg: 74.5,
+      activity: 'high',
+    });
+
+    await updateProfile(db, id, {
+      name: 'ゆうま',
+      targets: TARGETS,
+      heightCm: 179,
+      weightKg: 73,
+      activity: 'normal',
+    });
+    expect(await loadProfile(db, id)).toMatchObject({
+      heightCm: 179,
+      weightKg: 73,
+      activity: 'normal',
+    });
   });
 
   it('1件ずつ読み出せる。無い id は null', async () => {
@@ -74,6 +159,13 @@ describe('profiles', () => {
         targets: { kcal: 1500, proteinG: 90, fatG: 40, carbsG: 150 },
         avoidTags: ['えび', '卵'],
         maxPrepMin: 15,
+        active: true,
+        sex: null,
+        age: null,
+        goal: null,
+        heightCm: null,
+        weightKg: null,
+        activity: null,
         createdAt: before.createdAt,
       },
     ]);

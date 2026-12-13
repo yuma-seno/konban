@@ -1,0 +1,42 @@
+/**
+ * 月末のリザルト(#135、デザイン designs/130/09-month-result)。
+ *
+ * 月のタブから開く。表示は `src/nutrition/screens.tsx` の `MonthResultScreen` が持つ。
+ */
+import { router, useLocalSearchParams } from 'expo-router';
+import { StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { MissingBodyNotice, MonthResultScreen, Notice } from '../nutrition/screens';
+import { nutritionInput, todayDate } from '../nutrition/view';
+import { usePlanView } from '../plan/usePlanView';
+import { colors } from '../theme';
+
+export default function MonthResultRoute() {
+  const date = useLocalSearchParams<{ date?: string }>().date ?? todayDate();
+  const view = usePlanView();
+  const input = view.kind === 'ready' ? nutritionInput(view.data) : null;
+
+  return (
+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+      {view.kind === 'loading' && <Notice text="集計しています" busy />}
+      {view.kind === 'failed' && <Notice text={view.message} />}
+      {view.kind === 'no-profile' && <Notice text="からだのことを入れると、リザルトが出ます。" />}
+      {view.kind === 'ready' &&
+        (input === null ? (
+          <MissingBodyNotice onChangeTargets={() => router.push('/profile')} />
+        ) : (
+          <MonthResultScreen
+            input={input}
+            date={date}
+            onBack={() => router.back()}
+            onGoHome={() => router.replace('/')}
+          />
+        ))}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+});

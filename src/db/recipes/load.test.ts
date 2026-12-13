@@ -38,13 +38,14 @@ function insertRecipe(
     fiberG?: number;
     saltG?: number;
     tags: string[];
+    nutrients?: Record<string, number>;
     ingredients: { name: string; g: number }[];
   },
 ): void {
   sqlite
     .prepare(
-      `INSERT INTO recipes (id, name, kcal, protein_g, fat_g, carbs_g, meal_type, prep_min, fiber_g, salt_g, tags)
-       VALUES (?, ?, 500, 20, 10, 60, ?, 10, ?, ?, ?)`,
+      `INSERT INTO recipes (id, name, kcal, protein_g, fat_g, carbs_g, meal_type, prep_min, fiber_g, salt_g, tags, nutrients)
+       VALUES (?, ?, 500, 20, 10, 60, ?, 10, ?, ?, ?, ?)`,
     )
     .run(
       recipe.id,
@@ -53,6 +54,7 @@ function insertRecipe(
       recipe.fiberG ?? null,
       recipe.saltG ?? null,
       JSON.stringify(recipe.tags),
+      JSON.stringify(recipe.nutrients ?? {}),
     );
   recipe.ingredients.forEach((ingredient, index) => {
     sqlite
@@ -112,6 +114,35 @@ describe('loadEngineRecipes', () => {
       { name: '牛乳', g: 10 },
       { name: 'サラダ油', g: 5 },
     ]);
+  });
+
+  it('ビタミン・ミネラルは食材から計算され、食塩は saltG から入る(#135)', async () => {
+    const { db } = openBundledDb();
+
+    const omurice = byId(await loadEngineRecipes(db), 'omurice');
+
+    // 白米・鶏ひき肉・玉ねぎ・卵・牛乳が入っているので、カルシウムもビタミンB12も 0 ではない。
+    expect(omurice.nutrients?.calcium).toBeGreaterThan(20);
+    expect(omurice.nutrients?.vitaminB12).toBeGreaterThan(0.5);
+    // 食塩は栄養素の JSON ではなく YAML の saltG が正。
+    expect(omurice.nutrients?.salt).toBeCloseTo(2.2);
+  });
+
+  it('栄養素の JSON が空でも、食塩と 0 だけの形で返す(欠測で画面が壊れない)', async () => {
+    const { db, sqlite } = openFixtureDb();
+    insertRecipe(sqlite, {
+      id: 'no-nutrients',
+      mealType: 'lunch',
+      saltG: 1.5,
+      tags: ['和食'],
+      ingredients: [{ name: '白米', g: 150 }],
+    });
+
+    const [recipe] = await loadEngineRecipes(db);
+
+    expect(recipe?.nutrients?.salt).toBeCloseTo(1.5);
+    expect(recipe?.nutrients?.vitaminA).toBe(0);
+    expect(Object.keys(recipe?.nutrients ?? {})).toHaveLength(21);
   });
 
   it('任意の栄養素が無いレシピは null で返す', async () => {

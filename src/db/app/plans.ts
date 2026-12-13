@@ -107,6 +107,20 @@ export async function listPlans(db: AppDatabase, profileId: number): Promise<Pla
   return rows.map(toSummary);
 }
 
+/**
+ * そのプロフィールの、いちばん新しい期間の献立。まだ作っていなければ null。
+ *
+ * 買い物リストはこれを使う。家族ぶんの献立から新しいものを選ぶと、切り替えた相手では
+ * ない人の献立でリストを作ってしまう。
+ */
+export async function loadLatestPlan(
+  db: AppDatabase,
+  profileId: number,
+): Promise<StoredPlan | null> {
+  const [latest] = await listPlans(db, profileId);
+  return latest ? loadPlan(db, latest.id) : null;
+}
+
 /** 1件読み出す。見つからなければ null。 */
 export async function loadPlan(db: AppDatabase, planId: number): Promise<StoredPlan | null> {
   const plan = await db.select().from(plans).where(eq(plans.id, planId)).get();
