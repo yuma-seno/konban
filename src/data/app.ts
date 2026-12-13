@@ -32,6 +32,10 @@ export type AppData = {
    * `openUserDataStore` に渡す `GoogleAuthProvider` が持ち、画面は差し替えを知らない。
    */
   signIn(): Promise<SignInResult>;
+  /** サインインしているか。設定のアカウント行の見せ方を決める。 */
+  signInStatus(): Promise<{ signedIn: boolean }>;
+  /** サインアウトして端末のキャッシュを消す。Drive に残ったデータは消さない。 */
+  signOut(): Promise<void>;
   /** 同期先のファイルと端末のキャッシュを消す。 */
   deleteAll(): Promise<DeleteResult>;
 };
@@ -68,6 +72,13 @@ export function createAppData(options: {
       // サインイン前の文書を返さないようにする。
       if (result.status === 'signed-in') cached = result.data;
       return result;
+    },
+    signInStatus: () => options.store.signInStatus(),
+    async signOut() {
+      await options.store.signOut();
+      // サインアウトは端末のキャッシュも消す(`store.ts`)。写しを残すと、次の `read` が
+      // 前のアカウントの文書を返す。`deleteAll` と同じ扱い。
+      cached = null;
     },
     async deleteAll() {
       const result = await options.store.deleteAll();

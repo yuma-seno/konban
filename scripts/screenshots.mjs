@@ -46,6 +46,7 @@ const SCREENS = [
   'body',
   'body-numbers',
   'settings',
+  'settings-signed-in',
 ];
 
 /**
