@@ -11,7 +11,7 @@ import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { View } from 'react-native';
 
-import type { StoredMealSlot, StoredPlan } from '../../src/db/app/plans';
+import type { StoredMealSlot, StoredPlan } from '../../src/data/plans';
 import { RECOMPUTED_LINES } from '../../src/plan/declare';
 import { searchFoods } from '../../src/plan/foods';
 import {
@@ -91,8 +91,8 @@ function fixturePlan(declared: boolean): StoredPlan {
     }
   }
   return {
-    id: 1,
-    profileId: 1,
+    id: 'plan-1',
+    profileId: 'member-1',
     startDate: TODAY,
     days: PLAN_DAYS,
     createdAt: '2025-12-12T12:40:00.000Z',

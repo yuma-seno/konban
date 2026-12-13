@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { StoredMealSlot, StoredPlan } from '../db/app/plans';
+import type { StoredMealSlot, StoredPlan } from '../data/plans';
 import type { EngineRecipe } from '../solver/types';
 import { fillAmounts } from './nutrients';
 import { fiberTargetG, referenceIntakes } from './reference';
@@ -63,7 +63,7 @@ function plan(days: number, options: { declaredDays?: number[] } = {}): StoredPl
     const date = `2025-12-${String(day).padStart(2, '0')}`;
     slots.push(...daySlots(date, options.declaredDays?.includes(day) ?? false));
   }
-  return { id: 1, profileId: 1, startDate: '2025-12-01', days, createdAt: '2025-12-01T00:00:00Z', slots };
+  return { id: 'plan-1', profileId: 'member-1', startDate: '2025-12-01', days, createdAt: '2025-12-01T00:00:00Z', slots };
 }
 
 const TODAY = '2025-12-12';

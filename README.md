@@ -9,11 +9,11 @@
 
 ## いまの状態
 
-環境構築・基盤、レシピデータ、献立生成エンジン、買い物リスト抽出、`app.db` の
-データ層(プロフィール・献立・申告の保存と読み出し)、レシピDBの差分更新(受け取り側だけ)、
-Google サインインと Drive 同期のデータ層(`src/data/`。画面からはまだ繋いでいない)が
-入っています。画面と課金は未実装で、レシピDBの配信先(Cloudflare R2 の CD)も
-まだ繋がっていません。
+環境構築・基盤、レシピデータ、献立生成エンジン、買い物リスト抽出、レシピDBの差分更新
+(受け取り側だけ)、Google サインインと Drive 同期のデータ層(`src/data/`。画面は
+`openAppData()` からここだけを見る)が入っています。`app.db` に残るプロフィールと献立は
+移行(#148)で読むだけです。画面と課金は未実装で、レシピDBの配信先(Cloudflare R2 の CD)
+もまだ繋がっていません。
 
 | 層 | 選択 |
 | --- | --- |
@@ -271,9 +271,10 @@ max(30 kcal, kcal の 8%)。成分表の丸め(0.1g 刻み)と食品表示の補
 
 ```
 src/app/            画面(Expo Router)
-src/db/             DB への接続と読み書き
-  app.db            ... ユーザーデータ。src/db/app/ にスキーマ・マイグレーション・
-                        読み書き(profiles / plans / planRequest)
+src/data/           データ層。同期する JSON 1ファイルと、画面が使う読み書き
+src/db/             DB への接続
+  app.db            ... 旧ユーザーデータ。src/db/app/ にスキーマ・マイグレーション。
+                        画面はもう書かない(#148 の移行と、設定の削除だけが触る)
   recipes.db        ... 同梱のレシピ。読み取り専用
 src/solver/         LP ソルバーのテスト
 src/shopping/       買い物リスト抽出(日付範囲の献立を食材名で重複集計)
@@ -308,10 +309,14 @@ scripts/            db:validate / db:recipes などの小さな道具
 適用済みの版は SQLite 自身の `PRAGMA user_version` に記録します。列名は Drizzle の
 スキーマ(`src/db/app/schema.ts`)と揃え、`src/db/schema.test.ts` が突き合わせます。
 
-読み書きの関数は `src/db/app/profiles.ts` と `plans.ts`、エンジンの入力を組み立てるのが
-`planRequest.ts` です。クエリは `src/db/app/driver.ts` の口を通すので、テスト
-(`node:sqlite`)でも端末(expo-sqlite)でも、同じ Drizzle のクエリを本物の SQLite に
-対して流せます。
+クエリは `src/db/app/driver.ts` の口を通すので、テスト(`node:sqlite`)でも
+端末(expo-sqlite)でも、同じ Drizzle のクエリを本物の SQLite に対して流せます。
+
+ユーザーデータの読み書きは `src/data/` が持ちます。画面が呼ぶのは `openAppData()` で、
+プロフィール・献立・買い物・パントリーの関数(`profiles.ts` / `plans.ts` / `pantry.ts`)は
+すべてそこを通ります。`app.db` に残っているプロフィールと献立を書く画面はありません。
+エンジンの入力を組み立てる `src/db/app/planRequest.ts` は、保存してある形を受け取って
+エンジンの入力にするだけで、DB には触れません。
 
 ## エージェント運用
 

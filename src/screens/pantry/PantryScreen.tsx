@@ -7,17 +7,17 @@
  */
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import type { StoredPantryItem } from '../../db/app/pantry';
+import type { PantryItem } from '../../data';
 import { quantityStep } from '../../pantry/items';
 import type { PantryGroup } from '../../pantry/view';
 import { colors, radius, spacing, typography } from '../../theme';
 
 export interface PantryScreenProps {
-  groups: PantryGroup<StoredPantryItem>[];
+  groups: PantryGroup<PantryItem>[];
   editing: boolean;
   onToggleEdit: () => void;
-  onStep: (item: StoredPantryItem, direction: 1 | -1) => void;
-  onRemove: (item: StoredPantryItem) => void;
+  onStep: (item: PantryItem, direction: 1 | -1) => void;
+  onRemove: (item: PantryItem) => void;
   onAdd: () => void;
   onBack: () => void;
 }
@@ -139,7 +139,7 @@ export function PantryScreen({
 }
 
 /** 直す量が何g かは品ごとに違う。編集中だけ、いちばん小さい刻みを例に出す。 */
-function stepHint(groups: PantryGroup<StoredPantryItem>[]): string | null {
+function stepHint(groups: PantryGroup<PantryItem>[]): string | null {
   const steps = groups.flatMap((group) => group.rows.map((row) => quantityStep(row.item)));
   if (steps.length === 0) return null;
   return `残りは1割ずつ動きます。1品あたり ${Math.min(...steps)} g まで。`;

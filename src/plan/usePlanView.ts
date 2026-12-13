@@ -8,9 +8,11 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
-import { openDatabases, type Databases } from '../db';
-import type { StoredPlan } from '../db/app/plans';
-import { loadActiveProfile, type StoredProfile } from '../db/app/profiles';
+import type { AppData } from '../data/app';
+import { loadActiveProfile, type StoredProfile } from '../data/profiles';
+import type { StoredPlan } from '../data/plans';
+import { openAppData } from '../data';
+import { openDatabases } from '../db';
 import { loadEngineRecipes, loadRecipeSteps } from '../db/recipes/load';
 import type { EngineRecipe } from '../solver/types';
 import { ensurePlanForDate, todayDate } from './ensure';
@@ -68,18 +70,22 @@ export function usePlanView(): PlanView {
   return view;
 }
 
-/** 端末の DB から画面のデータを読む。プロフィールが無ければ null。 */
+/**
+ * データ層から画面のデータを読む。プロフィールが無ければ null。
+ *
+ * レシピは同梱の `recipes.db`、献立とプロフィールはデータ層から読む。
+ */
 export async function loadPlanScreen(
-  databases?: Databases,
+  data: AppData = openAppData(),
   today: string = todayDate(),
 ): Promise<PlanScreenData | null> {
-  const { app, recipes } = databases ?? (await openDatabases());
-  const profile = await loadActiveProfile(app);
+  const profile = await loadActiveProfile(data);
   if (!profile) return null;
 
+  const { recipes } = await openDatabases();
   const pool = await loadEngineRecipes(recipes);
   const steps = await loadRecipeSteps(recipes);
-  const { plan, warnings } = await ensurePlanForDate({ app, recipes: pool, profile, today });
+  const { plan, warnings } = await ensurePlanForDate({ data, recipes: pool, profile, today });
 
   return {
     profile,

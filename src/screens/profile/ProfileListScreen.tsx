@@ -10,7 +10,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing, typography } from '../../theme';
 
 export interface ProfileCard {
-  id: number;
+  id: string;
   name: string;
   kcal: number;
   proteinG: number;
@@ -24,7 +24,7 @@ export interface ProfileCard {
 
 export interface ProfileListScreenProps {
   profiles: ProfileCard[];
-  onSelect: (id: number) => void;
+  onSelect: (id: string) => void;
   onAdd: () => void;
   onEdit: () => void;
   onRebuild: () => void;

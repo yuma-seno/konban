@@ -11,14 +11,14 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { openDatabases } from '../db';
 import {
   addPantryItem,
   listPantry,
+  openAppData,
   removePantryItem,
   setPantryQuantity,
-  type StoredPantryItem,
-} from '../db/app/pantry';
+  type PantryItem,
+} from '../data';
 import { quantityStep, stapleItem } from '../pantry/items';
 import { pantryGroups } from '../pantry/view';
 import { AddItemSheet } from '../screens/pantry/AddItemSheet';
@@ -28,14 +28,13 @@ import { colors, spacing } from '../theme';
 
 export default function PantryRoute() {
   const today = todayIso(new Date());
-  const [items, setItems] = useState<StoredPantryItem[] | null>(null);
+  const [items, setItems] = useState<PantryItem[] | null>(null);
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
 
   useEffect(() => {
     let alive = true;
-    openDatabases()
-      .then(({ app }) => listPantry(app))
+    listPantry(openAppData())
       .then((saved) => {
         if (alive) setItems(saved);
       })
@@ -79,30 +78,26 @@ export default function PantryRoute() {
     </SafeAreaView>
   );
 
-  async function step(item: StoredPantryItem, direction: 1 | -1) {
-    const { app } = await openDatabases();
-    await setPantryQuantity(app, item.id, item.quantity + direction * quantityStep(item));
+  async function step(item: PantryItem, direction: 1 | -1) {
+    await setPantryQuantity(openAppData(), item.id, item.quantity + direction * quantityStep(item));
     await reload();
   }
 
-  async function remove(item: StoredPantryItem) {
-    const { app } = await openDatabases();
-    await removePantryItem(app, item.id);
+  async function remove(item: PantryItem) {
+    await removePantryItem(openAppData(), item.id);
     await reload();
   }
 
   async function add(name: string) {
     const item = stapleItem(name, today);
     if (!item) return;
-    const { app } = await openDatabases();
-    await addPantryItem(app, item);
+    await addPantryItem(openAppData(), item);
     setAdding(false);
     await reload();
   }
 
   async function reload() {
-    const { app } = await openDatabases();
-    setItems(await listPantry(app));
+    setItems(await listPantry(openAppData()));
   }
 }
 

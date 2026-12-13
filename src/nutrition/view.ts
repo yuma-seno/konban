@@ -16,7 +16,7 @@
  * 献立は今日から先の日も持っている。週と月の集計は今日までを実績として数える
  * (デザイン 05 の「残り2日」「12日経過」)。先の日は棒グラフにだけ薄く出す。
  */
-import type { StoredPlan } from '../db/app/plans';
+import type { StoredPlan } from '../data/plans';
 import type { EngineRecipe, NutritionTargets } from '../solver/types';
 import { dayAdequacy, ratioOf, shortfalls, type Adequacy } from './adequacy';
 import {

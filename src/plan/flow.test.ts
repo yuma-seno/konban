@@ -13,9 +13,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { buildPlanRequest, buildRecoveryPlanRequest } from '../db/app/planRequest';
-import { loadPlan, savePlan, type StoredMealSlot, type StoredPlan } from '../db/app/plans';
-import { loadProfile, saveProfile, type ProfileInput } from '../db/app/profiles';
-import { openTestAppDb } from '../db/testing';
+import { loadPlan, savePlan, type StoredMealSlot, type StoredPlan } from '../data/plans';
+import { loadProfile, saveProfile, type ProfileInput } from '../data/profiles';
+import { openTestAppData } from '../data/testing';
 import { buildShoppingList, type ShoppingListItem, type ShoppingRange } from '../shopping/list';
 import { addDays } from '../solver/model';
 import { planMeals } from '../solver/plan';
@@ -220,11 +220,11 @@ const totalsOf = (items: readonly ShoppingListItem[]): Record<string, number> =>
 
 describe('プロフィール保存→献立生成→申告→再計算→買い物リスト', () => {
   it('保存したプロフィールから献立を組み、申告で組み直し、買い物リストまで一続きに通る', async () => {
-    const { db } = await openTestAppDb();
+    const { data } = openTestAppData();
 
     // 1. プロフィールを保存する(§3.1)。
-    const profileId = await saveProfile(db, PROFILE);
-    const profile = (await loadProfile(db, profileId))!;
+    const profileId = await saveProfile(data, PROFILE);
+    const profile = (await loadProfile(data, profileId))!;
     expect(profile.name).toBe(PROFILE.name);
     expect(profile.targets).toEqual(PROFILE.targets);
     expect(profile.avoidTags).toEqual(['卵']);
@@ -258,8 +258,8 @@ describe('プロフィール保存→献立生成→申告→再計算→買い�
       expect(recipe.prepMin).toBeLessThanOrEqual(MAX_PREP_MIN);
     }
 
-    const planId = await savePlan(db, { profileId, plan });
-    const stored = (await loadPlan(db, planId))!;
+    const planId = await savePlan(data, { profileId, plan });
+    const stored = (await loadPlan(data, planId))!;
     expect(stored.startDate).toBe(START);
     expect(stored.days).toBe(DAYS);
     expect(stored.slots).toEqual(
@@ -331,9 +331,9 @@ describe('プロフィール保存→献立生成→申告→再計算→買い�
     }
 
     // 同じ期間の献立は作り直され、増えない(画面が開いている献立を見失わない)。
-    const recomputedId = await savePlan(db, { profileId, plan: recomputed });
+    const recomputedId = await savePlan(data, { profileId, plan: recomputed });
     expect(recomputedId).toBe(planId);
-    const afterDeclaration = (await loadPlan(db, planId))!;
+    const afterDeclaration = (await loadPlan(data, planId))!;
     expect(afterDeclaration.slots).toEqual(
       mealsOf(recomputed).map((meal) => ({
         ...meal,
@@ -345,7 +345,7 @@ describe('プロフィール保存→献立生成→申告→再計算→買い�
     //    通し、前の申告・前の選び直しが解き直しに戻らないことを見る。
     const reselectedOn = addDays(START, 5);
     const again = await recomputeAndSave({
-      app: db,
+      data,
       recipes: RECIPES,
       profile,
       plan: afterDeclaration,
