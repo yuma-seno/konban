@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
@@ -44,9 +44,14 @@ const ACTIVITIES: readonly { value: Activity; label: string }[] = [
  * `saveProfile` で行を作り、2回目以降は `updateProfile` で同じ行を書き換える
  * (編集で行を増やさないと決めてある)。
  *
- * 複数プロフィールの切替は後続の Issue なので、いまは保存済みの先頭1件を編集する。
+ * 家族ぶん複数あるときは、`id` で指定された1人を編集する。指定が無ければ、いま
+ * 献立を組んでいる1人(まだ誰も選んでいなければ先頭)。
  */
 export default function ProfileScreen() {
+  const params = useLocalSearchParams();
+  const editId = parseId(params.id);
+  // `new=1` は「家族を追加」。既存の1人を読み込むと、保存が追加ではなく書き換えになる。
+  const adding = params.new === '1';
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -90,7 +95,11 @@ export default function ProfileScreen() {
 
       setTagOptions(tags);
 
-      const existing = profiles[0];
+      const existing = adding
+        ? undefined
+        : (profiles.find((profile) => profile.id === editId) ??
+          profiles.find((profile) => profile.active) ??
+          profiles[0]);
       if (existing) {
         setProfileId(existing.id);
         setName(existing.name);
@@ -128,7 +137,7 @@ export default function ProfileScreen() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [adding, editId]);
 
   const weightKg = parsePositive(weight);
   const estimated =
@@ -198,9 +207,14 @@ export default function ProfileScreen() {
         await updateProfile(app, profileId, input);
       }
 
-      // 保存できたら献立画面へ移る。`/` は保存済みのプロフィールを見て月間の献立を出す。
-      // 保存できたことは移動先のホームが帯で知らせるので、`saved` を渡す(ホームが読む)。
-      router.replace({ pathname: '/', params: { saved: '1' } });
+      if (adding) {
+        // 追加した人は一覧に出る。どの人の献立を組むかは一覧で選ぶ。
+        router.replace('/profiles');
+      } else {
+        // 保存できたら献立画面へ移る。`/` は保存済みのプロフィールを見て月間の献立を出す。
+        // 保存できたことは移動先でも分かるよう、`saved` を渡して `/` に知らせを出させる。
+        router.replace({ pathname: '/', params: { saved: '1' } });
+      }
     } catch (error) {
       console.error('プロフィールを保存できませんでした', error);
       setNotice('保存できませんでした。もう一度試してください。');
@@ -222,7 +236,14 @@ export default function ProfileScreen() {
     setCustomTag('');
   }
 
-  /** 玄人モードの4つの入力。DB の目標値は整数なので、四捨五入して返す。 */
+  /** ルートの `id`。数にならない値は「指定なし」として扱う。 */
+function parseId(value: string | string[] | undefined): number | null {
+  const raw = Array.isArray(value) ? value[0] : value;
+  const id = Number(raw);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+/** 玄人モードの4つの入力。DB の目標値は整数なので、四捨五入して返す。 */
   function typedTargets(): NutritionTargets | null {
     const kcal = parsePositive(typed.kcal);
     const proteinG = parsePositive(typed.proteinG);
@@ -243,7 +264,7 @@ export default function ProfileScreen() {
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
-      <Text style={styles.heading}>プロフィール</Text>
+      <Text style={styles.heading}>{adding ? '家族を追加' : 'プロフィール'}</Text>
       <Text style={styles.lead}>1日の目標を決めます。あとから何度でも変えられます。</Text>
 
       {loading ? (

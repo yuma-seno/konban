@@ -104,6 +104,26 @@ export const appMigrations: readonly Migration[] = [
       ALTER TABLE profiles ADD COLUMN activity TEXT;
     `,
   },
+  {
+    // 家にあるもの(パントリー)。買うたびに行が増え、レシピで使うたびに残量が減る。
+    // 買ったときの量を別に持つのは、残量を割合で出すため(調味料の20%判定)。
+    // `active` は家族ぶんのプロフィールのうち、いま献立を組んでいる1人(#134)。
+    version: 6,
+    sql: `
+      ALTER TABLE profiles ADD COLUMN active INTEGER NOT NULL DEFAULT 0;
+      UPDATE profiles SET active = 1 WHERE id = (SELECT MIN(id) FROM profiles);
+
+      CREATE TABLE pantry_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        quantity REAL NOT NULL,
+        purchased REAL NOT NULL,
+        unit TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+    `,
+  },
 ];
 
 /**

@@ -74,7 +74,7 @@ export default function SettingsRoute() {
         bodyReady={bodyReady}
         onOpenAccount={openAccount}
         onOpenBody={() => router.push({ pathname: '/start', params: { step: 'body' } })}
-        onOpenProfiles={() => router.push('/profile')}
+        onOpenProfiles={() => router.push('/profiles')}
         onSelectTab={(tab) => router.replace(tabRoute(tab))}
         onDelete={remove}
       />

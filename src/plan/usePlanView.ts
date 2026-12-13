@@ -10,7 +10,7 @@ import { useCallback, useState } from 'react';
 
 import { openDatabases, type Databases } from '../db';
 import type { StoredPlan } from '../db/app/plans';
-import { listProfiles, type StoredProfile } from '../db/app/profiles';
+import { loadActiveProfile, type StoredProfile } from '../db/app/profiles';
 import { loadEngineRecipes, loadRecipeSteps } from '../db/recipes/load';
 import type { EngineRecipe } from '../solver/types';
 import { ensurePlanForDate, todayDate } from './ensure';
@@ -74,7 +74,7 @@ export async function loadPlanScreen(
   today: string = todayDate(),
 ): Promise<PlanScreenData | null> {
   const { app, recipes } = databases ?? (await openDatabases());
-  const [profile] = await listProfiles(app);
+  const profile = await loadActiveProfile(app);
   if (!profile) return null;
 
   const pool = await loadEngineRecipes(recipes);

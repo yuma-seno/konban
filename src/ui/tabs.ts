@@ -13,5 +13,6 @@ const ROUTES: Record<TabKey, '/' | '/month' | '/shopping' | '/settings'> = {
 };
 
 export function tabRoute(tab: TabKey): '/' | '/month' | '/shopping' | '/settings' {
+
   return ROUTES[tab];
 }
