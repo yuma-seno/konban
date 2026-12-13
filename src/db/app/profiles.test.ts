@@ -27,6 +27,7 @@ describe('profiles', () => {
         maxPrepMin: null,
         sex: null,
         age: null,
+        goal: null,
         createdAt: expect.any(String),
       },
       {
@@ -37,6 +38,7 @@ describe('profiles', () => {
         maxPrepMin: 20,
         sex: null,
         age: null,
+        goal: null,
         createdAt: expect.any(String),
       },
     ]);
@@ -61,6 +63,16 @@ describe('profiles', () => {
     // 画面から性別を選ばずに保存し直しても、既定値で埋まらない。
     await updateProfile(db, id, { name: 'ゆうま', targets: TARGETS, age: 34 });
     expect(await loadProfile(db, id)).toMatchObject({ sex: null, age: 34 });
+  });
+
+  it('目的(3択)を保存して読み出せる(#135 の初期設定)', async () => {
+    const { db } = await openTestAppDb();
+    const id = await saveProfile(db, { name: 'ゆうま', targets: TARGETS, goal: 'build' });
+
+    expect(await loadProfile(db, id)).toMatchObject({ goal: 'build' });
+
+    await updateProfile(db, id, { name: 'ゆうま', targets: TARGETS, goal: 'lose' });
+    expect(await loadProfile(db, id)).toMatchObject({ goal: 'lose' });
   });
 
   it('1件ずつ読み出せる。無い id は null', async () => {
@@ -108,6 +120,7 @@ describe('profiles', () => {
         maxPrepMin: 15,
         sex: null,
         age: null,
+        goal: null,
         createdAt: before.createdAt,
       },
     ]);

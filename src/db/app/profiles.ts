@@ -8,7 +8,7 @@
  */
 import { asc, eq } from 'drizzle-orm';
 
-import type { Sex } from '../../profile/estimate';
+import type { Goal, Sex } from '../../profile/estimate';
 import type { NutritionProfile, NutritionTargets } from '../../solver/types';
 import type { AppDatabase } from './driver';
 import { profiles, type Profile } from './schema';
@@ -25,6 +25,8 @@ export interface ProfileInput {
   /** 性別と年齢。ビタミン・ミネラルの基準値を引くのに使う(#135)。 */
   sex?: Sex;
   age?: number;
+  /** 目的。省略時は null(目標は渡された値をそのまま使う)。 */
+  goal?: Goal;
 }
 
 /** 保存済みのプロフィール。 */
@@ -37,6 +39,7 @@ export interface StoredProfile {
   /** 未入力なら null(基準値を引けない)。 */
   sex: Sex | null;
   age: number | null;
+  goal: Goal | null;
   createdAt: string;
 }
 
@@ -54,6 +57,7 @@ export async function saveProfile(db: AppDatabase, input: ProfileInput): Promise
       maxPrepMin: input.maxPrepMin ?? null,
       sex: input.sex ?? null,
       age: input.age ?? null,
+      goal: input.goal ?? null,
       createdAt: new Date().toISOString(),
     })
     .returning({ id: profiles.id });
@@ -84,6 +88,7 @@ export async function updateProfile(
       maxPrepMin: input.maxPrepMin ?? null,
       sex: input.sex ?? null,
       age: input.age ?? null,
+      goal: input.goal ?? null,
     })
     .where(eq(profiles.id, profileId));
 }
@@ -124,6 +129,7 @@ function toStoredProfile(row: Profile): StoredProfile {
     maxPrepMin: row.maxPrepMin,
     sex: row.sex,
     age: row.age,
+    goal: row.goal,
     createdAt: row.createdAt,
   };
 }

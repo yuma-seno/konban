@@ -83,6 +83,15 @@ export const appMigrations: readonly Migration[] = [
       ALTER TABLE profiles ADD COLUMN age INTEGER;
     `,
   },
+  {
+    // 目的(ようこそ画面の3択。#135)。目標 kcal を出すための入力だが、出した目標を
+    // 保存しているだけでは「何を目指していたか」が読み戻せない。からだのこと画面を
+    // 開き直したときに3択の選択が失われ、保存し直すと目標が黙って変わるのを避ける。
+    version: 4,
+    sql: `
+      ALTER TABLE profiles ADD COLUMN goal TEXT;
+    `,
+  },
 ];
 
 /**

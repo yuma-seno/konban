@@ -63,6 +63,11 @@ const GOAL_ADJUST: Record<Goal, { kcal: number; proteinPerKg: number }> = {
   build: { kcal: 300, proteinPerKg: 1.8 },
 };
 
+/** 目的ごとの増減。画面が「1日 −250 kcal」と見せるのにも使う。 */
+export function goalAdjust(goal: Goal): { kcal: number; proteinPerKg: number } {
+  return GOAL_ADJUST[goal];
+}
+
 /** 脂質に充てる kcal の割合。 */
 const FAT_ENERGY_SHARE = 0.2;
 

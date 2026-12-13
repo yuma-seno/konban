@@ -37,6 +37,12 @@ export const profiles = sqliteTable('profiles', {
    */
   sex: text('sex', { enum: ['male', 'female'] }),
   age: integer('age'),
+  /**
+   * 目的(#135)。目標 kcal を出すための入力だが、3択の選択そのものも残す。
+   * 保存しないと、からだのこと画面を開き直したときに選択が失われ、保存し直した
+   * ときに目標が黙って変わる。列を足す前に保存された行は null。
+   */
+  goal: text('goal', { enum: ['lose', 'maintain', 'build'] }),
   createdAt: text('created_at').notNull(),
 });
 
