@@ -827,7 +827,7 @@
     },
     {
       "role": "user",
-      "content": "Atomaton: All sub-tasks completed (last: #153). Re-invoking the parent's agent for aggregation.",
+      "content": "Atomaton: All sub-tasks completed (last: #153). Re-invoking the parent's agent for aggregation.\n",
       "atoma_metadata": {
         "author": "github-actions[bot]",
         "created_at": "2026-12-13T04:19:23Z",
@@ -878,14 +878,80 @@
       "role": "tool",
       "content": "{\"dispatched\":[\"#154→engineer\"],\"failed\":[],\"complete\":true,\"note\":\"Every sub-agent is running. This session ends here, and resumes when all sub-issues are closed.\"}",
       "tool_call_id": "call_6f135d57befa422d86d4eae5"
+    },
+    {
+      "role": "user",
+      "content": "<details><summary>Report</summary>\n\n**Sub-issue #154**\n\n#154 の受け入れ基準は、PR #157 がマージされた `atomaton/issue-148`(head `8430f59b`)の上で満たされています。デフォルトブランチに届くのは、親 #148 を運ぶ集約 PR がマージされたときです。\n\n- **画面の読み書きがデータ層を通る / `app.db` への新規書き込みが無い** — 画面から `src/db/app/*` への読み書きの import は消え、残るのは `planRequest`(保存してある形をエンジンの入力にするだけで DB に触れない)と、削除が呼ぶ `clearAppData` だけです。`app.db` 側に残る書き込みは `src/db/app/reset.ts` の `tx.delete` 4つ(削除そのもの)だけで、`insert` / `update` はツリーにありません。\n- **削除が決定文書 §4 の順で動く** — `src/data/reset.ts` が `deleteAll` の成功後にだけ `app.db` の行を消し、`src/data/reset.test.ts` が「同期先を消せなかったら行に触れず `pending` を返す」ことを固定しています。`clearAppData` は1トランザクション(`meal_slots` → `plans` → `pantry_items` → `profiles`)にしました。\n- **`npm test` / `typecheck` / `lint`** — マージ前の同じツリーで 53ファイル 436件通過、`typecheck`・`lint`・`db:validate` も通過しています。PR #157 の head に対する `atomaton-check` も success でした。\n\nissue が「判断が要る」としていた2点は、どちらも今のままで通します。削除がパントリーの行も消すのは、文書ごと消える以上 `app.db` に前の食材を残す理由がなく、従来の `clearAppData` も消していたためです。`src/data/device.ts` に置いた「常にサインインしていない」provider は、画面がデータ層を開くために要る最小の5行で、#155 がこの中身を差し替えます。ようこそ画面の `store.signIn()`、使えないときの表示、移行済みの印は #155 の担当のままです。\n\n確かめられなかったことが2つあります。この run のチェックアウトは `main`(`9b13f6e`)で、マージ済みのブランチは手元に無いため、基準の確認は実装時の作業ツリーと PR #157 の記録にもとづいています(ブランチの中身をこの run でもう一度読み直してはいません)。また画面そのものに単体テストは無いので、画面の配線は typecheck とファイルを読んだ確認までで、端末で画面を動かしての確認はしていません。\n\nLinked pull requests:\n- #157 画面のユーザーデータをデータ層(同期する JSON)へ移す (done)\n\n</details>",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-13T04:36:44Z",
+        "event_type": "issue_comment",
+        "id": 7666024660,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "Atomaton: All sub-tasks completed (last: #154). Re-invoking the parent's agent for aggregation.",
+      "atoma_metadata": {
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-13T04:36:48Z",
+        "event_type": "issue_comment",
+        "id": 7666025512,
+        "layer": "github-context",
+        "source": "github"
+      }
+    },
+    {
+      "role": "user",
+      "content": "The people you may call in your closing message: @yuma-seno. @yuma-seno is the one this work belongs to.\n\nA closing message calls at most one thing: one agent, as a line holding nothing but `/name`; or one of those people, as a single `@login`; or nobody, and the machinery tells the person this work belongs to. A mention of one of them is a call — write one only when you are handing the work to them. Two calls, an agent and a person or two of either, are refused: the message is posted with its mentions left as text, nothing in it is started, and the machinery makes the call itself."
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_5b3182e8bac74da2b0d599cc",
+          "type": "function",
+          "function": {
+            "name": "get_issue",
+            "arguments": "{\"issue_number\":155}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"kind\":\"issue\",\"closedAt\":null,\"createdAt\":\"2026-12-13T04:03:54Z\",\"labels\":[{\"id\":\"LA_kwDOWGjXJc8AAAADGz59Gg\",\"name\":\"atomaton/sub-issue\",\"description\":\"Child delivery task managed by Atomaton\",\"color\":\"8250df\"}],\"number\":155,\"state\":\"OPEN\",\"title\":\"#148 実装(3・4/4): 暫定サインインと app.db からの移行・削除\",\"body\":\"`docs/148-data-layer-decisions.md`（`atomaton/issue-148` ブランチにマージ済み、PR #151）の §3・§4 を実装する。#148 の実装 4 段のうちの第 3・4 段。**先に兄弟 issue 2 件（文書スキーマ・画面差し替え）がマージ済みであること。**\\n\\n## スコープ\\n\\n1. **暫定サインイン実装**（決定 §3）:\\n   - `GoogleAuthProvider` の暫定実装を作る: `restore()` は常にセッション無し、`signIn()` は「使えない」を返す。`device.ts` の `openUserDataStore({ provider })` に渡す。\\n   - ようこそ画面のサインインが `store.signIn()` を通る。スタブのままでは結果を表示してローカルだけで先に進める。\\n   - セッション無しのとき `save` / `load` は端末のキャッシュだけを読み書きし Drive を呼ばない（既存実装の分岐を利用）。\\n   - 差し替え口が `GoogleAuthProvider` 1 つであることがコードで読めること。\\n2. **移行**（決定 §4）:\\n   - 移行済み印は文書とは別の端末ローカルファイル（例: `konban-meta.json`、`TextFile` パターン）に置く。\\n   - 移行は決定文書の条件 1〜4 が全部成り立つときだけ、1 回だけ。数値 id は `newId` で UUID に振り直し、`plans.profile_id` も同じ対応表で写す。順序は「ローカル文書に保存 → 印を立てる」。\\n   - サインインしていない端末は条件 1（同期先が空）を飛ばしてローカル移行だけ行う。\\n   - **初回サインインの採用規則**: 印が立っている端末の初回サインインでは、Drive のプロフィール・献立セクションが空でなければ Drive 側を採り移行済みローカルのその 2 セクションを捨てる。空なら移行済みローカルを上げる。この「1 度だけ効かせる」状態は印そのものでは表せないため、実装の詳細としてここで決めてよい（reviewer 指摘）。\\n   - 初回サインイン後は既存のセクション単位マージに任せ、`app.db` からの再移行はしない。\\n   - 移行後も献立・買い物・パントリーが同じ内容で開けることをテストで固定する。\\n\\n## 受け入れ基準\\n\\n- ようこそ画面のサインインが `store.signIn()` を通る。スタブのままでも差し替え口が 1 つであることがコードで読める。\\n- 既存 `app.db` のデータが決定文書 §4 の条件どおり文書へ移ることをテストで固定（サインイン済み・未サインイン・Drive に既存データありの 3 ケース以上）。\\n- 設定の「データを削除」が `deleteAll` → `app.db` 破棄 → 印消去の順で動く。\\n- `npm test` / `npm run typecheck` / `npm run lint` がクリーン。\\n\\n## 制約\\n\\n- 作業ブランチは `atomaton/issue-148` から切る。最初に `docs/148-data-layer-decisions.md` と親 #148 を読むこと。\\n- 実アカウントでの Drive 読み書き検証は CI でできないため、development build での手順を PR 本文に書く（受け入れ基準の一部）。\\n\\n## 完了条件\\n\\nPR が `atomaton/issue-148` にマージされ、マージ後のブランチで上の受け入れ基準が観察できること。\",\"total_comments\":0,\"parent\":{\"number\":148,\"title\":\"データ層を画面に接続する（app.db をやめて Drive 同期の JSON 1ファイルにする）\",\"state\":\"open\"},\"children\":[],\"pull_requests\":[]}",
+      "tool_call_id": "call_5b3182e8bac74da2b0d599cc"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_97385232324b462297e0bbdd",
+          "type": "function",
+          "function": {
+            "name": "launch_sub_agent",
+            "arguments": "{\"tasks\":[{\"agent\": \"engineer\", \"issue\": 155}]}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"dispatched\":[\"#155→engineer\"],\"failed\":[],\"complete\":true,\"note\":\"Every sub-agent is running. This session ends here, and resumes when all sub-issues are closed.\"}",
+      "tool_call_id": "call_97385232324b462297e0bbdd"
     }
   ],
   "metadata": {
     "github_context": {
       "agent": "atomaton",
-      "event_count": 6,
+      "event_count": 8,
       "session_number": "148",
-      "snapshot_hash": "9b1053aaffa5b1e42f0331a3f7bc32ba344f472040729cb0156a871aeed662fc",
+      "snapshot_hash": "8341a4ccb81a60bdd230af96b5a58ddb083c1a966fdc22a85028e1c07bcb6ec4",
       "type": "issue",
       "version": 1
     }
@@ -966,6 +1032,24 @@
         }
       },
       "started": "2026-12-13T04:20:16Z"
+    },
+    {
+      "compactions": 0,
+      "ended": "2026-12-13T04:38:01Z",
+      "ended_because": "completed",
+      "iterations": 2,
+      "loop_recoveries": 0,
+      "messages": 97,
+      "seconds": 14,
+      "server_calls": {
+        "atomaton": {
+          "launch_sub_agent": 1
+        },
+        "github": {
+          "get_issue": 1
+        }
+      },
+      "started": "2026-12-13T04:37:47Z"
     }
   ]
 }
