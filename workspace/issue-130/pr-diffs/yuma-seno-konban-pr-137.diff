@@ -662,10 +662,10 @@ index 0000000..eedd393
 +}
 diff --git a/src/data/drive.test.ts b/src/data/drive.test.ts
 new file mode 100644
-index 0000000..768c8f2
+index 0000000..8d77e9a
 --- /dev/null
 +++ b/src/data/drive.test.ts
-@@ -0,0 +1,207 @@
+@@ -0,0 +1,171 @@
 +import { describe, expect, it } from 'vitest';
 +
 +import { DATA_FILE_NAME, DriveError, createDriveFileStore, type DriveFetch } from './drive';
@@ -727,55 +727,19 @@ index 0000000..768c8f2
 +    expect(request.calls).toHaveLength(1);
 +  });
 +
-+  it('覚えていた id が見えないときは一覧を引き直し、そこで見つかったファイルを読む', async () => {
-+    // アカウントが変わると、覚えている id は切り替え先のトークンでは見えない。
-+    // ここで引き直さずに「ファイルが無い」と答えると、手元の空が新しいファイルとして
-+    // 書かれ、切り替え先のデータが消える。
++  it('覚えていたファイルが消えていたら missing に戻し、次は引き直す', async () => {
 +    const request = recordingFetch([
 +      { body: JSON.stringify({ files: [{ id: 'file-1' }] }) },
-+      { body: DOCUMENT },
 +      { status: 404, body: '{"error":{"code":404}}' },
 +      { body: JSON.stringify({ files: [{ id: 'file-2' }] }) },
-+      { body: NEXT_DOCUMENT },
-+    ]);
-+    const drive = store(request.fetch);
-+    expect(await drive.read()).toEqual({ status: 'ok', text: DOCUMENT });
-+
-+    expect(await drive.read()).toEqual({ status: 'ok', text: NEXT_DOCUMENT });
-+
-+    expect(request.calls).toHaveLength(5);
-+    expect(new URL(request.calls[3].url).searchParams.get('q')).toContain(DATA_FILE_NAME);
-+    expect(new URL(request.calls[4].url).pathname).toBe('/drive/v3/files/file-2');
-+  });
-+
-+  it('一覧にもファイルが無いときだけ missing', async () => {
-+    const request = recordingFetch([
-+      { body: JSON.stringify({ files: [{ id: 'file-1' }] }) },
 +      { body: DOCUMENT },
-+      { status: 404, body: '{"error":{"code":404}}' },
-+      { body: JSON.stringify({ files: [] }) },
 +    ]);
 +    const drive = store(request.fetch);
-+    await drive.read();
 +
 +    expect(await drive.read()).toEqual({ status: 'missing' });
-+    expect(request.calls).toHaveLength(4);
-+  });
-+
-+  it('忘れると次の読み出しで一覧から引き直す', async () => {
-+    const request = recordingFetch([
-+      { body: JSON.stringify({ files: [{ id: 'file-1' }] }) },
-+      { body: DOCUMENT },
-+      { body: JSON.stringify({ files: [{ id: 'file-1' }] }) },
-+      { body: DOCUMENT },
-+    ]);
-+    const drive = store(request.fetch);
-+    await drive.read();
-+
-+    drive.forget();
 +    expect(await drive.read()).toEqual({ status: 'ok', text: DOCUMENT });
-+    expect(request.calls).toHaveLength(4);
-+    expect(new URL(request.calls[2].url).pathname).toBe('/drive/v3/files');
++    expect(new URL(request.calls[2].url).searchParams.get('q')).toContain(DATA_FILE_NAME);
++    expect(new URL(request.calls[3].url).pathname).toBe('/drive/v3/files/file-2');
 +  });
 +
 +  it('初回の書き込みは appDataFolder に multipart で作る', async () => {
@@ -875,10 +839,10 @@ index 0000000..768c8f2
 +});
 diff --git a/src/data/drive.ts b/src/data/drive.ts
 new file mode 100644
-index 0000000..898a98b
+index 0000000..8c6ee98
 --- /dev/null
 +++ b/src/data/drive.ts
-@@ -0,0 +1,197 @@
+@@ -0,0 +1,169 @@
 +/**
 + * Drive の `appDataFolder` に置く JSON 1ファイルの読み書き。
 + *
@@ -925,14 +889,6 @@ index 0000000..898a98b
 +  write(text: string): Promise<void>;
 +  /** ファイルを消す。無ければ何もしない。 */
 +  remove(): Promise<void>;
-+  /**
-+   * 覚えているファイル id を忘れる。
-+   *
-+   * アカウントを切り替えると、別のアカウントのファイル id を持ち越す。忘れずに
-+   * 持ち越すと、切り替え先ではその id が見えず、ファイルが無いと読み違える。
-+   * サインインとサインアウトで呼ぶ。
-+   */
-+  forget(): void;
 +};
 +
 +/**
@@ -981,36 +937,20 @@ index 0000000..898a98b
 +    return fileId;
 +  }
 +
-+  /**
-+   * ファイルの中身。404 なら null(その id のファイルはもう無い)。
-+   *
-+   * 404 を「無い」と読み違えないように、呼ぶ側は一覧を引き直してから決める。
-+   */
-+  async function readMedia(id: string): Promise<string | null> {
-+    try {
-+      return await request(`${DRIVE_FILES}/${id}?alt=media`, { method: 'GET' });
-+    } catch (error) {
-+      if (error instanceof DriveError && error.status === 404) return null;
-+      throw error;
-+    }
-+  }
-+
 +  return {
 +    async read() {
 +      const id = await find();
 +      if (id === null) return { status: 'missing' };
-+
-+      const text = await readMedia(id);
-+      if (text !== null) return { status: 'ok', text };
-+
-+      // 覚えていた id が見えない(アカウントが変わった、ファイルが消えた)。
-+      // 一覧を引き直し、それでも無いときだけ「無い」と答える。ここで引き直さずに
-+      // missing を返すと、呼ぶ側は手元の空を新しいファイルとして書いてしまう。
-+      fileId = null;
-+      const found = await find();
-+      if (found === null) return { status: 'missing' };
-+      const retried = await readMedia(found);
-+      return retried === null ? { status: 'missing' } : { status: 'ok', text: retried };
++      try {
++        return { status: 'ok', text: await request(`${DRIVE_FILES}/${id}?alt=media`, { method: 'GET' }) };
++      } catch (error) {
++        if (error instanceof DriveError && error.status === 404) {
++          // 覚えていた id のファイルがもう無い。引き直せば作り直しになる。
++          fileId = null;
++          return { status: 'missing' };
++        }
++        throw error;
++      }
 +    },
 +
 +    async write(text) {
@@ -1068,10 +1008,6 @@ index 0000000..898a98b
 +        // 消えているなら目的は果たしている。
 +        if (!(error instanceof DriveError && error.status === 404)) throw error;
 +      }
-+      fileId = null;
-+    },
-+
-+    forget() {
 +      fileId = null;
 +    },
 +  };
@@ -1357,10 +1293,10 @@ index 0000000..1088794
 +}
 diff --git a/src/data/store.test.ts b/src/data/store.test.ts
 new file mode 100644
-index 0000000..00a9d47
+index 0000000..d44557d
 --- /dev/null
 +++ b/src/data/store.test.ts
-@@ -0,0 +1,269 @@
+@@ -0,0 +1,222 @@
 +import { describe, expect, it } from 'vitest';
 +
 +import { createGoogleAuth, type GoogleAuthProvider } from './auth';
@@ -1381,23 +1317,11 @@ index 0000000..00a9d47
 +
 +/** 端末・Drive・トークンをメモリで満たしたデータ層。 */
 +function setup(
-+  options: {
-+    local?: UserData;
-+    remote?: string | null;
-+    signedIn?: boolean;
-+    provider?: Partial<GoogleAuthProvider>;
-+    /** 端末の読み書きにかかる時間。並行した呼び出しの窓を広げる。 */
-+    fileDelay?: number;
-+    /** Drive との往復にかかる時間。 */
-+    driveDelay?: number;
-+  } = {},
++  options: { local?: UserData; remote?: string | null; signedIn?: boolean; provider?: Partial<GoogleAuthProvider> } = {},
 +) {
 +  const now = () => NOW;
-+  const file = memoryFile(
-+    options.local === undefined ? null : serializeUserData(options.local),
-+    options.fileDelay ?? 0,
-+  );
-+  const drive = memoryDrive(options.remote ?? null, options.driveDelay ?? 0);
++  const file = memoryFile(options.local === undefined ? null : serializeUserData(options.local));
++  const drive = memoryDrive(options.remote ?? null);
 +  const tokens = memoryTokenStorage(
 +    options.signedIn === false ? null : JSON.stringify({ accessToken: 'token', expiresAt: NOW + 3_600_000 }),
 +  );
@@ -1488,28 +1412,6 @@ index 0000000..00a9d47
 +    expect(parseUserData(drive.content ?? '')).toEqual(expected);
 +  });
 +
-+  it('保存が重なっても、どちらの変更も残る', async () => {
-+    const { store, file } = setup({ fileDelay: 5, driveDelay: 5 });
-+
-+    await Promise.all([
-+      store.save('pantry', { items: samplePantry('卵') }),
-+      store.save('profile', sampleProfile('ゆうま')),
-+    ]);
-+
-+    expect(cached(file).sections.pantry.value).toEqual({ items: samplePantry('卵') });
-+    expect(cached(file).sections.profile.value).toEqual(sampleProfile('ゆうま'));
-+  });
-+
-+  it('読み込みの最中に着地した保存も消えない', async () => {
-+    const remote = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま'), LATER);
-+    const { store, file } = setup({ remote: serializeUserData(remote), fileDelay: 5, driveDelay: 5 });
-+
-+    await Promise.all([store.load(), store.save('pantry', { items: samplePantry('卵') })]);
-+
-+    expect(cached(file).sections.pantry.value).toEqual({ items: samplePantry('卵') });
-+    expect(cached(file).sections.profile.value).toEqual(sampleProfile('ゆうま'));
-+  });
-+
 +  it('保存は端末に書いてから Drive へ送る', async () => {
 +    const { store, file, drive } = setup({});
 +
@@ -1576,19 +1478,6 @@ index 0000000..00a9d47
 +    expect(tokens.content).toBeNull();
 +  });
 +
-+  it('サインインとサインアウトで、覚えていた Drive のファイル id を忘れる', async () => {
-+    const local = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま'), LATER);
-+    const { store, drive } = setup({ local });
-+    await store.load();
-+    expect(drive.forgets).toBe(0);
-+
-+    await store.signOut();
-+    expect(drive.forgets).toBe(1);
-+
-+    await store.signIn();
-+    expect(drive.forgets).toBe(2);
-+  });
-+
 +  it('サインアウトで端末のキャッシュを消す。Drive のデータは残す', async () => {
 +    const local = updateSection(emptyUserData(), 'profile', sampleProfile('ゆうま'), LATER);
 +    const { store, file, drive, tokens } = setup({ local });
@@ -1632,10 +1521,10 @@ index 0000000..00a9d47
 +});
 diff --git a/src/data/store.ts b/src/data/store.ts
 new file mode 100644
-index 0000000..fecbc16
+index 0000000..cbca4f6
 --- /dev/null
 +++ b/src/data/store.ts
-@@ -0,0 +1,194 @@
+@@ -0,0 +1,156 @@
 +/**
 + * ユーザーデータの読み書き。端末を正とし、Drive を突き合わせ先にする。
 + *
@@ -1696,24 +1585,6 @@ index 0000000..fecbc16
 +  now: () => number;
 +}): UserDataStore {
 +  /**
-+   * 読み書きを1本の鎖に通す。
-+   *
-+   * `save` は端末を読んで書いてから `sync` を呼び、`sync` も端末を読んで書く。
-+   * 直列化しないと、重なった2つの保存のうち後に書いたほうが先の変更を落とし、
-+   * それでも `saved` を返す。`load` の Drive との往復のあいだに着地した `save` も、
-+   * 古い端末の内容を書き戻すときに一緒に消える。API は「値が変わるたびに呼ぶ」なので、
-+   * 呼ぶ側は待たずに呼ぶ。
-+   */
-+  let tail: Promise<unknown> = Promise.resolve();
-+
-+  function serial<T>(work: () => Promise<T>): Promise<T> {
-+    const run = tail.then(work, work);
-+    // 失敗した1回で鎖を止めない。呼び出し側には `run` でそのまま返す。
-+    tail = run.catch(() => {});
-+    return run;
-+  }
-+
-+  /**
 +   * 端末と同期先を突き合わせる。読み書きの本体。
 +   *
 +   * 同期先のファイルが無ければ、手元の内容をそのまま登録する(初回のサインイン)。
@@ -1762,80 +1633,60 @@ index 0000000..fecbc16
 +
 +  return {
 +    async load() {
-+      return serial(async () => {
-+        const result = await sync();
-+        return result.reason === null
-+          ? { status: 'synced', data: result.data }
-+          : { status: 'local', data: result.data, reason: result.reason };
-+      });
++      const result = await sync();
++      return result.reason === null
++        ? { status: 'synced', data: result.data }
++        : { status: 'local', data: result.data, reason: result.reason };
 +    },
 +
 +    async save(key, value) {
-+      return serial(async () => {
-+        const local = await options.local.read();
-+        // 端末へ先に書く。ここで落ちたら同期先へは送らない(送ったのに端末に無い、
-+        // という食い違いを作らない)。
-+        await options.local.write(
-+          updateSection(local, key, value, new Date(options.now()).toISOString()),
-+        );
++      const local = await options.local.read();
++      // 端末へ先に書く。ここで落ちたら同期先へは送らない(送ったのに端末に無い、
++      // という食い違いを作らない)。
++      await options.local.write(updateSection(local, key, value, new Date(options.now()).toISOString()));
 +
-+        const result = await sync();
-+        return result.reason === null
-+          ? { status: 'saved' }
-+          : { status: 'pending', reason: result.reason };
-+      });
++      const result = await sync();
++      return result.reason === null ? { status: 'saved' } : { status: 'pending', reason: result.reason };
 +    },
 +
 +    async signIn() {
-+      return serial(async () => {
-+        const attempt = await options.auth.signIn();
-+        if (attempt.status === 'cancelled') return { status: 'cancelled' };
-+        if (attempt.status === 'failed') return { status: 'failed', error: attempt.error };
++      const attempt = await options.auth.signIn();
++      if (attempt.status === 'cancelled') return { status: 'cancelled' };
++      if (attempt.status === 'failed') return { status: 'failed', error: attempt.error };
 +
-+        // サインインでアカウントが変わりうる。前のアカウントのファイル id を
-+        // 持ち越すと、切り替え先ではその id が見えず、ファイルが無いと読み違えて
-+        // 空の文書を書いてしまう。
-+        options.remote.forget();
-+
-+        const result = await sync();
-+        return { status: 'signed-in', data: result.data, pending: result.reason };
-+      });
++      const result = await sync();
++      return { status: 'signed-in', data: result.data, pending: result.reason };
 +    },
 +
 +    async signOut() {
-+      return serial(async () => {
-+        await options.auth.signOut();
-+        options.remote.forget();
-+        // 端末のキャッシュも消す。残すと、次に別のアカウントでサインインしたときに
-+        // 前の人のデータをそのアカウントの Drive へ送ってしまう。
-+        await options.local.remove();
-+      });
++      await options.auth.signOut();
++      // 端末のキャッシュも消す。残すと、次に別のアカウントでサインインしたときに
++      // 前の人のデータをそのアカウントの Drive へ送ってしまう。
++      await options.local.remove();
 +    },
 +
 +    async deleteAll() {
-+      return serial(async () => {
-+        // 消すのはデータだけ。サインインはそのまま(アカウントから出るのは signOut)。
-+        if ((await options.auth.accessToken()) !== null) {
-+          try {
-+            await options.remote.remove();
-+          } catch {
-+            // 端末だけ先に消すと、次の起動で Drive から戻ってくる。消せたことを
-+            // 確かめてから端末を消す。
-+            return { status: 'pending', reason: 'offline' };
-+          }
++      // 消すのはデータだけ。サインインはそのまま(アカウントから出るのは signOut)。
++      if ((await options.auth.accessToken()) !== null) {
++        try {
++          await options.remote.remove();
++        } catch {
++          // 端末だけ先に消すと、次の起動で Drive から戻ってくる。消せたことを
++          // 確かめてから端末を消す。
++          return { status: 'pending', reason: 'offline' };
 +        }
-+        await options.local.remove();
-+        return { status: 'deleted' };
-+      });
++      }
++      await options.local.remove();
++      return { status: 'deleted' };
 +    },
 +  };
 +}
 diff --git a/src/data/testing.ts b/src/data/testing.ts
 new file mode 100644
-index 0000000..9777f82
+index 0000000..c3fc400
 --- /dev/null
 +++ b/src/data/testing.ts
-@@ -0,0 +1,133 @@
+@@ -0,0 +1,113 @@
 +/**
 + * データ層のテストで使う差し替え。
 + *
@@ -1847,32 +1698,21 @@ index 0000000..9777f82
 +import type { TextFile } from './localCache';
 +import type { PantryItem, ProfileSection } from './document';
 +
-+/** 読み書きに時間がかかる状況を作る。並行した呼び出しの窓を広げる。 */
-+function wait(ms: number): Promise<void> {
-+  return ms <= 0 ? Promise.resolve() : new Promise((resolve) => setTimeout(resolve, ms));
-+}
-+
 +/** 更新時刻の目安。テストの中ではこの2つで新旧を作る。 */
 +export const EARLIER = '2026-01-01T00:00:00.000Z';
 +export const LATER = '2026-01-02T00:00:00.000Z';
 +
 +/** 端末のファイルの代わり。 */
-+export function memoryFile(
-+  initial: string | null = null,
-+  delayMs = 0,
-+): TextFile & { content: string | null } {
++export function memoryFile(initial: string | null = null): TextFile & { content: string | null } {
 +  const file = {
 +    content: initial,
 +    async read() {
-+      await wait(delayMs);
 +      return file.content;
 +    },
 +    async write(text: string) {
-+      await wait(delayMs);
 +      file.content = text;
 +    },
 +    async remove() {
-+      await wait(delayMs);
 +      file.content = null;
 +    },
 +  };
@@ -1906,38 +1746,29 @@ index 0000000..9777f82
 +  writes: string[];
 +  /** 消した回数。 */
 +  removes: number;
-+  /** 覚えていた id を忘れた回数。 */
-+  forgets: number;
 +  /** null でなければ、次の呼び出しはこれを投げる(通信できない状況)。 */
 +  failure: Error | null;
 +};
 +
-+export function memoryDrive(initial: string | null = null, delayMs = 0): MemoryDrive {
++export function memoryDrive(initial: string | null = null): MemoryDrive {
 +  const drive: MemoryDrive = {
 +    content: initial,
 +    writes: [],
 +    removes: 0,
-+    forgets: 0,
 +    failure: null,
 +    async read() {
 +      if (drive.failure !== null) throw drive.failure;
-+      await wait(delayMs);
 +      return drive.content === null ? { status: 'missing' } : { status: 'ok', text: drive.content };
 +    },
 +    async write(text) {
 +      if (drive.failure !== null) throw drive.failure;
-+      await wait(delayMs);
 +      drive.content = text;
 +      drive.writes.push(text);
 +    },
 +    async remove() {
 +      if (drive.failure !== null) throw drive.failure;
-+      await wait(delayMs);
 +      drive.content = null;
 +      drive.removes += 1;
-+    },
-+    forget() {
-+      drive.forgets += 1;
 +    },
 +  };
 +  return drive;
