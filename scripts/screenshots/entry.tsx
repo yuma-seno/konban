@@ -1,0 +1,101 @@
+/**
+ * スクリーンショットのための入口(#135)。`scripts/screenshots.mjs` が
+ * react-native-web で束ね、chromium で撮る。
+ *
+ * 画面の部品(`src/nutrition/screens.tsx`)は props だけで描けるので、DB も
+ * expo-router も通さずに、実際のレシピから作ったデータで同じ見た目になる。
+ */
+import { AppRegistry, View } from 'react-native';
+
+import { fiberTargetG, referenceIntakes } from '../../src/nutrition/reference';
+import {
+  MonthResultScreen,
+  NutritionHeader,
+  NutritionScreen,
+  NutritionTabs,
+  captionOf,
+  type Tab,
+} from '../../src/nutrition/screens';
+import type { EngineRecipe } from '../../src/solver/types';
+import type { NutritionInput } from '../../src/nutrition/view';
+import { colors } from '../../src/theme';
+
+/**
+ * ページに埋め込まれたフィクスチャ。`scripts/screenshots.mjs` が書く。
+ * ブラウザの型はこのプロジェクトの型には入っていないので、ここで最小限だけ宣言する。
+ */
+declare const window: { __SCREEN__: string; __FIXTURE__: Fixture };
+declare const document: { getElementById(id: string): never };
+
+interface Fixture {
+  plan: NutritionInput['plan'];
+  recipes: EngineRecipe[];
+  profile: { sex: 'male' | 'female'; age: number; kcal: number; proteinG: number; fatG: number; carbsG: number };
+  today: string;
+}
+
+/** フィクスチャから、画面が受け取る入力を組み立てる。 */
+function getInput(fixture: Fixture): NutritionInput {
+  const reference = referenceIntakes(fixture.profile.sex, fixture.profile.age);
+  return {
+    plan: fixture.plan,
+    recipes: new Map(fixture.recipes.map((recipe) => [recipe.id, recipe])),
+    targets: {
+      kcal: fixture.profile.kcal,
+      proteinG: fixture.profile.proteinG,
+      fatG: fixture.profile.fatG,
+      carbsG: fixture.profile.carbsG,
+    },
+    fiberG: fiberTargetG(fixture.profile.sex, fixture.profile.age),
+    saltG: reference.salt.amount,
+    reference,
+  };
+}
+
+/** 画面ごとの見た目。デザインの PNG と同じ幅に置く。 */
+function Screen({ name }: { name: string }) {
+  const fixture = window.__FIXTURE__;
+  const input = getInput(fixture);
+
+  if (name === 'result') {
+    return (
+      <View style={{ width: 390, minHeight: 844, backgroundColor: colors.background }}>
+        <MonthResultScreen
+          input={input}
+          date={fixture.today}
+          onBack={() => {}}
+          onGoHome={() => {}}
+        />
+      </View>
+    );
+  }
+
+  const tab: Tab = name === 'week' ? 'week' : name === 'month' ? 'month' : 'today';
+  return (
+    <View style={{ width: 390, minHeight: 844, backgroundColor: colors.background }}>
+      <NutritionHeader onBack={() => {}} onChangeTargets={() => {}} />
+      <NutritionTabs value={tab} onChange={() => {}} />
+      <NutritionScreen
+        tab={tab}
+        input={input}
+        today={fixture.today}
+        caption={captionOf(fixture.profile)}
+        onOpenMonthResult={() => {}}
+      />
+    </View>
+  );
+}
+
+/**
+ * react-native-web の `AppRegistry` で描く。react-dom を直接使うと、ブラウザ用の
+ * 依存がこのリポジトリの package.json に無いまま型検査だけが通らなくなる。
+ */
+function App() {
+  return <Screen name={window.__SCREEN__} />;
+}
+
+AppRegistry.registerComponent('KonbanScreenshots', () => App);
+AppRegistry.runApplication('KonbanScreenshots', {
+  rootTag: document.getElementById('root'),
+  initialProps: {},
+});

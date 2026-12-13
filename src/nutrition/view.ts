@@ -262,6 +262,8 @@ export interface MonthView {
   elapsedDays: number;
   summary: PeriodSummary;
   micros: MicroPeriod;
+  /** エネルギー・PFC・食物繊維・食塩を、31日分の目標と比べた行。 */
+  summaryRows: NutrientRow[];
   /** ビタミン・ミネラルを、31日分の目標と比べた行。 */
   microRows: NutrientRow[];
   /** 少なめのもの(経過日数の目標に対して 8割未満)。 */
@@ -310,6 +312,9 @@ export function monthView(input: NutritionInput, today: string): MonthView {
     elapsedDays: intakes.length,
     summary,
     micros,
+    summaryRows: (['kcal', 'proteinG', 'fatG', 'carbsG', 'fiberG', 'saltG'] as const).map((key) =>
+      summaryRow(key, summary.totals[key], summary.targets[key]),
+    ),
     microRows,
     lowRows,
     projectionPercent: Math.round(summary.paceRatios.kcal * 100),
@@ -324,6 +329,8 @@ export interface MonthResultView {
   last: string;
   daysInMonth: number;
   elapsedDays: number;
+  /** 実績と目標を並べた日数(開いた時点で経過した日数)。 */
+  basisDays: number;
   /** 大きい数字。エネルギーの充足率。 */
   percent: number;
   rows: NutrientRow[];
@@ -332,16 +339,20 @@ export interface MonthResultView {
 }
 
 /**
- * 月末のリザルト。月のタブと同じ集計を、月を通した割合で見せる。
+ * 月末のリザルト。
  *
- * 「足りなかったのは」は経過日数の目標に対する割合で選ぶ(月のタブの
- * 「少なめのもの」と同じ基準)。31日分の目標で見ると、月の途中ではどの栄養素も
- * 足りないように見えて、名指しする意味が無くなるため。
+ * 割合は「実績 ÷ 経過日数ぶんの目標」で出す(月のタブの「少なめのもの」と同じ)。
+ * 31日分の目標で割ると、月の途中で開いたときにどの栄養素も 2〜3割に見え、
+ * 「足りなかったのは」が光の速さで並ぶだけになる。月末に開けば経過日数が
+ * 31日になるので、31日分の目標で割った値と同じになる。
+ *
+ * この画面は月末に1回出るものなので、途中で開いたときは「{n}日分の実績」と
+ * 断って出す(月末にしか開けない画面にすると、確かめられない)。
  */
 export function monthResultView(input: NutritionInput, today: string): MonthResultView {
   const month = monthView(input, today);
   const rows = (['kcal', 'proteinG', 'fatG', 'carbsG', 'fiberG', 'saltG'] as const).map((key) =>
-    summaryRow(key, month.summary.totals[key], month.summary.targets[key]),
+    summaryRow(key, month.summary.totals[key], month.summary.paceTargets[key]),
   );
   const adequacies = dayAdequacy(month.micros.totals, scaledReference(input, month.elapsedDays));
 
@@ -352,7 +363,8 @@ export function monthResultView(input: NutritionInput, today: string): MonthResu
     last: month.last,
     daysInMonth: month.daysInMonth,
     elapsedDays: month.elapsedDays,
-    percent: Math.round(month.summary.ratios.kcal * 100),
+    basisDays: month.elapsedDays,
+    percent: Math.round(month.summary.paceRatios.kcal * 100),
     rows,
     shortfalls: shortfalls(adequacies, 3),
   };

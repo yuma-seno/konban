@@ -64,11 +64,13 @@ export function percentText(ratio: number): string {
 /**
  * 数値を画面に出す形にする。
  *
- * 小数第1位まで。整数の値は小数を付けない(520 は「520」、10.5 は「10.5」)。
+ * 100 未満は小数第1位まで、それ以上は整数(520 は「520」、10.5 は「10.5」、
+ * 1,700 は「1,700」)。ビタミン・ミネラルの基準値は 10.5 のような端数を持つが、
+ * 月の合計のような大きい値では小数が読み取りの邪魔になる。
  * 3桁ごとに区切るのは `plan/view.ts` の `formatKcal` と同じ表記にするため。
  */
 export function formatAmount(value: number): string {
-  const rounded = Math.round(value * 10) / 10;
+  const rounded = Math.abs(value) >= 100 ? Math.round(value) : Math.round(value * 10) / 10;
   const [whole, fraction] = String(rounded).split('.');
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   return fraction === undefined ? grouped : `${grouped}.${fraction}`;

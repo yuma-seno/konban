@@ -172,7 +172,9 @@ describe('monthResultView', () => {
   it('月を通した割合を出し、足りない栄養素を名指しする', () => {
     const result = monthResultView(input(), TODAY);
 
-    expect(result.percent).toBe(Math.round(((633 * 3 * 12) / (1900 * 31)) * 100));
+    // 12日分の実績を12日分の目標で割る(月末に開けば31日分どうしになる)。
+    expect(result.percent).toBe(Math.round(((633 * 3) / 1900) * 100));
+    expect(result.basisDays).toBe(12);
     expect(result.rows.map((row) => row.label)).toEqual([
       'エネルギー',
       'たんぱく質',

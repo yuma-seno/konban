@@ -18,7 +18,8 @@
     "eas-build-post-install": "npm run db:recipes",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
