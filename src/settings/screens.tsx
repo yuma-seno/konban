@@ -6,12 +6,13 @@
  */
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import type { GoogleAccount } from '../auth/google';
 import { colors, radius, spacing, typography } from '../theme';
 import { TabBar, type TabKey } from '../ui/TabBar';
 
+/** 本物のサインインが入るまで、画面に出せるアカウントは無い。 */
+const SIGNED_OUT_NAME = 'ゲスト';
+
 export function SettingsScreen({
-  account,
   profileCount,
   bodyReady,
   onOpenAccount,
@@ -20,7 +21,6 @@ export function SettingsScreen({
   onSelectTab,
   onDelete,
 }: {
-  account: GoogleAccount | null;
   /** 保存済みプロフィールの人数。 */
   profileCount: number;
   /** 年齢と性別が入っていれば、目安を出せている。 */
@@ -32,7 +32,7 @@ export function SettingsScreen({
   onSelectTab: (tab: TabKey) => void;
   onDelete: () => void;
 }) {
-  const name = account?.name ?? 'ゲスト';
+  const name = SIGNED_OUT_NAME;
 
   return (
     <View style={styles.screen}>
@@ -51,9 +51,7 @@ export function SettingsScreen({
           </View>
           <View style={styles.accountText}>
             <Text style={styles.accountName}>{name}</Text>
-            <Text style={styles.accountCaption}>
-              {account === null ? 'Google アカウントでログイン' : 'Google アカウントでログイン中'}
-            </Text>
+            <Text style={styles.accountCaption}>Google アカウントでログイン</Text>
           </View>
           <Text style={styles.chevron}>›</Text>
         </Pressable>

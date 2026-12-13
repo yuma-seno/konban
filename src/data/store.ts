@@ -7,12 +7,17 @@
  *   「まだ送っていない」ことをそのまま表している。
  * - 読み込みはアプリ起動時と前面復帰時。`load` が同期先と突き合わせる。
  * - 競合はセクション単位で新しいほうを残す(`mergeUserData`)。全体は上書きしない。
+ * - `app.db` に残る旧データは、決定文書 §4 の条件が揃ったときだけ1回だけ文書へ写す
+ *   (`migrateLegacyOnce`)。サインインせずに写した端末は、初回のサインインでだけ
+ *   採用規則(`reconcileMigrated`)を効かせる。
  */
 import type { GoogleAuth } from './auth';
 import { parseUserData, serializeUserData, updateSection, type SectionKey, type SectionValues, type UserData } from './document';
 import type { DriveFileStore } from './drive';
+import { isEmptyUserData, migrateLegacyData, type LegacyRows } from './legacy';
 import type { LocalCache } from './localCache';
 import { mergeUserData } from './merge';
+import type { MetaStore } from './meta';
 
 /** 同期先と突き合わせられなかった理由。 */
 export type UnsyncedReason =
@@ -34,6 +39,8 @@ export type SaveResult = { status: 'saved' } | { status: 'pending'; reason: Unsy
 export type SignInResult =
   | { status: 'signed-in'; data: UserData; pending: UnsyncedReason | null }
   | { status: 'cancelled' }
+  /** サインインの実装がこの端末ではまだ使えない。画面は端末の中だけで続ける。 */
+  | { status: 'unavailable' }
   | { status: 'failed'; error: unknown };
 
 export type DeleteResult = { status: 'deleted' } | { status: 'pending'; reason: 'offline' };
@@ -50,10 +57,24 @@ export type UserDataStore = {
   deleteAll(): Promise<DeleteResult>;
 };
 
+/**
+ * 移行の差し込み口(決定文書 §4)。
+ *
+ * `app.db` を読むのは端末側(`device.ts`)だけなので、何が残っているかと、移行した
+ * ことを覚える印をここから受け取る。
+ */
+export type LegacySource = {
+  /** `app.db` に残っている行。 */
+  rows(): Promise<LegacyRows>;
+  /** 移行の印。文書とは別の端末ローカルファイル。 */
+  meta: MetaStore;
+};
+
 export function createUserDataStore(options: {
   local: LocalCache;
   remote: DriveFileStore;
   auth: GoogleAuth;
+  legacy: LegacySource;
   /** 現在時刻(epoch ミリ秒)。文書には ISO 8601 で入れる。 */
   now: () => number;
   /**
@@ -107,6 +128,7 @@ export function createUserDataStore(options: {
       } catch {
         return { data: local, reason: 'offline' };
       }
+      await settleMigration();
       return { data: local, reason: null };
     }
 
@@ -115,7 +137,8 @@ export function createUserDataStore(options: {
       return { data: local, reason: 'corrupt' };
     }
 
-    const merged = mergeUserData(local, remoteData);
+    const base = await reconcileMigrated(local, remoteData);
+    const merged = mergeUserData(base, remoteData);
     if (merged.fromRemote.length > 0) {
       await options.local.write(merged.data);
     }
@@ -126,12 +149,98 @@ export function createUserDataStore(options: {
         return { data: merged.data, reason: 'offline' };
       }
     }
+    await settleMigration();
     return { data: merged.data, reason: null };
+  }
+
+  /**
+   * `app.db` から文書への移行(決定文書 §4)。条件が全部揃ったときだけ、1回だけ行う。
+   *
+   * 条件は4つ。同期先のプロフィールセクションが空・端末の文書が空・`app.db` に
+   * プロフィールの行がある・まだ移行していない。1つ目が要るのは、2台目が移行すると
+   * 写したセクションの更新時刻が now になり、セクション単位のマージが Drive 側の
+   * 値を丸ごと捨てて**同じ人が2人**になるため。
+   *
+   * サインインしていない端末は1つ目を判定できない(`sync` は Drive を読まない)。
+   * 待つと、暫定サインインのままの端末で移行が永久に起きず、切り替え後に画面が空に
+   * なる。そこでこの条件だけを飛ばしてローカル文書へ写し、Drive への反映は初回
+   * サインインの採用規則(`reconcileMigrated`)に任せる。
+   */
+  async function migrateLegacyOnce(): Promise<void> {
+    if ((await options.legacy.meta.read()).migrated) return;
+
+    const rows = await options.legacy.rows();
+    if (rows.profiles.length === 0) return;
+    if (!isEmptyUserData(await options.local.read())) return;
+
+    const signedIn = (await options.auth.accessToken()) !== null;
+    if (signedIn && !(await isRemoteProfileEmpty())) return;
+
+    // 順序は「ローカル文書に保存 → 印を立てる」。逆にすると、保存に失敗したときに
+    // 印だけが残って移行が二度と走らない。
+    await options.local.write(migrateLegacyData(rows, options));
+    await options.legacy.meta.write({ migrated: true, reconciled: signedIn });
+  }
+
+  /**
+   * 同期先のプロフィールセクションが空か(移行の条件 1)。
+   *
+   * 読めないときは空でないと答える。判断できないまま移行すると、Drive 側の値を
+   * 写したセクションで上書きしてしまう。次の起動で判定し直せばよい。
+   */
+  async function isRemoteProfileEmpty(): Promise<boolean> {
+    const remote = await options.remote.read().catch(() => null);
+    if (remote === null) return false;
+    if (remote.status === 'missing') return true;
+    const data = parseUserData(remote.text);
+    return data !== null && data.sections.profile.value.members.length === 0;
+  }
+
+  /**
+   * サインインせずに移行した端末の、初回サインインの採用規則(決定文書 §4)。
+   *
+   * 写したセクションは更新時刻が now なので、そのままマージすると Drive 側の値を
+   * 丸ごと置き換え、別の端末のプロフィール・献立を消す。Drive にその2つがあるなら
+   * Drive を採り(別の端末が同じ人をすでに同期しており、そちらのほうが新しい)、
+   * 空なら写したローカルを上げる。
+   *
+   * プロフィールと献立は一緒に決める。献立はプロフィールの id を指すので、片方だけ
+   * Drive を採ると、採らなかった側の参照が宙に浮く。買い物・パントリーは参照を
+   * またがないので、普通のセクション単位マージに任せる。
+   */
+  async function reconcileMigrated(local: UserData, remote: UserData): Promise<UserData> {
+    const state = await options.legacy.meta.read();
+    if (!state.migrated || state.reconciled) return local;
+
+    const driveHasData =
+      remote.sections.profile.value.members.length > 0 ||
+      remote.sections.plans.value.plans.length > 0;
+    if (!driveHasData) return local;
+
+    const adopted: UserData = {
+      ...local,
+      sections: { ...local.sections, profile: remote.sections.profile, plans: remote.sections.plans },
+    };
+    await options.local.write(adopted);
+    return adopted;
+  }
+
+  /**
+   * 移行の印を「同期先と突き合わせ済み」に進める。
+   *
+   * 同期が成功した時点で、端末と同期先は同じ文書を持っている。以後は採用規則を
+   * 効かせず、普通のセクション単位マージに任せる。
+   */
+  async function settleMigration(): Promise<void> {
+    const state = await options.legacy.meta.read();
+    if (!state.migrated || state.reconciled) return;
+    await options.legacy.meta.write({ migrated: true, reconciled: true });
   }
 
   return {
     async load() {
       return serial(async () => {
+        await migrateLegacyOnce();
         const result = await sync();
         return result.reason === null
           ? { status: 'synced', data: result.data }
@@ -141,6 +250,9 @@ export function createUserDataStore(options: {
 
     async save(key, value) {
       return serial(async () => {
+        // 移行より先に書くと、写すはずだった `app.db` のデータが「文書が空でない」
+        // 条件で移行されないまま残る。
+        await migrateLegacyOnce();
         const local = await options.local.read();
         // 端末へ先に書く。ここで落ちたら同期先へは送らない(送ったのに端末に無い、
         // という食い違いを作らない)。
@@ -157,8 +269,15 @@ export function createUserDataStore(options: {
 
     async signIn() {
       return serial(async () => {
+        // サインインの前に移行する。ここではまだサインインしていないので、印は
+        // 「サインインせずに移行した端末」として立ち、続く `sync` が採用規則を1回だけ
+        // 効かせる。サインインしてから移行すると同期先を見て条件1を判定する側になり、
+        // 同期先にプロフィールがある端末では移行そのものが起きない。
+        await migrateLegacyOnce();
+
         const attempt = await options.auth.signIn();
         if (attempt.status === 'cancelled') return { status: 'cancelled' };
+        if (attempt.status === 'unavailable') return { status: 'unavailable' };
         if (attempt.status === 'failed') return { status: 'failed', error: attempt.error };
 
         // サインインでアカウントが変わりうる。前のアカウントのファイル id を
