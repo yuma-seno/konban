@@ -1,0 +1,305 @@
+[
+  {
+    "sha": "9a7057071dac52c74505f6e34a8105ddc28586dc",
+    "node_id": "C_kwDOWGjXJdoAKDlhNzA1NzA3MWRhYzUyYzc0NTA1ZjZlMzRhODEwNWRkYzI4NTg2ZGM",
+    "commit": {
+      "author": {
+        "name": "github-actions[bot]",
+        "email": "41898282+github-actions[bot]@users.noreply.github.com",
+        "date": "2026-12-13T07:43:40Z"
+      },
+      "committer": {
+        "name": "GitHub",
+        "email": "noreply@github.com",
+        "date": "2026-12-13T07:43:40Z"
+      },
+      "message": "Merge pull request #175 from yuma-seno/atomaton/issue-171\n\nタブを expo-router Tabs に移し、下部セーフエリアを直す",
+      "tree": {
+        "sha": "fde8edce053f01897e303b6e406f3608445bcbce",
+        "url": "https://api.github.com/repos/yuma-seno/konban/git/trees/fde8edce053f01897e303b6e406f3608445bcbce"
+      },
+      "url": "https://api.github.com/repos/yuma-seno/konban/git/commits/9a7057071dac52c74505f6e34a8105ddc28586dc",
+      "comment_count": 0,
+      "verification": {
+        "verified": true,
+        "reason": "valid",
+        "signature": "-----BEGIN PGP SIGNATURE-----\n\nwsFcBAABCAAQBQJrHkysCRC1aQ7uu5UhlAAAdkAQADAHUR9b2zXM3fuaegb8xgHL\ncKSzH6axp6Y2JEdXTw1Ie3xV3WhoxjD0HAfOGZXGey9E50k2LB02vkbmdpUK1/Se\nSuMJ4OMBtymCG87zSZdQtrqDVPZYnCjZYXnVIWOGmD4KTgBX7u6MJdPuYCy/zuaw\ngL9BNW1+B31iF8i4QnMMMLPhTx7GsEKqKMr3QCyylJIJWq93zefe1LabkSkJ9xyf\nC0mixD1wLXjTgWyL0JZEptFPMZYiWThsQrFBJihGZ/ZAdYFe8IjOb+rUWy7DJbVN\nusQttSWuNuT9ibUOGXGoYWMgN5UMsCwDcIXGQMW5bKd7Ye2kHuXR2TBBMIusgwcB\nI22etqKHmHOG33lmgGX05OOq8SMeHZDB1vLorJDt7GQANTGW4
+rJTlVcg/OtdPcQW\n+9rckm/M9BsgCLoXz+Iv/WCQ/Wy2MQ8QpY1srH5d7/Vxx2OAD1Ov8GvYaIUVn/pR\nAxpwD3BKc6xnqJgXjEfYAtIGbIItBmRpAaHn3IgHG2H8ZBMrVwjqpfUhM00gVdzV\nHN/jvbM6De52DREr5XtKU141sTM+Cg4kHWk1lnCA2hvTJDvrpDV1oFQZRMru9Z5d\nqG7zWM9bOOYs0aMRkj2W9UnbLMXR8aubO8F05C7zrRnETxviEgU0NmScZvLJD2s8\npkLBaX5XYSAGAxD2GfY8\n=QuaV\n-----END PGP SIGNATURE-----\n",
+        "payload": "tree fde8edce053f01897e303b6e406f3608445bcbce\nparent 3c3ee347ea0a9028f57b52af1adde06e767ae207\nparent a2981c44a6e399bd3fc5494fafd576688f00444b\nauthor github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com> 1797147820 +0000\ncommitter GitHub <noreply@github.com> 1797147820 +0000\n\nMerge pull request #175 from yuma-seno/atomaton/issue-171\n\nタブを expo-router Tabs に移し、下部セーフエリアを直す",
+        "verified_at": "2026-12-13T07:43:41Z"
+      }
+    },
+    "url": "https://api.github.com/repos/yuma-seno/konban/commits/9a7057071dac52c74505f6e34a8105ddc28586dc",
+    "html_url": "https://github.com/yuma-seno/konban/commit/9a7057071dac52c74505f6e34a8105ddc28586dc",
+    "comments_url": "https://api.github.com/repos/yuma-seno/konban/commits/9a7057071dac52c74505f6e34a8105ddc28586dc/comments",
+    "author": {
+      "login": "github-actions[bot]",
+      "id": 41898282,
+      "node_id": "MDM6Qm90NDE4OTgyODI=",
+      "avatar_url": "https://avatars.githubusercontent.com/in/15368?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/github-actions%5Bbot%5D",
+      "html_url": "https://github.com/apps/github-actions",
+      "followers_url": "https://api.github.com/users/github-actions%5Bbot%5D/followers",
+      "following_url": "https://api.github.com/users/github-actions%5Bbot%5D/following{/other_user}",
+      "gists_url": "https://api.github.com/users/github-actions%5Bbot%5D/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/github-actions%5Bbot%5D/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/github-actions%5Bbot%5D/subscriptions",
+      "organizations_url": "https://api.github.com/users/github-actions%5Bbot%5D/orgs",
+      "repos_url": "https://api.github.com/users/github-actions%5Bbot%5D/repos",
+      "events_url": "https://api.github.com/users/github-actions%5Bbot%5D/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/github-actions%5Bbot%5D/received_events",
+      "type": "Bot",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "committer": {
+      "login": "web-flow",
+      "id": 19864447,
+      "node_id": "MDQ6VXNlcjE5ODY0NDQ3",
+      "avatar_url": "https://avatars.githubusercontent.com/u/19864447?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/web-flow",
+      "html_url": "https://github.com/web-flow",
+      "followers_url": "https://api.github.com/users/web-flow/followers",
+      "following_url": "https://api.github.com/users/web-flow/following{/other_user}",
+      "gists_url": "https://api.github.com/users/web-flow/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/web-flow/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/web-flow/subscriptions",
+      "organizations_url": "https://api.github.com/users/web-flow/orgs",
+      "repos_url": "https://api.github.com/users/web-flow/repos",
+      "events_url": "https://api.github.com/users/web-flow/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/web-flow/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "parents": [
+      {
+        "sha": "3c3ee347ea0a9028f57b52af1adde06e767ae207",
+        "url": "https://api.github.com/repos/yuma-seno/konban/commits/3c3ee347ea0a9028f57b52af1adde06e767ae207",
+        "html_url": "https://github.com/yuma-seno/konban/commit/3c3ee347ea0a9028f57b52af1adde06e767ae207"
+      },
+      {
+        "sha": "a2981c44a6e399bd3fc5494fafd576688f00444b",
+        "url": "https://api.github.com/repos/yuma-seno/konban/commits/a2981c44a6e399bd3fc5494fafd576688f00444b",
+        "html_url": "https://github.com/yuma-seno/konban/commit/a2981c44a6e399bd3fc5494fafd576688f00444b"
+      }
+    ]
+  },
+  {
+    "sha": "a2981c44a6e399bd3fc5494fafd576688f00444b",
+    "node_id": "C_kwDOWGjXJdoAKGEyOTgxYzQ0YTZlMzk5YmQzZmM1NDk0ZmFmZDU3NjY4OGYwMDQ0NGI",
+    "commit": {
+      "author": {
+        "name": "atomaton-engineer",
+        "email": "atomaton-engineer@users.noreply.github.com",
+        "date": "2026-12-13T07:38:11Z"
+      },
+      "committer": {
+        "name": "atomaton-engineer",
+        "email": "atomaton-engineer@users.noreply.github.com",
+        "date": "2026-12-13T07:38:11Z"
+      },
+      "message": "タブを Tabs ナビゲータに移し、押しても画面を作り直さないようにする\n\nタブを押すたびに router.replace で画面を置き換えていたので、スクロール位置・選んだ日・\n入力途中の状態が毎回消えていた(ユーザー報告 #170「ナビゲーションメニューごと画面を\n作り直してるように見える」)。4つのタブ画面を (tabs) グループに移し、ルートの Stack の\n下に expo-router の Tabs を置く。タブは開いたまま残るので、切り替えて戻っても状態が\nそのまま残る。\n\nタブバーは同じ見た目を自前の部品のまま使い、ナビゲータから渡る state / navigateToTab /\ninsets を受け取る形にする。insets.bottom を paddingBottom に足したので、Android の\nナビゲーションバーや iPhone のホームバーにタブバーが潜り込まない(バーの地を敷いて覆う)。\n画面の部品(TodayView / MonthView / SettingsScreen / 買い物のルー
+ト)からはタブバーを\n外した。ナビゲータが1つ置くので、画面ごとに持つ必要がなくなったため。\n\nタブが開いたまま残ることで変わる2点も直した:\n- 買い物リストは開いた1回ではなく、タブに戻るたびに読み直す(申告した食事が\n  反映されないまま残るため)。1日詳細から `from` 付きで来たときは範囲を合わせ直す。\n- スタックに残っているタブの画面へ戻る導線(買い物袋・プロフィール保存・月の\n  リザルト)は replace ではなく dismissTo にする。replace はタブのナビゲータごと\n  作り直してしまう。",
+      "tree": {
+        "sha": "fde8edce053f01897e303b6e406f3608445bcbce",
+        "url": "https://api.github.com/repos/yuma-seno/konban/git/trees/fde8edce053f01897e303b6e406f3608445bcbce"
+      },
+      "url": "https://api.github.com/repos/yuma-seno/konban/git/commits/a2981c44a6e399bd3fc5494fafd576688f00444b",
+      "comment_count": 0,
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "signature": null,
+        "payload": null,
+        "verified_at": null
+      }
+    },
+    "url": "https://api.github.com/repos/yuma-seno/konban/commits/a2981c44a6e399bd3fc5494fafd576688f00444b",
+    "html_url": "https://github.com/yuma-seno/konban/commit/a2981c44a6e399bd3fc5494fafd576688f00444b",
+    "comments_url": "https://api.github.com/repos/yuma-seno/konban/commits/a2981c44a6e399bd3fc5494fafd576688f00444b/comments",
+    "author": null,
+    "committer": null,
+    "parents": [
+      {
+        "sha": "3c3ee347ea0a9028f57b52af1adde06e767ae207",
+        "url": "https://api.github.com/repos/yuma-seno/konban/commits/3c3ee347ea0a9028f57b52af1adde06e767ae207",
+        "html_url": "https://github.com/yuma-seno/konban/commit/3c3ee347ea0a9028f57b52af1adde06e767ae207"
+      }
+    ]
+  },
+  {
+    "sha": "3c3ee347ea0a9028f57b52af1adde06e767ae207",
+    "node_id": "C_kwDOWGjXJdoAKDNjM2VlMzQ3ZWEwYTkwMjhmNTdiNTJhZjFhZGRlMDZlNzY3YWUyMDc",
+    "commit": {
+      "author": {
+        "name": "github-actions[bot]",
+        "email": "41898282+github-actions[bot]@users.noreply.github.com",
+        "date": "2026-12-13T07:18:34Z"
+      },
+      "committer": {
+        "name": "GitHub",
+        "email": "noreply@github.com",
+        "date": "2026-12-13T07:18:34Z"
+      },
+      "message": "Merge pull request #167 from yuma-seno/atomaton/issue-165\n\nようこそ画面: Google サインインを主に、アカウントなしはリンク風の副に",
+      "tree": {
+        "sha": "558aba86fd4b331ef1279eb4f2d036d4b8fc1dd9",
+        "url": "https://api.github.com/repos/yuma-seno/konban/git/trees/558aba86fd4b331ef1279eb4f2d036d4b8fc1dd9"
+      },
+      "url": "https://api.github.com/repos/yuma-seno/konban/git/commits/3c3ee347ea0a9028f57b52af1adde06e767ae207",
+      "comment_count": 0,
+      "verification": {
+        "verified": true,
+        "reason": "valid",
+        "signature": "-----BEGIN PGP SIGNATURE-----\n\nwsFcBAABCAAQBQJrHkbKCRC1aQ7uu5UhlAAA13sQAJOkg/SPOEreLNz5BKEwLADC\nUvkWrKqLQguNRqnMrjzCjn/ZK08zWkTC7pO24AfmgPE0iiScX4HYwoI0Gwb45xZh\nm6QphQg0p9QqYp0eOZS5FZUCa1K7WmPavVVv7wwB52zY8d8P4yJoTQUDCfA+Mli0\naeV/lbob162zco7Qx45zBWrqepY7QjXZy0Fx+kIPRiSz/zZ79xYBxwtlK8sW2MEh\nDL/ZYnF6cMGH3y0IiIZKlfrkyI75lqk0fQ9b84Qed4BbyyOKJN/vTbYlJmQXJllf\nPaU/ve1XAO+NYAEWNow34KRW8CAcb0Q23EIIEBNltTTa4uyu3x60oPj7rgYBvN6a\np5gDbDEKFcRHCFkoxKhFTJs2QBtDJsPvgy87vnd+rPbSw+azi
+YYMfx6p/XTcVqF1\n3hsqy9m5swbOgWucLsR224ocPcdP+p11Iz45XpJaMeZz9mtypKnmwrhetAsLQptP\n+YGYaVL9Q9ZAwYYGPDFk5pPS3545VkFeCGxvElQGCsWtJgoaMyqopLu6tiePXAdI\niyNZVywBZZJCmSDWh+ol+bMEPwc7CflEaJd62TpPIcw8J//uHJ//ElHLTtKQnBaZ\nub6xJws6tpr5tMahoPx8Lxi02cK2s8rxcpFBYB7xtaY7aKs9ndsrEDHPkoN/VSYN\n+FfwkrdLfOGbJswT/qJL\n=U6Qk\n-----END PGP SIGNATURE-----\n",
+        "payload": "tree 558aba86fd4b331ef1279eb4f2d036d4b8fc1dd9\nparent a7ac04b989bed51d9a1cee939416babe081937ca\nparent 9b03330fd2dff13582502091b3e1b92509863b91\nauthor github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com> 1797146314 +0000\ncommitter GitHub <noreply@github.com> 1797146314 +0000\n\nMerge pull request #167 from yuma-seno/atomaton/issue-165\n\nようこそ画面: Google サインインを主に、アカウントなしはリンク風の副に",
+        "verified_at": "2026-12-13T07:18:35Z"
+      }
+    },
+    "url": "https://api.github.com/repos/yuma-seno/konban/commits/3c3ee347ea0a9028f57b52af1adde06e767ae207",
+    "html_url": "https://github.com/yuma-seno/konban/commit/3c3ee347ea0a9028f57b52af1adde06e767ae207",
+    "comments_url": "https://api.github.com/repos/yuma-seno/konban/commits/3c3ee347ea0a9028f57b52af1adde06e767ae207/comments",
+    "author": {
+      "login": "github-actions[bot]",
+      "id": 41898282,
+      "node_id": "MDM6Qm90NDE4OTgyODI=",
+      "avatar_url": "https://avatars.githubusercontent.com/in/15368?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/github-actions%5Bbot%5D",
+      "html_url": "https://github.com/apps/github-actions",
+      "followers_url": "https://api.github.com/users/github-actions%5Bbot%5D/followers",
+      "following_url": "https://api.github.com/users/github-actions%5Bbot%5D/following{/other_user}",
+      "gists_url": "https://api.github.com/users/github-actions%5Bbot%5D/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/github-actions%5Bbot%5D/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/github-actions%5Bbot%5D/subscriptions",
+      "organizations_url": "https://api.github.com/users/github-actions%5Bbot%5D/orgs",
+      "repos_url": "https://api.github.com/users/github-actions%5Bbot%5D/repos",
+      "events_url": "https://api.github.com/users/github-actions%5Bbot%5D/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/github-actions%5Bbot%5D/received_events",
+      "type": "Bot",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "committer": {
+      "login": "web-flow",
+      "id": 19864447,
+      "node_id": "MDQ6VXNlcjE5ODY0NDQ3",
+      "avatar_url": "https://avatars.githubusercontent.com/u/19864447?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/web-flow",
+      "html_url": "https://github.com/web-flow",
+      "followers_url": "https://api.github.com/users/web-flow/followers",
+      "following_url": "https://api.github.com/users/web-flow/following{/other_user}",
+      "gists_url": "https://api.github.com/users/web-flow/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/web-flow/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/web-flow/subscriptions",
+      "organizations_url": "https://api.github.com/users/web-flow/orgs",
+      "repos_url": "https://api.github.com/users/web-flow/repos",
+      "events_url": "https://api.github.com/users/web-flow/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/web-flow/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "parents": [
+      {
+        "sha": "a7ac04b989bed51d9a1cee939416babe081937ca",
+        "url": "https://api.github.com/repos/yuma-seno/konban/commits/a7ac04b989bed51d9a1cee939416babe081937ca",
+        "html_url": "https://github.com/yuma-seno/konban/commit/a7ac04b989bed51d9a1cee939416babe081937ca"
+      },
+      {
+        "sha": "9b03330fd2dff13582502091b3e1b92509863b91",
+        "url": "https://api.github.com/repos/yuma-seno/konban/commits/9b03330fd2dff13582502091b3e1b92509863b91",
+        "html_url": "https://github.com/yuma-seno/konban/commit/9b03330fd2dff13582502091b3e1b92509863b91"
+      }
+    ]
+  },
+  {
+    "sha": "9b03330fd2dff13582502091b3e1b92509863b91",
+    "node_id": "C_kwDOWGjXJdoAKDliMDMzMzBmZDJkZmYxMzU4MjUwMjA5MWIzZTFiOTI1MDk4NjNiOTE",
+    "commit": {
+      "author": {
+        "name": "atomaton-atomaton",
+        "email": "atomaton-atomaton@users.noreply.github.com",
+        "date": "2026-12-13T07:15:47Z"
+      },
+      "committer": {
+        "name": "atomaton-atomaton",
+        "email": "atomaton-atomaton@users.noreply.github.com",
+        "date": "2026-12-13T07:15:47Z"
+      },
+      "message": "ようこそ画面: 消し忘れの googleIcon スタイルを足し、古いコメントを直す (#165)",
+      "tree": {
+        "sha": "558aba86fd4b331ef1279eb4f2d036d4b8fc1dd9",
+        "url": "https://api.github.com/repos/yuma-seno/konban/git/trees/558aba86fd4b331ef1279eb4f2d036d4b8fc1dd9"
+      },
+      "url": "https://api.github.com/repos/yuma-seno/konban/git/commits/9b03330fd2dff13582502091b3e1b92509863b91",
+      "comment_count": 0,
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "signature": null,
+        "payload": null,
+        "verified_at": null
+      }
+    },
+    "url": "https://api.github.com/repos/yuma-seno/konban/commits/9b03330fd2dff13582502091b3e1b92509863b91",
+    "html_url": "https://github.com/yuma-seno/konban/commit/9b03330fd2dff13582502091b3e1b92509863b91",
+    "comments_url": "https://api.github.com/repos/yuma-seno/konban/commits/9b03330fd2dff13582502091b3e1b92509863b91/comments",
+    "author": null,
+    "committer": null,
+    "parents": [
+      {
+        "sha": "f1a1384e893f04fa18da1a06f9fc5b1d4707fe81",
+        "url": "https://api.github.com/repos/yuma-seno/konban/commits/f1a1384e893f04fa18da1a06f9fc5b1d4707fe81",
+        "html_url": "https://github.com/yuma-seno/konban/commit/f1a1384e893f04fa18da1a06f9fc5b1d4707fe81"
+      }
+    ]
+  },
+  {
+    "sha": "f1a1384e893f04fa18da1a06f9fc5b1d4707fe81",
+    "node_id": "C_kwDOWGjXJdoAKGYxYTEzODRlODkzZjA0ZmExOGRhMWEwNmY5ZmM1YjFkNDcwN2ZlODE",
+    "commit": {
+      "author": {
+        "name": "atomaton-atomaton",
+        "email": "atomaton-atomaton@users.noreply.github.com",
+        "date": "2026-12-13T07:08:45Z"
+      },
+      "committer": {
+        "name": "atomaton-atomaton",
+        "email": "atomaton-atomaton@users.noreply.github.com",
+        "date": "2026-12-13T07:08:45Z"
+      },
+      "message": "ようこそ画面: Google サインインを主ボタンに、アカウントなしはリンク風の副に戻す\n\nGoogle 公式の「G」(gstatic から取得) を assets/googleg.png として追加し、\n文字で描いていたマークを差し替えた。主経路は Google サインイン、\n「アカウントを作らずに始める」は下の小さな下線リンクにした (#165)。",
+      "tree": {
+        "sha": "db094d8b01d076171454a86920345398313e292c",
+        "url": "https://api.github.com/repos/yuma-seno/konban/git/trees/db094d8b01d076171454a86920345398313e292c"
+      },
+      "url": "https://api.github.com/repos/yuma-seno/konban/git/commits/f1a1384e893f04fa18da1a06f9fc5b1d4707fe81",
+      "comment_count": 0,
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "signature": null,
+        "payload": null,
+        "verified_at": null
+      }
+    },
+    "url": "https://api.github.com/repos/yuma-seno/konban/commits/f1a1384e893f04fa18da1a06f9fc5b1d4707fe81",
+    "html_url": "https://github.com/yuma-seno/konban/commit/f1a1384e893f04fa18da1a06f9fc5b1d4707fe81",
+    "comments_url": "https://api.github.com/repos/yuma-seno/konban/commits/f1a1384e893f04fa18da1a06f9fc5b1d4707fe81/comments",
+    "author": null,
+    "committer": null,
+    "parents": [
+      {
+        "sha": "a7ac04b989bed51d9a1cee939416babe081937ca",
+        "url": "https://api.github.com/repos/yuma-seno/konban/commits/a7ac04b989bed51d9a1cee939416babe081937ca",
+        "html_url": "https://github.com/yuma-seno/konban/commit/a7ac04b989bed51d9a1cee939416babe081937ca"
+      }
+    ]
+  }
+]
