@@ -135,9 +135,9 @@ function Screen({ name }: { name: string }) {
           onOpenAccount={() => {}}
           onOpenBody={() => {}}
           onOpenProfiles={() => {}}
-          onSelectTab={() => {}}
           onDelete={() => {}}
         />
+        <TabBarView active="settings" bottom={0} onSelect={() => {}} />
       </View>
     );
   }
