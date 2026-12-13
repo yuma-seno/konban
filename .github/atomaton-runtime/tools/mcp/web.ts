@@ -18008,38 +18008,6 @@ var MAX_FILE_BYTES = 1024 * 1024;
 // src/entrypoints/tools/mcp/lib/fetch-body.ts
 var FETCH_BODY_DIR = `${WORKSPACE_PATH}/fetch`;
 var FETCH_BODY_FILE_BUDGET = Math.floor(MAX_FILE_BYTES / 3);
-var FETCH_BODY_LINE_WIDTH = 500;
-function isHighSurrogate(code) {
-  return code >= 55296 && code <= 56319;
-}
-// Chunks of the saved body, with the offset each one starts at in the ORIGINAL
-// text. Nothing is written between chunks: the saved file is the original bytes
-// with a newline wherever the original had one, so any token that crossed a
-// chunk boundary stays whole. A chunk boundary sits inside a long line -- that
-// is the point -- and `read` resumes it with the `path:N@offset` form, at the
-// character position the note in the fetch result names.
-function chunk(text, width) {
-  const chunks = [];
-  let at = 0;
-  const paragraphs = text.split(`
-`);
-  // A trailing newline splits off an empty final paragraph; dropping it keeps
-  // the file byte-identical to the original instead of one newline longer.
-  if (paragraphs.length > 1 && paragraphs[paragraphs.length - 1] === "")
-    paragraphs.pop();
-  for (const paragraph of paragraphs) {
-    let from = 0;
-    do {
-      let to = Math.min(from + width, paragraph.length);
-      if (to < paragraph.length && isHighSurrogate(paragraph.charCodeAt(to - 1)))
-        to -= 1;
-      chunks.push({ text: paragraph.slice(from, to), start: at + from, endsLine: to === paragraph.length });
-      from = to;
-    } while (from < paragraph.length);
-    at += paragraph.length + 1;
-  }
-  return chunks;
-}
 function fetchBodyPath(request) {
   const url = new URL(request.url);
   const slug = `${url.host}${url.pathname}`.toLowerCase().replace(/[^a-z0-9.]+/g, "-").replace(/^[-.]+|[-.]+$/g, "").slice(0, 60).replace(/[-.]+$/, "");
@@ -18051,73 +18019,62 @@ function droppedMarker(dropped) {
   return `
 [${dropped} characters dropped from the end]`;
 }
+// The saved file is a byte-exact prefix of the response body -- a long line is
+// never wrapped, so SVG tokens and JSON strings survive. `saved` counts the
+// characters kept; the rest is cut at a whole line when one fits, and the
+// marker names what is missing. `budget` only decides where reading continues:
+// the first whole line past what was shown, so `continue_at` is a plain line
+// number that skips nothing.
 function saveFetchBody(request, text, budget = TOOL_OUTPUT_BUDGET) {
   const saved_to = fetchBodyPath(request);
-  const chunks = chunk(text, FETCH_BODY_LINE_WIDTH);
   const room = FETCH_BODY_FILE_BUDGET - droppedMarker(text.length).length;
-  let used = 0;
-  let saved = 0;
-  let kept = 0;
-  for (const c of chunks) {
-    const through = used + c.text.length + (c.endsLine ? 1 : 0);
-    if (through > room)
-      break;
-    used = through;
-    kept += 1;
-    saved = Math.min(c.start + c.text.length + (c.endsLine ? 1 : 0), text.length);
+  // Whole lines that fit in `room`, from the front of the body.
+  const lines = text.slice(0, room + 1).split(`
+`);
+  const endsWithNewline = lines.length > 1 && lines[lines.length - 1] === "";
+  const whole = endsWithNewline ? lines.slice(0, -1) : lines;
+  let keptLength = whole.reduce((n, l) => n + l.length + 1, 0);
+  if (!endsWithNewline)
+    keptLength -= 1;
+  // Drop the last whole line while it does not fit.
+  while (keptLength > room && whole.length > 1) {
+    whole.pop();
+    keptLength -= whole[whole.length - 1].length + 1;
   }
-  const dropped = text.length - saved;
-  // The file holds the original bytes: a newline only where the original had
-  // one, so a long line survives whole. The dropped marker supplies the final
-  // newline when the tail is cut, and the note names the resume position.
-  const file = chunks.slice(0, kept).map((c) => c.endsLine ? `${c.text}
-` : c.text).join("") + (dropped > 0 ? droppedMarker(dropped) : "");
+  keptLength = Math.max(0, Math.min(keptLength, text.length));
+  const kept = text.slice(0, keptLength);
+  const dropped = text.length - kept.length;
+  const file = kept + (dropped > 0 ? droppedMarker(dropped) : "");
   try {
     mkdirSync(FETCH_BODY_DIR, { recursive: true });
     writeFileSync(saved_to, file);
   } catch (error) {
     throw new Error(`the response from ${request.url} could not be saved to ${saved_to}: ${error.message}`);
   }
-  let boundary = 0;
-  for (let i = 1;i < kept; i += 1) {
-    if (chunks[i].start > budget)
+  // The first line NOT shown, within what was kept. Lines shown start from the
+  // front and stop where the budget runs out, so nothing is skipped. A single
+  // line longer than the budget is only partially shown and resumes at itself
+  // (line 1); when nothing was kept there is nothing to resume.
+  let shownLines = 0;
+  let at = 0;
+  for (const line of whole) {
+    if (at + line.length > budget)
       break;
-    boundary = i;
+    at += line.length + 1;
+    shownLines += 1;
+    if (at >= kept.length)
+      break;
   }
-  const shown = boundary === 0 ? Math.min(budget, saved) : chunks[boundary].start;
-  const fileLines = file.split(`
-`);
-  if (fileLines.length > 0 && fileLines[fileLines.length - 1] === "")
-    fileLines.pop();
-  // Where reading continues: a long line is resumed at the character position
-  // the next chunk starts at, with `read`'s `path:line@column` form. The
-  // original bytes are in the file -- nothing was inserted between chunks.
-  const at = chunks[boundary];
-  const continue_at = boundary === 0 ? `${boundary + 1}` : at && !at.endsLine ? `${countLines(chunks, boundary) + 1}@${at.start - lineStart(chunks, boundary) + 1}` : `${countLines(chunks, boundary) + 1}`;
+  const continue_at = shownLines === 0 ? "1" : `${Math.min(shownLines + 1, whole.length)}`;
   return {
     saved_to,
     chars: text.length,
-    saved,
-    lines: fileLines.length,
-    shown,
+    saved: kept.length,
+    lines: whole.length,
+    shown: Math.min(budget, kept.length),
     continue_at,
     dropped
   };
-}
-function lineStart(chunks, index) {
-  for (let i = index; i >= 0; i -= 1) {
-    if (chunks[i].endsLine)
-      return chunks[i].start + chunks[i].text.length + 1;
-  }
-  return chunks[0]?.start ?? 0;
-}
-function countLines(chunks, index) {
-  let lines = 0;
-  for (let i = 0; i <= index; i += 1) {
-    if (chunks[i].endsLine)
-      lines += 1;
-  }
-  return lines;
 }
 function fetchBodyNote(saved) {
   const where = `continue with read(path: "${saved.saved_to}:${saved.continue_at}"), ` + `or read from near the end of the file when the end is what you want.`;
