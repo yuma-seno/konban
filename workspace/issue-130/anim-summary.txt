@@ -1,0 +1,141 @@
+
+===== 01  のぞく
+ <circle cx=272 cy=34 r=38 fill=#FFFFFF d=>
+ <g transform=[translate(160,92)]>
+    ANIM transform/translate dur=4.2s calc=spline values=[[160,162],[160,162],[160,116],[160,96],[160,92],[160,92],[160,92],[176,94],[144,94],[160,100],[160,162]] keyTimes=[0,0.08,0.22,0.3,0.44,0.54,0.62,0.72,0.8,0.9,1] spline=[[0.42,0,0.58,1],[0.42,0,0.58,1],[0.42,0…
+    ANIM transform/scale dur=4.2s calc=spline values=[[1.06,0.94],[1.06,0.94],[0.94,1.08],[1,1],[1,1],[1,1],[1,1],[1.03,0.97],[1,1],[1,1],[1.06,0.94]] keyTimes=[0,0.08,0.22,0.3,0.44,0.54,0.62,0.72,0.8,0.9,1] spline=[[0.42,0,0.58,1],[0.42,0,0.58,1],[0.42,0…
+    ANIM opacity dur=undefined calc= values=[1,1,0,0,0,0,0,0,1,1] keyTimes=[0,0.28,0.32,0.53,0.56,0.61,0.64,0.89,0.92,1]
+    ANIM opacity dur=undefined calc= values=[0,0,1,1,0,0,0,0,0,0] keyTimes=[0,0.28,0.32,0.53,0.56,0.61,0.64,0.89,0.92,1]
+    ANIM opacity dur=undefined calc= values=[0,0,0,0,1,1,0,0,0,0] keyTimes=[0,0.28,0.32,0.53,0.56,0.61,0.64,0.89,0.92,1]
+    ANIM opacity dur=undefined calc= values=[0,0,0,0,0,0,1,1,0,0] keyTimes=[0,0.28,0.32,0.53,0.56,0.61,0.64,0.89,0.92,1]
+  shapes-in-this-group=20
+ <g transform=[translate(0,0)]>
+  shapes-in-this-group=1
+
+===== 02  わらう
+ <circle cx=272 cy=34 r=38 fill=#FFFFFF d=>
+ <g transform=[translate(0,0)]>
+  shapes-in-this-group=1
+ <g transform=[translate(210,152.66)]>
+    ANIM transform/translate dur=2.6s calc=spline values=[[210,152],[210,138],[210,154],[210,134],[210,154],[194,150],[226,150],[210,152],[210,152]] keyTimes=[0,0.1,0.22,0.34,0.46,0.6,0.74,0.86,1] spline=[[0.42,0,0.58,1],[0.42,0,0.58,1],[0.42,0…
+    ANIM transform/rotate dur=2.6s calc=spline values=[0,0,0,0,0,-7,7,0,0] keyTimes=[0,0.1,0.22,0.34,0.46,0.6,0.74,0.86,1] spline=[[0.42,0,0.58,1],[0.42,0,0.58,1],[0.42,0…
+    ANIM transform/scale dur=2.6s calc=spline values=[[1,1],[0.9,1.12],[1.16,0.86],[0.92,1.1],[1.16,0.86],[1,1],[1,1],[1,1],[1,1]] keyTimes=[0,0.1,0.22,0.34,0.46,0.6,0.74,0.86,1] spline=[[0.42,0,0.58,1],[0.42,0,0.58,1],[0.42,0…
+    ANIM opacity dur=undefined calc= values=[1,1,0,0,0,0,0,0,0,0,1,1] keyTimes=[0,0.09,0.12,0.21,0.24,0.33,0.36,0.45,0.48,0.85,0.88,1]
+    ANIM opacity dur=undefined calc= values=[0,0,1,1,0,0,1,1,0,0,0,0] keyTimes=[0,0.09,0.12,0.21,0.24,0.33,0.36,0.45,0.48,0.85,0.88,1]
+    ANIM opacity dur=undefined calc= values=[0,0,0,0,1,1,0,0,1,1,0,0] keyTimes=[0,0.09,0.12,0.21,0.24,0.33,0.36,0.45,0.48,0.85,0.88,1]
+  shapes-in-this-group=17
+
+===== 03  おわんを たおす
+ <circle cx=272 cy=34 r=38 fill=#FFFFFF d=>
+ <g transform=[translate(54,0)]>
+    ANIM transform/translate dur=7s calc=spline values=[[0,0],[0,0],[-6,-6],[18,-32],[48,-4],[54,0],[54,0],[54,0],[44,-26],[22,-30],[4,-4],[0,0],[0,0]] keyTimes=[0,0.3,0.34,0.4,0.46,0.5,0.56,0.72,0.8,0.86,0.91,0.95,1] spline=[[0.42,0,0.58,1],[0.42,0,0.58,1],[0.42,0…
+    ANIM transform/rotate dur=7s calc=spline values=[[0,150,164.15],[0,150,164.15],[-14,150,164.15],[84,150,164.15],[176,150,164.15],[189,150,164.15],[182,150,164.15],[182,150,164.15],[150,150,164.15],[62,150,164.15],[4,150,164.15],[-7,150,164.15],[0,150,164.15]] keyTimes=[0,0.3,0.34,0.4,0.46,0.5,0.56,0.72,0.8,0.86,0.91,0.95,1] spline=[[0.42,0,0.58,1],[0.42,0,0.58,1],[0.42,0…
+  shapes-in-this-group=1
+ <g transform=[translate(82.35,99.3)]>
+    ANIM transform/translate dur=7s calc=spline values=[[96,66],[96,58],[98,70],[104,58],[112,78],[84,104],[84,96],[76,112],[80,108],[96,88],[108,74],[96,66]] keyTimes=[0,0.14,0.26,0.34,0.44,0.52,0.6,0.7,0.82,0.92,0.97,1] spline=[[0.42,0,0.58,1],[0.42,0,0.58,1],[0.42,0…
+    ANIM transform/rotate dur=7s calc=spline values=[0,0,0,0,12,0,0,0,8,-4,0,0] keyTimes=[0,0.14,0.26,0.34,0.44,0.52,0.6,0.7,0.82,0.92,0.97,1] spline=[[0.42,0,0.58,1],[0.42,0,0.58,1],[0.42,0…
+    ANIM transform/scale dur=7s calc=spline values=[[1,1],[0.94,1.08],[1.08,0.94],[1,1],[1,1],[1.08,0.92],[0.96,1.06],[1.06,0.94],[1,1],[1,1],[1,1],[1,1]] keyTimes=[0,0.14,0.26,0.34,0.44,0.52,0.6,0.7,0.82,0.92,0.97,1] spline=[[0.42,0,0.58,1],[0.42,0,0.58,1],[0.42,0…
+    ANIM opacity dur=undefined calc= values=[1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1] keyTimes=[0,0.13,0.16,0.25,0.28,0.51,0.54,0.69,0.72,0.81,0.84,0.91,0.94,0.96,0.99,0.99,1,1]
+    ANIM opacity dur=undefined calc= values=[0,0,1,1,0,0,0,0,0,0,0,0,1,1,0,0,0,0] keyTimes=[0,0.13,0.16,0.25,0.28,0.51,0.54,0.69,0.72,0.81,0.84,0.91,0.94,0.96,0.99,0.99,1,1]
+    ANIM opacity dur=undefined calc= values=[0,0,0,0,1,1,0,0,0,0,0,0,0,0,1,1,0,0] keyTimes=[0,0.13,0.16,0.25,0.28,0.51,0.54,0.69,0.72,0.81,0.84,0.91,0.94,0.96,0.99,0.99,1,1]
+    ANIM opacity dur=undefined calc= values=[0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0] keyTimes=[0,0.13,0.16,0.25,0.28,0.51,0.54,0.69,0.72,0.81,0.84,0.91,0.94,0.96,0.99,0.99,1,1]
+    ANIM opacity dur=undefined calc= values=[0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0] keyTimes=[0,0.13,0.16,0.25,0.28,0.51,0.54,0.69,0.72,0.81,0.84,0.91,0.94,0.96,0.99,0.99,1,1]
+    ANIM opacity dur=undefined calc= values=[0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0] keyTimes=[0,0.13,0.16,0.25,0.28,0.51,0.54,0.69,0.72,0.81,0.84,0.91,0.94,0.96,0.99,0.99,1,1]
+  shapes-in-this-group=32
+
+===== 04  てがみを わたす
+ <circle cx=272 cy=34 r=38 fill=#FFFFFF d=>
+ <g transform=[translate(0,0)]>
+  shapes-in-this-group=1
+ <g transform=[translate(100,142)]>
+    ANIM transform/translate dur=5s calc=spline values=[[96,152],[96,148],[96,146],[100,142],[100,142],[96,148],[96,152]] keyTimes=[0,0.16,0.3,0.42,0.72,0.82,1] spline=[[0.42,0,0.58,1],[0.42,0,0.58,1],[0.42,0…
+    ANIM transform/rotate dur=5s calc=spline values=[0,0,-6,-9,-9,0,0] keyTimes=[0,0.16,0.3,0.42,0.72,0.82,1] spline=[[0.42,0,0.58,1],[0.42,0,0.58,1],[0.42,0…
+    ANIM transform/scale dur=5s calc=spline values=[[1,1],[0.96,1.04],[1,1],[0.98,1.02],[1,1],[1,1],[1,1]] keyTimes=[0,0.16,0.3,0.42,0.72,0.82,1] spline=[[0.42,0,0.58,1],[0.42,0,0.58,1],[0.42,0…
+    ANIM opacity dur=undefined calc= values=[1,1,0,0,0,0,1,1] keyTimes=[0,0.15,0.18,0.41,0.44,0.81,0.84,1]
+    ANIM opacity dur=undefined calc= values=[0,0,1,1,0,0,0,0] keyTimes=[0,0.15,0.18,0.41,0.44,0.81,0.84,1]
+    ANIM opacity dur=undefined calc= values=[0,0,0,0,1,1,0,0] keyTimes=[0,0.15,0.18,0.41,0.44,0.81,0.84,1]
+  shapes-in-this-group=17
+ <g opacity=1>
+    ANIM opacity dur=5s calc= values=[0,0,1,1,0,0] keyTimes=[0,0.26,0.32,0.8,0.86,1]
+    ANIM transform/translate dur=5s calc=spline values=[[160,178],[160,178],[152,156],[152,156],[160,178],[160,178]] keyTimes=[0,0.24,0.34,0.8,0.9,1] spline=[[0.42,0,0.58,1],[0.42,0,0.58,1],[0.42,0…
+  shapes-in-this-group=3
+
+===== 05  まばたき
+ <circle cx=272 cy=34 r=38 fill=#FFFFFF d=>
+ <g transform=[translate(160,92)]>
+    ANIM transform/translate dur=5.5s calc=spline values=[[160,96],[160,92],[160,92],[160,93],[160,92],[160,93],[148,94],[172,94],[160,96],[160,96]] keyTimes=[0,0.2,0.34,0.42,0.55,0.62,0.72,0.84,0.94,1] spline=[[0.42,0,0.58,1],[0.42,0,0.58,1],[0.42,0…
+    ANIM transform/rotate dur=5.5s calc=spline values=[0,0,0,0,0,0,-3,3,0,0] keyTimes=[0,0.2,0.34,0.42,0.55,0.62,0.72,0.84,0.94,1] spline=[[0.42,0,0.58,1],[0.42,0,0.58,1],[0.42,0…
+    ANIM transform/scale dur=5.5s calc=spline values=[[1,1],[1.02,1.03],[1,1],[1,1],[1,1],[1,1],[1,1],[1,1],[1.02,0.99],[1,1]] keyTimes=[0,0.2,0.34,0.42,0.55,0.62,0.72,0.84,0.94,1] spline=[[0.42,0,0.58,1],[0.42,0,0.58,1],[0.42,0…
+    ANIM opacity dur=undefined calc= values=[1,1,0,0,1,1,0,0,1,1] keyTimes=[0,0.33,0.36,0.41,0.44,0.54,0.57,0.61,0.64,1]
+    ANIM opacity dur=undefined calc= values=[0,0,1,1,0,0,1,1,0,0] keyTimes=[0,0.33,0.36,0.41,0.44,0.54,0.57,0.61,0.64,1]
+  shapes-in-this-group=10
+ <g transform=[translate(0,0)]>
+  shapes-in-this-group=1
+
+===== 06  あくび
+ <circle cx=272 cy=34 r=38 fill=#FFFFFF d=>
+ <g transform=[translate(160,80.2)]>
+    ANIM transform/translate dur=5s calc=spline values=[[160,96],[160,96],[160,84],[160,80],[160,92],[160,96],[160,94],[160,96]] keyTimes=[0,0.14,0.28,0.42,0.56,0.7,0.85,1] spline=[[0.42,0,0.58,1],[0.42,0,0.58,1],[0.42,0…
+    ANIM transform/scale dur=5s calc=spline values=[[1,1],[1,1],[0.94,1.16],[0.92,1.2],[1.05,0.95],[1,1],[1,1],[1,1]] keyTimes=[0,0.14,0.28,0.42,0.56,0.7,0.85,1] spline=[[0.42,0,0.58,1],[0.42,0,0.58,1],[0.42,0…
+    ANIM opacity dur=undefined calc= values=[1,1,0,0,0,0,0,0,1,1] keyTimes=[0,0.13,0.16,0.27,0.3,0.55,0.58,0.69,0.72,1]
+    ANIM opacity dur=undefined calc= values=[0,0,1,1,0,0,0,0,0,0] keyTimes=[0,0.13,0.16,0.27,0.3,0.55,0.58,0.69,0.72,1]
+    ANIM opacity dur=undefined calc= values=[0,0,0,0,1,1,0,0,0,0] keyTimes=[0,0.13,0.16,0.27,0.3,0.55,0.58,0.69,0.72,1]
+    ANIM opacity dur=undefined calc= values=[0,0,0,0,0,0,1,1,0,0] keyTimes=[0,0.13,0.16,0.27,0.3,0.55,0.58,0.69,0.72,1]
+  shapes-in-this-group=20
+ <g transform=[translate(0,0)]>
+  shapes-in-this-group=1
+
+===== 07  はねる
+ <circle cx=272 cy=34 r=38 fill=#FFFFFF d=>
+ <g transform=[translate(0,0)]>
+  shapes-in-this-group=1
+ <g transform=[translate(202,74)]>
+    ANIM transform/translate dur=4s calc=spline values=[[142,154],[158,118],[202,74],[244,152],[246,118],[206,72],[156,152],[150,120],[112,88],[96,146],[142,154]] keyTimes=[0,0.08,0.2,0.3,0.38,0.5,0.6,0.68,0.8,0.9,1] spline=[[0.42,0,0.58,1],[0.42,0,0.58,1],[0.42,0…
+    ANIM transform/scale dur=4s calc=spline values=[[1.12,0.88],[0.9,1.12],[1,1],[1.16,0.84],[0.9,1.12],[1,1],[1.16,0.84],[0.9,1.12],[1,1],[1.1,0.9],[1.12,0.88]] keyTimes=[0,0.08,0.2,0.3,0.38,0.5,0.6,0.68,0.8,0.9,1] spline=[[0.42,0,0.58,1],[0.42,0,0.58,1],[0.42,0…
+    ANIM opacity dur=undefined calc= values=[1,1,0,0,0,0,0,0,0,0,0,0,1,1] keyTimes=[0,0.07,0.1,0.28,0.32,0.37,0.4,0.59,0.62,0.67,0.7,0.89,0.92,1]
+    ANIM opacity dur=undefined calc= values=[0,0,1,1,0,0,1,1,0,0,1,1,0,0] keyTimes=[0,0.07,0.1,0.28,0.32,0.37,0.4,0.59,0.62,0.67,0.7,0.89,0.92,1]
+    ANIM opacity dur=undefined calc= values=[0,0,0,0,1,1,0,0,1,1,0,0,0,0] keyTimes=[0,0.07,0.1,0.28,0.32,0.37,0.4,0.59,0.62,0.67,0.7,0.89,0.92,1]
+  shapes-in-this-group=17
+
+===== 08  くるっと まわる
+ <circle cx=272 cy=34 r=38 fill=#FFFFFF d=>
+ <g transform=[translate(0,0)]>
+  shapes-in-this-group=1
+ <g transform=[translate(150,90.39)]>
+    ANIM transform/translate dur=4s calc=spline values=[[150,152],[150,116],[150,86],[150,110],[150,152],[150,118],[150,86],[150,152],[150,152]] keyTimes=[0,0.1,0.26,0.42,0.5,0.6,0.76,0.9,1] spline=[[0.42,0,0.58,1],[0.42,0,0.58,1],[0.42,0…
+    ANIM transform/rotate dur=4s calc=spline values=[0,0,180,360,360,360,540,720,720] keyTimes=[0,0.1,0.26,0.42,0.5,0.6,0.76,0.9,1] spline=[[0.42,0,0.58,1],[0.42,0,0.58,1],[0.42,0…
+    ANIM transform/scale dur=4s calc=spline values=[[1.12,0.88],[0.9,1.12],[1,1],[1,1],[1.16,0.84],[0.9,1.12],[1,1],[1.16,0.84],[1.12,0.88]] keyTimes=[0,0.1,0.26,0.42,0.5,0.6,0.76,0.9,1] spline=[[0.42,0,0.58,1],[0.42,0,0.58,1],[0.42,0…
+    ANIM opacity dur=undefined calc= values=[1,1,0,0,0,0,0,0,0,0,1,1] keyTimes=[0,0.09,0.12,0.49,0.52,0.59,0.62,0.89,0.92,0.99,1,1]
+    ANIM opacity dur=undefined calc= values=[0,0,1,1,0,0,1,1,0,0,0,0] keyTimes=[0,0.09,0.12,0.49,0.52,0.59,0.62,0.89,0.92,0.99,1,1]
+    ANIM opacity dur=undefined calc= values=[0,0,0,0,1,1,0,0,1,1,0,0] keyTimes=[0,0.09,0.12,0.49,0.52,0.59,0.62,0.89,0.92,0.99,1,1]
+  shapes-in-this-group=17
+
+===== 09  てを ふる
+ <circle cx=272 cy=34 r=38 fill=#FFFFFF d=>
+ <g transform=[translate(0,0)]>
+  shapes-in-this-group=1
+ <g transform=[translate(96,146)]>
+    ANIM transform/translate dur=3.4s calc=spline values=[[96,150],[96,146],[96,146],[96,146],[96,150]] keyTimes=[0,0.2,0.5,0.8,1] spline=[[0.42,0,0.58,1],[0.42,0,0.58,1],[0.42,0…
+    ANIM transform/rotate dur=3.4s calc=spline values=[0,0,-3,2,0] keyTimes=[0,0.2,0.5,0.8,1] spline=[[0.42,0,0.58,1],[0.42,0,0.58,1],[0.42,0…
+    ANIM transform/scale dur=3.4s calc=spline values=[[1,1],[0.97,1.03],[1,1],[1,1],[1,1]] keyTimes=[0,0.2,0.5,0.8,1] spline=[[0.42,0,0.58,1],[0.42,0,0.58,1],[0.42,0…
+    ANIM opacity dur=undefined calc= values=[1,1,0,0,1,1] keyTimes=[0,0.19,0.22,0.99,1,1]
+    ANIM opacity dur=undefined calc= values=[0,0,1,1,0,0] keyTimes=[0,0.19,0.22,0.99,1,1]
+  shapes-in-this-group=10
+ <g transform=[translate(126,154)]>
+    ANIM transform/rotate dur=0.9s calc=spline values=[-6,18,-6,18,-6] keyTimes=[0,0.25,0.5,0.75,1] spline=[[0.4,0,0.6,1],[0.4,0,0.6,1],[0.4,0,0.6,…
+  shapes-in-this-group=1
+
+===== 10  やすむ
+ <circle cx=272 cy=34 r=38 fill=#FFFFFF d=>
+ <g transform=[translate(160,99.15)]>
+    ANIM transform/translate dur=6s calc=spline values=[[160,92],[160,94],[160,100],[160,99],[160,100],[160,96],[160,92]] keyTimes=[0,0.12,0.3,0.5,0.7,0.85,1] spline=[[0.42,0,0.58,1],[0.42,0,0.58,1],[0.42,0…
+    ANIM transform/scale dur=6s calc=spline values=[[1,1],[1.04,0.97],[1.06,0.96],[1.02,0.99],[1.06,0.96],[1,1],[1,1]] keyTimes=[0,0.12,0.3,0.5,0.7,0.85,1] spline=[[0.42,0,0.58,1],[0.42,0,0.58,1],[0.42,0…
+    ANIM opacity dur=undefined calc= values=[1,1,0,0,1,1] keyTimes=[0,0.11,0.14,0.99,1,1]
+    ANIM opacity dur=undefined calc= values=[0,0,1,1,0,0] keyTimes=[0,0.11,0.14,0.99,1,1]
+  shapes-in-this-group=10
+ <g transform=[translate(0,0)]>
+  shapes-in-this-group=1
+ <g opacity=1>
+    ANIM opacity dur=6s calc= values=[0,0,0.8,0,0] keyTimes=[0,0.3,0.45,0.8,1]
+    ANIM transform/translate dur=6s calc= values=[[200,84],[216,46]] keyTimes=[0,1]
+  shapes-in-this-group=0
