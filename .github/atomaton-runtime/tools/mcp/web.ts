@@ -18012,22 +18012,33 @@ var FETCH_BODY_LINE_WIDTH = 500;
 function isHighSurrogate(code) {
   return code >= 55296 && code <= 56319;
 }
-function wrap(text, width) {
-  const lines = [];
+// Chunks of the saved body, with the offset each one starts at in the ORIGINAL
+// text. Nothing is written between chunks: the saved file is the original bytes
+// with a newline wherever the original had one, so any token that crossed a
+// chunk boundary stays whole. A chunk boundary sits inside a long line -- that
+// is the point -- and `read` resumes it with the `path:N@offset` form, at the
+// character position the note in the fetch result names.
+function chunk(text, width) {
+  const chunks = [];
   let at = 0;
-  for (const paragraph of text.split(`
-`)) {
+  const paragraphs = text.split(`
+`);
+  // A trailing newline splits off an empty final paragraph; dropping it keeps
+  // the file byte-identical to the original instead of one newline longer.
+  if (paragraphs.length > 1 && paragraphs[paragraphs.length - 1] === "")
+    paragraphs.pop();
+  for (const paragraph of paragraphs) {
     let from = 0;
     do {
       let to = Math.min(from + width, paragraph.length);
       if (to < paragraph.length && isHighSurrogate(paragraph.charCodeAt(to - 1)))
         to -= 1;
-      lines.push({ text: paragraph.slice(from, to), start: at + from });
+      chunks.push({ text: paragraph.slice(from, to), start: at + from, endsLine: to === paragraph.length });
       from = to;
     } while (from < paragraph.length);
     at += paragraph.length + 1;
   }
-  return lines;
+  return chunks;
 }
 function fetchBodyPath(request) {
   const url = new URL(request.url);
@@ -18038,27 +18049,29 @@ ${request.body ?? ""}`).digest("hex").slice(0, 12);
 }
 function droppedMarker(dropped) {
   return `
-
 [${dropped} characters dropped from the end]`;
 }
 function saveFetchBody(request, text, budget = TOOL_OUTPUT_BUDGET) {
   const saved_to = fetchBodyPath(request);
-  const wrapped = wrap(text, FETCH_BODY_LINE_WIDTH);
+  const chunks = chunk(text, FETCH_BODY_LINE_WIDTH);
   const room = FETCH_BODY_FILE_BUDGET - droppedMarker(text.length).length;
   let used = 0;
   let saved = 0;
   let kept = 0;
-  for (const line of wrapped) {
-    const through = used + line.text.length;
+  for (const c of chunks) {
+    const through = used + c.text.length + (c.endsLine ? 1 : 0);
     if (through > room)
       break;
-    used = through + 1;
-    saved = line.start + line.text.length;
+    used = through;
     kept += 1;
+    saved = Math.min(c.start + c.text.length + (c.endsLine ? 1 : 0), text.length);
   }
   const dropped = text.length - saved;
-  const file = wrapped.slice(0, kept).map((line) => line.text).join(`
-`) + (dropped > 0 ? droppedMarker(dropped) : "");
+  // The file holds the original bytes: a newline only where the original had
+  // one, so a long line survives whole. The dropped marker supplies the final
+  // newline when the tail is cut, and the note names the resume position.
+  const file = chunks.slice(0, kept).map((c) => c.endsLine ? `${c.text}
+` : c.text).join("") + (dropped > 0 ? droppedMarker(dropped) : "");
   try {
     mkdirSync(FETCH_BODY_DIR, { recursive: true });
     writeFileSync(saved_to, file);
@@ -18067,24 +18080,44 @@ function saveFetchBody(request, text, budget = TOOL_OUTPUT_BUDGET) {
   }
   let boundary = 0;
   for (let i = 1;i < kept; i += 1) {
-    if (wrapped[i].start > budget)
+    if (chunks[i].start > budget)
       break;
     boundary = i;
   }
-  const shown = boundary === 0 ? Math.min(budget, saved) : wrapped[boundary].start;
+  const shown = boundary === 0 ? Math.min(budget, saved) : chunks[boundary].start;
   const fileLines = file.split(`
 `);
   if (fileLines.length > 0 && fileLines[fileLines.length - 1] === "")
     fileLines.pop();
+  // Where reading continues: a long line is resumed at the character position
+  // the next chunk starts at, with `read`'s `path:line@column` form. The
+  // original bytes are in the file -- nothing was inserted between chunks.
+  const at = chunks[boundary];
+  const continue_at = boundary === 0 ? `${boundary + 1}` : at && !at.endsLine ? `${countLines(chunks, boundary) + 1}@${at.start - lineStart(chunks, boundary) + 1}` : `${countLines(chunks, boundary) + 1}`;
   return {
     saved_to,
     chars: text.length,
     saved,
     lines: fileLines.length,
     shown,
-    continue_at: boundary + 1,
+    continue_at,
     dropped
   };
+}
+function lineStart(chunks, index) {
+  for (let i = index; i >= 0; i -= 1) {
+    if (chunks[i].endsLine)
+      return chunks[i].start + chunks[i].text.length + 1;
+  }
+  return chunks[0]?.start ?? 0;
+}
+function countLines(chunks, index) {
+  let lines = 0;
+  for (let i = 0; i <= index; i += 1) {
+    if (chunks[i].endsLine)
+      lines += 1;
+  }
+  return lines;
 }
 function fetchBodyNote(saved) {
   const where = `continue with read(path: "${saved.saved_to}:${saved.continue_at}"), ` + `or read from near the end of the file when the end is what you want.`;
@@ -18092,9 +18125,9 @@ function fetchBodyNote(saved) {
 
 [Showing the first ${saved.shown} of ${saved.chars} characters. `;
   if (saved.dropped === 0) {
-    return `${head}The whole response is saved at ${saved.saved_to}, ${saved.lines} lines: ${where}]`;
+    return `${head}The whole response is saved at ${saved.saved_to}, ${saved.lines} lines, unmodified -- no line was wrapped, so a long line reads whole once you are inside it: ${where}]`;
   }
-  return `${head}${saved.saved} of them are saved at ${saved.saved_to}, ${saved.lines} lines: ${where} ` + `The last ${saved.dropped} characters were not saved anywhere: one workspace file holds at most ` + `${FETCH_BODY_FILE_BUDGET} characters, and a second fetch of the same URL keeps the same front ` + `rather than the rest.]`;
+  return `${head}${saved.saved} of them are saved at ${saved.saved_to}, ${saved.lines} lines, unmodified -- no line was wrapped: ${where} ` + `The last ${saved.dropped} characters were not saved anywhere: one workspace file holds at most ` + `${FETCH_BODY_FILE_BUDGET} characters, and a second fetch of the same URL keeps the same front ` + `rather than the rest.]`;
 }
 
 // src/entrypoints/tools/mcp/web.ts
