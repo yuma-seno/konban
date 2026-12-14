@@ -70,24 +70,31 @@ CI は `.github/atomaton/config.yaml` の `checks` が回します(`setup_comman
 npx eas-cli@28 build --platform android --profile preview
 ```
 
-初回だけ `npx eas-cli@28 init` で EAS プロジェクトを作ります。ビルドは EAS の
-サーバーで走り、最後にインストールできる URL が出ます。CI からは、`config.yaml` の
-`deploy.on_merge` にある 3 つのジョブが、`app.json` の `expo.version` を上げた
-push で自動的に走ります(`scripts/eas-cd.sh` は push の差分と版の比較、
-`scripts/eas-store-cd.sh` は「すでにストアに提出済みの版か」で絞り込みます)。
-手動で `config.yaml` を編集する必要はありません。
+初回だけ `npx eas-cli@28 init` で EAS プロジェクトを作ります。手元で上のコマンドを
+走らせるとビルドは EAS のサーバーで走りますが、**CI はクラウドビルドを使いません**:
+`config.yaml` の `deploy.on_merge` にある 3 つのジョブが、それぞれのランナーで
+`eas build --local` を実行し、ストア提出は `eas submit --path` でその成果物を渡します
+(Expo のビルド枠を消費しません)。`app.json` の `expo.version` を上げた push で自動的に
+走り(`scripts/eas-cd.sh` は push の差分と版の比較、`scripts/eas-store-cd.sh` は
+「もうストアに提出した版か」で絞り込みます)、手動で `config.yaml` を編集する必要は
+ありません。
 
-| ジョブ | 何をするか |
-| --- | --- |
-| `android-preview` | EAS で Android の APK を作る。実機へ素早く入れるための入口 |
-| `stores-android` | EAS で Android の AAB を作り、`eas submit` で Play Console へ上げる。`EXPO_TOKEN` が未設定のあいだは何もせずに終わる |
-| `stores-ios` | EAS で iOS の IPA を作り、`eas submit` で TestFlight へ上げる。資格情報は Expo 側の割り当てを使う。`EXPO_TOKEN` が未設定のあいだは何もせずに終わる。`EXPO_APPLE_TEAM_ID` は ASC キーに Apple チームが紐づいていないときだけ要る(下の「シークレット」) |
+| ジョブ | ランナー | 何をするか |
+| --- | --- | --- |
+| `android-preview` | `ubuntu-24.04` | Android の APK を作り、GitHub の Release(`preview-v<版>`)に添える。実機へ素早く入れるための入口 |
+| `stores-android` | `ubuntu-24.04` | Android の AAB を作り、`eas submit --path` で Play Console へ上げる。`EXPO_TOKEN` が未設定のあいだは何もせずに終わる |
+| `stores-ios` | `macos-15` | iOS の IPA を作り、`eas submit --path` で TestFlight へ上げる。資格情報は Expo 側の割り当てを使う。`EXPO_TOKEN` が未設定のあいだは何もせずに終わる。`EXPO_APPLE_TEAM_ID` は ASC キーに Apple チームが紐づいていないときだけ要る(下の「シークレット」) |
 
-`stores-android` と `stores-ios` を分けてあるのは、1 つのジョブで両プラットフォームを
-順に待つとジョブの実行時間上限(60分)に当たるためです。
+`stores-android` と `stores-ios` を分けてあるのは、ローカルビルドが遅く、1 つのジョブで
+2 本を順に回すとジョブの実行時間上限に近づくためです。3 つのジョブは同じ wave で
+**並列に**走ります(versionCode が競合しない理由は下の「ストア提出」)。timeout は
+ローカルビルド用に大きく取ってあります(`config.yaml`。90 / 120 / 120 分)。上限を 120 分
+にしてあるのは、リリースの `.github/workflows/release.yml` がデプロイ run を 180 分まで
+しか待たないためです。これより長くすると、まだ走っているデプロイをリリースが「失敗」と
+報告します。
 
 同梱レシピDB(`assets/db/recipes.db`)は生成物で `.gitignore` 済みのため、EAS には
-アップロードされません。ビルドサーバーでは `npm run db:recipes` を
+アップロードされません。ビルドの中で `npm run db:recipes` を
 `eas-build-post-install` が実行して作ります(`package.json`)。
 
 `development` は `expo-dev-client` を前提にしています。まだ依存に入れていないので、
@@ -104,29 +111,37 @@ CD がやるのは「ビルドしてストアへアップロードする」と�
 提出先のアプリが無いと提出の段で落ちます。トラックの設定・テスターの招待・公開も
 同じく人の操作です。
 
-`stores-android` と `stores-ios` の gate は「この版のストア向けビルドがすでに成功して
-いるか」です(`scripts/eas-store-cd.sh`)。`eas build:list --platform <p> --distribution
-store --app-version <版> --status finished` で、`app.json` の `expo.version` が成功済み
-のストア提出用ビルドとして存在するかを Expo 側に問い合わせ、見つかれば notice を出して
-スキップします。`--status finished` が要る——ビルドは EAS のサーバーで走るので、ジョブ
-がビルド中に取り消されても errored / canceled の記録が残り、それを提出済みと読むとその
-版は二度とストアに出ません。push の差分で判定しないため、deploy の merge が詰まって
-後続の deploy が前の push の差分を見られなくても、版上げが静かに飛ぶことはありません。
-提出し直す(同じ版をもう一度上げる)ときは `app.json` の `expo.version` を上げて
-ください。**提出だけが落ちた版も、版を上げるまで再提出されません**(ビルドは成功して
-いるので、この gate はスキップする方向に判定します。落ちは Expo ダッシュボードの
-Submissions ページで見ます)。
-`eas.json` の `production.autoIncrement` が `true` なので、versionCode と buildNumber
-はビルドごとに Expo 側が自動で上げます(同じユーザー向け版の再ビルドが、ストアの
-versionCode 重複で弾かれません)。
+`stores-android` と `stores-ios` の gate は「この版をもうストアへ出したか」です
+(`scripts/eas-store-cd.sh`)。**`eas build --local` は EAS にビルドの記録を作らない**ので、
+以前の問い合わせ(`eas build:list --distribution store --app-version <版>`)は何も
+見つけられません。代わりに、提出の登録が済んだ版を git のタグ `store-<platform>-v<版>`
+として残し、次の push はそのタグを見てスキップします。記録するのは提出が済んだあとだけ
+なので、途中で落ちた実行やキューで打ち切られた実行は何も残さず、次の push が同じ版を
+もう一度試します(push の差分で判定すると、deploy が詰まって取り消されたときに版上げが
+静かに飛びます)。main は ruleset で CD からコミットできませんが、タグはその外なので
+残せます。提出し直す(同じ版をもう一度上げる)ときは `app.json` の `expo.version` を
+上げてください。**提出だけが落ちた版も、版を上げるまで再提出されません**(落ちは Expo
+ダッシュボードの Submissions ページで見ます)。
 
-`eas submit` は `--no-wait` で呼びます: 提出の登録だけしてジョブは終わり、ビルドの
-処理とストア側の反映(Apple の処理は 10〜15 分)はジョブの外で進みます。提出が落ちた
-ときは Expo ダッシュボードの Submissions ページにログが出ます(上のとおり、その版の
-再提出は版上げのときになるので、急ぐときは手元から `eas submit` を走らせる)。
+`eas.json` の `production.autoIncrement` が `true` なので、versionCode と buildNumber は
+ビルドごとに Expo 側が上がります(eas-cli がビルドのたびに最新値を読んで次の値を書き
+戻します)。カウンタはプラットフォームごとに別なので、`stores-android` と `stores-ios` を
+並列に走らせても競合しません。`android-preview` は preview プロファイルで `autoIncrement`
+を持たないため採番しません(値を読むだけで、書き戻すのは版がまだ Expo 側に無い初回だけ
+です)。だから同じ Android でも `stores-android` と同じ wave にいて安全です。versionCode を
+上げる production のビルドを同じプラットフォームで 2 本同時に走らせると、2 本が同じ値を
+読んで片方がストアに弾かれるので、`config.yaml` のストア提出は 1 プラットフォーム 1
+エントリです(増やすときは wave を分けてください)。
 
-`android-preview` の APK はストアに出ないので「提出済みか」で判定できず、push の差分
-と版の比較のままです(`scripts/eas-cd.sh` が `scripts/gate-range.sh` を source する)。
+`eas submit` は `--no-wait` で呼びます: 提出の登録だけしてジョブは終わり、ストア側の
+反映(Apple の処理は 10〜15 分)はジョブの外で進みます。提出が落ちたときは Expo
+ダッシュボードの Submissions ページにログが出ます(上のとおり、その版の再提出は版上げの
+ときになるので、急ぐときは手元から `eas submit` を走らせる)。
+
+`android-preview` の APK はストアに出ないので「提出済みか」で判定できず、push の差分と
+版の比較のままです(`scripts/eas-cd.sh` が `scripts/gate-range.sh` を source する)。
+`--local` のビルドは URL を出さないので、APK は GitHub の Release(`preview-v<版>`)に
+添えます。Releases のページからダウンロードして実機に入れてください。
 
 ストアの資格情報(Google のサービスアカウントキー、App Store Connect API キー、iOS の
 証明書・プロビジョニングプロファイル、Android のキーストア)は **Expo 側**に置きます。
