@@ -1,0 +1,1 @@
+This folder contains the built output assets for the worker "konban-store" generated at 2026-12-14T16:37:19.232Z.
