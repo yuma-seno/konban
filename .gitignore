@@ -42,3 +42,6 @@ assets/db/*.db
 
 # generated: the release bundle the recipes CD builds (config.yaml deploy.on_merge)
 /build/
+
+# generated: wrangler が deploy のときに置く状態(scripts/store-cd.sh)
+.wrangler/

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # deploy の gate が比べる 2 点を GATE_BEFORE / GATE_AFTER に入れる。source するのは
-# scripts/eas-cd.sh と scripts/recipes-cd.sh。scripts/eas-store-cd.sh は gate を
-# 「すでにストアに提出済みの版か」に変えたため、push の差分を見ない(あのファイルの
+# scripts/eas-cd.sh、scripts/recipes-cd.sh、scripts/store-cd.sh。scripts/eas-store-cd.sh は
+# gate を「すでにストアに提出済みの版か」に変えたため、push の差分を見ない(あのファイルの
 # 「ここから gate」のコメント)。
 #
 # ## なぜ HEAD^ HEAD ではいけないか

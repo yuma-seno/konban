@@ -110,6 +110,13 @@ deploy:
     - name: recipes
       secrets: [CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID]
       commands: ["bash scripts/recipes-cd.sh"]
+    # ストア用ページ(docs/)を Cloudflare Workers の静的アセットとして配る。main への
+    # push ごとに呼ばれるが、`docs/` が変わったときだけ何かする(絞り込みは
+    # scripts/store-cd.sh)。配るのは docs/ の中身そのままで、ビルドは無い
+    # (wrangler.jsonc の `assets.directory`)。
+    - name: store
+      secrets: [CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID]
+      commands: ["bash scripts/store-cd.sh"]
   # staging などの例:
   # - name: staging
   #   branches: [develop]
@@ -195,6 +202,13 @@ deploy:
     - name: recipes-republish
       secrets: [CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID]
       commands: ["bash scripts/recipes-cd.sh --republish"]
+    # ストア用ページの実配信を人が確かめる入口。`docs/` の変更を見ずに、いまの main の
+    # ページをそのまま上げ直す(何度流しても同じものが出る)。初回の配信はここから流すと
+    # 公開 URL がログに出る。
+    #   gh workflow run atomaton-deploy.yml -f target=store-republish
+    - name: store-republish
+      secrets: [CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID]
+      commands: ["bash scripts/store-cd.sh --republish"]
   # on_demand:
   #   - name: rollback
   #     commands: ["./rollback.sh"]
