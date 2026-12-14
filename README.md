@@ -83,7 +83,7 @@ npx eas-cli@28 build --platform android --profile preview
 | --- | --- | --- |
 | `android-preview` | `ubuntu-24.04` | Android の APK を作り、GitHub の Release(`preview-v<版>`)に添える。実機へ素早く入れるための入口 |
 | `stores-android` | `ubuntu-24.04` | Android の AAB を作り、`eas submit --path` で Play Console へ上げる。`EXPO_TOKEN` が未設定のあいだは何もせずに終わる |
-| `stores-ios` | `macos-15` | iOS の IPA を作り、`eas submit --path` で TestFlight へ上げる。資格情報は Expo 側の割り当てを使う。`EXPO_TOKEN` が未設定のあいだは何もせずに終わる。`EXPO_APPLE_TEAM_ID` は ASC キーに Apple チームが紐づいていないときだけ要る(下の「シークレット」) |
+| `stores-ios` | `macos-26` | iOS の IPA を作り、`eas submit --path` で TestFlight へ上げる。資格情報は Expo 側の割り当てを使う。`EXPO_TOKEN` が未設定のあいだは何もせずに終わる。`EXPO_APPLE_TEAM_ID` は ASC キーに Apple チームが紐づいていないときだけ要る(下の「シークレット」) |
 
 `stores-android` と `stores-ios` を分けてあるのは、ローカルビルドが遅く、1 つのジョブで
 2 本を順に回すとジョブの実行時間上限に近づくためです。3 つのジョブは同じ wave で
@@ -92,6 +92,10 @@ npx eas-cli@28 build --platform android --profile preview
 にしてあるのは、リリースの `.github/workflows/release.yml` がデプロイ run を 180 分まで
 しか待たないためです。これより長くすると、まだ走っているデプロイをリリースが「失敗」と
 報告します。
+
+iOS のランナーが `macos-26` なのは Xcode の版のためです。Expo SDK 58 の Swift パッケージは
+`swift-tools-version: 6.2` を宣言していて、Swift 6.2 のツールチェーン(Xcode 26 以上)を
+要します。`macos-15` の既定は Xcode 16.4(Swift 6.1)なので、依存解決で落ちます。
 
 同梱レシピDB(`assets/db/recipes.db`)は生成物で `.gitignore` 済みのため、EAS には
 アップロードされません。ビルドの中で `npm run db:recipes` を
