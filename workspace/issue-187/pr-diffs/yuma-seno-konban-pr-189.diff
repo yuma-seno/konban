@@ -1,8 +1,8 @@
 diff --git a/.github/atomaton/config.yaml b/.github/atomaton/config.yaml
-index 1b91f8e..fbcf0a3 100644
+index 1b91f8e..6407710 100644
 --- a/.github/atomaton/config.yaml
 +++ b/.github/atomaton/config.yaml
-@@ -116,33 +116,36 @@ deploy:
+@@ -116,33 +116,40 @@ deploy:
    #   secrets: [STAGING_TOKEN]
    #   commands: ["./deploy.sh staging"]
    #
@@ -20,13 +20,17 @@ index 1b91f8e..fbcf0a3 100644
 +  # イメージが上がれば黙って変わる。
 +  #
 +  # timeout_minutes はローカルビルド用に大きくとってある: クラウドと違って依存の取得から
-+  # やり直すので 1 本 20〜60 分かかる。1 wave の待ちは「その wave の最大 timeout + 15 分」
-+  # で、330 分の上限に収まる必要がある(3 つとも wave 1 なので 180 + 15)。
++  # やり直すので 1 本 20〜60 分かかる。上限は 120 分。1 wave の待ちは「その wave の最大
++  # timeout + 15 分」(3 つとも wave 1 なので 135 分)で、デプロイの待ちの上限 330 分には
++  # 遠いが、リリース(`.github/workflows/release.yml` の merge-release)がデプロイ run を
++  # 180 分までしか待たず、その前に 35 分使うので、計画は 140 分に収める必要がある。
 +  #
 +  # 3 つとも wave 1(既定)で、互いに並列に走る。versionCode の採番が競合しないのは、
-+  # カウンタがプラットフォームごとに別だから(Android と iOS は別の値を読む)。同じ
-+  # プラットフォームのエントリを 2 つに増やすと、2 本が同じ versionCode を読んで書き
-+  # 戻し、片方がストアに弾かれる——そのときは wave を分ける(理由の全文は
++  # カウンタがプラットフォームごとに別だから(Android と iOS は別の値を読む)。
++  # android-preview は preview プロファイルで autoIncrement を持たないので採番しない
++  # ——stores-android と同じ Android でも競合しない。versionCode を上げる production の
++  # ビルドを同じプラットフォームで 2 本同時に走らせると、2 本が同じ値を読んで書き戻し、
++  # 片方がストアに弾かれる——そのときは wave を分ける(理由の全文は
 +  # scripts/eas-store-cd.sh の先頭)。
 +  #
 +  # preview の APK は実機へ持っていけるように GitHub の Release に添える(--local の
@@ -62,20 +66,42 @@ index 1b91f8e..fbcf0a3 100644
        secrets: [EXPO_TOKEN]
        commands: ["EAS_STORE_PLATFORM=android bash scripts/eas-store-cd.sh"]
      # iOS だけ EXPO_APPLE_TEAM_ID を渡す。eas-cli は ASC キーに Apple チームが
-@@ -151,6 +154,8 @@ deploy:
+@@ -151,6 +158,8 @@ deploy:
      # tryAuthenticateAppStoreWithEasAscApiKeyAsync → authenticateWithApiKeyAsync →
      # resolveAppleTeamAsync)。値は Apple Developer の Team ID(10 文字)。
      - name: stores-ios
 +      runs_on: macos-15
-+      timeout_minutes: 180
++      timeout_minutes: 120
        secrets: [EXPO_TOKEN, EXPO_APPLE_TEAM_ID]
        commands: ["EAS_STORE_PLATFORM=ios bash scripts/eas-store-cd.sh"]
  
+diff --git a/.github/workflows/release.yml b/.github/workflows/release.yml
+index f95199a..241152b 100644
+--- a/.github/workflows/release.yml
++++ b/.github/workflows/release.yml
+@@ -314,7 +314,7 @@ jobs:
+             echo
+             echo "Prepared by \`.github/workflows/release.yml\`, dispatched by @${ACTOR}. No agent was involved."
+             echo
+-            echo "Merging this **is** the release: \`deploy.on_merge\` runs recipes, android-preview, stores-android and stores-ios in order, and the store gate submits this version because it has not been submitted yet."
++            echo "Merging this **is** the release: \`deploy.on_merge\` runs recipes, android-preview, stores-android and stores-ios in parallel (wave 1), and the store gate submits this version because it has not been submitted yet."
+             echo
+             echo "This workflow merges the pull request itself once the required check has run and passed, and waits for the deploy run to finish."
+           } > /tmp/body.md
+@@ -353,7 +353,7 @@ jobs:
+     needs: release
+     runs-on: ubuntu-latest
+     # The merge's own Deploy run: recipes, an Android preview build, and two
+-    # store builds with submits, in sequence. A budget shorter than that path
++    # store builds with submits, in parallel (wave 1). A budget shorter than that path
+     # reports a timeout as a failed release.
+     timeout-minutes: 180
+     # The merge is made with the workflow's own token, so it fires no `push` --
 diff --git a/README.md b/README.md
-index eff9f66..85f2768 100644
+index eff9f66..597fe4a 100644
 --- a/README.md
 +++ b/README.md
-@@ -70,24 +70,28 @@ CI は `.github/atomaton/config.yaml` の `checks` が回します(`setup_comman
+@@ -70,24 +70,31 @@ CI は `.github/atomaton/config.yaml` の `checks` が回します(`setup_comman
  npx eas-cli@28 build --platform android --profile preview
  ```
  
@@ -91,6 +117,9 @@ index eff9f66..85f2768 100644
 -| `android-preview` | EAS で Android の APK を作る。実機へ素早く入れるための入口 |
 -| `stores-android` | EAS で Android の AAB を作り、`eas submit` で Play Console へ上げる。`EXPO_TOKEN` が未設定のあいだは何もせずに終わる |
 -| `stores-ios` | EAS で iOS の IPA を作り、`eas submit` で TestFlight へ上げる。資格情報は Expo 側の割り当てを使う。`EXPO_TOKEN` が未設定のあいだは何もせずに終わる。`EXPO_APPLE_TEAM_ID` は ASC キーに Apple チームが紐づいていないときだけ要る(下の「シークレット」) |
+-
+-`stores-android` と `stores-ios` を分けてあるのは、1 つのジョブで両プラットフォームを
+-順に待つとジョブの実行時間上限(60分)に当たるためです。
 +初回だけ `npx eas-cli@28 init` で EAS プロジェクトを作ります。手元で上のコマンドを
 +走らせるとビルドは EAS のサーバーで走りますが、**CI はクラウドビルドを使いません**:
 +`config.yaml` の `deploy.on_merge` にある 3 つのジョブが、それぞれのランナーで
@@ -105,13 +134,14 @@ index eff9f66..85f2768 100644
 +| `android-preview` | `ubuntu-24.04` | Android の APK を作り、GitHub の Release(`preview-v<版>`)に添える。実機へ素早く入れるための入口 |
 +| `stores-android` | `ubuntu-24.04` | Android の AAB を作り、`eas submit --path` で Play Console へ上げる。`EXPO_TOKEN` が未設定のあいだは何もせずに終わる |
 +| `stores-ios` | `macos-15` | iOS の IPA を作り、`eas submit --path` で TestFlight へ上げる。資格情報は Expo 側の割り当てを使う。`EXPO_TOKEN` が未設定のあいだは何もせずに終わる。`EXPO_APPLE_TEAM_ID` は ASC キーに Apple チームが紐づいていないときだけ要る(下の「シークレット」) |
- 
--`stores-android` と `stores-ios` を分けてあるのは、1 つのジョブで両プラットフォームを
--順に待つとジョブの実行時間上限(60分)に当たるためです。
++
 +`stores-android` と `stores-ios` を分けてあるのは、ローカルビルドが遅く、1 つのジョブで
 +2 本を順に回すとジョブの実行時間上限に近づくためです。3 つのジョブは同じ wave で
 +**並列に**走ります(versionCode が競合しない理由は下の「ストア提出」)。timeout は
-+ローカルビルド用に大きく取ってあります(`config.yaml`。90 / 120 / 180 分)。
++ローカルビルド用に大きく取ってあります(`config.yaml`。90 / 120 / 120 分)。上限を 120 分
++にしてあるのは、リリースの `.github/workflows/release.yml` がデプロイ run を 180 分まで
++しか待たないためです。これより長くすると、まだ走っているデプロイをリリースが「失敗」と
++報告します。
  
  同梱レシピDB(`assets/db/recipes.db`)は生成物で `.gitignore` 済みのため、EAS には
 -アップロードされません。ビルドサーバーでは `npm run db:recipes` を
@@ -119,7 +149,7 @@ index eff9f66..85f2768 100644
  `eas-build-post-install` が実行して作ります(`package.json`)。
  
  `development` は `expo-dev-client` を前提にしています。まだ依存に入れていないので、
-@@ -104,29 +108,34 @@ CD がやるのは「ビルドしてストアへアップロードする」と
+@@ -104,29 +111,37 @@ CD がやるのは「ビルドしてストアへアップロードする」と
  提出先のアプリが無いと提出の段で落ちます。トラックの設定・テスターの招待・公開も
  同じく人の操作です。
  
@@ -161,9 +191,12 @@ index eff9f66..85f2768 100644
 +`eas.json` の `production.autoIncrement` が `true` なので、versionCode と buildNumber は
 +ビルドごとに Expo 側が上がります(eas-cli がビルドのたびに最新値を読んで次の値を書き
 +戻します)。カウンタはプラットフォームごとに別なので、`stores-android` と `stores-ios` を
-+並列に走らせても競合しません。同じプラットフォームのビルドを 2 本同時に走らせると 2 本が
-+同じ値を読んで片方がストアに弾かれるので、`config.yaml` は 1 プラットフォーム 1 エントリ
-+です(同じプラットフォームのエントリを増やすときは wave を分けてください)。
++並列に走らせても競合しません。`android-preview` は preview プロファイルで `autoIncrement`
++を持たないため採番しません(値を読むだけで、書き戻すのは版がまだ Expo 側に無い初回だけ
++です)。だから同じ Android でも `stores-android` と同じ wave にいて安全です。versionCode を
++上げる production のビルドを同じプラットフォームで 2 本同時に走らせると、2 本が同じ値を
++読んで片方がストアに弾かれるので、`config.yaml` のストア提出は 1 プラットフォーム 1
++エントリです(増やすときは wave を分けてください)。
 +
 +`eas submit` は `--no-wait` で呼びます: 提出の登録だけしてジョブは終わり、ストア側の
 +反映(Apple の処理は 10〜15 分)はジョブの外で進みます。提出が落ちたときは Expo
@@ -178,16 +211,184 @@ index eff9f66..85f2768 100644
  ストアの資格情報(Google のサービスアカウントキー、App Store Connect API キー、iOS の
  証明書・プロビジョニングプロファイル、Android のキーストア)は **Expo 側**に置きます。
 diff --git a/eas.test.ts b/eas.test.ts
-index a46f92e..d94d4d0 100644
+index a46f92e..b0af416 100644
 --- a/eas.test.ts
 +++ b/eas.test.ts
-@@ -112,15 +112,11 @@ let scratch: string[] = [];
+@@ -1,40 +1,54 @@
+-import { execFileSync } from 'node:child_process';
+-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+-import { tmpdir } from 'node:os';
+-import { join } from 'node:path';
+-import { fileURLToPath } from 'node:url';
+-
+-import { parseDocument } from 'yaml';
+-import { afterEach, describe, expect, it } from 'vitest';
++import { execFileSync } from "node:child_process";
++import {
++  copyFileSync,
++  existsSync,
++  mkdirSync,
++  mkdtempSync,
++  readFileSync,
++  rmSync,
++  writeFileSync,
++} from "node:fs";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { fileURLToPath } from "node:url";
++
++import { parseDocument } from "yaml";
++import { afterEach, describe, expect, it } from "vitest";
+ 
+ /**
+  * `eas.json` は EAS Build の設定。値そのものではなく、ビルドが実機に届く形に
+  * なっているかを見る。ここが崩れると、ビルドは通っても実機にインストールできない
+  * ものが出る(preview がストア向けの AAB になり、iOS は署名の要る実機向けになる)。
+  */
+-const eas = JSON.parse(readFileSync(new URL('./eas.json', import.meta.url), 'utf8'));
+-const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+-
+-describe('eas.json', () => {
+-  it('development と preview の両方がある', () => {
+-    expect(Object.keys(eas.build)).toEqual(expect.arrayContaining(['development', 'preview']));
++const eas = JSON.parse(
++  readFileSync(new URL("./eas.json", import.meta.url), "utf8"),
++);
++const pkg = JSON.parse(
++  readFileSync(new URL("./package.json", import.meta.url), "utf8"),
++);
++
++describe("eas.json", () => {
++  it("development と preview の両方がある", () => {
++    expect(Object.keys(eas.build)).toEqual(
++      expect.arrayContaining(["development", "preview"]),
++    );
+   });
+ 
+-  it('preview の Android は APK(ストアを通さず実機にインストールできる)', () => {
+-    expect(eas.build.preview.distribution).toBe('internal');
+-    expect(eas.build.preview.android.buildType).toBe('apk');
++  it("preview の Android は APK(ストアを通さず実機にインストールできる)", () => {
++    expect(eas.build.preview.distribution).toBe("internal");
++    expect(eas.build.preview.android.buildType).toBe("apk");
+   });
+ 
+-  it('preview の iOS はシミュレータ向け(証明書が要らない)', () => {
++  it("preview の iOS はシミュレータ向け(証明書が要らない)", () => {
+     expect(eas.build.preview.ios.simulator).toBe(true);
+   });
+ 
+   // ストア提出は AAB と、署名済みの IPA でしかできない。ここが APK に戻ると、
+   // ビルドは通るのに Play Console が受け付けない。distribution はプロファイル全体の
+   // 設定で、プラットフォームの下に書いても解決時に全体へ持ち上がる(Android にも効く)。
+-  it('production の Android は AAB、iOS はストア配布(シミュレータ向けではない)', () => {
+-    expect(eas.build.production.distribution).toBe('store');
+-    expect(eas.build.production.android.buildType).toBe('app-bundle');
++  it("production の Android は AAB、iOS はストア配布(シミュレータ向けではない)", () => {
++    expect(eas.build.production.distribution).toBe("store");
++    expect(eas.build.production.android.buildType).toBe("app-bundle");
+     expect(eas.build.production.ios.simulator).toBe(false);
+   });
+ 
+@@ -42,9 +56,9 @@ describe('eas.json', () => {
+   // Expo 側に割り当ててある。eas.json がパスを持つと、CI では値の無い環境変数が空文字に
+   // なり、eas-json が解決の時点で落ちる(`"serviceAccountKeyPath" is not allowed to be
+   // empty`)。だからここには何も書かない。ios の ascAppId だけは人が入れる。
+-  it('提出プロファイルは鍵のパスを持たず、トラックだけを持つ(キーは Expo 側)', () => {
+-    expect(eas.submit.production.android).toEqual({ track: 'internal' });
+-    for (const name of ['ascApiKeyPath', 'ascApiKeyId', 'ascApiKeyIssuerId']) {
++  it("提出プロファイルは鍵のパスを持たず、トラックだけを持つ(キーは Expo 側)", () => {
++    expect(eas.submit.production.android).toEqual({ track: "internal" });
++    for (const name of ["ascApiKeyPath", "ascApiKeyId", "ascApiKeyIssuerId"]) {
+       expect(eas.submit.production.ios ?? {}).not.toHaveProperty(name);
+     }
+   });
+@@ -53,15 +67,15 @@ describe('eas.json', () => {
+   // buildNumber がビルドごとに Expo 側で上がる。これが無いと、同じ expo.version の
+   // 再提出(提出済み gate の下で版を上げずに流し直すとき)が、ストアの versionCode
+   // 重複で弾かれる。docs.expo.dev/build-reference/app-versions/#remote-version-source。
+-  it('production は autoIncrement を持ち、cli.appVersionSource は remote', () => {
++  it("production は autoIncrement を持ち、cli.appVersionSource は remote", () => {
+     expect(eas.build.production.autoIncrement).toBe(true);
+-    expect(eas.cli.appVersionSource).toBe('remote');
++    expect(eas.cli.appVersionSource).toBe("remote");
+   });
+ 
+   // 鍵の中身をコミットしないことの担保。`$VAR` を書けば CI では空文字にしかならず、
+   // 値を書けばそれがリポジトリに載る。どちらもしない、が今の前提。
+-  it('eas.json は環境変数も鍵の中身も持たない', () => {
+-    const raw = readFileSync(new URL('./eas.json', import.meta.url), 'utf8');
++  it("eas.json は環境変数も鍵の中身も持たない", () => {
++    const raw = readFileSync(new URL("./eas.json", import.meta.url), "utf8");
+     expect(raw).not.toMatch(/\$[A-Z_]+/);
+   });
+ 
+@@ -73,17 +87,20 @@ describe('eas.json', () => {
+   //
+   // 例外は EXPO_APPLE_TEAM_ID だけ。キーの代わりではなく、キーから Apple チームを
+   // 解決できないときに eas-cli が問い合わせに代えて読む値(`resolveAppleTeamAsync`)。
+-  it('提出スクリプトが読むシークレットは EXPO_TOKEN と EXPO_APPLE_TEAM_ID だけ', () => {
+-    const script = readFileSync(new URL('./scripts/eas-store-cd.sh', import.meta.url), 'utf8');
+-    expect(script).toContain('EXPO_TOKEN');
+-    expect(script).toContain('EXPO_APPLE_TEAM_ID');
++  it("提出スクリプトが読むシークレットは EXPO_TOKEN と EXPO_APPLE_TEAM_ID だけ", () => {
++    const script = readFileSync(
++      new URL("./scripts/eas-store-cd.sh", import.meta.url),
++      "utf8",
++    );
++    expect(script).toContain("EXPO_TOKEN");
++    expect(script).toContain("EXPO_APPLE_TEAM_ID");
+     for (const name of [
+-      'ASC_API_KEY_P8',
+-      'ASC_API_KEY_ID',
+-      'ASC_API_KEY_ISSUER_ID',
+-      'EXPO_APPLE_TEAM_TYPE',
+-      'EXPO_ASC_API_KEY_PATH',
+-      'GOOGLE_SERVICE_ACCOUNT_KEY',
++      "ASC_API_KEY_P8",
++      "ASC_API_KEY_ID",
++      "ASC_API_KEY_ISSUER_ID",
++      "EXPO_APPLE_TEAM_TYPE",
++      "EXPO_ASC_API_KEY_PATH",
++      "GOOGLE_SERVICE_ACCOUNT_KEY",
+     ]) {
+       expect(script).not.toContain(name);
+     }
+@@ -91,8 +108,8 @@ describe('eas.json', () => {
+ 
+   // 同梱レシピDBは生成物で .gitignore 済みのため、EAS にアップロードされない。
+   // ビルドサーバーで作らないと、バンドルの時点で assets/db/recipes.db が無い。
+-  it('同梱レシピDBはビルドサーバーで作る', () => {
+-    expect(pkg.scripts['eas-build-post-install']).toBe('npm run db:recipes');
++  it("同梱レシピDBはビルドサーバーで作る", () => {
++    expect(pkg.scripts["eas-build-post-install"]).toBe("npm run db:recipes");
+   });
+ });
+ 
+@@ -104,23 +121,24 @@ describe('eas.json', () => {
+  * ここでは git と npx をスタブに差して、スクリプトがどの eas-cli 呼び出しをしたかを
+  * 記録させて確かめる。gate の「提出済みか」の問い合わせも npx で答える。
+  */
+-const storeScript = fileURLToPath(new URL('./scripts/eas-store-cd.sh', import.meta.url));
+-const previewScript = fileURLToPath(new URL('./scripts/eas-cd.sh', import.meta.url));
++const storeScript = fileURLToPath(
++  new URL("./scripts/eas-store-cd.sh", import.meta.url),
++);
++const previewScript = fileURLToPath(
++  new URL("./scripts/eas-cd.sh", import.meta.url),
++);
+ /** 走らせたスクリプトの一時ディレクトリ(テストのたびに消す)。 */
+ let scratch: string[] = [];
+ 
  /** チェックアウトの先端と、この run が配るコミット。run 48813336776 の実際の値。 */
- const HEAD_SHA = '60cd742aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
- const DISPATCHED_SHA = '7538f29bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+-const HEAD_SHA = '60cd742aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+-const DISPATCHED_SHA = '7538f29bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
++const HEAD_SHA = "60cd742aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
++const DISPATCHED_SHA = "7538f29bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 +/** app.json の expo.version。タグ名と成果物の名前に出る。 */
-+const appVersion: string = JSON.parse(readFileSync(new URL('./app.json', import.meta.url), 'utf8')).expo
-+  .version;
++const appVersion: string = JSON.parse(
++  readFileSync(new URL("./app.json", import.meta.url), "utf8"),
++).expo.version;
  
  type Scenario = {
 -  /** gate の問い合わせが答える build:list の JSON([] なら未提出)。 */
@@ -200,7 +401,7 @@ index a46f92e..d94d4d0 100644
    /** チェックアウトしたコミット(ジョブが始まった時点のブランチ先端)。 */
    head?: string;
    /** GITHUB_SHA。run が作られた時点のブランチ先端。 */
-@@ -132,18 +128,18 @@ type Scenario = {
+@@ -132,67 +150,78 @@ type Scenario = {
    changedRange?: string;
    /** 手元に無いコミットがある状態にする(rev-parse が失敗し、fetch で探す経路)。 */
    missingCommits?: boolean;
@@ -209,23 +410,28 @@ index a46f92e..d94d4d0 100644
  };
  
  function makeBin(dir: string, scenario: Scenario): string {
-   const bin = join(dir, 'bin');
+-  const bin = join(dir, 'bin');
++  const bin = join(dir, "bin");
    mkdirSync(bin, { recursive: true });
-   const log = join(dir, 'calls.log');
+-  const log = join(dir, 'calls.log');
 -  // npx は受け取った引数を全部ログに残して成功したことにする。build:list には
 -  // buildList の JSON を答える(gate の「提出済みか」の答え)。--status finished が
 -  // 付いていれば finished の一覧(BUILD_LIST_*)を、付いていなければ状態で絞っていない
 -  // 一覧(RAW_BUILD_LIST_*)を返す——本物の eas-cli が状態で絞るのをここで再現する。
 -  // gate が --status finished を付け忘れると、errored / canceled の記録を「提出済み」
 -  // と読むことになるので、その回帰は RAW の一覧がそれらを含むことで落ちる。
++  const log = join(dir, "calls.log");
 +  // npx は受け取った引数を全部ログに残して成功したことにする。`build --output <path>`
 +  // (--local のビルド)では、そのパスに成果物を書く——本物の eas-cli が
 +  // EAS_LOCAL_BUILD_ARTIFACT_PATH に置くのと同じ位置。スクリプトが submit に渡す
 +  // パスが、ビルドが書いたパスと一致することをこれで確かめる。
    writeFileSync(
-     join(bin, 'npx'),
+-    join(bin, 'npx'),
++    join(bin, "npx"),
      [
-@@ -152,25 +148,20 @@ function makeBin(dir: string, scenario: Scenario): string {
+-      '#!/bin/sh',
++      "#!/bin/sh",
+       `echo "npx $*" >> "${log}"`,
        // eas-cli に届いた EXPO_APPLE_TEAM_ID を記録する(スクリプトが落としたり
        // 上書きしたりしていないことの証拠)。
        `echo "env EXPO_APPLE_TEAM_ID=\${EXPO_APPLE_TEAM_ID:-}" >> "${log}"`,
@@ -241,57 +447,85 @@ index a46f92e..d94d4d0 100644
 -      '      *) cat "${RAW_BUILD_LIST_IOS:-/dev/null}" ;;',
 -      '    esac ;;',
 -      'esac',
+-      'exit 0',
+-    ].join('\n'),
 +      'prev=""',
 +      'for arg in "$@"; do',
 +      '  if [ "$prev" = "--output" ]; then printf "built-by-local-build" > "$arg"; fi',
 +      '  prev="$arg"',
-+      'done',
-       'exit 0',
-     ].join('\n'),
++      "done",
++      "exit 0",
++    ].join("\n"),
      { mode: 0o755 },
    );
    // git は deploy のジョブが見る形だけを答える。diff は「指定された 2 点」でだけ
    // 変更ありを返す——これが、gate-range.sh が実際にどの 2 点を比べたかの証拠になる
 -  // (eas-cd.sh と gate-range.sh の挙動テストで使う)。
+-  const fixture = join(dir, 'fixture.previous.json');
 +  // (eas-cd.sh と gate-range.sh の挙動テストで使う)。ls-remote は store の gate
 +  // (提出済みの版を残すタグ)の問い合わせで、TAG_EXISTS にあればそのタグがリモートに
 +  // あることにする。push はタグの記録。
-   const fixture = join(dir, 'fixture.previous.json');
++  const fixture = join(dir, "fixture.previous.json");
    writeFileSync(fixture, '{"expo":{"version":"0.0.1"}}');
    const currentVersion = JSON.parse(
-@@ -187,6 +178,8 @@ function makeBin(dir: string, scenario: Scenario): string {
+-    readFileSync(new URL('./app.json', import.meta.url), 'utf8'),
++    readFileSync(new URL("./app.json", import.meta.url), "utf8"),
+   ).expo.version;
+   const head = scenario.head ?? HEAD_SHA;
+   writeFileSync(
+-    join(bin, 'git'),
++    join(bin, "git"),
+     [
+-      '#!/bin/sh',
++      "#!/bin/sh",
+       `echo "git $*" >> "${log}"`,
+       'case "$1" in',
+       // rev-parse --verify: HEAD と、(存在するなら)渡されたリビジョン。missingCommits
        // では HEAD 以外を「手元に無い」ことにして、fetch で探す経路を通す。
        `  rev-parse) if [ "$2" = "HEAD" ]; then echo "${head}"; elif [ -n "\${MISSING_COMMITS:-}" ]; then exit 1; else echo "$2"; fi ;;`,
-       '  fetch) exit 0 ;;',
+-      '  fetch) exit 0 ;;',
++      "  fetch) exit 0 ;;",
 +      '  ls-remote) [ -n "${TAG_EXISTS:-}" ] && [ "refs/tags/${TAG_EXISTS}" = "$4" ] && echo "x	$4"; exit 0 ;;',
-+      '  push) exit 0 ;;',
++      "  push) exit 0 ;;",
        // 前のコミットの app.json は 0.0.1、配るコミットのものは実物と同じ版。どちらを
        // 見せたかは、渡されたリビジョン(親か、push の始点か)で決める。
        `  show) rev="\${2%%:*}"; if [ "$rev" != "\${rev%^}" ] || [ "$rev" = "\${FAKE_BEFORE:-}" ]; then cat "${fixture}"; else echo '{"expo":{"version":"${currentVersion}"}}'; fi ;;`,
-@@ -195,6 +188,20 @@ function makeBin(dir: string, scenario: Scenario): string {
-     ].join('\n'),
-     { mode: 0o755 },
-   );
+-      `  diff) [ "$3 $4" = "${scenario.changedRange ?? 'HEAD^ HEAD'}" ] && echo app.json; exit 0 ;;`,
+-      'esac',
+-    ].join('\n'),
++      `  diff) [ "$3 $4" = "${scenario.changedRange ?? "HEAD^ HEAD"}" ] && echo app.json; exit 0 ;;`,
++      "esac",
++    ].join("\n"),
++    { mode: 0o755 },
++  );
 +  // gh は preview の APK を Release に添える部分だけ。release view は
 +  // RELEASE_EXISTS が無ければ「まだ無い」(exit 1)を返し、作成の経路を通す。
 +  writeFileSync(
-+    join(bin, 'gh'),
++    join(bin, "gh"),
 +    [
-+      '#!/bin/sh',
++      "#!/bin/sh",
 +      `echo "gh $*" >> "${log}"`,
 +      'case "$1 $2" in',
 +      '  "release view") [ -n "${RELEASE_EXISTS:-}" ] && exit 0; exit 1 ;;',
-+      'esac',
-+      'exit 0',
-+    ].join('\n'),
-+    { mode: 0o755 },
-+  );
++      "esac",
++      "exit 0",
++    ].join("\n"),
+     { mode: 0o755 },
+   );
    return bin;
- }
- 
-@@ -210,21 +217,6 @@ function runStoreCd(
+@@ -203,51 +232,37 @@ function runStoreCd(
+   extraEnv: Record<string, string> = {},
+   scenario: Scenario = {},
+ ): { lines: string[]; out: string } {
+-  const dir = mkdtempSync(join(tmpdir(), 'eas-store-cd-'));
++  const dir = mkdtempSync(join(tmpdir(), "eas-store-cd-"));
+   scratch.push(dir);
+-  const log = join(dir, 'calls.log');
++  const log = join(dir, "calls.log");
+   // gate が読む app.json はチェックアウトの実物を使う(スクリプトは cwd の app.json
    // から expo.version を取るので、ここは実行ディレクトリに置く)。
-   copyFileSync(new URL('./app.json', import.meta.url), join(dir, 'app.json'));
+-  copyFileSync(new URL('./app.json', import.meta.url), join(dir, 'app.json'));
++  copyFileSync(new URL("./app.json", import.meta.url), join(dir, "app.json"));
    const bin = makeBin(dir, scenario);
 -  if (scenario.buildList !== undefined) {
 -    writeFileSync(join(dir, 'buildlist.android.json'), scenario.buildList);
@@ -308,107 +542,245 @@ index a46f92e..d94d4d0 100644
 -  if (scenario.rawBuildListIos !== undefined) {
 -    writeFileSync(join(dir, 'raw.ios.json'), scenario.rawBuildListIos);
 -  }
-   const out = execFileSync('bash', [storeScript], {
+-  const out = execFileSync('bash', [storeScript], {
++  const out = execFileSync("bash", [storeScript], {
      cwd: dir,
      env: {
-@@ -232,10 +224,8 @@ function runStoreCd(
-       PATH: `${bin}:${process.env.PATH ?? ''}`,
+       ...process.env,
+-      PATH: `${bin}:${process.env.PATH ?? ''}`,
++      PATH: `${bin}:${process.env.PATH ?? ""}`,
        RUNNER_TEMP: dir,
-       EXPO_TOKEN: 'test-token',
+-      EXPO_TOKEN: 'test-token',
 -      BUILD_LIST_ANDROID: join(dir, 'buildlist.android.json'),
 -      BUILD_LIST_IOS: join(dir, 'buildlist.ios.json'),
 -      RAW_BUILD_LIST_ANDROID: join(dir, 'raw.android.json'),
 -      RAW_BUILD_LIST_IOS: join(dir, 'raw.ios.json'),
++      EXPO_TOKEN: "test-token",
 +      // 提出済みの記録(git のタグ)をスタブに答える。
-+      TAG_EXISTS: '',
++      TAG_EXISTS: "",
        // CI の外で走らせる(残っている GITHUB_SHA は store の gate が使わない)。
-       GITHUB_SHA: '',
-       ATOMATON_PUSH_BEFORE: '',
-@@ -276,6 +266,9 @@ function runPreviewCd(scenario: Scenario): { lines: string[]; out: string } {
-       ATOMATON_PUSH_AFTER: scenario.pushAfter ?? '',
-       FAKE_BEFORE: scenario.pushBefore ?? '',
-       MISSING_COMMITS: scenario.missingCommits ? '1' : '',
-+      RELEASE_EXISTS: scenario.releaseExists ? '1' : '',
-+      GITHUB_REPOSITORY: 'yuma-seno/konban',
-+      GITHUB_SERVER_URL: 'https://github.com',
+-      GITHUB_SHA: '',
+-      ATOMATON_PUSH_BEFORE: '',
+-      ATOMATON_PUSH_AFTER: '',
++      GITHUB_SHA: "",
++      ATOMATON_PUSH_BEFORE: "",
++      ATOMATON_PUSH_AFTER: "",
+       // 外の環境変数が混ざらないように空で固定する(各テストが extraEnv で上書きする)。
+-      EXPO_APPLE_TEAM_ID: '',
++      EXPO_APPLE_TEAM_ID: "",
+       ...(platform ? { EAS_STORE_PLATFORM: platform } : {}),
+       ...extraEnv,
+     },
+   }).toString();
+   // npx が 1 回も走らなかった場合(log が作られていない場合)は空配列。
+-  return { lines: existsSync(log) ? readFileSync(log, 'utf8').split('\n') : [], out };
++  return {
++    lines: existsSync(log) ? readFileSync(log, "utf8").split("\n") : [],
++    out,
++  };
+ }
+ 
+ /**
+@@ -258,80 +273,93 @@ function runStoreCd(
+  * なくなる——は、この 4 件が守っている回帰。
+  */
+ function runPreviewCd(scenario: Scenario): { lines: string[]; out: string } {
+-  const dir = mkdtempSync(join(tmpdir(), 'eas-cd-'));
++  const dir = mkdtempSync(join(tmpdir(), "eas-cd-"));
+   scratch.push(dir);
+-  const log = join(dir, 'calls.log');
+-  copyFileSync(new URL('./app.json', import.meta.url), join(dir, 'app.json'));
++  const log = join(dir, "calls.log");
++  copyFileSync(new URL("./app.json", import.meta.url), join(dir, "app.json"));
+   const bin = makeBin(dir, scenario);
+-  const out = execFileSync('bash', [previewScript], {
++  const out = execFileSync("bash", [previewScript], {
+     cwd: dir,
+     env: {
+       ...process.env,
+-      PATH: `${bin}:${process.env.PATH ?? ''}`,
++      PATH: `${bin}:${process.env.PATH ?? ""}`,
+       RUNNER_TEMP: dir,
+       // CI の外でも同じ条件で走らせる(GITHUB_SHA が残っていると、その run の
+       // コミットを gate が比べてしまう)。
+-      GITHUB_SHA: scenario.githubSha ?? '',
+-      ATOMATON_PUSH_BEFORE: scenario.pushBefore ?? '',
+-      ATOMATON_PUSH_AFTER: scenario.pushAfter ?? '',
+-      FAKE_BEFORE: scenario.pushBefore ?? '',
+-      MISSING_COMMITS: scenario.missingCommits ? '1' : '',
++      GITHUB_SHA: scenario.githubSha ?? "",
++      ATOMATON_PUSH_BEFORE: scenario.pushBefore ?? "",
++      ATOMATON_PUSH_AFTER: scenario.pushAfter ?? "",
++      FAKE_BEFORE: scenario.pushBefore ?? "",
++      MISSING_COMMITS: scenario.missingCommits ? "1" : "",
++      RELEASE_EXISTS: scenario.releaseExists ? "1" : "",
++      GITHUB_REPOSITORY: "yuma-seno/konban",
++      GITHUB_SERVER_URL: "https://github.com",
      },
    }).toString();
    // ビルドに進まなかった場合(log が作られていない場合)は空配列。
-@@ -299,27 +292,27 @@ describe('scripts/eas-store-cd.sh のプラットフォーム指定', () => {
+-  return { lines: existsSync(log) ? readFileSync(log, 'utf8').split('\n') : [], out };
++  return {
++    lines: existsSync(log) ? readFileSync(log, "utf8").split("\n") : [],
++    out,
++  };
+ }
+ 
+ // eas-cli の呼び出しだけを抜き出して「サブコマンド --platform X」の形にする。
+ function easCommands(lines: string[]): string[] {
+   return lines
+-    .filter((line) => line.includes('eas-cli'))
++    .filter((line) => line.includes("eas-cli"))
+     .map((line) => {
+       const platform = /--platform (\S+)/.exec(line)?.[1];
+-      return platform ? `${line.split(' ')[3]} ${platform}` : line.split(' ')[3];
++      return platform
++        ? `${line.split(" ")[3]} ${platform}`
++        : line.split(" ")[3];
+     });
+ }
+ 
+-describe('scripts/eas-store-cd.sh のプラットフォーム指定', () => {
++describe("scripts/eas-store-cd.sh のプラットフォーム指定", () => {
+   afterEach(() => {
+     for (const dir of scratch) rmSync(dir, { recursive: true, force: true });
+     scratch = [];
    });
  
-   it('EAS_STORE_PLATFORM が未設定なら従来どおり両方(Android のあとに iOS)', () => {
+-  it('EAS_STORE_PLATFORM が未設定なら従来どおり両方(Android のあとに iOS)', () => {
 -    expect(easCommands(runStoreCd(undefined, {}, { buildList: '[]' }).lines)).toEqual([
-+    expect(easCommands(runStoreCd().lines)).toEqual([
-       'whoami',
-       'init',
+-      'whoami',
+-      'init',
 -      'build:list android',
-       'build android',
-       'submit android',
+-      'build android',
+-      'submit android',
 -      'build:list ios',
-+      'whoami',
-+      'init',
-       'build ios',
-       'submit ios',
+-      'build ios',
+-      'submit ios',
++  it("EAS_STORE_PLATFORM が未設定なら従来どおり両方(Android のあとに iOS)", () => {
++    expect(easCommands(runStoreCd().lines)).toEqual([
++      "whoami",
++      "init",
++      "build android",
++      "submit android",
++      "whoami",
++      "init",
++      "build ios",
++      "submit ios",
      ]);
    });
  
-   it('EAS_STORE_PLATFORM=android は Android のビルドと提出だけ', () => {
+-  it('EAS_STORE_PLATFORM=android は Android のビルドと提出だけ', () => {
 -    const commands = easCommands(runStoreCd('android', {}, { buildList: '[]' }).lines);
 -    expect(commands).toEqual(['whoami', 'init', 'build:list android', 'build android', 'submit android']);
-+    const commands = easCommands(runStoreCd('android').lines);
-+    expect(commands).toEqual(['whoami', 'init', 'build android', 'submit android']);
-     expect(commands.join('\n')).not.toContain(' ios');
+-    expect(commands.join('\n')).not.toContain(' ios');
++  it("EAS_STORE_PLATFORM=android は Android のビルドと提出だけ", () => {
++    const commands = easCommands(runStoreCd("android").lines);
++    expect(commands).toEqual([
++      "whoami",
++      "init",
++      "build android",
++      "submit android",
++    ]);
++    expect(commands.join("\n")).not.toContain(" ios");
    });
  
-   it('EAS_STORE_PLATFORM=ios は iOS のビルドと提出だけ', () => {
+-  it('EAS_STORE_PLATFORM=ios は iOS のビルドと提出だけ', () => {
 -    const commands = easCommands(runStoreCd('ios', {}, { buildList: '[]' }).lines);
 -    expect(commands).toEqual(['whoami', 'init', 'build:list ios', 'build ios', 'submit ios']);
-+    const commands = easCommands(runStoreCd('ios').lines);
-+    expect(commands).toEqual(['whoami', 'init', 'build ios', 'submit ios']);
-     expect(commands.join('\n')).not.toContain(' android');
+-    expect(commands.join('\n')).not.toContain(' android');
++  it("EAS_STORE_PLATFORM=ios は iOS のビルドと提出だけ", () => {
++    const commands = easCommands(runStoreCd("ios").lines);
++    expect(commands).toEqual(["whoami", "init", "build ios", "submit ios"]);
++    expect(commands.join("\n")).not.toContain(" android");
    });
  
-@@ -328,7 +321,7 @@ describe('scripts/eas-store-cd.sh のプラットフォーム指定', () => {
+-  it('EAS_STORE_PLATFORM に android/ios 以外を渡すと失敗する', () => {
+-    expect(() => runStoreCd('windows')).toThrow();
++  it("EAS_STORE_PLATFORM に android/ios 以外を渡すと失敗する", () => {
++    expect(() => runStoreCd("windows")).toThrow();
    });
  
-   it('EXPO_TOKEN が無ければ notice を出して exit 0(eas-cli は 0 回)', () => {
+-  it('EXPO_TOKEN が無ければ notice を出して exit 0(eas-cli は 0 回)', () => {
 -    const { lines, out } = runStoreCd('ios', { EXPO_TOKEN: '' }, { buildList: '[]' });
-+    const { lines, out } = runStoreCd('ios', { EXPO_TOKEN: '' });
-     expect(lines.filter((line) => line.includes('eas-cli'))).toEqual([]);
-     expect(out).toContain('::notice::');
-     expect(out).toContain('EXPO_TOKEN');
-@@ -340,24 +333,24 @@ describe('scripts/eas-store-cd.sh のプラットフォーム指定', () => {
+-    expect(lines.filter((line) => line.includes('eas-cli'))).toEqual([]);
+-    expect(out).toContain('::notice::');
+-    expect(out).toContain('EXPO_TOKEN');
++  it("EXPO_TOKEN が無ければ notice を出して exit 0(eas-cli は 0 回)", () => {
++    const { lines, out } = runStoreCd("ios", { EXPO_TOKEN: "" });
++    expect(lines.filter((line) => line.includes("eas-cli"))).toEqual([]);
++    expect(out).toContain("::notice::");
++    expect(out).toContain("EXPO_TOKEN");
+   });
+ 
+   // eas-cli は ASC キーに Apple チームが紐づいていないと「Apple Team ID:」を問い合わせ、
+@@ -339,101 +367,162 @@ describe('scripts/eas-store-cd.sh のプラットフォーム指定', () => {
+   // getAppleTeamIdFromEnvironmentOrOptionsAsync)。EXPO_APPLE_TEAM_ID があれば問い合わせずに
    // その値を使う。スクリプトは値を受け取ってそのまま eas-cli に渡すだけ(export も
    // 上書きもしない。ジョブの env に config.yaml の secrets から載る)。
-   it('EXPO_APPLE_TEAM_ID があれば、その値でビルドと提出することをログに出す', () => {
+-  it('EXPO_APPLE_TEAM_ID があれば、その値でビルドと提出することをログに出す', () => {
 -    const { lines, out } = runStoreCd('ios', { EXPO_APPLE_TEAM_ID: 'QKZXFCT72' }, { buildList: '[]' });
-+    const { lines, out } = runStoreCd('ios', { EXPO_APPLE_TEAM_ID: 'QKZXFCT72' });
-     expect(out).toContain('QKZXFCT72');
-     expect(out).not.toContain('EXPO_APPLE_TEAM_ID が未設定です');
+-    expect(out).toContain('QKZXFCT72');
+-    expect(out).not.toContain('EXPO_APPLE_TEAM_ID が未設定です');
++  it("EXPO_APPLE_TEAM_ID があれば、その値でビルドと提出することをログに出す", () => {
++    const { lines, out } = runStoreCd("ios", {
++      EXPO_APPLE_TEAM_ID: "QKZXFCT72",
++    });
++    expect(out).toContain("QKZXFCT72");
++    expect(out).not.toContain("EXPO_APPLE_TEAM_ID が未設定です");
      // 値はスクリプトを通って eas-cli に届く(スクリプトが落としていない)。
-     expect(lines).toContain('env EXPO_APPLE_TEAM_ID=QKZXFCT72');
+-    expect(lines).toContain('env EXPO_APPLE_TEAM_ID=QKZXFCT72');
 -    expect(easCommands(lines)).toEqual(['whoami', 'init', 'build:list ios', 'build ios', 'submit ios']);
-+    expect(easCommands(lines)).toEqual(['whoami', 'init', 'build ios', 'submit ios']);
++    expect(lines).toContain("env EXPO_APPLE_TEAM_ID=QKZXFCT72");
++    expect(easCommands(lines)).toEqual([
++      "whoami",
++      "init",
++      "build ios",
++      "submit ios",
++    ]);
    });
  
    // キーに Apple チームが紐づいていれば値は要らない。ここで止めると、正しく設定された
    // リポジトリの提出まで飛ばしてしまう(チームが付いているかはこの環境から分からない)。
-   it('EXPO_APPLE_TEAM_ID が無くても iOS のビルドと提出は止めない(未設定の notice だけ出す)', () => {
+-  it('EXPO_APPLE_TEAM_ID が無くても iOS のビルドと提出は止めない(未設定の notice だけ出す)', () => {
 -    const { lines, out } = runStoreCd('ios', {}, { buildList: '[]' });
-+    const { lines, out } = runStoreCd('ios');
-     expect(out).toContain('EXPO_APPLE_TEAM_ID が未設定です');
+-    expect(out).toContain('EXPO_APPLE_TEAM_ID が未設定です');
 -    expect(easCommands(lines)).toEqual(['whoami', 'init', 'build:list ios', 'build ios', 'submit ios']);
-+    expect(easCommands(lines)).toEqual(['whoami', 'init', 'build ios', 'submit ios']);
++  it("EXPO_APPLE_TEAM_ID が無くても iOS のビルドと提出は止めない(未設定の notice だけ出す)", () => {
++    const { lines, out } = runStoreCd("ios");
++    expect(out).toContain("EXPO_APPLE_TEAM_ID が未設定です");
++    expect(easCommands(lines)).toEqual([
++      "whoami",
++      "init",
++      "build ios",
++      "submit ios",
++    ]);
    });
  
-   it('Android だけのジョブは EXPO_APPLE_TEAM_ID の notice を出さない', () => {
+-  it('Android だけのジョブは EXPO_APPLE_TEAM_ID の notice を出さない', () => {
 -    const { out } = runStoreCd('android', {}, { buildList: '[]' });
-+    const { out } = runStoreCd('android');
-     expect(out).not.toContain('EXPO_APPLE_TEAM_ID');
+-    expect(out).not.toContain('EXPO_APPLE_TEAM_ID');
++  it("Android だけのジョブは EXPO_APPLE_TEAM_ID の notice を出さない", () => {
++    const { out } = runStoreCd("android");
++    expect(out).not.toContain("EXPO_APPLE_TEAM_ID");
    });
  });
-@@ -373,67 +366,90 @@ describe('eas.json の提出と gate の固定', () => {
+ 
+-describe('eas.json の提出と gate の固定', () => {
++describe("eas.json の提出と gate の固定", () => {
+   // 提出の登録だけして待たない。ビルドの処理とストア側の反映はストア側で進み、
+   // CI ジョブが待つべきものではない(ジョブの実行時間上限との兼ね合い)。
+-  it('submit は --no-wait で呼ぶ', () => {
+-    const script = readFileSync(new URL('./scripts/eas-store-cd.sh', import.meta.url), 'utf8');
+-    expect(script).toContain('--no-wait');
++  it("submit は --no-wait で呼ぶ", () => {
++    const script = readFileSync(
++      new URL("./scripts/eas-store-cd.sh", import.meta.url),
++      "utf8",
++    );
++    expect(script).toContain("--no-wait");
+     expect(script).not.toMatch(/submit .*--wait(?!-)/);
+   });
  });
  
  /**
@@ -436,25 +808,11 @@ index a46f92e..d94d4d0 100644
 -  it('バージョンがすでに提出済みなら notice を出してビルドも提出もしない', () => {
 -    const { lines, out } = runStoreCd('ios', {}, { buildList: '[{"id":"b1"}]' });
 -    expect(easCommands(lines)).toEqual(['whoami', 'init', 'build:list ios']);
-+describe('store の gate:提出した版をタグに残して判定する', () => {
-+  it('未提出の版は whoami → init → build → submit の順で進む', () => {
-+    const { lines, out } = runStoreCd('ios');
-+    expect(easCommands(lines)).toEqual(['whoami', 'init', 'build ios', 'submit ios']);
-+    expect(out).toContain('まだストアに提出されていない');
-+    // 提出済みかを Expo に問い合わせない(ローカルビルドは記録を残さないので、
-+    // 問い合わせても「未提出」しか返らない)。
-+    expect(lines.join('\n')).not.toContain('build:list');
-+  });
-+
-+  it('同じ版のタグがすでにあれば、ビルドも提出もしない', () => {
-+    const { lines, out } = runStoreCd('ios', { TAG_EXISTS: `store-ios-v${appVersion}` });
-+    expect(lines.filter((line) => line.includes('eas-cli'))).toEqual([]);
-     expect(out).toContain('::notice::');
-     expect(out).toContain('提出済み');
+-    expect(out).toContain('::notice::');
+-    expect(out).toContain('提出済み');
 -    expect(out).not.toContain('ビルドと提出を行います');
-+    expect(lines.filter((line) => line.startsWith('git push'))).toEqual([]);
-   });
- 
+-  });
+-
 -  it('未提出のバージョンは whoami → init → build:list → build → submit の順で進む', () => {
 -    const { lines, out } = runStoreCd('ios', {}, { buildList: '[]' });
 -    expect(easCommands(lines)).toEqual(['whoami', 'init', 'build:list ios', 'build ios', 'submit ios']);
@@ -477,29 +835,59 @@ index a46f92e..d94d4d0 100644
 -    const { lines, out } = runStoreCd('ios', {}, {
 -      buildListIos: '[]',
 -      rawBuildListIos: '[{"id":"b1","status":"errored"},{"id":"b2","status":"canceled"}]',
--    });
++describe("store の gate:提出した版をタグに残して判定する", () => {
++  it("未提出の版は whoami → init → build → submit の順で進む", () => {
++    const { lines, out } = runStoreCd("ios");
++    expect(easCommands(lines)).toEqual([
++      "whoami",
++      "init",
++      "build ios",
++      "submit ios",
++    ]);
++    expect(out).toContain("まだストアに提出されていない");
++    // 提出済みかを Expo に問い合わせない(ローカルビルドは記録を残さないので、
++    // 問い合わせても「未提出」しか返らない)。
++    expect(lines.join("\n")).not.toContain("build:list");
++  });
++
++  it("同じ版のタグがすでにあれば、ビルドも提出もしない", () => {
++    const { lines, out } = runStoreCd("ios", {
++      TAG_EXISTS: `store-ios-v${appVersion}`,
+     });
 -    expect(out).not.toContain('提出済みとしてスキップします');
 -    expect(out).toContain('まだストアに提出されていない');
 -    expect(easCommands(lines)).toEqual(['whoami', 'init', 'build:list ios', 'build ios', 'submit ios']);
 -    const buildList = lines.find((line) => line.includes('build:list'));
 -    expect(buildList).toContain('--status finished');
-+  it('タグは提出が済んだあとに記録する(途中で落ちた実行は何も残さない)', () => {
-+    const { lines } = runStoreCd('android');
-+    const submit = lines.findIndex((line) => line.includes('submit --platform'));
++    expect(lines.filter((line) => line.includes("eas-cli"))).toEqual([]);
++    expect(out).toContain("::notice::");
++    expect(out).toContain("提出済み");
++    expect(lines.filter((line) => line.startsWith("git push"))).toEqual([]);
++  });
++
++  it("タグは提出が済んだあとに記録する(途中で落ちた実行は何も残さない)", () => {
++    const { lines } = runStoreCd("android");
++    const submit = lines.findIndex((line) =>
++      line.includes("submit --platform"),
++    );
 +    const push = lines.findIndex(
-+      (line) => line === `git push origin HEAD:refs/tags/store-android-v${appVersion}`,
++      (line) =>
++        line === `git push origin HEAD:refs/tags/store-android-v${appVersion}`,
 +    );
 +    expect(submit).toBeGreaterThanOrEqual(0);
 +    expect(push).toBeGreaterThan(submit);
    });
  
-   it('両プラットフォームを回すとき、提出済みの片方だけをスキップする', () => {
+-  it('両プラットフォームを回すとき、提出済みの片方だけをスキップする', () => {
 -    // Android は提出済み、iOS は未提出。iOS の build と submit だけが走る。
 -    const { lines } = runStoreCd(undefined, {}, { buildListAndroid: '[{"id":"b1"}]', buildListIos: '[]' });
++  it("両プラットフォームを回すとき、提出済みの片方だけをスキップする", () => {
 +    // Android のタグだけがある。iOS の build と submit だけが走る。
-+    const { lines } = runStoreCd(undefined, { TAG_EXISTS: `store-android-v${appVersion}` });
++    const { lines } = runStoreCd(undefined, {
++      TAG_EXISTS: `store-android-v${appVersion}`,
++    });
      expect(
-       easCommands(lines).filter((command) => command.startsWith('build') || command.startsWith('submit')),
+-      easCommands(lines).filter((command) => command.startsWith('build') || command.startsWith('submit')),
 -    ).toEqual([
 -      'build:list android',
 -      'build:list ios',
@@ -508,9 +896,15 @@ index a46f92e..d94d4d0 100644
 -    ]);
 -    // 両方の gate 問い合わせが走っている(Android の提出済み判定が iOS を保護しない)。
 -    expect(lines.filter((line) => line.includes('build:list')).length).toBe(2);
-+    ).toEqual(['build ios', 'submit ios']);
++      easCommands(lines).filter(
++        (command) =>
++          command.startsWith("build") || command.startsWith("submit"),
++      ),
++    ).toEqual(["build ios", "submit ios"]);
 +    // タグの問い合わせは両方のプラットフォームで走る(片方の記録がもう片方を隠さない)。
-+    expect(lines.filter((line) => line.startsWith('git ls-remote')).length).toBe(2);
++    expect(
++      lines.filter((line) => line.startsWith("git ls-remote")).length,
++    ).toBe(2);
 +  });
 +});
 +
@@ -519,53 +913,176 @@ index a46f92e..d94d4d0 100644
 + * `eas submit --path <同じパス>` が提出する。パスが食い違うと、ビルドは通るのに提出だけが
 + * 「ファイルが無い」で落ちる——しかも 30 分のビルドのあとで。
 + */
-+describe('scripts/eas-store-cd.sh のローカルビルドと提出', () => {
++describe("scripts/eas-store-cd.sh のローカルビルドと提出", () => {
 +  afterEach(() => {
 +    for (const dir of scratch) rmSync(dir, { recursive: true, force: true });
 +    scratch = [];
 +  });
 +
-+  it('build は --local と --output で作り、submit が同じパスを --path で渡す', () => {
-+    const { lines } = runStoreCd('android');
-+    const build = lines.find((line) => line.includes('eas-cli') && line.includes('build --platform'));
-+    expect(build).toContain('--local');
++  it("build は --local と --output で作り、submit が同じパスを --path で渡す", () => {
++    const { lines } = runStoreCd("android");
++    const build = lines.find(
++      (line) => line.includes("eas-cli") && line.includes("build --platform"),
++    );
++    expect(build).toContain("--local");
 +    // --wait はクラウドビルドの待ち合わせ。ローカルでは前で終わるまで走る。
 +    expect(build).not.toMatch(/--wait(?!-)/);
-+    const output = /--output (\S+)/.exec(build ?? '')?.[1];
++    const output = /--output (\S+)/.exec(build ?? "")?.[1];
 +    expect(output).toBeTruthy();
 +    // スタブは --output のパスに成果物を書く。実在する = スクリプトの確認を通った。
 +    expect(existsSync(output!)).toBe(true);
-+    expect(readFileSync(output!, 'utf8')).toBe('built-by-local-build');
-+    const submit = lines.find((line) => line.includes('eas-cli') && line.includes('submit --platform'));
++    expect(readFileSync(output!, "utf8")).toBe("built-by-local-build");
++    const submit = lines.find(
++      (line) => line.includes("eas-cli") && line.includes("submit --platform"),
++    );
 +    expect(submit).toContain(`--path ${output}`);
 +    // --latest は EAS 上に記録されたビルドを指すので、ローカルビルドでは使えない。
-+    expect(submit).not.toContain('--latest');
++    expect(submit).not.toContain("--latest");
 +  });
 +
-+  it('成果物の拡張子はプラットフォームのもの(AAB / IPA)', () => {
-+    expect(runStoreCd('android').lines.find((line) => line.includes('--output'))).toMatch(
-+      /--output \S+\.aab$/,
-+    );
-+    expect(runStoreCd('ios').lines.find((line) => line.includes('--output'))).toMatch(/--output \S+\.ipa$/);
++  it("成果物の拡張子はプラットフォームのもの(AAB / IPA)", () => {
++    expect(
++      runStoreCd("android").lines.find((line) => line.includes("--output")),
++    ).toMatch(/--output \S+\.aab$/);
++    expect(
++      runStoreCd("ios").lines.find((line) => line.includes("--output")),
++    ).toMatch(/--output \S+\.ipa$/);
    });
  });
  
-@@ -487,8 +503,12 @@ describe('gate-range.sh が比べる 2 点(scripts/eas-cd.sh 経由)', () => {
+@@ -449,20 +538,23 @@ describe('store の gate:提出済みかで判定する', () => {
+  * いて、ほかの 2 つは gate-range.sh を使い続けている」ことと、gate-range.sh の
+  * cat-file の欠陥が直っていること、に分けて確かめる。
+  */
+-describe('gate の共有と gate-range.sh の欠陥修正', () => {
+-  it('eas-cd.sh と recipes-cd.sh は gate の比較対象を scripts/gate-range.sh に任せる', () => {
+-    for (const path of ['./scripts/eas-cd.sh', './scripts/recipes-cd.sh']) {
+-      const script = readFileSync(new URL(path, import.meta.url), 'utf8');
+-      expect(script, path).toContain('gate-range.sh');
+-      expect(script, path).not.toContain('diff --name-only HEAD^ HEAD');
++describe("gate の共有と gate-range.sh の欠陥修正", () => {
++  it("eas-cd.sh と recipes-cd.sh は gate の比較対象を scripts/gate-range.sh に任せる", () => {
++    for (const path of ["./scripts/eas-cd.sh", "./scripts/recipes-cd.sh"]) {
++      const script = readFileSync(new URL(path, import.meta.url), "utf8");
++      expect(script, path).toContain("gate-range.sh");
++      expect(script, path).not.toContain("diff --name-only HEAD^ HEAD");
+     }
+   });
+ 
+   // git cat-file -e "X^"^{commit}" は X が存在しないときに X^ の親(祖父母)を見て
+   // 「ある」と答えていた。リビジョンの存在確認は rev-parse --verify -q で行う。
+-  it('gate-range.sh はリビジョンの存在確認に rev-parse --verify を使う(cat-file の祖父母バグの修正)', () => {
+-    const gateRange = readFileSync(new URL('./scripts/gate-range.sh', import.meta.url), 'utf8');
+-    expect(gateRange).toContain('git rev-parse --verify -q');
++  it("gate-range.sh はリビジョンの存在確認に rev-parse --verify を使う(cat-file の祖父母バグの修正)", () => {
++    const gateRange = readFileSync(
++      new URL("./scripts/gate-range.sh", import.meta.url),
++      "utf8",
++    );
++    expect(gateRange).toContain("git rev-parse --verify -q");
+     expect(gateRange).not.toMatch(/git cat-file/);
+   });
+ });
+@@ -474,10 +566,10 @@ describe('gate の共有と gate-range.sh の欠陥修正', () => {
+  * している間に main が進むと、後続のジョブの HEAD は配るコミットではなくなる
+  * (run 48813336776 で stores-ios が実際に踏んだ)。gate はそこを見てはいけない。
+  */
+-describe('gate-range.sh が比べる 2 点(scripts/eas-cd.sh 経由)', () => {
++describe("gate-range.sh が比べる 2 点(scripts/eas-cd.sh 経由)", () => {
+   const dispatchedRange = `${DISPATCHED_SHA}^ ${DISPATCHED_SHA}`;
+ 
+-  it('チェックアウトが進んでいても、この run が配るコミット(GITHUB_SHA)で判定する', () => {
++  it("チェックアウトが進んでいても、この run が配るコミット(GITHUB_SHA)で判定する", () => {
+     const { lines, out } = runPreviewCd({
+       head: HEAD_SHA,
+       githubSha: DISPATCHED_SHA,
+@@ -487,83 +579,235 @@ describe('gate-range.sh が比べる 2 点(scripts/eas-cd.sh 経由)', () => {
      // スタブは HEAD^ HEAD では「変更なし」を返す。ビルドまで進んだこと自体が、
      // gate がチェックアウトではなく配るコミットを見た証拠になる。
      expect(
 -      lines.filter((line) => line.includes('build --platform')),
 -    ).toContain('npx --yes eas-cli@28.2.0 build --platform android --profile preview --non-interactive --wait');
+-    expect(lines).toContain(`git diff --name-only ${dispatchedRange} -- app.json`);
+-    expect(lines.join('\n')).not.toContain('HEAD^ HEAD');
 +      lines
-+        .filter((line) => line.includes('build --platform'))
-+        .map((line) => line.replace(/--output \S+/, '--output <apk>')),
++        .filter((line) => line.includes("build --platform"))
++        .map((line) => line.replace(/--output \S+/, "--output <apk>")),
 +    ).toContain(
-+      'npx --yes eas-cli@28.2.0 build --platform android --profile preview --non-interactive --local --output <apk>',
++      "npx --yes eas-cli@28.2.0 build --platform android --profile preview --non-interactive --local --output <apk>",
 +    );
-     expect(lines).toContain(`git diff --name-only ${dispatchedRange} -- app.json`);
-     expect(lines.join('\n')).not.toContain('HEAD^ HEAD');
++    expect(lines).toContain(
++      `git diff --name-only ${dispatchedRange} -- app.json`,
++    );
++    expect(lines.join("\n")).not.toContain("HEAD^ HEAD");
      // 何を比べたのかはログに残す。
-@@ -534,26 +554,79 @@ describe('gate-range.sh が比べる 2 点(scripts/eas-cd.sh 経由)', () => {
+-    expect(out).toContain('配るコミットは 7538f29');
+-    expect(out).toContain('60cd742');
++    expect(out).toContain("配るコミットは 7538f29");
++    expect(out).toContain("60cd742");
+   });
+ 
+-  it('HEAD がどこを指していても、比べる 2 点は変わらない', () => {
++  it("HEAD がどこを指していても、比べる 2 点は変わらない", () => {
+     const rangeFor = (head: string): string =>
+-      runPreviewCd({ head, githubSha: DISPATCHED_SHA, changedRange: dispatchedRange })
+-        .lines.filter((line) => line.startsWith('git diff '))
+-        .join('\n');
+-
+-    expect(rangeFor(HEAD_SHA)).toBe(rangeFor('0123456789abcdef0123456789abcdef01234567'));
+-    expect(rangeFor(HEAD_SHA)).toContain('-- app.json');
++      runPreviewCd({
++        head,
++        githubSha: DISPATCHED_SHA,
++        changedRange: dispatchedRange,
++      })
++        .lines.filter((line) => line.startsWith("git diff "))
++        .join("\n");
++
++    expect(rangeFor(HEAD_SHA)).toBe(
++      rangeFor("0123456789abcdef0123456789abcdef01234567"),
++    );
++    expect(rangeFor(HEAD_SHA)).toContain("-- app.json");
+   });
+ 
+-  it('dispatch された push が渡されていれば、そちらを使う(GITHUB_SHA より優先)', () => {
++  it("dispatch された push が渡されていれば、そちらを使う(GITHUB_SHA より優先)", () => {
+     const { lines } = runPreviewCd({
+       head: HEAD_SHA,
+       githubSha: HEAD_SHA,
+-      pushBefore: '1111111111111111111111111111111111111111',
+-      pushAfter: '2222222222222222222222222222222222222222',
+-      changedRange: '1111111111111111111111111111111111111111 2222222222222222222222222222222222222222',
++      pushBefore: "1111111111111111111111111111111111111111",
++      pushAfter: "2222222222222222222222222222222222222222",
++      changedRange:
++        "1111111111111111111111111111111111111111 2222222222222222222222222222222222222222",
+     });
+ 
+     expect(lines).toContain(
+-      'git diff --name-only 1111111111111111111111111111111111111111 2222222222222222222222222222222222222222 -- app.json',
++      "git diff --name-only 1111111111111111111111111111111111111111 2222222222222222222222222222222222222222 -- app.json",
+     );
+   });
+ 
+-  it('配るコミットがチェックアウトの履歴に無ければ、深くして探し、駄目なら理由を言って止まる', () => {
++  it("配るコミットがチェックアウトの履歴に無ければ、深くして探し、駄目なら理由を言って止まる", () => {
+     let thrown: { stdout?: unknown; stderr?: unknown } | undefined;
+     try {
+-      runPreviewCd({ githubSha: DISPATCHED_SHA, changedRange: dispatchedRange, missingCommits: true });
++      runPreviewCd({
++        githubSha: DISPATCHED_SHA,
++        changedRange: dispatchedRange,
++        missingCommits: true,
++      });
+     } catch (error) {
+       thrown = error as { stdout?: unknown; stderr?: unknown };
+     }
+ 
+-    expect(String(thrown?.stdout ?? '')).toContain('::warning::');
+-    expect(String(thrown?.stderr ?? '')).toContain('比較の起点');
++    expect(String(thrown?.stdout ?? "")).toContain("::warning::");
++    expect(String(thrown?.stderr ?? "")).toContain("比較の起点");
+   });
  });
  
  /**
@@ -577,7 +1094,12 @@ index a46f92e..d94d4d0 100644
 + * ジョブの目的がそれ)。同じ版で流し直したときに Release が増え続けないことも見る。
   */
 -describe('config.yaml のストア提出ジョブ', () => {
-+describe('scripts/eas-cd.sh が APK を人が取れる場所に置く', () => {
+-  it('stores は stores-android と stores-ios に分かれ、各ジョブは 1 プラットフォームだけ渡す', () => {
+-    const doc = parseDocument(readFileSync(new URL('./.github/atomaton/config.yaml', import.meta.url), 'utf8'));
+-    const entries = (
+-      doc.toJS() as { deploy: { on_merge: { name: string; secrets?: string[]; commands?: string[] }[] } }
+-    ).deploy.on_merge;
++describe("scripts/eas-cd.sh が APK を人が取れる場所に置く", () => {
 +  const dispatchedRange = `${DISPATCHED_SHA}^ ${DISPATCHED_SHA}`;
 +
 +  afterEach(() => {
@@ -585,36 +1107,45 @@ index a46f92e..d94d4d0 100644
 +    scratch = [];
 +  });
 +
-+  it('--local のビルドが作った APK を、版ごとの Release に添える', () => {
++  it("--local のビルドが作った APK を、版ごとの Release に添える", () => {
 +    const { lines, out } = runPreviewCd({
 +      head: HEAD_SHA,
 +      githubSha: DISPATCHED_SHA,
 +      changedRange: dispatchedRange,
 +    });
 +    const output = /--output (\S+)/.exec(
-+      lines.find((line) => line.includes('build --platform')) ?? '',
++      lines.find((line) => line.includes("build --platform")) ?? "",
 +    )?.[1];
 +    expect(output).toBeTruthy();
 +    // スタブは --output のパスに成果物を書く。実在する = スクリプトの確認を通った。
-+    expect(readFileSync(output!, 'utf8')).toBe('built-by-local-build');
-+    expect(lines.some((line) => line.startsWith(`gh release create preview-v${appVersion}`))).toBe(true);
-+    expect(lines.find((line) => line.startsWith('gh release upload'))).toBe(
++    expect(readFileSync(output!, "utf8")).toBe("built-by-local-build");
++    expect(
++      lines.some((line) =>
++        line.startsWith(`gh release create preview-v${appVersion}`),
++      ),
++    ).toBe(true);
++    expect(lines.find((line) => line.startsWith("gh release upload"))).toBe(
 +      `gh release upload preview-v${appVersion} ${output} --clobber`,
 +    );
 +    expect(out).toContain(`releases/tag/preview-v${appVersion}`);
 +  });
 +
-+  it('同じ版の Release がすでにあれば作り直さず、APK だけ差し替える', () => {
++  it("同じ版の Release がすでにあれば作り直さず、APK だけ差し替える", () => {
 +    const { lines } = runPreviewCd({
 +      head: HEAD_SHA,
 +      githubSha: DISPATCHED_SHA,
 +      changedRange: dispatchedRange,
 +      releaseExists: true,
 +    });
-+    expect(lines.some((line) => line.startsWith('gh release create'))).toBe(false);
-+    expect(lines.some((line) => line.startsWith('gh release upload') && line.endsWith('--clobber'))).toBe(
-+      true,
++    expect(lines.some((line) => line.startsWith("gh release create"))).toBe(
++      false,
 +    );
++    expect(
++      lines.some(
++        (line) =>
++          line.startsWith("gh release upload") && line.endsWith("--clobber"),
++      ),
++    ).toBe(true);
 +  });
 +});
 +
@@ -623,7 +1154,7 @@ index a46f92e..d94d4d0 100644
 + * プラットフォームごとに分かれ、それぞれのランナーで `eas build --local` を走らせる。
 + * インデントの崩れ(2 個目の `- name:` の段違い)はここで検出する。
 + */
-+describe('config.yaml のアプリビルドのジョブ', () => {
++describe("config.yaml のアプリビルドのジョブ", () => {
 +  type Entry = {
 +    name: string;
 +    secrets?: string[];
@@ -634,30 +1165,49 @@ index a46f92e..d94d4d0 100644
 +  };
 +  const entries = (
 +    parseDocument(
-+      readFileSync(new URL('./.github/atomaton/config.yaml', import.meta.url), 'utf8'),
++      readFileSync(
++        new URL("./.github/atomaton/config.yaml", import.meta.url),
++        "utf8",
++      ),
 +    ).toJS() as { deploy: { on_merge: Entry[] } }
 +  ).deploy.on_merge;
-+  const byName = Object.fromEntries(entries.map((entry) => [entry.name, entry])) as Record<string, Entry>;
++  const byName = Object.fromEntries(
++    entries.map((entry) => [entry.name, entry]),
++  ) as Record<string, Entry>;
 +
-   it('stores は stores-android と stores-ios に分かれ、各ジョブは 1 プラットフォームだけ渡す', () => {
--    const doc = parseDocument(readFileSync(new URL('./.github/atomaton/config.yaml', import.meta.url), 'utf8'));
--    const entries = (
--      doc.toJS() as { deploy: { on_merge: { name: string; secrets?: string[]; commands?: string[] }[] } }
--    ).deploy.on_merge;
++  it("stores は stores-android と stores-ios に分かれ、各ジョブは 1 プラットフォームだけ渡す", () => {
      expect(entries.map((entry) => entry.name)).toEqual([
-       'recipes',
-       'android-preview',
+-      'recipes',
+-      'android-preview',
 -      // Android を先に: 提出が通る可能性があるのは Android だけ(eas.json に
 -      // ascAppId が入るまで iOS はどの道でも落ちる)。fail-fast で後続が止まる
 -      // ので、落ちるものを前に置かない。
-       'stores-android',
-       'stores-ios',
+-      'stores-android',
+-      'stores-ios',
++      "recipes",
++      "android-preview",
++      "stores-android",
++      "stores-ios",
      ]);
 -    const byName = Object.fromEntries(entries.map((entry) => [entry.name, entry]));
      // 資格情報(ASC キー、証明書・プロファイル、サービスアカウントキー、キーストア)は
      // どちらも Expo 側の割り当てを eas-cli が読む。iOS だけは Apple のチーム ID も
      // 渡す——キーに Apple チームが紐づいていないと、非対話ではチーム ID の問い合わせで
-@@ -566,4 +639,29 @@ describe('config.yaml のストア提出ジョブ', () => {
+     // 止まるため(Android の提出はこの値を使わない)。
+-    expect(byName['stores-ios'].secrets).toEqual(['EXPO_TOKEN', 'EXPO_APPLE_TEAM_ID']);
+-    expect(byName['stores-android'].secrets).toEqual(['EXPO_TOKEN']);
+-    for (const entry of entries.filter((entry) => entry.name.startsWith('stores-'))) {
++    expect(byName["stores-ios"].secrets).toEqual([
++      "EXPO_TOKEN",
++      "EXPO_APPLE_TEAM_ID",
++    ]);
++    expect(byName["stores-android"].secrets).toEqual(["EXPO_TOKEN"]);
++    for (const entry of entries.filter((entry) =>
++      entry.name.startsWith("stores-"),
++    )) {
+       expect(entry.commands).toEqual([
+-        `EAS_STORE_PLATFORM=${entry.name.slice('stores-'.length)} bash scripts/eas-store-cd.sh`,
++        `EAS_STORE_PLATFORM=${entry.name.slice("stores-".length)} bash scripts/eas-store-cd.sh`,
        ]);
      }
    });
@@ -665,26 +1215,64 @@ index a46f92e..d94d4d0 100644
 +  // ローカルビルドの道具はランナーのイメージから来る。iOS は macOS でしかビルドできず、
 +  // Android を macOS で走らせるのは課金の無駄。`-latest` ではなく版を書いているのは、
 +  // Xcode と Android SDK / NDK の版がビルドの成否を決めるため。
-+  it('ビルドのジョブはプラットフォームに合ったランナーで走る', () => {
-+    expect(byName['android-preview'].runs_on).toBe('ubuntu-24.04');
-+    expect(byName['stores-android'].runs_on).toBe('ubuntu-24.04');
-+    expect(byName['stores-ios'].runs_on).toBe('macos-15');
++  it("ビルドのジョブはプラットフォームに合ったランナーで走る", () => {
++    expect(byName["android-preview"].runs_on).toBe("ubuntu-24.04");
++    expect(byName["stores-android"].runs_on).toBe("ubuntu-24.04");
++    expect(byName["stores-ios"].runs_on).toBe("macos-15");
 +  });
 +
 +  // ローカルビルドはクラウドより遅い(依存の取得からやり直す)。待ちの上限は
 +  // 「最も長い timeout + 15 分のキュー × wave 数」で 330 分なので、1 wave に
 +  // 収まっていることを確かめる(超えると設定が拒否される)。
-+  it('ローカルビルドの timeout_minutes は大きく、1 wave の待ちの上限に収まる', () => {
-+    const builds = ['android-preview', 'stores-android', 'stores-ios'].map((name) => byName[name]);
++  it("ローカルビルドの timeout_minutes は大きく、1 wave の待ちの上限に収まる", () => {
++    const builds = ["android-preview", "stores-android", "stores-ios"].map(
++      (name) => byName[name],
++    );
 +    for (const entry of builds) {
 +      expect(entry.timeout_minutes).toBeGreaterThanOrEqual(90);
 +      expect(entry.timeout_minutes).toBeLessThanOrEqual(360);
-+      // wave を書かない = wave 1。並列に走る(同じ wave に同じプラットフォームを
-+      // 2 つ置かないことは stores-* の分割が担保する)。
++      // wave を書かない = wave 1。並列に走る。
 +      expect(entry.wave ?? 1).toBe(1);
 +    }
-+    const longest = Math.max(...builds.map((entry) => entry.timeout_minutes ?? 0));
++    const longest = Math.max(
++      ...builds.map((entry) => entry.timeout_minutes ?? 0),
++    );
 +    expect(longest + 15).toBeLessThanOrEqual(330);
++
++    // 同じプラットフォームの production ビルドを同じ wave に 2 つ置かない
++    // (versionCode の read-modify-write が競合する)。preview は採番しないので
++    // ここでは数えない——android-preview と stores-android は同じ Android でもよい。
++    const storeBuilds = entries
++      .filter((entry) =>
++        entry.commands?.some((command) => command.includes("eas-store-cd.sh")),
++      )
++      .map(
++        (entry) =>
++          `${/EAS_STORE_PLATFORM=(\w+)/.exec(entry.commands?.join(" ") ?? "")?.[1]}@${entry.wave ?? 1}`,
++      );
++    expect(storeBuilds.length).toBeGreaterThan(0);
++    expect(new Set(storeBuilds).size).toBe(storeBuilds.length);
++  });
++
++  // リリースの merge-release は、マージしたデプロイ run を最後まで待つ。待ちの予算が
++  // 計画より短いと、まだ走っているデプロイを「失敗」として報告する。計画の上限は
++  // 「最長の timeout + 15 分のキュー」に計画ジョブの 5 分を足したもの。これに、
++  // merge-release が待つ前に行う 3 つのポーリング(必須チェックの登録 15 分・マージ
++  // コミット 10 分・run の発見 10 分)を足した値より長く取る。
++  it("リリースの待ち予算はデプロイの計画より長い", () => {
++    const workflow = parseDocument(
++      readFileSync(
++        new URL("./.github/workflows/release.yml", import.meta.url),
++        "utf8",
++      ),
++    ).toJS() as { jobs: Record<string, { "timeout-minutes"?: number }> };
++    const budget = workflow.jobs["merge-release"]["timeout-minutes"] ?? 0;
++    const builds = ["android-preview", "stores-android", "stores-ios"].map(
++      (name) => byName[name],
++    );
++    const planMinutes =
++      Math.max(...builds.map((entry) => entry.timeout_minutes ?? 0)) + 15 + 5;
++    expect(budget).toBeGreaterThanOrEqual(planMinutes + 35);
 +  });
  });
 diff --git a/scripts/eas-cd.sh b/scripts/eas-cd.sh
@@ -762,10 +1350,10 @@ index 6087081..5d7f01f 100644
 +gh release upload "$release" "$apk" --clobber
 +echo "::notice::APK は ${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY:-}/releases/tag/${release} から落とせます。"
 diff --git a/scripts/eas-store-cd.sh b/scripts/eas-store-cd.sh
-index 8425e60..c1c0d3e 100755
+index 8425e60..f06cc61 100755
 --- a/scripts/eas-store-cd.sh
 +++ b/scripts/eas-store-cd.sh
-@@ -1,66 +1,60 @@
+@@ -1,66 +1,63 @@
  #!/usr/bin/env bash
 -# ストア提出の CD(EAS Build + EAS Submit)。
 +# ストア提出の CD(EAS Build のローカルビルド → EAS Submit)。
@@ -854,8 +1442,11 @@ index 8425e60..c1c0d3e 100755
 +# 書き戻す(28.2.0 の resolveRemoteVersionCodeAsync)。read-modify-write なので、同じ
 +# プラットフォームのビルドを 2 本同時に走らせると同じ値を 2 本が取り、片方がストアに
 +# 弾かれる。Android と iOS は別のカウンタ(プラットフォームと applicationIdentifier で
-+# 引く)なので、stores-android と stores-ios を並列に走らせるのは安全。**同じ
-+# プラットフォームのエントリを 2 つに増やすときは、wave を分けること。**
++# 引く)なので、stores-android と stores-ios を並列に走らせるのは安全。**versionCode を
++# 上げる production のビルドを、同じプラットフォームで 2 本同時に走らせないこと(wave を
++# 分ける)。** preview プロファイルは autoIncrement を持たないので採番しない
++# (`scripts/eas-cd.sh` の android-preview は stores-android と同じ wave にいても競合
++# しない)。
  #
  # 前提: environment.setup_commands(npm ci と npm run db:recipes)が先に走っていること。
 -# ビルド本体は EAS のサーバーで走り、依存はそちらで入れる(eas-build-post-install が
@@ -874,7 +1465,7 @@ index 8425e60..c1c0d3e 100755
  case "${EAS_STORE_PLATFORM:-}" in
    "") platforms=(android ios) ;;
    android | ios) platforms=("$EAS_STORE_PLATFORM") ;;
-@@ -70,32 +64,10 @@ case "${EAS_STORE_PLATFORM:-}" in
+@@ -70,32 +67,10 @@ case "${EAS_STORE_PLATFORM:-}" in
      ;;
  esac
  
@@ -909,7 +1500,7 @@ index 8425e60..c1c0d3e 100755
  if [ -z "${EXPO_TOKEN:-}" ]; then
    echo "::notice::ストア提出に要るシークレット(EXPO_TOKEN)が未設定のため、ビルドも提出も行いません。設定は README の「ストア提出」を見てください。"
    exit 0
-@@ -115,42 +87,49 @@ case " ${platforms[*]} " in
+@@ -115,42 +90,49 @@ case " ${platforms[*]} " in
      ;;
  esac
  
