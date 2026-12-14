@@ -116,33 +116,36 @@ deploy:
   #   secrets: [STAGING_TOKEN]
   #   commands: ["./deploy.sh staging"]
   #
-  # アプリビルドの CD(EAS Build)。main への push ごとに呼ばれるが、絞り込みは
-  # scripts/eas-cd.sh が行う: app.json の expo.version が上がったときだけ EAS で
-  # Android の APK を作る(preview プロファイル)。APK の URL はジョブのログに出る。
-  # eas.json の appVersionSource は remote なので versionCode は Expo 側で上がり、
-  # この gate に必要なのは app.json のバージョンを上げることだけ。
+  # アプリのビルドは EAS のサーバー(クラウドビルド枠)ではなく、このジョブのランナー上で
+  # `eas build --local` として走らせる(scripts/eas-cd.sh と scripts/eas-store-cd.sh)。
+  # だからランナーにはビルドの道具が要る:
+  #   ubuntu-24.04  Android SDK・NDK・Java 17(GitHub のイメージに同梱)
+  #   macos-15      Xcode・CocoaPods・fastlane(iOS は macOS でしかビルドできない)
+  # `-latest` ではなく版を書いているのは、この道具の版がビルドの成否を決めるため。
+  # イメージが上がれば黙って変わる。
+  #
+  # timeout_minutes はローカルビルド用に大きくとってある: クラウドと違って依存の取得から
+  # やり直すので 1 本 20〜60 分かかる。1 wave の待ちは「その wave の最大 timeout + 15 分」
+  # で、330 分の上限に収まる必要がある(3 つとも wave 1 なので 180 + 15)。
+  #
+  # 3 つとも wave 1(既定)で、互いに並列に走る。versionCode の採番が競合しないのは、
+  # カウンタがプラットフォームごとに別だから(Android と iOS は別の値を読む)。同じ
+  # プラットフォームのエントリを 2 つに増やすと、2 本が同じ versionCode を読んで書き
+  # 戻し、片方がストアに弾かれる——そのときは wave を分ける(理由の全文は
+  # scripts/eas-store-cd.sh の先頭)。
+  #
+  # preview の APK は実機へ持っていけるように GitHub の Release に添える(--local の
+  # ビルドは URL を出さないため)。ストア提出の「もう出した版か」は git のタグ
+  # `store-<platform>-v<version>` で見る(ローカルビルドは EAS にビルドの記録を
+  # 作らないので、build:list では判定できない)。
     - name: android-preview
+      runs_on: ubuntu-24.04
+      timeout_minutes: 90
       secrets: [EXPO_TOKEN]
       commands: ["bash scripts/eas-cd.sh"]
-  # ストア提出の CD(EAS Build の production + EAS Submit)。main への push ごとに
-  # 呼ばれるが、絞り込みは scripts/eas-store-cd.sh が行う: まだストアに提出して
-  # いない版のときだけ、EAS で作って提出する(stores-android は Play Console の内部
-  # テストへ、stores-ios は TestFlight へ)。資格情報(ASC API キー、iOS の証明書・
-  # プロファイル、Google のサービスアカウントキー、キーストア)は Expo 側の割り当てを
-  # eas-cli が読むので、シークレットは EXPO_TOKEN と、iOS の EXPO_APPLE_TEAM_ID だけ。
-  # EXPO_APPLE_TEAM_ID が要るのは、Expo 側の ASC キーが Issuer ID ありのチームキーで、
-  # かつキーに Apple チームが紐づいていないとき(eas-cli は teamId をキーから取れないと
-  # 「Apple Team ID:」を問い合わせ、非対話の CI ではそこで止まる)。個人キー
-  # (Issuer ID なし)は eas-cli が Apple の認証自体を飛ばすので、この値では変わらない。
-  # ASC キーを GitHub に置いても `eas credentials` では取り出せず(ダウンロードできるのは
-  # 証明書とプロファイル)、非対話でできることも変わらない。
-  # ジョブをプラットフォームごとに分けてあるのは、1 つのジョブで両方を --wait で
-  # 順に待つとジョブの実行時間上限(60分)に当たるため(EAS_STORE_PLATFORM が
-  # 各ジョブに 1 つ渡る)。ジョブは宣言順に 1 つずつ走るので、片方が落ちればもう
-  # 片方は始まらない。stores-android を先に置く: Android の提出は Play Console の
-  # アプリが作成済みなので通る可能性があり、iOS の提出は eas.json に ascAppId が入る
-  # まではどの道でも落ちる(fail-fast で後続が止まるから、落ちるものを前に置かない)。
     - name: stores-android
+      runs_on: ubuntu-24.04
+      timeout_minutes: 120
       secrets: [EXPO_TOKEN]
       commands: ["EAS_STORE_PLATFORM=android bash scripts/eas-store-cd.sh"]
     # iOS だけ EXPO_APPLE_TEAM_ID を渡す。eas-cli は ASC キーに Apple チームが
@@ -151,6 +154,8 @@ deploy:
     # tryAuthenticateAppStoreWithEasAscApiKeyAsync → authenticateWithApiKeyAsync →
     # resolveAppleTeamAsync)。値は Apple Developer の Team ID(10 文字)。
     - name: stores-ios
+      runs_on: macos-15
+      timeout_minutes: 180
       secrets: [EXPO_TOKEN, EXPO_APPLE_TEAM_ID]
       commands: ["EAS_STORE_PLATFORM=ios bash scripts/eas-store-cd.sh"]
 

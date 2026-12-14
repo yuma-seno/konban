@@ -1,22 +1,28 @@
 #!/usr/bin/env bash
-# アプリビルドの CD(EAS Build)。
+# アプリビルドの CD(Android の preview APK)。
 #
 # `.github/atomaton/config.yaml` の `deploy.on_merge` から、main への push ごとに
 # 呼ばれる。deploy には「変更されたパスで絞る」書き方が無いので、絞り込みはここで
 # 行う(recipes-cd.sh と同じ形)。
 #
 # 流れ: app.json の expo.version が上がっていなければ何もしない → EAS プロジェクトに
-# リンク(eas init。projectId はコミットしていないので毎回リンクする)→ EAS で
-# Android の APK を作る(--wait で完了まで待ち、URL をログに出す)。
+# リンク(eas init。projectId はコミットしていないので毎回リンクする)→ このランナー上で
+# `eas build --local` により APK を作る → その APK を GitHub の Release に添える。
+#
+# クラウドビルドを使わないので Expo のビルド枠を消費しない。代わりにビルドの道具は
+# ランナーのイメージ(ubuntu-24.04 の Android SDK・NDK・Java 17)から来る。クラウドと
+# 違って URL は出ないので、--local の成果物を Release に置いて、実機へ持っていける
+# 場所を作る(Releases のページから APK を落としてインストールする)。
 #
 # 版の管理: eas.json の cli.appVersionSource は remote。versionCode は Expo 側で
 # ビルドごとに上がるので、同じ端末へ上書きインストールできる。CI が版を上げた
 # 変更をコミットする必要がない。ユーザー向けのバージョン(expo.version)だけは、
 # リリースのつもりで app.json を直す人が上げる——それがこのスクリプトの gate。
+# preview プロファイルは autoIncrement を持たないので、この呼び出しでは versionCode を
+# 上げない(ストア提出のビルドだけが上げる)。
 #
-# 前提: environment.setup_commands(npm ci と npm run db:recipes)が先に走っている
-# こと。ビルド本体は EAS のサーバーで走り、依存はそちらで入れる
-# (eas-build-post-install が db:recipes を実行する)。
+# 前提: environment.setup_commands(npm ci と npm run db:recipes)が先に走っていること。
+# ビルドの中でも `eas-build-post-install`(npm run db:recipes)が走る。
 set -euo pipefail
 
 # 比べる 2 点は scripts/gate-range.sh が決める。HEAD^ HEAD を直に見ないのは、deploy の
@@ -41,7 +47,7 @@ if [ "$old" = "$new" ]; then
   echo "::notice::アプリのバージョンが変わっていない(${old})ため、ビルドは行いません。"
   exit 0
 fi
-echo "::notice::アプリのバージョンが ${old} から ${new} に上がったので、EAS ビルドを行います。"
+echo "::notice::アプリのバージョンが ${old} から ${new} に上がったので、このランナーで APK をビルドします。"
 
 # トークンの所有者をログに出す(どのアカウントでビルドされるかの記録)。
 npx --yes eas-cli@28.2.0 whoami
@@ -51,5 +57,23 @@ npx --yes eas-cli@28.2.0 whoami
 # リンクするので、毎回呼んでよい(--force は確認を飛ばすだけ)。
 npx --yes eas-cli@28.2.0 init --non-interactive --force
 
-# 完了まで待つ(--wait)。APK の URL はこのジョブのログと Expo ダッシュボードに出る。
-npx --yes eas-cli@28.2.0 build --platform android --profile preview --non-interactive --wait
+apk="${RUNNER_TEMP:-/tmp}/eas-preview/konban-${new}.apk"
+mkdir -p "$(dirname "$apk")"
+# --local: EAS のサーバーではなく、このランナーでビルドする。--output の場所に APK が
+# 残る。クラウドビルドの完了を待つ --wait は要らない——--local は終わるまで前で走る。
+npx --yes eas-cli@28.2.0 build --platform android --profile preview --non-interactive --local --output "$apk"
+if [ ! -f "$apk" ]; then
+  echo "::error::APK が ${apk} にありません。--output の場所か、ビルドの成否を見てください。" >&2
+  exit 1
+fi
+
+# APK を人が取れる場所に置く。Releases の 1 ページが版ごとにできる(同じ版で流し直した
+# ときは --clobber で差し替える)。GH_TOKEN は deploy のジョブが持っている。
+release="preview-v${new}"
+gh release view "$release" > /dev/null 2>&1 ||
+  gh release create "$release" \
+    --target "$(git rev-parse "$GATE_AFTER")" \
+    --title "Android preview v${new}" \
+    --notes "app.json の expo.version を ${old} から ${new} に上げた push で作った preview APK(eas build --local)。"
+gh release upload "$release" "$apk" --clobber
+echo "::notice::APK は ${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY:-}/releases/tag/${release} から落とせます。"
