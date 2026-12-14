@@ -754,7 +754,7 @@ describe("config.yaml のアプリビルドのジョブ", () => {
   it("ビルドのジョブはプラットフォームに合ったランナーで走る", () => {
     expect(byName["android-preview"].runs_on).toBe("ubuntu-24.04");
     expect(byName["stores-android"].runs_on).toBe("ubuntu-24.04");
-    expect(byName["stores-ios"].runs_on).toBe("macos-15");
+    expect(byName["stores-ios"].runs_on).toBe("macos-26");
   });
 
   // ローカルビルドはクラウドより遅い(依存の取得からやり直す)。待ちの上限は
