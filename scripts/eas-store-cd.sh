@@ -43,8 +43,11 @@
 # 書き戻す(28.2.0 の resolveRemoteVersionCodeAsync)。read-modify-write なので、同じ
 # プラットフォームのビルドを 2 本同時に走らせると同じ値を 2 本が取り、片方がストアに
 # 弾かれる。Android と iOS は別のカウンタ(プラットフォームと applicationIdentifier で
-# 引く)なので、stores-android と stores-ios を並列に走らせるのは安全。**同じ
-# プラットフォームのエントリを 2 つに増やすときは、wave を分けること。**
+# 引く)なので、stores-android と stores-ios を並列に走らせるのは安全。**versionCode を
+# 上げる production のビルドを、同じプラットフォームで 2 本同時に走らせないこと(wave を
+# 分ける)。** preview プロファイルは autoIncrement を持たないので採番しない
+# (`scripts/eas-cd.sh` の android-preview は stores-android と同じ wave にいても競合
+# しない)。
 #
 # 前提: environment.setup_commands(npm ci と npm run db:recipes)が先に走っていること。
 # ローカルビルドの中でも `eas-build-post-install`(npm run db:recipes)が走る。iOS の

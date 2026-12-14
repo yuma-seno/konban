@@ -88,7 +88,10 @@ npx eas-cli@28 build --platform android --profile preview
 `stores-android` と `stores-ios` を分けてあるのは、ローカルビルドが遅く、1 つのジョブで
 2 本を順に回すとジョブの実行時間上限に近づくためです。3 つのジョブは同じ wave で
 **並列に**走ります(versionCode が競合しない理由は下の「ストア提出」)。timeout は
-ローカルビルド用に大きく取ってあります(`config.yaml`。90 / 120 / 180 分)。
+ローカルビルド用に大きく取ってあります(`config.yaml`。90 / 120 / 120 分)。上限を 120 分
+にしてあるのは、リリースの `.github/workflows/release.yml` がデプロイ run を 180 分まで
+しか待たないためです。これより長くすると、まだ走っているデプロイをリリースが「失敗」と
+報告します。
 
 同梱レシピDB(`assets/db/recipes.db`)は生成物で `.gitignore` 済みのため、EAS には
 アップロードされません。ビルドの中で `npm run db:recipes` を
@@ -123,9 +126,12 @@ CD がやるのは「ビルドしてストアへアップロードする」と�
 `eas.json` の `production.autoIncrement` が `true` なので、versionCode と buildNumber は
 ビルドごとに Expo 側が上がります(eas-cli がビルドのたびに最新値を読んで次の値を書き
 戻します)。カウンタはプラットフォームごとに別なので、`stores-android` と `stores-ios` を
-並列に走らせても競合しません。同じプラットフォームのビルドを 2 本同時に走らせると 2 本が
-同じ値を読んで片方がストアに弾かれるので、`config.yaml` は 1 プラットフォーム 1 エントリ
-です(同じプラットフォームのエントリを増やすときは wave を分けてください)。
+並列に走らせても競合しません。`android-preview` は preview プロファイルで `autoIncrement`
+を持たないため採番しません(値を読むだけで、書き戻すのは版がまだ Expo 側に無い初回だけ
+です)。だから同じ Android でも `stores-android` と同じ wave にいて安全です。versionCode を
+上げる production のビルドを同じプラットフォームで 2 本同時に走らせると、2 本が同じ値を
+読んで片方がストアに弾かれるので、`config.yaml` のストア提出は 1 プラットフォーム 1
+エントリです(増やすときは wave を分けてください)。
 
 `eas submit` は `--no-wait` で呼びます: 提出の登録だけしてジョブは終わり、ストア側の
 反映(Apple の処理は 10〜15 分)はジョブの外で進みます。提出が落ちたときは Expo

@@ -125,13 +125,17 @@ deploy:
   # イメージが上がれば黙って変わる。
   #
   # timeout_minutes はローカルビルド用に大きくとってある: クラウドと違って依存の取得から
-  # やり直すので 1 本 20〜60 分かかる。1 wave の待ちは「その wave の最大 timeout + 15 分」
-  # で、330 分の上限に収まる必要がある(3 つとも wave 1 なので 180 + 15)。
+  # やり直すので 1 本 20〜60 分かかる。上限は 120 分。1 wave の待ちは「その wave の最大
+  # timeout + 15 分」(3 つとも wave 1 なので 135 分)で、デプロイの待ちの上限 330 分には
+  # 遠いが、リリース(`.github/workflows/release.yml` の merge-release)がデプロイ run を
+  # 180 分までしか待たず、その前に 35 分使うので、計画は 140 分に収める必要がある。
   #
   # 3 つとも wave 1(既定)で、互いに並列に走る。versionCode の採番が競合しないのは、
-  # カウンタがプラットフォームごとに別だから(Android と iOS は別の値を読む)。同じ
-  # プラットフォームのエントリを 2 つに増やすと、2 本が同じ versionCode を読んで書き
-  # 戻し、片方がストアに弾かれる——そのときは wave を分ける(理由の全文は
+  # カウンタがプラットフォームごとに別だから(Android と iOS は別の値を読む)。
+  # android-preview は preview プロファイルで autoIncrement を持たないので採番しない
+  # ——stores-android と同じ Android でも競合しない。versionCode を上げる production の
+  # ビルドを同じプラットフォームで 2 本同時に走らせると、2 本が同じ値を読んで書き戻し、
+  # 片方がストアに弾かれる——そのときは wave を分ける(理由の全文は
   # scripts/eas-store-cd.sh の先頭)。
   #
   # preview の APK は実機へ持っていけるように GitHub の Release に添える(--local の
@@ -155,7 +159,7 @@ deploy:
     # resolveAppleTeamAsync)。値は Apple Developer の Team ID(10 文字)。
     - name: stores-ios
       runs_on: macos-15
-      timeout_minutes: 180
+      timeout_minutes: 120
       secrets: [EXPO_TOKEN, EXPO_APPLE_TEAM_ID]
       commands: ["EAS_STORE_PLATFORM=ios bash scripts/eas-store-cd.sh"]
 
