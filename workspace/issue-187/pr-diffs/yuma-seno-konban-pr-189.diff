@@ -1,0 +1,994 @@
+diff --git a/.github/atomaton/config.yaml b/.github/atomaton/config.yaml
+index 1b91f8e..fbcf0a3 100644
+--- a/.github/atomaton/config.yaml
++++ b/.github/atomaton/config.yaml
+@@ -116,33 +116,36 @@ deploy:
+   #   secrets: [STAGING_TOKEN]
+   #   commands: ["./deploy.sh staging"]
+   #
+-  # アプリビルドの CD(EAS Build)。main への push ごとに呼ばれるが、絞り込みは
+-  # scripts/eas-cd.sh が行う: app.json の expo.version が上がったときだけ EAS で
+-  # Android の APK を作る(preview プロファイル)。APK の URL はジョブのログに出る。
+-  # eas.json の appVersionSource は remote なので versionCode は Expo 側で上がり、
+-  # この gate に必要なのは app.json のバージョンを上げることだけ。
++  # アプリのビルドは EAS のサーバー(クラウドビルド枠)ではなく、このジョブのランナー上で
++  # `eas build --local` として走らせる(scripts/eas-cd.sh と scripts/eas-store-cd.sh)。
++  # だからランナーにはビルドの道具が要る:
++  #   ubuntu-24.04  Android SDK・NDK・Java 17(GitHub のイメージに同梱)
++  #   macos-15      Xcode・CocoaPods・fastlane(iOS は macOS でしかビルドできない)
++  # `-latest` ではなく版を書いているのは、この道具の版がビルドの成否を決めるため。
++  # イメージが上がれば黙って変わる。
++  #
++  # timeout_minutes はローカルビルド用に大きくとってある: クラウドと違って依存の取得から
++  # やり直すので 1 本 20〜60 分かかる。1 wave の待ちは「その wave の最大 timeout + 15 分」
++  # で、330 分の上限に収まる必要がある(3 つとも wave 1 なので 180 + 15)。
++  #
++  # 3 つとも wave 1(既定)で、互いに並列に走る。versionCode の採番が競合しないのは、
++  # カウンタがプラットフォームごとに別だから(Android と iOS は別の値を読む)。同じ
++  # プラットフォームのエントリを 2 つに増やすと、2 本が同じ versionCode を読んで書き
++  # 戻し、片方がストアに弾かれる——そのときは wave を分ける(理由の全文は
++  # scripts/eas-store-cd.sh の先頭)。
++  #
++  # preview の APK は実機へ持っていけるように GitHub の Release に添える(--local の
++  # ビルドは URL を出さないため)。ストア提出の「もう出した版か」は git のタグ
++  # `store-<platform>-v<version>` で見る(ローカルビルドは EAS にビルドの記録を
++  # 作らないので、build:list では判定できない)。
+     - name: android-preview
++      runs_on: ubuntu-24.04
++      timeout_minutes: 90
+       secrets: [EXPO_TOKEN]
+       commands: ["bash scripts/eas-cd.sh"]
+-  # ストア提出の CD(EAS Build の production + EAS Submit)。main への push ごとに
+-  # 呼ばれるが、絞り込みは scripts/eas-store-cd.sh が行う: まだストアに提出して
+-  # いない版のときだけ、EAS で作って提出する(stores-android は Play Console の内部
+-  # テストへ、stores-ios は TestFlight へ)。資格情報(ASC API キー、iOS の証明書・
+-  # プロファイル、Google のサービスアカウントキー、キーストア)は Expo 側の割り当てを
+-  # eas-cli が読むので、シークレットは EXPO_TOKEN と、iOS の EXPO_APPLE_TEAM_ID だけ。
+-  # EXPO_APPLE_TEAM_ID が要るのは、Expo 側の ASC キーが Issuer ID ありのチームキーで、
+-  # かつキーに Apple チームが紐づいていないとき(eas-cli は teamId をキーから取れないと
+-  # 「Apple Team ID:」を問い合わせ、非対話の CI ではそこで止まる)。個人キー
+-  # (Issuer ID なし)は eas-cli が Apple の認証自体を飛ばすので、この値では変わらない。
+-  # ASC キーを GitHub に置いても `eas credentials` では取り出せず(ダウンロードできるのは
+-  # 証明書とプロファイル)、非対話でできることも変わらない。
+-  # ジョブをプラットフォームごとに分けてあるのは、1 つのジョブで両方を --wait で
+-  # 順に待つとジョブの実行時間上限(60分)に当たるため(EAS_STORE_PLATFORM が
+-  # 各ジョブに 1 つ渡る)。ジョブは宣言順に 1 つずつ走るので、片方が落ちればもう
+-  # 片方は始まらない。stores-android を先に置く: Android の提出は Play Console の
+-  # アプリが作成済みなので通る可能性があり、iOS の提出は eas.json に ascAppId が入る
+-  # まではどの道でも落ちる(fail-fast で後続が止まるから、落ちるものを前に置かない)。
+     - name: stores-android
++      runs_on: ubuntu-24.04
++      timeout_minutes: 120
+       secrets: [EXPO_TOKEN]
+       commands: ["EAS_STORE_PLATFORM=android bash scripts/eas-store-cd.sh"]
+     # iOS だけ EXPO_APPLE_TEAM_ID を渡す。eas-cli は ASC キーに Apple チームが
+@@ -151,6 +154,8 @@ deploy:
+     # tryAuthenticateAppStoreWithEasAscApiKeyAsync → authenticateWithApiKeyAsync →
+     # resolveAppleTeamAsync)。値は Apple Developer の Team ID(10 文字)。
+     - name: stores-ios
++      runs_on: macos-15
++      timeout_minutes: 180
+       secrets: [EXPO_TOKEN, EXPO_APPLE_TEAM_ID]
+       commands: ["EAS_STORE_PLATFORM=ios bash scripts/eas-store-cd.sh"]
+ 
+diff --git a/README.md b/README.md
+index eff9f66..85f2768 100644
+--- a/README.md
++++ b/README.md
+@@ -70,24 +70,28 @@ CI は `.github/atomaton/config.yaml` の `checks` が回します(`setup_comman
+ npx eas-cli@28 build --platform android --profile preview
+ ```
+ 
+-初回だけ `npx eas-cli@28 init` で EAS プロジェクトを作ります。ビルドは EAS の
+-サーバーで走り、最後にインストールできる URL が出ます。CI からは、`config.yaml` の
+-`deploy.on_merge` にある 3 つのジョブが、`app.json` の `expo.version` を上げた
+-push で自動的に走ります(`scripts/eas-cd.sh` は push の差分と版の比較、
+-`scripts/eas-store-cd.sh` は「すでにストアに提出済みの版か」で絞り込みます)。
+-手動で `config.yaml` を編集する必要はありません。
+-
+-| ジョブ | 何をするか |
+-| --- | --- |
+-| `android-preview` | EAS で Android の APK を作る。実機へ素早く入れるための入口 |
+-| `stores-android` | EAS で Android の AAB を作り、`eas submit` で Play Console へ上げる。`EXPO_TOKEN` が未設定のあいだは何もせずに終わる |
+-| `stores-ios` | EAS で iOS の IPA を作り、`eas submit` で TestFlight へ上げる。資格情報は Expo 側の割り当てを使う。`EXPO_TOKEN` が未設定のあいだは何もせずに終わる。`EXPO_APPLE_TEAM_ID` は ASC キーに Apple チームが紐づいていないときだけ要る(下の「シークレット」) |
++初回だけ `npx eas-cli@28 init` で EAS プロジェクトを作ります。手元で上のコマンドを
++走らせるとビルドは EAS のサーバーで走りますが、**CI はクラウドビルドを使いません**:
++`config.yaml` の `deploy.on_merge` にある 3 つのジョブが、それぞれのランナーで
++`eas build --local` を実行し、ストア提出は `eas submit --path` でその成果物を渡します
++(Expo のビルド枠を消費しません)。`app.json` の `expo.version` を上げた push で自動的に
++走り(`scripts/eas-cd.sh` は push の差分と版の比較、`scripts/eas-store-cd.sh` は
++「もうストアに提出した版か」で絞り込みます)、手動で `config.yaml` を編集する必要は
++ありません。
++
++| ジョブ | ランナー | 何をするか |
++| --- | --- | --- |
++| `android-preview` | `ubuntu-24.04` | Android の APK を作り、GitHub の Release(`preview-v<版>`)に添える。実機へ素早く入れるための入口 |
++| `stores-android` | `ubuntu-24.04` | Android の AAB を作り、`eas submit --path` で Play Console へ上げる。`EXPO_TOKEN` が未設定のあいだは何もせずに終わる |
++| `stores-ios` | `macos-15` | iOS の IPA を作り、`eas submit --path` で TestFlight へ上げる。資格情報は Expo 側の割り当てを使う。`EXPO_TOKEN` が未設定のあいだは何もせずに終わる。`EXPO_APPLE_TEAM_ID` は ASC キーに Apple チームが紐づいていないときだけ要る(下の「シークレット」) |
+ 
+-`stores-android` と `stores-ios` を分けてあるのは、1 つのジョブで両プラットフォームを
+-順に待つとジョブの実行時間上限(60分)に当たるためです。
++`stores-android` と `stores-ios` を分けてあるのは、ローカルビルドが遅く、1 つのジョブで
++2 本を順に回すとジョブの実行時間上限に近づくためです。3 つのジョブは同じ wave で
++**並列に**走ります(versionCode が競合しない理由は下の「ストア提出」)。timeout は
++ローカルビルド用に大きく取ってあります(`config.yaml`。90 / 120 / 180 分)。
+ 
+ 同梱レシピDB(`assets/db/recipes.db`)は生成物で `.gitignore` 済みのため、EAS には
+-アップロードされません。ビルドサーバーでは `npm run db:recipes` を
++アップロードされません。ビルドの中で `npm run db:recipes` を
+ `eas-build-post-install` が実行して作ります(`package.json`)。
+ 
+ `development` は `expo-dev-client` を前提にしています。まだ依存に入れていないので、
+@@ -104,29 +108,34 @@ CD がやるのは「ビルドしてストアへアップロードする」と
+ 提出先のアプリが無いと提出の段で落ちます。トラックの設定・テスターの招待・公開も
+ 同じく人の操作です。
+ 
+-`stores-android` と `stores-ios` の gate は「この版のストア向けビルドがすでに成功して
+-いるか」です(`scripts/eas-store-cd.sh`)。`eas build:list --platform <p> --distribution
+-store --app-version <版> --status finished` で、`app.json` の `expo.version` が成功済み
+-のストア提出用ビルドとして存在するかを Expo 側に問い合わせ、見つかれば notice を出して
+-スキップします。`--status finished` が要る——ビルドは EAS のサーバーで走るので、ジョブ
+-がビルド中に取り消されても errored / canceled の記録が残り、それを提出済みと読むとその
+-版は二度とストアに出ません。push の差分で判定しないため、deploy の merge が詰まって
+-後続の deploy が前の push の差分を見られなくても、版上げが静かに飛ぶことはありません。
+-提出し直す(同じ版をもう一度上げる)ときは `app.json` の `expo.version` を上げて
+-ください。**提出だけが落ちた版も、版を上げるまで再提出されません**(ビルドは成功して
+-いるので、この gate はスキップする方向に判定します。落ちは Expo ダッシュボードの
+-Submissions ページで見ます)。
+-`eas.json` の `production.autoIncrement` が `true` なので、versionCode と buildNumber
+-はビルドごとに Expo 側が自動で上げます(同じユーザー向け版の再ビルドが、ストアの
+-versionCode 重複で弾かれません)。
+-
+-`eas submit` は `--no-wait` で呼びます: 提出の登録だけしてジョブは終わり、ビルドの
+-処理とストア側の反映(Apple の処理は 10〜15 分)はジョブの外で進みます。提出が落ちた
+-ときは Expo ダッシュボードの Submissions ページにログが出ます(上のとおり、その版の
+-再提出は版上げのときになるので、急ぐときは手元から `eas submit` を走らせる)。
+-
+-`android-preview` の APK はストアに出ないので「提出済みか」で判定できず、push の差分
+-と版の比較のままです(`scripts/eas-cd.sh` が `scripts/gate-range.sh` を source する)。
++`stores-android` と `stores-ios` の gate は「この版をもうストアへ出したか」です
++(`scripts/eas-store-cd.sh`)。**`eas build --local` は EAS にビルドの記録を作らない**ので、
++以前の問い合わせ(`eas build:list --distribution store --app-version <版>`)は何も
++見つけられません。代わりに、提出の登録が済んだ版を git のタグ `store-<platform>-v<版>`
++として残し、次の push はそのタグを見てスキップします。記録するのは提出が済んだあとだけ
++なので、途中で落ちた実行やキューで打ち切られた実行は何も残さず、次の push が同じ版を
++もう一度試します(push の差分で判定すると、deploy が詰まって取り消されたときに版上げが
++静かに飛びます)。main は ruleset で CD からコミットできませんが、タグはその外なので
++残せます。提出し直す(同じ版をもう一度上げる)ときは `app.json` の `expo.version` を
++上げてください。**提出だけが落ちた版も、版を上げるまで再提出されません**(落ちは Expo
++ダッシュボードの Submissions ページで見ます)。
++
++`eas.json` の `production.autoIncrement` が `true` なので、versionCode と buildNumber は
++ビルドごとに Expo 側が上がります(eas-cli がビルドのたびに最新値を読んで次の値を書き
++戻します)。カウンタはプラットフォームごとに別なので、`stores-android` と `stores-ios` を
++並列に走らせても競合しません。同じプラットフォームのビルドを 2 本同時に走らせると 2 本が
++同じ値を読んで片方がストアに弾かれるので、`config.yaml` は 1 プラットフォーム 1 エントリ
++です(同じプラットフォームのエントリを増やすときは wave を分けてください)。
++
++`eas submit` は `--no-wait` で呼びます: 提出の登録だけしてジョブは終わり、ストア側の
++反映(Apple の処理は 10〜15 分)はジョブの外で進みます。提出が落ちたときは Expo
++ダッシュボードの Submissions ページにログが出ます(上のとおり、その版の再提出は版上げの
++ときになるので、急ぐときは手元から `eas submit` を走らせる)。
++
++`android-preview` の APK はストアに出ないので「提出済みか」で判定できず、push の差分と
++版の比較のままです(`scripts/eas-cd.sh` が `scripts/gate-range.sh` を source する)。
++`--local` のビルドは URL を出さないので、APK は GitHub の Release(`preview-v<版>`)に
++添えます。Releases のページからダウンロードして実機に入れてください。
+ 
+ ストアの資格情報(Google のサービスアカウントキー、App Store Connect API キー、iOS の
+ 証明書・プロビジョニングプロファイル、Android のキーストア)は **Expo 側**に置きます。
+diff --git a/eas.test.ts b/eas.test.ts
+index a46f92e..d94d4d0 100644
+--- a/eas.test.ts
++++ b/eas.test.ts
+@@ -112,15 +112,11 @@ let scratch: string[] = [];
+ /** チェックアウトの先端と、この run が配るコミット。run 48813336776 の実際の値。 */
+ const HEAD_SHA = '60cd742aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+ const DISPATCHED_SHA = '7538f29bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
++/** app.json の expo.version。タグ名と成果物の名前に出る。 */
++const appVersion: string = JSON.parse(readFileSync(new URL('./app.json', import.meta.url), 'utf8')).expo
++  .version;
+ 
+ type Scenario = {
+-  /** gate の問い合わせが答える build:list の JSON([] なら未提出)。 */
+-  buildList?: string;
+-  /** プラットフォームごとの答え(指定があれば buildList より優先)。 */
+-  buildListAndroid?: string;
+-  buildListIos?: string;
+-  /** --status finished を付けずに問い合わせたときに返す一覧(状態で絞っていない)。 */
+-  rawBuildListIos?: string;
+   /** チェックアウトしたコミット(ジョブが始まった時点のブランチ先端)。 */
+   head?: string;
+   /** GITHUB_SHA。run が作られた時点のブランチ先端。 */
+@@ -132,18 +128,18 @@ type Scenario = {
+   changedRange?: string;
+   /** 手元に無いコミットがある状態にする(rev-parse が失敗し、fetch で探す経路)。 */
+   missingCommits?: boolean;
++  /** 同じ版の Release がすでにある状態にする(preview の APK の差し替え経路)。 */
++  releaseExists?: boolean;
+ };
+ 
+ function makeBin(dir: string, scenario: Scenario): string {
+   const bin = join(dir, 'bin');
+   mkdirSync(bin, { recursive: true });
+   const log = join(dir, 'calls.log');
+-  // npx は受け取った引数を全部ログに残して成功したことにする。build:list には
+-  // buildList の JSON を答える(gate の「提出済みか」の答え)。--status finished が
+-  // 付いていれば finished の一覧(BUILD_LIST_*)を、付いていなければ状態で絞っていない
+-  // 一覧(RAW_BUILD_LIST_*)を返す——本物の eas-cli が状態で絞るのをここで再現する。
+-  // gate が --status finished を付け忘れると、errored / canceled の記録を「提出済み」
+-  // と読むことになるので、その回帰は RAW の一覧がそれらを含むことで落ちる。
++  // npx は受け取った引数を全部ログに残して成功したことにする。`build --output <path>`
++  // (--local のビルド)では、そのパスに成果物を書く——本物の eas-cli が
++  // EAS_LOCAL_BUILD_ARTIFACT_PATH に置くのと同じ位置。スクリプトが submit に渡す
++  // パスが、ビルドが書いたパスと一致することをこれで確かめる。
+   writeFileSync(
+     join(bin, 'npx'),
+     [
+@@ -152,25 +148,20 @@ function makeBin(dir: string, scenario: Scenario): string {
+       // eas-cli に届いた EXPO_APPLE_TEAM_ID を記録する(スクリプトが落としたり
+       // 上書きしたりしていないことの証拠)。
+       `echo "env EXPO_APPLE_TEAM_ID=\${EXPO_APPLE_TEAM_ID:-}" >> "${log}"`,
+-      'case "$*" in',
+-      '  *build:list*android*)',
+-      '    case "$*" in',
+-      '      *--status\\ finished*) cat "${BUILD_LIST_ANDROID:-/dev/null}" ;;',
+-      '      *) cat "${RAW_BUILD_LIST_ANDROID:-/dev/null}" ;;',
+-      '    esac ;;',
+-      '  *build:list*ios*)',
+-      '    case "$*" in',
+-      '      *--status\\ finished*) cat "${BUILD_LIST_IOS:-/dev/null}" ;;',
+-      '      *) cat "${RAW_BUILD_LIST_IOS:-/dev/null}" ;;',
+-      '    esac ;;',
+-      'esac',
++      'prev=""',
++      'for arg in "$@"; do',
++      '  if [ "$prev" = "--output" ]; then printf "built-by-local-build" > "$arg"; fi',
++      '  prev="$arg"',
++      'done',
+       'exit 0',
+     ].join('\n'),
+     { mode: 0o755 },
+   );
+   // git は deploy のジョブが見る形だけを答える。diff は「指定された 2 点」でだけ
+   // 変更ありを返す——これが、gate-range.sh が実際にどの 2 点を比べたかの証拠になる
+-  // (eas-cd.sh と gate-range.sh の挙動テストで使う)。
++  // (eas-cd.sh と gate-range.sh の挙動テストで使う)。ls-remote は store の gate
++  // (提出済みの版を残すタグ)の問い合わせで、TAG_EXISTS にあればそのタグがリモートに
++  // あることにする。push はタグの記録。
+   const fixture = join(dir, 'fixture.previous.json');
+   writeFileSync(fixture, '{"expo":{"version":"0.0.1"}}');
+   const currentVersion = JSON.parse(
+@@ -187,6 +178,8 @@ function makeBin(dir: string, scenario: Scenario): string {
+       // では HEAD 以外を「手元に無い」ことにして、fetch で探す経路を通す。
+       `  rev-parse) if [ "$2" = "HEAD" ]; then echo "${head}"; elif [ -n "\${MISSING_COMMITS:-}" ]; then exit 1; else echo "$2"; fi ;;`,
+       '  fetch) exit 0 ;;',
++      '  ls-remote) [ -n "${TAG_EXISTS:-}" ] && [ "refs/tags/${TAG_EXISTS}" = "$4" ] && echo "x	$4"; exit 0 ;;',
++      '  push) exit 0 ;;',
+       // 前のコミットの app.json は 0.0.1、配るコミットのものは実物と同じ版。どちらを
+       // 見せたかは、渡されたリビジョン(親か、push の始点か)で決める。
+       `  show) rev="\${2%%:*}"; if [ "$rev" != "\${rev%^}" ] || [ "$rev" = "\${FAKE_BEFORE:-}" ]; then cat "${fixture}"; else echo '{"expo":{"version":"${currentVersion}"}}'; fi ;;`,
+@@ -195,6 +188,20 @@ function makeBin(dir: string, scenario: Scenario): string {
+     ].join('\n'),
+     { mode: 0o755 },
+   );
++  // gh は preview の APK を Release に添える部分だけ。release view は
++  // RELEASE_EXISTS が無ければ「まだ無い」(exit 1)を返し、作成の経路を通す。
++  writeFileSync(
++    join(bin, 'gh'),
++    [
++      '#!/bin/sh',
++      `echo "gh $*" >> "${log}"`,
++      'case "$1 $2" in',
++      '  "release view") [ -n "${RELEASE_EXISTS:-}" ] && exit 0; exit 1 ;;',
++      'esac',
++      'exit 0',
++    ].join('\n'),
++    { mode: 0o755 },
++  );
+   return bin;
+ }
+ 
+@@ -210,21 +217,6 @@ function runStoreCd(
+   // から expo.version を取るので、ここは実行ディレクトリに置く)。
+   copyFileSync(new URL('./app.json', import.meta.url), join(dir, 'app.json'));
+   const bin = makeBin(dir, scenario);
+-  if (scenario.buildList !== undefined) {
+-    writeFileSync(join(dir, 'buildlist.android.json'), scenario.buildList);
+-    writeFileSync(join(dir, 'buildlist.ios.json'), scenario.buildList);
+-    writeFileSync(join(dir, 'raw.android.json'), scenario.buildList);
+-    writeFileSync(join(dir, 'raw.ios.json'), scenario.buildList);
+-  }
+-  if (scenario.buildListAndroid !== undefined) {
+-    writeFileSync(join(dir, 'buildlist.android.json'), scenario.buildListAndroid);
+-  }
+-  if (scenario.buildListIos !== undefined) {
+-    writeFileSync(join(dir, 'buildlist.ios.json'), scenario.buildListIos);
+-  }
+-  if (scenario.rawBuildListIos !== undefined) {
+-    writeFileSync(join(dir, 'raw.ios.json'), scenario.rawBuildListIos);
+-  }
+   const out = execFileSync('bash', [storeScript], {
+     cwd: dir,
+     env: {
+@@ -232,10 +224,8 @@ function runStoreCd(
+       PATH: `${bin}:${process.env.PATH ?? ''}`,
+       RUNNER_TEMP: dir,
+       EXPO_TOKEN: 'test-token',
+-      BUILD_LIST_ANDROID: join(dir, 'buildlist.android.json'),
+-      BUILD_LIST_IOS: join(dir, 'buildlist.ios.json'),
+-      RAW_BUILD_LIST_ANDROID: join(dir, 'raw.android.json'),
+-      RAW_BUILD_LIST_IOS: join(dir, 'raw.ios.json'),
++      // 提出済みの記録(git のタグ)をスタブに答える。
++      TAG_EXISTS: '',
+       // CI の外で走らせる(残っている GITHUB_SHA は store の gate が使わない)。
+       GITHUB_SHA: '',
+       ATOMATON_PUSH_BEFORE: '',
+@@ -276,6 +266,9 @@ function runPreviewCd(scenario: Scenario): { lines: string[]; out: string } {
+       ATOMATON_PUSH_AFTER: scenario.pushAfter ?? '',
+       FAKE_BEFORE: scenario.pushBefore ?? '',
+       MISSING_COMMITS: scenario.missingCommits ? '1' : '',
++      RELEASE_EXISTS: scenario.releaseExists ? '1' : '',
++      GITHUB_REPOSITORY: 'yuma-seno/konban',
++      GITHUB_SERVER_URL: 'https://github.com',
+     },
+   }).toString();
+   // ビルドに進まなかった場合(log が作られていない場合)は空配列。
+@@ -299,27 +292,27 @@ describe('scripts/eas-store-cd.sh のプラットフォーム指定', () => {
+   });
+ 
+   it('EAS_STORE_PLATFORM が未設定なら従来どおり両方(Android のあとに iOS)', () => {
+-    expect(easCommands(runStoreCd(undefined, {}, { buildList: '[]' }).lines)).toEqual([
++    expect(easCommands(runStoreCd().lines)).toEqual([
+       'whoami',
+       'init',
+-      'build:list android',
+       'build android',
+       'submit android',
+-      'build:list ios',
++      'whoami',
++      'init',
+       'build ios',
+       'submit ios',
+     ]);
+   });
+ 
+   it('EAS_STORE_PLATFORM=android は Android のビルドと提出だけ', () => {
+-    const commands = easCommands(runStoreCd('android', {}, { buildList: '[]' }).lines);
+-    expect(commands).toEqual(['whoami', 'init', 'build:list android', 'build android', 'submit android']);
++    const commands = easCommands(runStoreCd('android').lines);
++    expect(commands).toEqual(['whoami', 'init', 'build android', 'submit android']);
+     expect(commands.join('\n')).not.toContain(' ios');
+   });
+ 
+   it('EAS_STORE_PLATFORM=ios は iOS のビルドと提出だけ', () => {
+-    const commands = easCommands(runStoreCd('ios', {}, { buildList: '[]' }).lines);
+-    expect(commands).toEqual(['whoami', 'init', 'build:list ios', 'build ios', 'submit ios']);
++    const commands = easCommands(runStoreCd('ios').lines);
++    expect(commands).toEqual(['whoami', 'init', 'build ios', 'submit ios']);
+     expect(commands.join('\n')).not.toContain(' android');
+   });
+ 
+@@ -328,7 +321,7 @@ describe('scripts/eas-store-cd.sh のプラットフォーム指定', () => {
+   });
+ 
+   it('EXPO_TOKEN が無ければ notice を出して exit 0(eas-cli は 0 回)', () => {
+-    const { lines, out } = runStoreCd('ios', { EXPO_TOKEN: '' }, { buildList: '[]' });
++    const { lines, out } = runStoreCd('ios', { EXPO_TOKEN: '' });
+     expect(lines.filter((line) => line.includes('eas-cli'))).toEqual([]);
+     expect(out).toContain('::notice::');
+     expect(out).toContain('EXPO_TOKEN');
+@@ -340,24 +333,24 @@ describe('scripts/eas-store-cd.sh のプラットフォーム指定', () => {
+   // その値を使う。スクリプトは値を受け取ってそのまま eas-cli に渡すだけ(export も
+   // 上書きもしない。ジョブの env に config.yaml の secrets から載る)。
+   it('EXPO_APPLE_TEAM_ID があれば、その値でビルドと提出することをログに出す', () => {
+-    const { lines, out } = runStoreCd('ios', { EXPO_APPLE_TEAM_ID: 'QKZXFCT72' }, { buildList: '[]' });
++    const { lines, out } = runStoreCd('ios', { EXPO_APPLE_TEAM_ID: 'QKZXFCT72' });
+     expect(out).toContain('QKZXFCT72');
+     expect(out).not.toContain('EXPO_APPLE_TEAM_ID が未設定です');
+     // 値はスクリプトを通って eas-cli に届く(スクリプトが落としていない)。
+     expect(lines).toContain('env EXPO_APPLE_TEAM_ID=QKZXFCT72');
+-    expect(easCommands(lines)).toEqual(['whoami', 'init', 'build:list ios', 'build ios', 'submit ios']);
++    expect(easCommands(lines)).toEqual(['whoami', 'init', 'build ios', 'submit ios']);
+   });
+ 
+   // キーに Apple チームが紐づいていれば値は要らない。ここで止めると、正しく設定された
+   // リポジトリの提出まで飛ばしてしまう(チームが付いているかはこの環境から分からない)。
+   it('EXPO_APPLE_TEAM_ID が無くても iOS のビルドと提出は止めない(未設定の notice だけ出す)', () => {
+-    const { lines, out } = runStoreCd('ios', {}, { buildList: '[]' });
++    const { lines, out } = runStoreCd('ios');
+     expect(out).toContain('EXPO_APPLE_TEAM_ID が未設定です');
+-    expect(easCommands(lines)).toEqual(['whoami', 'init', 'build:list ios', 'build ios', 'submit ios']);
++    expect(easCommands(lines)).toEqual(['whoami', 'init', 'build ios', 'submit ios']);
+   });
+ 
+   it('Android だけのジョブは EXPO_APPLE_TEAM_ID の notice を出さない', () => {
+-    const { out } = runStoreCd('android', {}, { buildList: '[]' });
++    const { out } = runStoreCd('android');
+     expect(out).not.toContain('EXPO_APPLE_TEAM_ID');
+   });
+ });
+@@ -373,67 +366,90 @@ describe('eas.json の提出と gate の固定', () => {
+ });
+ 
+ /**
+- * ストア提出スクリプトの gate:「この版がすでにストアに提出されているか」で判定する。
+- * push の差分方式は、deploy の merge が詰まって取り消されると、後続の deploy が自分の
+- * マージコミットだけを比べて「app.json に変更が無い」と答え、版上げを静かに飛ばす
+- * (PR #120 の取り消し後の #121 で実際に起きた)。提出済みかは Expo 側の状態なので、
+- * push の両端に依存しない。問い合わせは `eas build:list --platform <p> --distribution
+- * store --app-version <版> --json`——appVersion はユーザー向けの版(expo.version)、
+- * distribution=store はストア提出のために作ったビルドだけに付く(preview の APK は
+- * internal)。1 件でも見つかれば提出済み。
++ * ストア提出スクリプトの gate:「この版がすでにストアへ出ているか」。
++ *
++ * 以前は `eas build:list --distribution store --app-version <版> --status finished` で
++ * Expo 側のビルド記録を見ていた。`eas build --local` はその記録を作らないので、この
++ * 判定は何も見つけられず、push のたびにビルドと提出を繰り返す(同じ版を出すたびに
++ * versionCode だけが増える)。代わりに、提出が済んだ版を git のタグ
++ * `store-<platform>-v<version>` に残し、次の push はそのタグを見る。
++ *
++ * 記録するのは提出のあとだけ——途中で落ちた実行やキューで打ち切られた実行は何も
++ * 残さず、次の push が同じ版をもう一度試す。push の差分で判定すると、deploy が詰まって
++ * 取り消されたときに版上げが静かに飛ぶ(#120 の取り消し後の #121)。
+  */
+-describe('store の gate:提出済みかで判定する', () => {
+-  it('バージョンがすでに提出済みなら notice を出してビルドも提出もしない', () => {
+-    const { lines, out } = runStoreCd('ios', {}, { buildList: '[{"id":"b1"}]' });
+-    expect(easCommands(lines)).toEqual(['whoami', 'init', 'build:list ios']);
++describe('store の gate:提出した版をタグに残して判定する', () => {
++  it('未提出の版は whoami → init → build → submit の順で進む', () => {
++    const { lines, out } = runStoreCd('ios');
++    expect(easCommands(lines)).toEqual(['whoami', 'init', 'build ios', 'submit ios']);
++    expect(out).toContain('まだストアに提出されていない');
++    // 提出済みかを Expo に問い合わせない(ローカルビルドは記録を残さないので、
++    // 問い合わせても「未提出」しか返らない)。
++    expect(lines.join('\n')).not.toContain('build:list');
++  });
++
++  it('同じ版のタグがすでにあれば、ビルドも提出もしない', () => {
++    const { lines, out } = runStoreCd('ios', { TAG_EXISTS: `store-ios-v${appVersion}` });
++    expect(lines.filter((line) => line.includes('eas-cli'))).toEqual([]);
+     expect(out).toContain('::notice::');
+     expect(out).toContain('提出済み');
+-    expect(out).not.toContain('ビルドと提出を行います');
++    expect(lines.filter((line) => line.startsWith('git push'))).toEqual([]);
+   });
+ 
+-  it('未提出のバージョンは whoami → init → build:list → build → submit の順で進む', () => {
+-    const { lines, out } = runStoreCd('ios', {}, { buildList: '[]' });
+-    expect(easCommands(lines)).toEqual(['whoami', 'init', 'build:list ios', 'build ios', 'submit ios']);
+-    expect(out).toContain('まだストアに提出されていない');
+-    // gate の問い合わせは、ユーザー向けの版を distribution=store で見る。
+-    const buildList = lines.find((line) => line.includes('build:list'));
+-    expect(buildList).toContain('--distribution store');
+-    expect(buildList).toContain('--app-version');
+-    // 成功したビルドだけを提出済みの根拠にする。errored / canceled の記録はビルドが
+-    // EAS のサーバーで走っている間にジョブが取り消されても残るもので、それを
+-    // 「提出済み」と読むと、その版は二度とビルドも提出もされない。
+-    expect(buildList).toContain('--status finished');
+-  });
+-
+-  it('gate は --status finished で問い合わせる(errored のビルドがある版は未提出として進む)', () => {
+-    // スタブは本物の eas-cli と同じく状態で絞る: --status finished が付いていれば
+-    // finished の一覧(iOS は提出済みのビルド無しの [] を渡す)を、付いていなければ
+-    // errored の記録を含む生の一覧を返す。gate が --status finished を付け忘れると
+-    // errored の記録が「提出済み」と読まれてビルドが飛ぶので、このテストは落ちる。
+-    const { lines, out } = runStoreCd('ios', {}, {
+-      buildListIos: '[]',
+-      rawBuildListIos: '[{"id":"b1","status":"errored"},{"id":"b2","status":"canceled"}]',
+-    });
+-    expect(out).not.toContain('提出済みとしてスキップします');
+-    expect(out).toContain('まだストアに提出されていない');
+-    expect(easCommands(lines)).toEqual(['whoami', 'init', 'build:list ios', 'build ios', 'submit ios']);
+-    const buildList = lines.find((line) => line.includes('build:list'));
+-    expect(buildList).toContain('--status finished');
++  it('タグは提出が済んだあとに記録する(途中で落ちた実行は何も残さない)', () => {
++    const { lines } = runStoreCd('android');
++    const submit = lines.findIndex((line) => line.includes('submit --platform'));
++    const push = lines.findIndex(
++      (line) => line === `git push origin HEAD:refs/tags/store-android-v${appVersion}`,
++    );
++    expect(submit).toBeGreaterThanOrEqual(0);
++    expect(push).toBeGreaterThan(submit);
+   });
+ 
+   it('両プラットフォームを回すとき、提出済みの片方だけをスキップする', () => {
+-    // Android は提出済み、iOS は未提出。iOS の build と submit だけが走る。
+-    const { lines } = runStoreCd(undefined, {}, { buildListAndroid: '[{"id":"b1"}]', buildListIos: '[]' });
++    // Android のタグだけがある。iOS の build と submit だけが走る。
++    const { lines } = runStoreCd(undefined, { TAG_EXISTS: `store-android-v${appVersion}` });
+     expect(
+       easCommands(lines).filter((command) => command.startsWith('build') || command.startsWith('submit')),
+-    ).toEqual([
+-      'build:list android',
+-      'build:list ios',
+-      'build ios',
+-      'submit ios',
+-    ]);
+-    // 両方の gate 問い合わせが走っている(Android の提出済み判定が iOS を保護しない)。
+-    expect(lines.filter((line) => line.includes('build:list')).length).toBe(2);
++    ).toEqual(['build ios', 'submit ios']);
++    // タグの問い合わせは両方のプラットフォームで走る(片方の記録がもう片方を隠さない)。
++    expect(lines.filter((line) => line.startsWith('git ls-remote')).length).toBe(2);
++  });
++});
++
++/**
++ * ローカルビルドの配線。`eas build --local --output <path>` が作った成果物を
++ * `eas submit --path <同じパス>` が提出する。パスが食い違うと、ビルドは通るのに提出だけが
++ * 「ファイルが無い」で落ちる——しかも 30 分のビルドのあとで。
++ */
++describe('scripts/eas-store-cd.sh のローカルビルドと提出', () => {
++  afterEach(() => {
++    for (const dir of scratch) rmSync(dir, { recursive: true, force: true });
++    scratch = [];
++  });
++
++  it('build は --local と --output で作り、submit が同じパスを --path で渡す', () => {
++    const { lines } = runStoreCd('android');
++    const build = lines.find((line) => line.includes('eas-cli') && line.includes('build --platform'));
++    expect(build).toContain('--local');
++    // --wait はクラウドビルドの待ち合わせ。ローカルでは前で終わるまで走る。
++    expect(build).not.toMatch(/--wait(?!-)/);
++    const output = /--output (\S+)/.exec(build ?? '')?.[1];
++    expect(output).toBeTruthy();
++    // スタブは --output のパスに成果物を書く。実在する = スクリプトの確認を通った。
++    expect(existsSync(output!)).toBe(true);
++    expect(readFileSync(output!, 'utf8')).toBe('built-by-local-build');
++    const submit = lines.find((line) => line.includes('eas-cli') && line.includes('submit --platform'));
++    expect(submit).toContain(`--path ${output}`);
++    // --latest は EAS 上に記録されたビルドを指すので、ローカルビルドでは使えない。
++    expect(submit).not.toContain('--latest');
++  });
++
++  it('成果物の拡張子はプラットフォームのもの(AAB / IPA)', () => {
++    expect(runStoreCd('android').lines.find((line) => line.includes('--output'))).toMatch(
++      /--output \S+\.aab$/,
++    );
++    expect(runStoreCd('ios').lines.find((line) => line.includes('--output'))).toMatch(/--output \S+\.ipa$/);
+   });
+ });
+ 
+@@ -487,8 +503,12 @@ describe('gate-range.sh が比べる 2 点(scripts/eas-cd.sh 経由)', () => {
+     // スタブは HEAD^ HEAD では「変更なし」を返す。ビルドまで進んだこと自体が、
+     // gate がチェックアウトではなく配るコミットを見た証拠になる。
+     expect(
+-      lines.filter((line) => line.includes('build --platform')),
+-    ).toContain('npx --yes eas-cli@28.2.0 build --platform android --profile preview --non-interactive --wait');
++      lines
++        .filter((line) => line.includes('build --platform'))
++        .map((line) => line.replace(/--output \S+/, '--output <apk>')),
++    ).toContain(
++      'npx --yes eas-cli@28.2.0 build --platform android --profile preview --non-interactive --local --output <apk>',
++    );
+     expect(lines).toContain(`git diff --name-only ${dispatchedRange} -- app.json`);
+     expect(lines.join('\n')).not.toContain('HEAD^ HEAD');
+     // 何を比べたのかはログに残す。
+@@ -534,26 +554,79 @@ describe('gate-range.sh が比べる 2 点(scripts/eas-cd.sh 経由)', () => {
+ });
+ 
+ /**
+- * `config.yaml` の `deploy.on_merge`。1 エントリが 1 ジョブで、stores はプラットフォーム
+- * ごとに分かれている(1 つのジョブで両方待つと 60 分上限に当たるため)。インデントの
+- * 崩れ(2 個目の `- name:` の段違い)はここで検出する。
++ * `--local` のビルドはクラウドのような APK の URL を出さない。成果物はランナーの
++ * 使い捨てのファイルなので、置き場所を作らないと実機へ入れる手段が消える(この
++ * ジョブの目的がそれ)。同じ版で流し直したときに Release が増え続けないことも見る。
+  */
+-describe('config.yaml のストア提出ジョブ', () => {
++describe('scripts/eas-cd.sh が APK を人が取れる場所に置く', () => {
++  const dispatchedRange = `${DISPATCHED_SHA}^ ${DISPATCHED_SHA}`;
++
++  afterEach(() => {
++    for (const dir of scratch) rmSync(dir, { recursive: true, force: true });
++    scratch = [];
++  });
++
++  it('--local のビルドが作った APK を、版ごとの Release に添える', () => {
++    const { lines, out } = runPreviewCd({
++      head: HEAD_SHA,
++      githubSha: DISPATCHED_SHA,
++      changedRange: dispatchedRange,
++    });
++    const output = /--output (\S+)/.exec(
++      lines.find((line) => line.includes('build --platform')) ?? '',
++    )?.[1];
++    expect(output).toBeTruthy();
++    // スタブは --output のパスに成果物を書く。実在する = スクリプトの確認を通った。
++    expect(readFileSync(output!, 'utf8')).toBe('built-by-local-build');
++    expect(lines.some((line) => line.startsWith(`gh release create preview-v${appVersion}`))).toBe(true);
++    expect(lines.find((line) => line.startsWith('gh release upload'))).toBe(
++      `gh release upload preview-v${appVersion} ${output} --clobber`,
++    );
++    expect(out).toContain(`releases/tag/preview-v${appVersion}`);
++  });
++
++  it('同じ版の Release がすでにあれば作り直さず、APK だけ差し替える', () => {
++    const { lines } = runPreviewCd({
++      head: HEAD_SHA,
++      githubSha: DISPATCHED_SHA,
++      changedRange: dispatchedRange,
++      releaseExists: true,
++    });
++    expect(lines.some((line) => line.startsWith('gh release create'))).toBe(false);
++    expect(lines.some((line) => line.startsWith('gh release upload') && line.endsWith('--clobber'))).toBe(
++      true,
++    );
++  });
++});
++
++/**
++ * `config.yaml` の `deploy.on_merge`。1 エントリが 1 ジョブで、アプリのビルドは
++ * プラットフォームごとに分かれ、それぞれのランナーで `eas build --local` を走らせる。
++ * インデントの崩れ(2 個目の `- name:` の段違い)はここで検出する。
++ */
++describe('config.yaml のアプリビルドのジョブ', () => {
++  type Entry = {
++    name: string;
++    secrets?: string[];
++    commands?: string[];
++    runs_on?: string;
++    wave?: number;
++    timeout_minutes?: number;
++  };
++  const entries = (
++    parseDocument(
++      readFileSync(new URL('./.github/atomaton/config.yaml', import.meta.url), 'utf8'),
++    ).toJS() as { deploy: { on_merge: Entry[] } }
++  ).deploy.on_merge;
++  const byName = Object.fromEntries(entries.map((entry) => [entry.name, entry])) as Record<string, Entry>;
++
+   it('stores は stores-android と stores-ios に分かれ、各ジョブは 1 プラットフォームだけ渡す', () => {
+-    const doc = parseDocument(readFileSync(new URL('./.github/atomaton/config.yaml', import.meta.url), 'utf8'));
+-    const entries = (
+-      doc.toJS() as { deploy: { on_merge: { name: string; secrets?: string[]; commands?: string[] }[] } }
+-    ).deploy.on_merge;
+     expect(entries.map((entry) => entry.name)).toEqual([
+       'recipes',
+       'android-preview',
+-      // Android を先に: 提出が通る可能性があるのは Android だけ(eas.json に
+-      // ascAppId が入るまで iOS はどの道でも落ちる)。fail-fast で後続が止まる
+-      // ので、落ちるものを前に置かない。
+       'stores-android',
+       'stores-ios',
+     ]);
+-    const byName = Object.fromEntries(entries.map((entry) => [entry.name, entry]));
+     // 資格情報(ASC キー、証明書・プロファイル、サービスアカウントキー、キーストア)は
+     // どちらも Expo 側の割り当てを eas-cli が読む。iOS だけは Apple のチーム ID も
+     // 渡す——キーに Apple チームが紐づいていないと、非対話ではチーム ID の問い合わせで
+@@ -566,4 +639,29 @@ describe('config.yaml のストア提出ジョブ', () => {
+       ]);
+     }
+   });
++
++  // ローカルビルドの道具はランナーのイメージから来る。iOS は macOS でしかビルドできず、
++  // Android を macOS で走らせるのは課金の無駄。`-latest` ではなく版を書いているのは、
++  // Xcode と Android SDK / NDK の版がビルドの成否を決めるため。
++  it('ビルドのジョブはプラットフォームに合ったランナーで走る', () => {
++    expect(byName['android-preview'].runs_on).toBe('ubuntu-24.04');
++    expect(byName['stores-android'].runs_on).toBe('ubuntu-24.04');
++    expect(byName['stores-ios'].runs_on).toBe('macos-15');
++  });
++
++  // ローカルビルドはクラウドより遅い(依存の取得からやり直す)。待ちの上限は
++  // 「最も長い timeout + 15 分のキュー × wave 数」で 330 分なので、1 wave に
++  // 収まっていることを確かめる(超えると設定が拒否される)。
++  it('ローカルビルドの timeout_minutes は大きく、1 wave の待ちの上限に収まる', () => {
++    const builds = ['android-preview', 'stores-android', 'stores-ios'].map((name) => byName[name]);
++    for (const entry of builds) {
++      expect(entry.timeout_minutes).toBeGreaterThanOrEqual(90);
++      expect(entry.timeout_minutes).toBeLessThanOrEqual(360);
++      // wave を書かない = wave 1。並列に走る(同じ wave に同じプラットフォームを
++      // 2 つ置かないことは stores-* の分割が担保する)。
++      expect(entry.wave ?? 1).toBe(1);
++    }
++    const longest = Math.max(...builds.map((entry) => entry.timeout_minutes ?? 0));
++    expect(longest + 15).toBeLessThanOrEqual(330);
++  });
+ });
+diff --git a/scripts/eas-cd.sh b/scripts/eas-cd.sh
+index 6087081..5d7f01f 100644
+--- a/scripts/eas-cd.sh
++++ b/scripts/eas-cd.sh
+@@ -1,22 +1,28 @@
+ #!/usr/bin/env bash
+-# アプリビルドの CD(EAS Build)。
++# アプリビルドの CD(Android の preview APK)。
+ #
+ # `.github/atomaton/config.yaml` の `deploy.on_merge` から、main への push ごとに
+ # 呼ばれる。deploy には「変更されたパスで絞る」書き方が無いので、絞り込みはここで
+ # 行う(recipes-cd.sh と同じ形)。
+ #
+ # 流れ: app.json の expo.version が上がっていなければ何もしない → EAS プロジェクトに
+-# リンク(eas init。projectId はコミットしていないので毎回リンクする)→ EAS で
+-# Android の APK を作る(--wait で完了まで待ち、URL をログに出す)。
++# リンク(eas init。projectId はコミットしていないので毎回リンクする)→ このランナー上で
++# `eas build --local` により APK を作る → その APK を GitHub の Release に添える。
++#
++# クラウドビルドを使わないので Expo のビルド枠を消費しない。代わりにビルドの道具は
++# ランナーのイメージ(ubuntu-24.04 の Android SDK・NDK・Java 17)から来る。クラウドと
++# 違って URL は出ないので、--local の成果物を Release に置いて、実機へ持っていける
++# 場所を作る(Releases のページから APK を落としてインストールする)。
+ #
+ # 版の管理: eas.json の cli.appVersionSource は remote。versionCode は Expo 側で
+ # ビルドごとに上がるので、同じ端末へ上書きインストールできる。CI が版を上げた
+ # 変更をコミットする必要がない。ユーザー向けのバージョン(expo.version)だけは、
+ # リリースのつもりで app.json を直す人が上げる——それがこのスクリプトの gate。
++# preview プロファイルは autoIncrement を持たないので、この呼び出しでは versionCode を
++# 上げない(ストア提出のビルドだけが上げる)。
+ #
+-# 前提: environment.setup_commands(npm ci と npm run db:recipes)が先に走っている
+-# こと。ビルド本体は EAS のサーバーで走り、依存はそちらで入れる
+-# (eas-build-post-install が db:recipes を実行する)。
++# 前提: environment.setup_commands(npm ci と npm run db:recipes)が先に走っていること。
++# ビルドの中でも `eas-build-post-install`(npm run db:recipes)が走る。
+ set -euo pipefail
+ 
+ # 比べる 2 点は scripts/gate-range.sh が決める。HEAD^ HEAD を直に見ないのは、deploy の
+@@ -41,7 +47,7 @@ if [ "$old" = "$new" ]; then
+   echo "::notice::アプリのバージョンが変わっていない(${old})ため、ビルドは行いません。"
+   exit 0
+ fi
+-echo "::notice::アプリのバージョンが ${old} から ${new} に上がったので、EAS ビルドを行います。"
++echo "::notice::アプリのバージョンが ${old} から ${new} に上がったので、このランナーで APK をビルドします。"
+ 
+ # トークンの所有者をログに出す(どのアカウントでビルドされるかの記録)。
+ npx --yes eas-cli@28.2.0 whoami
+@@ -51,5 +57,23 @@ npx --yes eas-cli@28.2.0 whoami
+ # リンクするので、毎回呼んでよい(--force は確認を飛ばすだけ)。
+ npx --yes eas-cli@28.2.0 init --non-interactive --force
+ 
+-# 完了まで待つ(--wait)。APK の URL はこのジョブのログと Expo ダッシュボードに出る。
+-npx --yes eas-cli@28.2.0 build --platform android --profile preview --non-interactive --wait
++apk="${RUNNER_TEMP:-/tmp}/eas-preview/konban-${new}.apk"
++mkdir -p "$(dirname "$apk")"
++# --local: EAS のサーバーではなく、このランナーでビルドする。--output の場所に APK が
++# 残る。クラウドビルドの完了を待つ --wait は要らない——--local は終わるまで前で走る。
++npx --yes eas-cli@28.2.0 build --platform android --profile preview --non-interactive --local --output "$apk"
++if [ ! -f "$apk" ]; then
++  echo "::error::APK が ${apk} にありません。--output の場所か、ビルドの成否を見てください。" >&2
++  exit 1
++fi
++
++# APK を人が取れる場所に置く。Releases の 1 ページが版ごとにできる(同じ版で流し直した
++# ときは --clobber で差し替える)。GH_TOKEN は deploy のジョブが持っている。
++release="preview-v${new}"
++gh release view "$release" > /dev/null 2>&1 ||
++  gh release create "$release" \
++    --target "$(git rev-parse "$GATE_AFTER")" \
++    --title "Android preview v${new}" \
++    --notes "app.json の expo.version を ${old} から ${new} に上げた push で作った preview APK(eas build --local)。"
++gh release upload "$release" "$apk" --clobber
++echo "::notice::APK は ${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY:-}/releases/tag/${release} から落とせます。"
+diff --git a/scripts/eas-store-cd.sh b/scripts/eas-store-cd.sh
+index 8425e60..c1c0d3e 100755
+--- a/scripts/eas-store-cd.sh
++++ b/scripts/eas-store-cd.sh
+@@ -1,66 +1,60 @@
+ #!/usr/bin/env bash
+-# ストア提出の CD(EAS Build + EAS Submit)。
++# ストア提出の CD(EAS Build のローカルビルド → EAS Submit)。
+ #
+ # `.github/atomaton/config.yaml` の `deploy.on_merge` から、main への push ごとに
+-# 呼ばれる。deploy には「変更されたパスで絞る」書き方が無いので、絞り込みはここで
+-# 行う(recipes-cd.sh と同じ形)。
++# 呼ばれる。ジョブはプラットフォームごとに分かれていて(stores-android は
++# ubuntu-24.04、stores-ios は macos-15)、EAS_STORE_PLATFORM が 1 つだけ渡る。
+ #
+-# 流れ: app.json の expo.version がすでにストアに提出済みかを EAS に問い合わせる →
+-# 提出済みならスキップ → EAS プロジェクトにリンク → 各プラットフォームで AAB / IPA を
+-# 作り(--wait で完了まで待つ)、`eas submit --no-wait` でストアへ登録する。
++# 流れ: この版がすでにストアへ出ていれば何もしない → EAS プロジェクトにリンク
++# (eas init。projectId はコミットしていないので毎回リンクする)→ `eas build --local`
++# でこのランナー上に AAB / IPA を作る → `eas submit --path` でその成果物を提出する
++# → 提出した版をタグに残す。
+ #
+-# 版の管理: eas.json の cli.appVersionSource は remote。versionCode と buildNumber は
+-# production.autoIncrement で Expo 側がビルドごとに上げるので、同じ expo.version で
+-# もう一度ビルドしても、ストアの versionCode 重複で弾かれない。ユーザー向けの版
+-# (expo.version)だけは、リリースのつもりで app.json を直す人が上げる——それが
+-# このスクリプトの gate。
++# クラウドビルドを使わないので Expo のビルド枠を消費しない。代わりにビルドの道具は
++# ランナーのイメージから来る: ubuntu-24.04 は Android SDK・NDK・Java 17、macos-15 は
++# Xcode・CocoaPods・fastlane。クラウドより遅い(依存の取得からやり直す)ので、
++# timeout_minutes は config.yaml 側で大きく取ってある。
+ #
+-# EXPO_TOKEN が未設定のあいだは、notice を出して何もせずに終わる(exit 0)。
+-# 毎回の merge push が赤くならないようにするため。あれば、失敗はそのまま
+-# ジョブの失敗になる——提出できていないことを黙って隠さない。
++# ## 版の記録(gate)
+ #
+-# 資格情報(Google のサービスアカウントキー、App Store Connect API キー、iOS の
+-# 証明書・プロビジョニングプロファイル、Android のキーストア)は Expo 側に置き、この
+-# スクリプトは 1 つも受け取らない。eas-cli は非対話モードでも、EAS 上に割り当てた ASC
+-# キーを自分で読んで Apple の認証に使う(AscApiKeyUtils の
+-# tryAuthenticateAppStoreWithEasAscApiKeyAsync が、キーの中身を GraphQL から、チーム
+-# ID をキーに紐づく AppleTeam から取り、チーム種別は配布方法から決める)。GitHub Secrets
+-# に同じキーを置いても二重に持つだけで、`eas credentials` では取り出せない
+-# (ダウンロードできるのは証明書とプロファイルだけ)。
++# `eas build --local` は EAS のサーバーにビルドの記録を作らない(eas-cli 28.2.0 は
++# --local のとき createBuild を送らず、ジョブをそのままローカルで走らせる)。だから
++# 以前の gate(`eas build:list --status finished`)は、この移行のあと何も見つけられず、
++# push のたびにビルドと提出を繰り返す——同じ版を出すたびに versionCode だけが増える。
++# Expo 側に残るのは「最後に使った versionCode」だけで、それがどの expo.version の
++# ものかは CLI から読めない(`eas build:version:get` は buildVersion しか返さず、
++# `submit:list` の提出記録は版を持たない)。そこで提出した版は git のタグ
++# `store-<platform>-v<version>` として残し、次の push はそのタグを見る。
+ #
+-# 例外が 1 つ: EXPO_APPLE_TEAM_ID。キーに Apple チームが紐づいていないと、eas-cli の
+-# authenticateWithApiKeyAsync が resolveAppleTeamAsync を通り、チーム ID を
+-# options.teamId → EXPO_APPLE_TEAM_ID → 問い合わせ の順に解決する(28.2.0 の
+-# build/credentials/ios/appstore/resolveCredentials.js の
+-# getAppleTeamIdFromEnvironmentOrOptionsAsync)。CI では入力が無いので、問い合わせに
+-# 進むと prompts.promptAsync が "Input is required, but stdin is not readable." を投げて
+-# ビルドが落ちる。この値があれば問い合わせない。効くのは Issuer ID ありのチームキーで
+-# 認証する経路だけで、個人キー(Issuer ID なし)は eas-cli が認証自体を飛ばす
+-# (「has no Issuer ID (individual key). Skipping authentication with Apple.」)。
+-# チーム種別の環境変数は要らない——配布方法から
+-# COMPANY_OR_ORGANIZATION が決まる(SetUpProvisioningProfile.getDerivedTeamTypeForAuthentication)。
+-# キーにチームが紐づいていればこの値は不要なので、未設定でもここでは止めない(下の notice)。
++# - 記録するのは提出の登録が済んだあとだけ。途中で落ちた実行(キューの待ちで打ち
++#   切られた場合を含む)は何も残さず、次の push が同じ版をもう一度試す。push の差分で
++#   判定すると、deploy が詰まって取り消されたときに版上げが静かに飛ぶ(#120 / #121)。
++# - main は PR 経由の ruleset で CD からコミットできないが、タグはその ruleset の外に
++#   ある(`.github/atomaton/rulesets/main.json` は target: branch)。ブランチを汚さずに
++#   「この版は出した」を残せるのはここだけ。
++# - 提出し直すときは app.json の expo.version を上げる(タグ名が版なので、版を上げれば
++#   新しいタグが要る)。提出だけが落ちた版も、版を上げるまで再提出されない——落ちは
++#   Expo ダッシュボードの Submissions ページで見る。
+ #
+-# ただし、Expo 側にまだ無い配布証明書を非対話で作ることは eas-cli がしない
+-# (SetUpDistributionCertificate.runNonInteractiveAsync が、無ければ落ちる)。初回の
+-# 資格情報(証明書・プロファイル・App ID)の作成だけは人が 1 回行う(README の
+-# 「ストア提出」)。Android のキーストアも同じ理由で初回は人の手。
++# ## versionCode
+ #
+-# iOS の提出には、`--non-interactive` でも ascAppId が要る。値は App Store
+-# Connect でアプリを作るまで決まらないうえ環境変数で差し替えられないので、
+-# eas.json の submit.production.ios.ascAppId に人が入れる。入っていないと iOS の
+-# 提出だけが eas-cli のメッセージ(Set ascAppId in the submit profile (eas.json)
+-# or re-run this command in interactive mode.)で落ちる(README の「ストア提出」)。
++# eas.json の cli.appVersionSource は remote、production は autoIncrement。eas-cli は
++# ビルドのたびに、そのプラットフォームの最新 versionCode を Expo から読み、次の値を
++# 書き戻す(28.2.0 の resolveRemoteVersionCodeAsync)。read-modify-write なので、同じ
++# プラットフォームのビルドを 2 本同時に走らせると同じ値を 2 本が取り、片方がストアに
++# 弾かれる。Android と iOS は別のカウンタ(プラットフォームと applicationIdentifier で
++# 引く)なので、stores-android と stores-ios を並列に走らせるのは安全。**同じ
++# プラットフォームのエントリを 2 つに増やすときは、wave を分けること。**
+ #
+ # 前提: environment.setup_commands(npm ci と npm run db:recipes)が先に走っていること。
+-# ビルド本体は EAS のサーバーで走り、依存はそちらで入れる(eas-build-post-install が
+-# db:recipes を実行する)。iOS の証明書とプロビジョニングプロファイル、Android の
+-# キーストアは EAS 側に置かれている前提(初回の `eas build` を人がローカルで 1 回
+-# 走らせて作る。README の「ストア提出」)。
++# ローカルビルドの中でも `eas-build-post-install`(npm run db:recipes)が走る。iOS の
++# 証明書とプロビジョニングプロファイル、Android のキーストアは EAS 側に置かれている
++# 前提(初回の `eas build` を人がローカルで 1 回走らせて作る。README の「ストア提出」)。
+ set -euo pipefail
+ 
+ # 対象プラットフォーム。CI の各ジョブは 1 つだけ渡す(stores-android は android、
+-# stores-ios は ios)。未設定なら従来どおり両方を順に回す。
++# stores-ios は ios)。未設定なら従来どおり両方を順に回す(手元で 1 本ずつ走らせない
++# とき用。iOS をビルドするには macOS が要る)。
+ case "${EAS_STORE_PLATFORM:-}" in
+   "") platforms=(android ios) ;;
+   android | ios) platforms=("$EAS_STORE_PLATFORM") ;;
+@@ -70,32 +64,10 @@ case "${EAS_STORE_PLATFORM:-}" in
+     ;;
+ esac
+ 
+-# ここから gate。eas-cd.sh(preview の APK)とは判定が違う。APK はストアに出ないので
+-# 「提出済みか」で判定できず、あちらは push の差分と版の比較のまま(scripts/gate-range.sh)。
+-# こちらは「この版がすでにストアに提出されているか」で判定する。merge が詰まって後続の
+-# deploy が push の差分を見られないとき(PR #120 の取り消し後の #121 のように)、差分方式
+-# は版上げを静かに飛ばす。提出済みかは Expo 側の状態で、リポジトリに state ファイルを
+-# 置く必要がない(main は PR 経由の ruleset で CD がコミットして戻せないため、そもそも
+-# 置けない)。
+-#
+-# 問い合わせ: `eas build:list --platform <p> --distribution store --app-version <版>
+-# --status finished --json`。appVersion はユーザー向けの版(expo.version)で、
+-# distribution=store はストア提出のために作ったビルドだけに付く(preview の APK は
+-# internal なので引っかからない)。--status finished が要る。ビルドは EAS のサーバーで
+-# 走るので、ジョブがビルド中に取り消されても errored / canceled の記録が EAS 側に残る。
+-# 状態で絞らないとその記録が「提出済み」と読まれ、その版は二度とビルドも提出もされない
+-# ——push 差分方式が静かに飛ばしていたのと同じ形を、別の入口で作ってしまう。
+-# 提出だけが落ちた版も、この問い合わせでは「ビルドが成功している」のでスキップされる。
+-# 再提出はせず、app.json の expo.version を上げてもらう(notion と README に書いてある)。
+-# 1 件でも見つかれば、この版はすでにストアに出ている。submit:list には版のフィルタが無い
+-# (eas-cli 28.2.0 の submit:list の flags は platform・status・limit・offset のみ)ので、
+-# ビルドの一覧のほうを見る。docs.expo.dev/eas/cli/ の `eas build:list`(--app-version、
+-# --distribution、--status)と docs.expo.dev/build-reference/app-versions/。
+-
+ version="$(node -e "console.log(JSON.parse(require('fs').readFileSync('app.json', 'utf8')).expo.version)")"
+ 
+-# トークンの確認。無ければ何もせずに終わる(下の notice と同じ扱い)。提出済みかの
+-# 問い合わせにもトークンが要るので、gate の前に置く。
++# トークンの確認。無ければ何もせずに終わる(下の notice と同じ扱い)。gate の問い合わせ
++# (git のタグ)には要らないが、ビルドも提出も EXPO_TOKEN 無しでは通らない。
+ if [ -z "${EXPO_TOKEN:-}" ]; then
+   echo "::notice::ストア提出に要るシークレット(EXPO_TOKEN)が未設定のため、ビルドも提出も行いません。設定は README の「ストア提出」を見てください。"
+   exit 0
+@@ -115,42 +87,49 @@ case " ${platforms[*]} " in
+     ;;
+ esac
+ 
+-# トークンの所有者をログに出す(どのアカウントでビルド・提出されるかの記録)。
+-npx --yes eas-cli@28.2.0 whoami
+-
+-# projectId は app.json にコミットしていない(eas init が書くものを、deploy の
+-# チェックアウトは持ち帰れない)。同じ slug のプロジェクトがあればそれにリンクする。
+-# 提出済みかの問い合わせにもプロジェクトのリンクが要るので、gate の判定の前に init する。
+-npx --yes eas-cli@28.2.0 init --non-interactive --force
++# 成果物の置き場。--local のビルドは URL を出さないので、submit に渡すファイルパスを
++# 自分で決める。ジョブの外に持ち出す必要はない(提出は同じジョブの中で済む)。
++artifacts="${RUNNER_TEMP:-/tmp}/eas-store"
++mkdir -p "$artifacts"
+ 
+-# 対象の各プラットフォームで、提出済みかを確かめてから作って提出する。
++# 対象の各プラットフォームで、提出済みかを確かめてから、このランナーで作って提出する。
+ for platform in "${platforms[@]}"; do
+-  submitted="$(npx --yes eas-cli@28.2.0 build:list \
+-    --platform "$platform" --distribution store --app-version "$version" --status finished --json --non-interactive \
+-    | node -e "
+-      let raw = '';
+-      process.stdin.on('data', (chunk) => { raw += chunk; });
+-      process.stdin.on('end', () => {
+-        // --json でも CLI の警告が stdout に混ざることがあるので、JSON の開始点を探す。
+-        // build:list の答えは配列なので [ を、(外部コマンドが object を返す場合に
+-        // 備えて) 無ければ { を探す。
+-        const start = raw.indexOf('[') >= 0 ? raw.indexOf('[') : raw.indexOf('{');
+-        if (start < 0) { console.log('no'); return; }
+-        try { console.log(JSON.parse(raw.slice(start)).length > 0 ? 'yes' : 'no'); }
+-        catch { console.log('no'); }
+-      });
+-    ")"
+-
+-  if [ "$submitted" = "yes" ]; then
+-    echo "::notice::バージョン ${version} はストア向けのビルドが成功していて(${platform})、提出済みとしてスキップします。提出し直すときは app.json の expo.version を上げてください(提出だけが落ちた版も、版を上げるまで再提出されません)。"
++  # 提出済みの記録。タグはリモートにしか置かないので、浅いチェックアウトでも読める
++  # ls-remote で見る(git tag は手元に無い)。
++  release_tag="store-${platform}-v${version}"
++  if [ -n "$(git ls-remote --tags origin "refs/tags/${release_tag}")" ]; then
++    echo "::notice::バージョン ${version} は ${platform} として提出済み(${release_tag})なので、ビルドも提出もしません。提出し直すときは app.json の expo.version を上げてください(提出だけが落ちた版も、版を上げるまで再提出されません)。"
+     continue
+   fi
+-  echo "::notice::バージョン ${version} はまだストアに提出されていない(${platform})ので、ビルドと提出を行います。"
++  echo "::notice::バージョン ${version} はまだストアに提出されていない(${platform})ので、このランナーでビルドして提出します。"
++
++  # トークンの所有者をログに出す(どのアカウントでビルド・提出されるかの記録)。
++  npx --yes eas-cli@28.2.0 whoami
++
++  # projectId は app.json にコミットしていない(eas init が書くものを、deploy の
++  # チェックアウトは持ち帰れない)。同じ slug のプロジェクトがあればそれにリンクする。
++  # ビルドも提出もプロジェクトのリンクを要る。
++  npx --yes eas-cli@28.2.0 init --non-interactive --force
++
++  case "$platform" in
++    android) artifact="$artifacts/konban-${version}.aab" ;;
++    ios) artifact="$artifacts/konban-${version}.ipa" ;;
++  esac
++
++  # --local: EAS のサーバーではなく、このランナーでビルドする。--output の場所に
++  # 成果物が残る(クラウドビルドのように URL は出ない)。versionCode と buildNumber は
++  # この呼び出しの中で Expo 側から取って上がる(先頭の「versionCode」)。
++  npx --yes eas-cli@28.2.0 build --platform "$platform" --profile production --non-interactive --local --output "$artifact"
++  if [ ! -f "$artifact" ]; then
++    echo "::error::ローカルビルドの成果物が ${artifact} にありません。--output の場所か、ビルドの成否を見てください。" >&2
++    exit 1
++  fi
++
++  # 提出は --path でその成果物を指定する(--latest は EAS 上に記録されたビルドを指す
++  # ので、ローカルビルドでは使えない)。--no-wait: 登録だけしてジョブは終わり、ストア
++  # 側の処理と反映はジョブの外で進む。
++  npx --yes eas-cli@28.2.0 submit --platform "$platform" --profile production --non-interactive --path "$artifact" --no-wait
+ 
+-  # --wait でビルドの完了まで待つ。提出自体は --no-wait で登録だけして終わる——
+-  # ビルドの処理とストア側の反映はストア側で進み、ジョブが待つべきものではない。
+-  # versionCode と buildNumber は eas.json の production.autoIncrement で Expo 側が
+-  # 自動で上げるので、同じ expo.version の再提出が重複で弾かれない。
+-  npx --yes eas-cli@28.2.0 build --platform "$platform" --profile production --non-interactive --wait
+-  npx --yes eas-cli@28.2.0 submit --platform "$platform" --profile production --latest --non-interactive --no-wait
++  # 提出の登録が済んでから記録する。HEAD はこのジョブがビルドしたコミット。
++  git push origin "HEAD:refs/tags/${release_tag}"
+ done
