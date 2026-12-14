@@ -726,6 +726,7 @@ describe("config.yaml のアプリビルドのジョブ", () => {
   it("stores は stores-android と stores-ios に分かれ、各ジョブは 1 プラットフォームだけ渡す", () => {
     expect(entries.map((entry) => entry.name)).toEqual([
       "recipes",
+      "store",
       "android-preview",
       "stores-android",
       "stores-ios",
