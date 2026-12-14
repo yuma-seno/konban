@@ -314,7 +314,7 @@ jobs:
             echo
             echo "Prepared by \`.github/workflows/release.yml\`, dispatched by @${ACTOR}. No agent was involved."
             echo
-            echo "Merging this **is** the release: \`deploy.on_merge\` runs recipes, android-preview, stores-android and stores-ios in order, and the store gate submits this version because it has not been submitted yet."
+            echo "Merging this **is** the release: \`deploy.on_merge\` runs recipes, android-preview, stores-android and stores-ios in parallel (wave 1), and the store gate submits this version because it has not been submitted yet."
             echo
             echo "This workflow merges the pull request itself once the required check has run and passed, and waits for the deploy run to finish."
           } > /tmp/body.md
@@ -353,7 +353,7 @@ jobs:
     needs: release
     runs-on: ubuntu-latest
     # The merge's own Deploy run: recipes, an Android preview build, and two
-    # store builds with submits, in sequence. A budget shorter than that path
+    # store builds with submits, in parallel (wave 1). A budget shorter than that path
     # reports a timeout as a failed release.
     timeout-minutes: 180
     # The merge is made with the workflow's own token, so it fires no `push` --
