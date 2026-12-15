@@ -127,17 +127,17 @@ deploy:
   # `eas build --local` として走らせる(scripts/eas-cd.sh と scripts/eas-store-cd.sh)。
   # だからランナーにはビルドの道具が要る:
   #   ubuntu-24.04  Android SDK・NDK・Java 17(GitHub のイメージに同梱)
-  #   macos-26      Xcode 26・CocoaPods・fastlane(iOS は macOS でしかビルドできない)
+  #   xcode-27      Xcode 27(既定 27.1)・CocoaPods・fastlane(iOS は macOS でしかビルドできない)
   # `-latest` ではなく版を書いているのは、この道具の版がビルドの成否を決めるため。
   # イメージが上がれば黙って変わる。
   #
-  # iOS が macos-15 ではなく macos-26 なのは Xcode の版のため。Expo SDK 58 の Swift
+  # iOS が macos-15 ではなく xcode-27 なのは Xcode の版のため。Expo SDK 58 の Swift
   # パッケージは swift-tools-version 6.2 を宣言していて(expo-status-bar、expo-asset、
   # expo-constants、expo-linking、expo-secure-store、expo-modules-macros など)、
   # これは Swift 6.2 のツールチェーンを要する——expo-modules-macros の README は
   # 「Xcode 26 以上」と書いている。macos-15 の既定は Xcode 16.4(Swift 6.1)なので、
   # 依存解決の段(xcodebuild の "Could not resolve package dependencies")で落ちる。
-  # macos-26 の既定は Xcode 26.6。React Native 0.88.1 が要求する Xcode 16.1 以上は
+  # xcode-27 の既定は Xcode 27.1(App Store Connect が 2027 年 4 月から iOS 27 SDK を要求するため 26 系から上げた)。React Native 0.88.1 が要求する Xcode 16.1 以上は
   # どちらも満たすので、決めているのは Expo 側のほう。
   #
   # timeout_minutes はローカルビルド用に大きくとってある: クラウドと違って依存の取得から
@@ -174,7 +174,7 @@ deploy:
     # tryAuthenticateAppStoreWithEasAscApiKeyAsync → authenticateWithApiKeyAsync →
     # resolveAppleTeamAsync)。値は Apple Developer の Team ID(10 文字)。
     - name: stores-ios
-      runs_on: macos-26
+      runs_on: xcode-27
       timeout_minutes: 120
       secrets: [EXPO_TOKEN, EXPO_APPLE_TEAM_ID]
       commands: ["EAS_STORE_PLATFORM=ios bash scripts/eas-store-cd.sh"]
