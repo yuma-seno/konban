@@ -27,13 +27,10 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 
-const root = new URL('..', import.meta.url).pathname;
+import { CHROMIUM_FLAGS, HEIGHT, ROOT as root, WIDTH, bundle, chromiumPath } from './browser.mjs';
+
 const outDir = process.env.SCREENSHOT_DIR ?? '/tmp/konban-screenshots';
 const fontPath = process.env.SCREENSHOT_FONT ?? '/tmp/konban-fonts/NotoSansJP-Regular.ttf';
-
-/** 画面の大きさ。デザインの PNG と同じ比率(390 × 844)。 */
-const WIDTH = 390;
-const HEIGHT = 844;
 
 /** 撮る画面。`entry.tsx` がこの名前で描き分ける。 */
 const SCREENS = [
@@ -140,26 +137,6 @@ function fontFace() {
   return `@font-face { font-family: 'NotoJP'; src: url('file://${fontPath}') format('truetype'); }`;
 }
 
-function bundle(entryPath, outPath) {
-  execFileSync(
-    join(root, 'node_modules/.bin/esbuild'),
-    [
-      entryPath,
-      '--bundle',
-      `--outfile=${outPath}`,
-      '--alias:react-native=react-native-web',
-      '--jsx=automatic',
-      // アイコン(assets/icon.png)を1枚の束に埋め込む。
-      '--loader:.png=dataurl',
-      '--loader:.tsx=tsx',
-      '--define:process.env.NODE_ENV="production"',
-      '--define:__DEV__=false',
-      '--log-level=warning',
-    ],
-    { cwd: root, stdio: 'inherit' },
-  );
-}
-
 /** 1画面ぶんの HTML。フィクスチャはページに埋め込む(file:// では fetch できない)。 */
 function html(fixture, screen) {
   return `<!doctype html>
@@ -191,15 +168,9 @@ for (const screen of SCREENS) {
   const page = join(outDir, `${screen}.html`);
   writeFileSync(page, html(fixture, screen));
   execFileSync(
-    process.env.CHROMIUM ?? 'chromium',
+    chromiumPath(),
     [
-      '--headless',
-      '--no-sandbox',
-      '--disable-gpu',
-      '--hide-scrollbars',
-      // file:// のページから同じ file:// のフォントを読むため。
-      '--allow-file-access-from-files',
-      `--window-size=${WIDTH},${HEIGHT}`,
+      ...CHROMIUM_FLAGS,
       `--screenshot=${join(outDir, `${screen}.png`)}`,
       '--virtual-time-budget=3000',
       `file://${page}`,

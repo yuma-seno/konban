@@ -19,6 +19,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
+    "pretest:e2e": "npm run db:recipes",
+    "test:e2e": "vitest run e2e",
     "screens": "node scripts/screens.mjs",
     "screenshots": "node scripts/screenshots.mjs",
     "screenshots:shopping": "node scripts/screenshots-shopping.mjs"
