@@ -1,0 +1,1146 @@
+{
+  "total_count": 17,
+  "jobs": [
+    {
+      "id": 152174447553,
+      "run_id": 49436416129,
+      "workflow_name": "Atomaton Check on a07920103106fa827d6b7c0da2b5b98adcf3f97a",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuma-seno/konban/actions/runs/49436416129",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWGjXJc8AAAAjbk3LwQ",
+      "head_sha": "bf6bb11c5aa3173956f4d4472e57b72842a2202c",
+      "url": "https://api.github.com/repos/yuma-seno/konban/actions/jobs/152174447553",
+      "html_url": "https://github.com/yuma-seno/konban/actions/runs/49436416129/job/152174447553",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-12-15T01:14:19Z",
+      "started_at": "2026-12-15T01:14:22Z",
+      "completed_at": "2026-12-15T01:14:54Z",
+      "name": "atomaton-tools",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-15T01:14:22Z",
+          "completed_at": "2026-12-15T01:14:24Z"
+        },
+        {
+          "name": "Checkout the pull request, as the tree under test",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-15T01:14:24Z",
+          "completed_at": "2026-12-15T01:14:25Z"
+        },
+        {
+          "name": "Checkout the delivery machinery from the default branch",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-15T01:14:25Z",
+          "completed_at": "2026-12-15T01:14:26Z"
+        },
+        {
+          "name": "Move the machinery out of the work tree",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-15T01:14:26Z",
+          "completed_at": "2026-12-15T01:14:26Z"
+        },
+        {
+          "name": "Setup Bun",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-15T01:14:26Z",
+          "completed_at": "2026-12-15T01:14:28Z"
+        },
+        {
+          "name": "Run configured environment setup",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-12-15T01:14:28Z",
+          "completed_at": "2026-12-15T01:14:46Z"
+        },
+        {
+          "name": "Install Atoma CLI",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-12-15T01:14:46Z",
+          "completed_at": "2026-12-15T01:14:46Z"
+        },
+        {
+          "name": "Check the tool servers against their guards",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2026-12-15T01:14:46Z",
+          "completed_at": "2026-12-15T01:14:50Z"
+        },
+        {
+          "name": "Run the end-to-end suite against the real CLI",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-12-15T01:14:50Z",
+          "completed_at": "2026-12-15T01:14:50Z"
+        },
+        {
+          "name": "Post Setup Bun",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 16,
+          "started_at": "2026-12-15T01:14:50Z",
+          "completed_at": "2026-12-15T01:14:50Z"
+        },
+        {
+          "name": "Post Checkout the delivery machinery from the default branch",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 17,
+          "started_at": "2026-12-15T01:14:50Z",
+          "completed_at": "2026-12-15T01:14:51Z"
+        },
+        {
+          "name": "Post Checkout the pull request, as the tree under test",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 18,
+          "started_at": "2026-12-15T01:14:51Z",
+          "completed_at": "2026-12-15T01:14:51Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 19,
+          "started_at": "2026-12-15T01:14:51Z",
+          "completed_at": "2026-12-15T01:14:51Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/yuma-seno/konban/check-runs/152174447553",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000045269,
+      "runner_name": "GitHub Actions 1000045269",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 152174447943,
+      "run_id": 49436416129,
+      "workflow_name": "Atomaton Check on a07920103106fa827d6b7c0da2b5b98adcf3f97a",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuma-seno/konban/actions/runs/49436416129",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWGjXJc8AAAAjbk3NRw",
+      "head_sha": "bf6bb11c5aa3173956f4d4472e57b72842a2202c",
+      "url": "https://api.github.com/repos/yuma-seno/konban/actions/jobs/152174447943",
+      "html_url": "https://github.com/yuma-seno/konban/actions/runs/49436416129/job/152174447943",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-12-15T01:14:19Z",
+      "started_at": "2026-12-15T01:14:21Z",
+      "completed_at": "2026-12-15T01:14:27Z",
+      "name": "plan-checks",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-15T01:14:22Z",
+          "completed_at": "2026-12-15T01:14:23Z"
+        },
+        {
+          "name": "Checkout the default branch, which decides what runs",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-15T01:14:23Z",
+          "completed_at": "2026-12-15T01:14:24Z"
+        },
+        {
+          "name": "Setup Bun",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-15T01:14:24Z",
+          "completed_at": "2026-12-15T01:14:25Z"
+        },
+        {
+          "name": "Read `checks`",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-15T01:14:25Z",
+          "completed_at": "2026-12-15T01:14:25Z"
+        },
+        {
+          "name": "Post Setup Bun",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-12-15T01:14:25Z",
+          "completed_at": "2026-12-15T01:14:25Z"
+        },
+        {
+          "name": "Post Checkout the default branch, which decides what runs",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2026-12-15T01:14:25Z",
+          "completed_at": "2026-12-15T01:14:25Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-12-15T01:14:25Z",
+          "completed_at": "2026-12-15T01:14:25Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/yuma-seno/konban/check-runs/152174447943",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000045270,
+      "runner_name": "GitHub Actions 1000045270",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 152174517396,
+      "run_id": 49436416129,
+      "workflow_name": "Atomaton Check on a07920103106fa827d6b7c0da2b5b98adcf3f97a",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuma-seno/konban/actions/runs/49436416129",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWGjXJc8AAAAjbk7clA",
+      "head_sha": "bf6bb11c5aa3173956f4d4472e57b72842a2202c",
+      "url": "https://api.github.com/repos/yuma-seno/konban/actions/jobs/152174517396",
+      "html_url": "https://github.com/yuma-seno/konban/actions/runs/49436416129/job/152174517396",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-12-15T01:14:27Z",
+      "started_at": "2026-12-15T01:14:29Z",
+      "completed_at": "2026-12-15T01:15:12Z",
+      "name": "checks-w1 (secrets)",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-15T01:14:30Z",
+          "completed_at": "2026-12-15T01:14:31Z"
+        },
+        {
+          "name": "Checkout the pull request",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-15T01:14:31Z",
+          "completed_at": "2026-12-15T01:14:33Z"
+        },
+        {
+          "name": "Checkout the delivery machinery from the default branch",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-15T01:14:33Z",
+          "completed_at": "2026-12-15T01:14:34Z"
+        },
+        {
+          "name": "Move the machinery out of the work tree",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-15T01:14:34Z",
+          "completed_at": "2026-12-15T01:14:34Z"
+        },
+        {
+          "name": "Setup Bun",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-15T01:14:34Z",
+          "completed_at": "2026-12-15T01:14:36Z"
+        },
+        {
+          "name": "Run configured environment setup",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-12-15T01:14:36Z",
+          "completed_at": "2026-12-15T01:14:57Z"
+        },
+        {
+          "name": "Run this check's commands",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-12-15T01:14:57Z",
+          "completed_at": "2026-12-15T01:15:09Z"
+        },
+        {
+          "name": "Post Setup Bun",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 12,
+          "started_at": "2026-12-15T01:15:09Z",
+          "completed_at": "2026-12-15T01:15:10Z"
+        },
+        {
+          "name": "Post Checkout the delivery machinery from the default branch",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 13,
+          "started_at": "2026-12-15T01:15:10Z",
+          "completed_at": "2026-12-15T01:15:10Z"
+        },
+        {
+          "name": "Post Checkout the pull request",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 14,
+          "started_at": "2026-12-15T01:15:10Z",
+          "completed_at": "2026-12-15T01:15:10Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 15,
+          "started_at": "2026-12-15T01:15:10Z",
+          "completed_at": "2026-12-15T01:15:10Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/yuma-seno/konban/check-runs/152174517396",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000045272,
+      "runner_name": "GitHub Actions 1000045272",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 152174517415,
+      "run_id": 49436416129,
+      "workflow_name": "Atomaton Check on a07920103106fa827d6b7c0da2b5b98adcf3f97a",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuma-seno/konban/actions/runs/49436416129",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWGjXJc8AAAAjbk7cpw",
+      "head_sha": "bf6bb11c5aa3173956f4d4472e57b72842a2202c",
+      "url": "https://api.github.com/repos/yuma-seno/konban/actions/jobs/152174517415",
+      "html_url": "https://github.com/yuma-seno/konban/actions/runs/49436416129/job/152174517415",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-12-15T01:14:27Z",
+      "started_at": "2026-12-15T01:14:30Z",
+      "completed_at": "2026-12-15T01:14:54Z",
+      "name": "checks-w1 (recipes)",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-15T01:14:30Z",
+          "completed_at": "2026-12-15T01:14:31Z"
+        },
+        {
+          "name": "Checkout the pull request",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-15T01:14:31Z",
+          "completed_at": "2026-12-15T01:14:32Z"
+        },
+        {
+          "name": "Checkout the delivery machinery from the default branch",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-15T01:14:32Z",
+          "completed_at": "2026-12-15T01:14:34Z"
+        },
+        {
+          "name": "Move the machinery out of the work tree",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-15T01:14:34Z",
+          "completed_at": "2026-12-15T01:14:34Z"
+        },
+        {
+          "name": "Setup Bun",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-15T01:14:34Z",
+          "completed_at": "2026-12-15T01:14:36Z"
+        },
+        {
+          "name": "Run configured environment setup",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-12-15T01:14:36Z",
+          "completed_at": "2026-12-15T01:14:50Z"
+        },
+        {
+          "name": "Run this check's commands",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-12-15T01:14:50Z",
+          "completed_at": "2026-12-15T01:14:50Z"
+        },
+        {
+          "name": "Post Setup Bun",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 12,
+          "started_at": "2026-12-15T01:14:50Z",
+          "completed_at": "2026-12-15T01:14:50Z"
+        },
+        {
+          "name": "Post Checkout the delivery machinery from the default branch",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 13,
+          "started_at": "2026-12-15T01:14:50Z",
+          "completed_at": "2026-12-15T01:14:50Z"
+        },
+        {
+          "name": "Post Checkout the pull request",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 14,
+          "started_at": "2026-12-15T01:14:50Z",
+          "completed_at": "2026-12-15T01:14:50Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 15,
+          "started_at": "2026-12-15T01:14:50Z",
+          "completed_at": "2026-12-15T01:14:50Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/yuma-seno/konban/check-runs/152174517415",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000045275,
+      "runner_name": "GitHub Actions 1000045275",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 152174517481,
+      "run_id": 49436416129,
+      "workflow_name": "Atomaton Check on a07920103106fa827d6b7c0da2b5b98adcf3f97a",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuma-seno/konban/actions/runs/49436416129",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWGjXJc8AAAAjbk7c6Q",
+      "head_sha": "bf6bb11c5aa3173956f4d4472e57b72842a2202c",
+      "url": "https://api.github.com/repos/yuma-seno/konban/actions/jobs/152174517481",
+      "html_url": "https://github.com/yuma-seno/konban/actions/runs/49436416129/job/152174517481",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-12-15T01:14:27Z",
+      "started_at": "2026-12-15T01:14:29Z",
+      "completed_at": "2026-12-15T01:14:50Z",
+      "name": "checks-w1 (typecheck)",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-15T01:14:30Z",
+          "completed_at": "2026-12-15T01:14:31Z"
+        },
+        {
+          "name": "Checkout the pull request",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-15T01:14:31Z",
+          "completed_at": "2026-12-15T01:14:32Z"
+        },
+        {
+          "name": "Checkout the delivery machinery from the default branch",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-15T01:14:32Z",
+          "completed_at": "2026-12-15T01:14:33Z"
+        },
+        {
+          "name": "Move the machinery out of the work tree",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-15T01:14:33Z",
+          "completed_at": "2026-12-15T01:14:33Z"
+        },
+        {
+          "name": "Setup Bun",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-15T01:14:33Z",
+          "completed_at": "2026-12-15T01:14:34Z"
+        },
+        {
+          "name": "Run configured environment setup",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-12-15T01:14:34Z",
+          "completed_at": "2026-12-15T01:14:45Z"
+        },
+        {
+          "name": "Run this check's commands",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-12-15T01:14:45Z",
+          "completed_at": "2026-12-15T01:14:47Z"
+        },
+        {
+          "name": "Post Setup Bun",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 12,
+          "started_at": "2026-12-15T01:14:47Z",
+          "completed_at": "2026-12-15T01:14:47Z"
+        },
+        {
+          "name": "Post Checkout the delivery machinery from the default branch",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 13,
+          "started_at": "2026-12-15T01:14:47Z",
+          "completed_at": "2026-12-15T01:14:48Z"
+        },
+        {
+          "name": "Post Checkout the pull request",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 14,
+          "started_at": "2026-12-15T01:14:48Z",
+          "completed_at": "2026-12-15T01:14:48Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 15,
+          "started_at": "2026-12-15T01:14:48Z",
+          "completed_at": "2026-12-15T01:14:48Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/yuma-seno/konban/check-runs/152174517481",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000045273,
+      "runner_name": "GitHub Actions 1000045273",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 152174517505,
+      "run_id": 49436416129,
+      "workflow_name": "Atomaton Check on a07920103106fa827d6b7c0da2b5b98adcf3f97a",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuma-seno/konban/actions/runs/49436416129",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWGjXJc8AAAAjbk7dAQ",
+      "head_sha": "bf6bb11c5aa3173956f4d4472e57b72842a2202c",
+      "url": "https://api.github.com/repos/yuma-seno/konban/actions/jobs/152174517505",
+      "html_url": "https://github.com/yuma-seno/konban/actions/runs/49436416129/job/152174517505",
+      "status": "completed",
+      "conclusion": "failure",
+      "created_at": "2026-12-15T01:14:27Z",
+      "started_at": "2026-12-15T01:14:29Z",
+      "completed_at": "2026-12-15T01:15:03Z",
+      "name": "checks-w1 (test)",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-15T01:14:30Z",
+          "completed_at": "2026-12-15T01:14:33Z"
+        },
+        {
+          "name": "Checkout the pull request",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-15T01:14:33Z",
+          "completed_at": "2026-12-15T01:14:38Z"
+        },
+        {
+          "name": "Checkout the delivery machinery from the default branch",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-15T01:14:38Z",
+          "completed_at": "2026-12-15T01:14:39Z"
+        },
+        {
+          "name": "Move the machinery out of the work tree",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-15T01:14:39Z",
+          "completed_at": "2026-12-15T01:14:39Z"
+        },
+        {
+          "name": "Setup Bun",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-15T01:14:39Z",
+          "completed_at": "2026-12-15T01:14:40Z"
+        },
+        {
+          "name": "Run configured environment setup",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-12-15T01:14:40Z",
+          "completed_at": "2026-12-15T01:14:57Z"
+        },
+        {
+          "name": "Run this check's commands",
+          "status": "completed",
+          "conclusion": "failure",
+          "number": 7,
+          "started_at": "2026-12-15T01:14:57Z",
+          "completed_at": "2026-12-15T01:15:02Z"
+        },
+        {
+          "name": "Post Setup Bun",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 12,
+          "started_at": "2026-12-15T01:15:02Z",
+          "completed_at": "2026-12-15T01:15:02Z"
+        },
+        {
+          "name": "Post Checkout the delivery machinery from the default branch",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 13,
+          "started_at": "2026-12-15T01:15:02Z",
+          "completed_at": "2026-12-15T01:15:02Z"
+        },
+        {
+          "name": "Post Checkout the pull request",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 14,
+          "started_at": "2026-12-15T01:15:02Z",
+          "completed_at": "2026-12-15T01:15:02Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 15,
+          "started_at": "2026-12-15T01:15:02Z",
+          "completed_at": "2026-12-15T01:15:02Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/yuma-seno/konban/check-runs/152174517505",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000045274,
+      "runner_name": "GitHub Actions 1000045274",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 152174517525,
+      "run_id": 49436416129,
+      "workflow_name": "Atomaton Check on a07920103106fa827d6b7c0da2b5b98adcf3f97a",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuma-seno/konban/actions/runs/49436416129",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWGjXJc8AAAAjbk7dFQ",
+      "head_sha": "bf6bb11c5aa3173956f4d4472e57b72842a2202c",
+      "url": "https://api.github.com/repos/yuma-seno/konban/actions/jobs/152174517525",
+      "html_url": "https://github.com/yuma-seno/konban/actions/runs/49436416129/job/152174517525",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-12-15T01:14:27Z",
+      "started_at": "2026-12-15T01:14:30Z",
+      "completed_at": "2026-12-15T01:15:07Z",
+      "name": "checks-w1 (lint)",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-15T01:14:31Z",
+          "completed_at": "2026-12-15T01:14:33Z"
+        },
+        {
+          "name": "Checkout the pull request",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-15T01:14:33Z",
+          "completed_at": "2026-12-15T01:14:38Z"
+        },
+        {
+          "name": "Checkout the delivery machinery from the default branch",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-15T01:14:38Z",
+          "completed_at": "2026-12-15T01:14:39Z"
+        },
+        {
+          "name": "Move the machinery out of the work tree",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-15T01:14:39Z",
+          "completed_at": "2026-12-15T01:14:39Z"
+        },
+        {
+          "name": "Setup Bun",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-15T01:14:39Z",
+          "completed_at": "2026-12-15T01:14:42Z"
+        },
+        {
+          "name": "Run configured environment setup",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-12-15T01:14:42Z",
+          "completed_at": "2026-12-15T01:14:58Z"
+        },
+        {
+          "name": "Run this check's commands",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7,
+          "started_at": "2026-12-15T01:14:58Z",
+          "completed_at": "2026-12-15T01:15:03Z"
+        },
+        {
+          "name": "Post Setup Bun",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 12,
+          "started_at": "2026-12-15T01:15:03Z",
+          "completed_at": "2026-12-15T01:15:03Z"
+        },
+        {
+          "name": "Post Checkout the delivery machinery from the default branch",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 13,
+          "started_at": "2026-12-15T01:15:03Z",
+          "completed_at": "2026-12-15T01:15:03Z"
+        },
+        {
+          "name": "Post Checkout the pull request",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 14,
+          "started_at": "2026-12-15T01:15:03Z",
+          "completed_at": "2026-12-15T01:15:03Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 15,
+          "started_at": "2026-12-15T01:15:03Z",
+          "completed_at": "2026-12-15T01:15:03Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/yuma-seno/konban/check-runs/152174517525",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000045271,
+      "runner_name": "GitHub Actions 1000045271",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 152174520888,
+      "run_id": 49436416129,
+      "workflow_name": "Atomaton Check on a07920103106fa827d6b7c0da2b5b98adcf3f97a",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuma-seno/konban/actions/runs/49436416129",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWGjXJc8AAAAjbk7qOA",
+      "head_sha": "bf6bb11c5aa3173956f4d4472e57b72842a2202c",
+      "url": "https://api.github.com/repos/yuma-seno/konban/actions/jobs/152174520888",
+      "html_url": "https://github.com/yuma-seno/konban/actions/runs/49436416129/job/152174520888",
+      "status": "completed",
+      "conclusion": "skipped",
+      "created_at": "2026-12-15T01:14:28Z",
+      "started_at": "2026-12-15T01:14:28Z",
+      "completed_at": "2026-12-15T01:14:27Z",
+      "name": "credentialled-checks-w1 (${{ matrix.name }})",
+      "steps": [
+
+      ],
+      "check_run_url": "https://api.github.com/repos/yuma-seno/konban/check-runs/152174520888",
+      "labels": [
+
+      ],
+      "runner_id": null,
+      "runner_name": null,
+      "runner_group_id": null,
+      "runner_group_name": null
+    },
+    {
+      "id": 152174911004,
+      "run_id": 49436416129,
+      "workflow_name": "Atomaton Check on a07920103106fa827d6b7c0da2b5b98adcf3f97a",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuma-seno/konban/actions/runs/49436416129",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWGjXJc8AAAAjblTeHA",
+      "head_sha": "bf6bb11c5aa3173956f4d4472e57b72842a2202c",
+      "url": "https://api.github.com/repos/yuma-seno/konban/actions/jobs/152174911004",
+      "html_url": "https://github.com/yuma-seno/konban/actions/runs/49436416129/job/152174911004",
+      "status": "completed",
+      "conclusion": "skipped",
+      "created_at": "2026-12-15T01:15:13Z",
+      "started_at": "2026-12-15T01:15:13Z",
+      "completed_at": "2026-12-15T01:15:12Z",
+      "name": "credentialled-checks-w2 (${{ matrix.name }})",
+      "steps": [
+
+      ],
+      "check_run_url": "https://api.github.com/repos/yuma-seno/konban/check-runs/152174911004",
+      "labels": [
+
+      ],
+      "runner_id": null,
+      "runner_name": null,
+      "runner_group_id": null,
+      "runner_group_name": null
+    },
+    {
+      "id": 152174911940,
+      "run_id": 49436416129,
+      "workflow_name": "Atomaton Check on a07920103106fa827d6b7c0da2b5b98adcf3f97a",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuma-seno/konban/actions/runs/49436416129",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWGjXJc8AAAAjblThxA",
+      "head_sha": "bf6bb11c5aa3173956f4d4472e57b72842a2202c",
+      "url": "https://api.github.com/repos/yuma-seno/konban/actions/jobs/152174911940",
+      "html_url": "https://github.com/yuma-seno/konban/actions/runs/49436416129/job/152174911940",
+      "status": "completed",
+      "conclusion": "failure",
+      "created_at": "2026-12-15T01:15:13Z",
+      "started_at": "2026-12-15T01:15:15Z",
+      "completed_at": "2026-12-15T01:15:23Z",
+      "name": "atomaton-check",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-15T01:15:15Z",
+          "completed_at": "2026-12-15T01:15:16Z"
+        },
+        {
+          "name": "Checkout the default branch, which holds the verdict",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-15T01:15:16Z",
+          "completed_at": "2026-12-15T01:15:20Z"
+        },
+        {
+          "name": "Setup Bun",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-15T01:15:20Z",
+          "completed_at": "2026-12-15T01:15:21Z"
+        },
+        {
+          "name": "Report the verdict of every check job",
+          "status": "completed",
+          "conclusion": "failure",
+          "number": 4,
+          "started_at": "2026-12-15T01:15:21Z",
+          "completed_at": "2026-12-15T01:15:21Z"
+        },
+        {
+          "name": "Post Setup Bun",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 7,
+          "started_at": "2026-12-15T01:15:21Z",
+          "completed_at": "2026-12-15T01:15:21Z"
+        },
+        {
+          "name": "Post Checkout the default branch, which holds the verdict",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8,
+          "started_at": "2026-12-15T01:15:21Z",
+          "completed_at": "2026-12-15T01:15:21Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9,
+          "started_at": "2026-12-15T01:15:22Z",
+          "completed_at": "2026-12-15T01:15:22Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/yuma-seno/konban/check-runs/152174911940",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000045278,
+      "runner_name": "GitHub Actions 1000045278",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    },
+    {
+      "id": 152174912156,
+      "run_id": 49436416129,
+      "workflow_name": "Atomaton Check on a07920103106fa827d6b7c0da2b5b98adcf3f97a",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuma-seno/konban/actions/runs/49436416129",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWGjXJc8AAAAjblTinA",
+      "head_sha": "bf6bb11c5aa3173956f4d4472e57b72842a2202c",
+      "url": "https://api.github.com/repos/yuma-seno/konban/actions/jobs/152174912156",
+      "html_url": "https://github.com/yuma-seno/konban/actions/runs/49436416129/job/152174912156",
+      "status": "completed",
+      "conclusion": "skipped",
+      "created_at": "2026-12-15T01:15:13Z",
+      "started_at": "2026-12-15T01:15:13Z",
+      "completed_at": "2026-12-15T01:15:13Z",
+      "name": "checks-w3 (${{ matrix.name }})",
+      "steps": [
+
+      ],
+      "check_run_url": "https://api.github.com/repos/yuma-seno/konban/check-runs/152174912156",
+      "labels": [
+
+      ],
+      "runner_id": null,
+      "runner_name": null,
+      "runner_group_id": null,
+      "runner_group_name": null
+    },
+    {
+      "id": 152174912462,
+      "run_id": 49436416129,
+      "workflow_name": "Atomaton Check on a07920103106fa827d6b7c0da2b5b98adcf3f97a",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuma-seno/konban/actions/runs/49436416129",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWGjXJc8AAAAjblTjzg",
+      "head_sha": "bf6bb11c5aa3173956f4d4472e57b72842a2202c",
+      "url": "https://api.github.com/repos/yuma-seno/konban/actions/jobs/152174912462",
+      "html_url": "https://github.com/yuma-seno/konban/actions/runs/49436416129/job/152174912462",
+      "status": "completed",
+      "conclusion": "skipped",
+      "created_at": "2026-12-15T01:15:13Z",
+      "started_at": "2026-12-15T01:15:13Z",
+      "completed_at": "2026-12-15T01:15:12Z",
+      "name": "checks-w2 (${{ matrix.name }})",
+      "steps": [
+
+      ],
+      "check_run_url": "https://api.github.com/repos/yuma-seno/konban/check-runs/152174912462",
+      "labels": [
+
+      ],
+      "runner_id": null,
+      "runner_name": null,
+      "runner_group_id": null,
+      "runner_group_name": null
+    },
+    {
+      "id": 152174912891,
+      "run_id": 49436416129,
+      "workflow_name": "Atomaton Check on a07920103106fa827d6b7c0da2b5b98adcf3f97a",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuma-seno/konban/actions/runs/49436416129",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWGjXJc8AAAAjblTlew",
+      "head_sha": "bf6bb11c5aa3173956f4d4472e57b72842a2202c",
+      "url": "https://api.github.com/repos/yuma-seno/konban/actions/jobs/152174912891",
+      "html_url": "https://github.com/yuma-seno/konban/actions/runs/49436416129/job/152174912891",
+      "status": "completed",
+      "conclusion": "skipped",
+      "created_at": "2026-12-15T01:15:13Z",
+      "started_at": "2026-12-15T01:15:13Z",
+      "completed_at": "2026-12-15T01:15:13Z",
+      "name": "credentialled-checks-w3 (${{ matrix.name }})",
+      "steps": [
+
+      ],
+      "check_run_url": "https://api.github.com/repos/yuma-seno/konban/check-runs/152174912891",
+      "labels": [
+
+      ],
+      "runner_id": null,
+      "runner_name": null,
+      "runner_group_id": null,
+      "runner_group_name": null
+    },
+    {
+      "id": 152174913338,
+      "run_id": 49436416129,
+      "workflow_name": "Atomaton Check on a07920103106fa827d6b7c0da2b5b98adcf3f97a",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuma-seno/konban/actions/runs/49436416129",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWGjXJc8AAAAjblTnOg",
+      "head_sha": "bf6bb11c5aa3173956f4d4472e57b72842a2202c",
+      "url": "https://api.github.com/repos/yuma-seno/konban/actions/jobs/152174913338",
+      "html_url": "https://github.com/yuma-seno/konban/actions/runs/49436416129/job/152174913338",
+      "status": "completed",
+      "conclusion": "skipped",
+      "created_at": "2026-12-15T01:15:13Z",
+      "started_at": "2026-12-15T01:15:13Z",
+      "completed_at": "2026-12-15T01:15:13Z",
+      "name": "checks-w5 (${{ matrix.name }})",
+      "steps": [
+
+      ],
+      "check_run_url": "https://api.github.com/repos/yuma-seno/konban/check-runs/152174913338",
+      "labels": [
+
+      ],
+      "runner_id": null,
+      "runner_name": null,
+      "runner_group_id": null,
+      "runner_group_name": null
+    },
+    {
+      "id": 152174913480,
+      "run_id": 49436416129,
+      "workflow_name": "Atomaton Check on a07920103106fa827d6b7c0da2b5b98adcf3f97a",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuma-seno/konban/actions/runs/49436416129",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWGjXJc8AAAAjblTnyA",
+      "head_sha": "bf6bb11c5aa3173956f4d4472e57b72842a2202c",
+      "url": "https://api.github.com/repos/yuma-seno/konban/actions/jobs/152174913480",
+      "html_url": "https://github.com/yuma-seno/konban/actions/runs/49436416129/job/152174913480",
+      "status": "completed",
+      "conclusion": "skipped",
+      "created_at": "2026-12-15T01:15:13Z",
+      "started_at": "2026-12-15T01:15:13Z",
+      "completed_at": "2026-12-15T01:15:13Z",
+      "name": "credentialled-checks-w5 (${{ matrix.name }})",
+      "steps": [
+
+      ],
+      "check_run_url": "https://api.github.com/repos/yuma-seno/konban/check-runs/152174913480",
+      "labels": [
+
+      ],
+      "runner_id": null,
+      "runner_name": null,
+      "runner_group_id": null,
+      "runner_group_name": null
+    },
+    {
+      "id": 152174913528,
+      "run_id": 49436416129,
+      "workflow_name": "Atomaton Check on a07920103106fa827d6b7c0da2b5b98adcf3f97a",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuma-seno/konban/actions/runs/49436416129",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWGjXJc8AAAAjblTn-A",
+      "head_sha": "bf6bb11c5aa3173956f4d4472e57b72842a2202c",
+      "url": "https://api.github.com/repos/yuma-seno/konban/actions/jobs/152174913528",
+      "html_url": "https://github.com/yuma-seno/konban/actions/runs/49436416129/job/152174913528",
+      "status": "completed",
+      "conclusion": "skipped",
+      "created_at": "2026-12-15T01:15:13Z",
+      "started_at": "2026-12-15T01:15:13Z",
+      "completed_at": "2026-12-15T01:15:13Z",
+      "name": "checks-w4 (${{ matrix.name }})",
+      "steps": [
+
+      ],
+      "check_run_url": "https://api.github.com/repos/yuma-seno/konban/check-runs/152174913528",
+      "labels": [
+
+      ],
+      "runner_id": null,
+      "runner_name": null,
+      "runner_group_id": null,
+      "runner_group_name": null
+    },
+    {
+      "id": 152174913767,
+      "run_id": 49436416129,
+      "workflow_name": "Atomaton Check on a07920103106fa827d6b7c0da2b5b98adcf3f97a",
+      "head_branch": "main",
+      "run_url": "https://api.github.com/repos/yuma-seno/konban/actions/runs/49436416129",
+      "run_attempt": 1,
+      "node_id": "CR_kwDOWGjXJc8AAAAjblTo5w",
+      "head_sha": "bf6bb11c5aa3173956f4d4472e57b72842a2202c",
+      "url": "https://api.github.com/repos/yuma-seno/konban/actions/jobs/152174913767",
+      "html_url": "https://github.com/yuma-seno/konban/actions/runs/49436416129/job/152174913767",
+      "status": "completed",
+      "conclusion": "skipped",
+      "created_at": "2026-12-15T01:15:13Z",
+      "started_at": "2026-12-15T01:15:13Z",
+      "completed_at": "2026-12-15T01:15:13Z",
+      "name": "credentialled-checks-w4 (${{ matrix.name }})",
+      "steps": [
+
+      ],
+      "check_run_url": "https://api.github.com/repos/yuma-seno/konban/check-runs/152174913767",
+      "labels": [
+
+      ],
+      "runner_id": null,
+      "runner_name": null,
+      "runner_group_id": null,
+      "runner_group_name": null
+    }
+  ]
+}
