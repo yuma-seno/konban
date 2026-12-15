@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
+// `src/app/` の外に置く。expo-router の `require.context`(node_modules/expo-router/_ctx.*.js)が
+// `src/app/` 配下の .tsx をすべて拾うので、そこに置くとこのテストが route になり、vitest と
+// react-dom/client がネイティブのバンドルに入る(`expo export` が落ちる)。
 import type { ErrorBoundaryProps } from 'expo-router';
 import { act, Component, type ComponentType, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Text } from 'react-native';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-import RootLayout from './_layout';
+import RootLayout from './app/_layout';
 
 // `act` はテストであることを React に伝えないと警告を出す。
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -23,7 +26,7 @@ vi.mock('expo-router', () => ({
   },
 }));
 
-vi.mock('../db', () => ({
+vi.mock('./db', () => ({
   openDatabases: () => mocks.openDatabases(),
 }));
 
