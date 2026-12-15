@@ -49,12 +49,19 @@ npm start
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | ESLint(`eslint-config-expo`) |
 | `npm test` | 単体テスト(Vitest。`db:recipes` も自動で走る) |
+| `npm run test:e2e` | 起動〜今日のホームの画面 e2e(実ブラウザ。`chromium` が要る。`npm test` にも含まれる) |
 | `npm run export` | iOS / Android のバンドルを書き出す(`db:recipes` も自動で走る) |
 | `npm run db:validate` | `recipes/*.yaml` の検証だけ走らせる |
 | `npm run db:recipes` | YAML を検証し、`assets/db/recipes.sql` と `recipes.db` を作り直す |
 
 CI は `.github/atomaton/config.yaml` の `checks` が回します(`setup_commands` で
 `npm ci` と `npm run db:recipes` を先に実行)。
+
+`npm test` には画面の e2e(`e2e/start-to-home.test.ts`)も入ります。画面の部品
+(`src/onboarding/screens.tsx`、`src/ui/TodayView.tsx`)を react-native-web で束ねて
+実際の chromium に描き、ボタンを押して次の画面が出ることを DOM で確かめるので、
+ランナーに `chromium`(か `google-chrome`)が要ります。日本語のフォントは要りません
+(文字は豆腐になるが、DOM の文字は変わらない)。
 
 ## 実機ビルド(EAS Build)
 
