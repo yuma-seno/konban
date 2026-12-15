@@ -9,6 +9,9 @@
  *   `ScreenErrorBoundaryContext` を読み、画面ごとに `Try` で包む)。
  * - 起動時に DB を開けなかったとき: レシピが無いと献立も買い物も出せない。ようこそ画面と
  *   設定だけは動くが、使える画面と使えない画面が混ざるより、理由と再試行の1枚で止める。
+ *
+ * このファイル自身の評価中に投げた場合と、最初の描画まではここへ来ない。そこは
+ * `index.js` の入口ガード(#204)が React の根の直下で受け止める。
  */
 import { Stack } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
