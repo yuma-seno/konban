@@ -5748,13 +5748,148 @@
       "role": "tool",
       "content": "{\"dispatched\":[\"#204→engineer\"],\"failed\":[],\"complete\":true,\"note\":\"Every sub-agent is running. This session ends here, and resumes when all sub-issues are closed.\"}",
       "tool_call_id": "call_44c483eda4d5458498c1d129"
+    },
+    {
+      "role": "user",
+      "content": "Issue #197: アプリを開いたら真っ白な画面になり進めない\n**Labels:** atomaton/in-progress\n\n/atomaton\nアプリを開いたら真っ白な画面になり進めないです。直してほしいのと、e2eテストを入れてほしい。",
+      "atoma_metadata": {
+        "source": "github",
+        "layer": "github-context",
+        "event_type": "issue_opened",
+        "id": "issue-197",
+        "author": "yuma-seno",
+        "created_at": "2026-12-15T01:47:33Z"
+      }
+    },
+    {
+      "role": "user",
+      "content": "<details><summary>Report</summary>\n\n**Sub-issue #204**\n\n完了条件の3点は、いまの `main`(`1ad97e2`、PR #205 のマージ)で満たしています。3点とも、その作業ツリーで私が実行して確かめました。\n\n- **(1) `main` が `./index.js` で、ガードが入っている** — `package.json:5` が `\"main\": \"./index.js\"`。`index.js` は `installStartupGuard()` → `loadAppEntry()` の順に呼び、`expo-router/entry` は `loadAppEntry` の中で遅延 `require` します(`src/startup/guard.tsx:76`)。`npx expo export --platform ios --platform android --dump-sourcemap`(exit 0)の sourcemap に `/index.js` と `/src/startup/guard.tsx` が入り、テスト・vitest・react-dom は混ざっていません。\n- **(2) ガード部分品のテストが緑** — `src/startup/guard.test.tsx` の8件が通ります。内訳は、境界の子が投げると理由と再試行が出る、未処理例外で元のハンドラも呼ばれる、致命的でない例外では画面を置き換えない、入口の読み込みが投げても理由の画面になる、再試行がアプリを読み直す、`ErrorUtils` が無くても落ちない、です。\n- **(3) 検証4コマンド** — `npm run typecheck` / `npm run lint`(警告0)/ `npm test`(60ファイル・492件)/ `npx expo export --platform ios --platform android`(exit 0)。レビューはシェルを持たず export を実行できていませんでしたが、この run で `1ad97e2` に対して回して exit 0 を確認しました。\n\n実機での確認は残ります。理由の画面が本当に出るかは端末でしか分からないので、版を上げた preview APK で利用者に確かめてもらうのが次の段階です。レビューが名指しした2つの限界は設計どおりで、どちらも今回狙う段階(モジュール評価・最初の描画)には効きません。ガード自身の import 連鎖の中で投げた場合は拾えず、アプリが描かれた後の致命的な例外は `registerComponent('main')` では描き直されません(描画中の失敗は根の境界が受けます)。\n\n`src/app/_layout.tsx` のコメントはこの変更に合わせてあり、`FailureScreen` は変更していません。\n\nLinked pull requests:\n- #205 起動時に JS バンドルの評価で落ちても、白ではなく理由を出す入口ガード (done)\n\n</details>",
+      "atoma_metadata": {
+        "source": "github",
+        "layer": "github-context",
+        "event_type": "issue_comment",
+        "id": 7724252479,
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-15T05:07:59Z"
+      }
+    },
+    {
+      "role": "user",
+      "content": "Atomaton: All sub-tasks completed (last: #204). Re-invoking the parent's agent for aggregation.",
+      "atoma_metadata": {
+        "source": "github",
+        "layer": "github-context",
+        "event_type": "issue_comment",
+        "id": 7724253313,
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-15T05:08:02Z"
+      }
+    },
+    {
+      "role": "user",
+      "content": "The people you may call in your closing message: @yuma-seno. @yuma-seno is the one this work belongs to.\n\nA closing message calls at most one thing: one agent, as a line holding nothing but `/name`; or one of those people, as a single `@login`; or nobody, and the machinery tells the person this work belongs to. A mention of one of them is a call — write one only when you are handing the work to them. Two calls, an agent and a person or two of either, are refused: the message is posted with its mentions left as text, nothing in it is started, and the machinery makes the call itself."
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_6bc99635a221454a8b80ce72",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\":\"git fetch 2>/dev/null; git log origin/main --oneline -3 2>/dev/null | cat; git status -sb | head -2\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "Error: Tool blocked by hook '/home/runner/work/_temp/atomaton-machinery/.github/atomaton-runtime/tools/hooks/shell-guard.ts': Command blocked by shell guard: Raw 'git fetch' is disabled. Use the github tools for Git mutations and branch synchronization. (attempted: git fetch 2>/dev/null; git log origin/main --oneline -3 2>/dev/null | cat; git status -sb | head -2)",
+      "tool_call_id": "call_6bc99635a221454a8b80ce72"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_99d8ca5fbd574203a4bbe18b",
+          "type": "function",
+          "function": {
+            "name": "sync_branch",
+            "arguments": "{\"branch\":\"main\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"branch\":\"main\",\"status\":\"up_to_date\",\"ahead\":0,\"behind\":0}",
+      "tool_call_id": "call_99d8ca5fbd574203a4bbe18b"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_309ce48aef36490a95730da4",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\":\"git log main --oneline -3 | cat; grep -n \\\"\\\\\\\"main\\\\\\\"\\\" package.json; ls index.js src/startup/guard.tsx 2>/dev/null\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"1ad97e2 Merge pull request #205 from yuma-seno/atomaton/issue-204\\n5:  \\\"main\\\": \\\"./index.js\\\",\\nindex.js\\nsrc/startup/guard.tsx\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":224}",
+      "tool_call_id": "call_309ce48aef36490a95730da4"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_57fa03e708f1444e9c4b8202",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\":\"npm test 2>&1 | grep -E \\\"Test Files|Tests \\\" | head -2; npm run typecheck 2>&1 | tail -1; npm run lint 2>&1 | tail -1; grep -n version app.json | head -1\",\"timeout_seconds\":600}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"\\u001b[2m Test Files \\u001b[22m \\u001b[1m\\u001b[32m60 passed\\u001b[39m\\u001b[22m\\u001b[90m (60)\\u001b[39m\\n\\u001b[2m      Tests \\u001b[22m \\u001b[1m\\u001b[32m492 passed\\u001b[39m\\u001b[22m\\u001b[90m (492)\\u001b[39m\\n\\n\\n5:    \\\"version\\\": \\\"0.3.2\\\",\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":28001}",
+      "tool_call_id": "call_57fa03e708f1444e9c4b8202"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "call_3c98d74528ce425f953869d6",
+          "type": "function",
+          "function": {
+            "name": "request_close_issue",
+            "arguments": "{\"summary\":\"#197 の「真っ白な画面を直す」に2段の対応が入り、`main` に届いています。\\n\\n**1段目(PR #202、子 #198)**: 画面コンポーネントが描画中に投げたときと、起動時の DB オープン失敗を、白ではなく「理由 + 再試行」の画面に変えました。\\n\\n**2段目(PR #205、子 #204)**: 報告が「まだ白い」だったため再調査した結果、白い画面の正体は**スプラッシュ画面が消えない状態**(JS バンドルのモジュール評価・最初の描画の段階で例外が投げられ、React が1度も描画しない)と特定しました。`app.json` に splash 画像の設定が無いためスプラッシュは白い単色で、1段目の画面レベルのバウンダリはこの段階には効きません。そこで `package.json` の entry を `./index.js` に替え、React の根より前に `ErrorUtils` のグローバルハンドラを置く入口ガードを入れました。バンドル評価で落ちても、スプラッシュを隠して理由と再試行の1枚を出します。\\n\\n**検証**: `main`(`1ad97e2`)の作業ツリーで私が実行し、`npm test`(60ファイル・492件)・`typecheck`・`lint` がすべて exit 0。e2e(子 #199、PR #201)も `npm test` に含まれ、ようこそ→からだのこと保存→ホームの今日の3食までを実 chromium で検証します。\\n\\n**次に必要なこと(1つ)**: この環境に実機が無いため、白い画面そのものは一度も再現できていません。**`app.json` の `version` を上げた push で preview APK が作られるので、それを端末に入れて開いてみてください。** 今度は白のままではなく、何かの理由と「再試行」ボタンが出るはずです。出た理由が原因そのものです — それをこの issue に貼ってもらえれば、次の修正でその箇所を直します。もし entry ガードを通ってもまだ白なら、壊れはネイティブ側にあるため、`adb logcat` か Console.app のログが必要になります。\"}"
+          }
+        }
+      ],
+      "finish_reason": "tool_calls"
+    },
+    {
+      "role": "tool",
+      "content": "Issue #197 is concluded: your conclusion is on the issue. Nothing else is yours to do here.",
+      "tool_call_id": "call_3c98d74528ce425f953869d6"
     }
   ],
   "metadata": {
     "github_context": {
       "version": 1,
-      "snapshot_hash": "2acffe2a7ccb97ade17c204b44261673793e19f48f4a6c19587361c66a9e9ce5",
-      "event_count": 9,
+      "snapshot_hash": "3747ed5da501446958ed9fdc740cb7d16c5281ef687ab9282bd8ccd681aa538c",
+      "event_count": 11,
       "agent": "atomaton",
       "type": "issue",
       "session_number": "197"
@@ -5851,6 +5986,27 @@
         },
         "web": {
           "fetch": 1
+        }
+      },
+      "loop_recoveries": 0
+    },
+    {
+      "started": "2026-12-15T05:09:31Z",
+      "ended": "2026-12-15T05:10:38Z",
+      "seconds": 67,
+      "ended_because": "completed",
+      "messages": 618,
+      "compactions": 0,
+      "iterations": 5,
+      "server_calls": {
+        "atomaton": {
+          "request_close_issue": 1
+        },
+        "github": {
+          "sync_branch": 1
+        },
+        "shell": {
+          "bash": 3
         }
       },
       "loop_recoveries": 0
