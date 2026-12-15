@@ -7,7 +7,7 @@
 # ワークフローファイルを足さないのは、エージェントの資格情報では
 # `.github/workflows/**` を書けないため(config.yaml が deploy の置き場)。
 #
-# 流れ: docs/ が変わっていなければ何もしない → 変わっていれば Worker へ配る。
+# 流れ: docs/ も wrangler.jsonc も変わっていなければ何もしない → 変わっていれば Worker へ配る。
 # ビルドは無い: wrangler.jsonc の `assets.directory` が docs/ を指していて、
 # `wrangler deploy` はその木をそのまま上げる。
 #
@@ -29,9 +29,11 @@ else
 
   # その 2 点の差分で絞る。代入を分けてあるのは、git が失敗したときに
   # 「変更なし」と区別なく飛ばさず、そのまま失敗させるため。
-  changed="$(git diff --name-only "$GATE_BEFORE" "$GATE_AFTER" -- docs)"
+  # wrangler.jsonc も見る: Worker の設定だけが変わった push(初回の配信を含む)でも
+  # 配らないと、設定を入れたのに Worker ができない。
+  changed="$(git diff --name-only "$GATE_BEFORE" "$GATE_AFTER" -- docs wrangler.jsonc)"
   if [ -z "$changed" ]; then
-    echo "::notice::docs/ に変更が無いため、配信は行いません。"
+    echo "::notice::docs/ と wrangler.jsonc に変更が無いため、配信は行いません。"
     exit 0
   fi
 fi
