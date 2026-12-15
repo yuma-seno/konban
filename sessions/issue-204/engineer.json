@@ -6,7 +6,7 @@
     },
     {
       "role": "user",
-      "content": "Issue #204: 本番でも JS バンドルの初期段階の壊れを白ではなく理由の画面に出す(入口ガード)\n**Labels:** atomaton/sub-issue, atomaton/launched\n**Sub-issue of:** #197\n\n## 背景と新たに分かったこと\n\n#197 の「真っ白な画面」は #202 の修正(画面レベルのエラーバウンダリ)後も変わらない、という報告が利用者から来た(#197 コメント)。\n\nコードを精読して再考した結果、**白い画面の正体はスプラッシュ画面が消えない状態**の可能性が高い:\n\n- `app.json` に splash 画像の設定が無い(`expo.splash` は null)。スプラッシュは**白い単色**として出る。\n- expo-router は React が最初の描画を終えたときにだけスプラッシュを隠す(`node_modules/expo-router/build/ExpoRoot.js` の `maybeHideSplashScreen`、`renderRootComponent.js` の `_internal_preventAutoHideAsync`)。\n- **JS バンドルがモジュール評価の段階で投げると、React は1度も描画せず、スプラッシュを隠すコードも走らない。** #202 のバウンダリは「画面コンポーネントが投げたとき」にしか効かないので、この段階の壊れは白いまま何も出ない。報告と整合する。\n- モジュール評価で投げる候補は `src/db/recipesDb.ts:18` の `require('../../assets/db/recipes.db')`(Metro asset)やネイティブモジュールのトップレベル参照など。**原因の断定はできていない** — 実機で理由が出るようになること自体が今回の目的。\n\n## 実装の指示\n\n**本番でも「モジュール評価・初期描画の段階で投げた例外」を画面に出す入口ガードを作る。**\n\n1. `index.js`(新規、プロジェクト直下)を入口にする。`package.json` の `main` を `expo-router/entry` から `./index.js` に替える。\n2. `index.js` は最初に `ErrorUtils.setGlobalHandler` を置く。本番で未処理例外を捕まえ、React の根より前の壊れ(モジュール評価・初期描画)を `AppRegistry.registerComponent('main', ...)` で「理由と再試行(アプリの再起動を促す案内)」の1枚にする。#202 の `FailureScreen` を流用してよい(引数の形が違うなら薄く包む)。開発環境では既存の LogBox の邪魔をしないよう、ハンドラは元のハンドラを呼んでから自前の表示にする。\n3. スプラッシュが消えない状態で止まらないように、ガードの表示時に `expo-splash-screen` の hide を呼ぶ(`SplashModule` が無い環境では静かに飛ばす。`expo-router/build/utils/splash.js` の `_internal_maybeHideAsync` と同じ配慮)。\n4. 既存の `expo-router/entry` は遅延 `require` で読む(ガードより後に評価される)。**require が投げてもガードが表示されることを、テストで確認すること。**\n5. テスト: `index.js` のガード部分品(未処理例外→理由と再試行が描かれる、元ハンドラも呼ばれる)を `src/` 配下の通常テストとして足す。jsdom + react-native-web の既存の形(`src/app-layout.test.tsx` を参照)でよい。\n\n## 受け入れ基準\n\n- `npm run typecheck`・`npm run lint`・`npm test` が通る。\n- ガード部分品のテストが緑になる(例外→理由+再試行の表示、元ハンドラ呼び出し)。\n- `npx expo export --platform ios --platform android` が exit 0(#198 の時点で、テストが `src/app/` の外にあると vite の動的 import で落ちる問題があった。`e2e/` と `scripts/` に置くのが安全)。\n- 本番バンドルにガードが入ること(export のバンドルで `index.js` が entry になっていることを package.json の差分で示す)。\n\n## 検証\n\n`npm test`、`npm run typecheck`、`npm run lint`、`npx expo export --platform ios --platform android`。\n\n## 完了条件(close condition)\n\nこの issue のブランチに上がった PR の head で、(1) `package.json` の `main` が `./index.js` になりガードが入っていること、(2) ガード部分品のテストが緑、(3) 上の検証4コマンドが通ること。を見て engineer が閉じる。\n\n## 引き継ぎ\n\n- 実機での確認はできない。マージ後、次の preview APK(版を上げた push で作られる)で利用者に再確認してもらうのが次の段。\n- `src/app/_layout.tsx` のコメントはこの変更で実態とずれないよう合わせること。\n",
+      "content": "Issue #204: 本番でも JS バンドルの初期段階の壊れを白ではなく理由の画面に出す(入口ガード)\n**Labels:** atomaton/in-progress, atomaton/sub-issue, atomaton/launched\n**Sub-issue of:** #197\n\n## 背景と新たに分かったこと\n\n#197 の「真っ白な画面」は #202 の修正(画面レベルのエラーバウンダリ)後も変わらない、という報告が利用者から来た(#197 コメント)。\n\nコードを精読して再考した結果、**白い画面の正体はスプラッシュ画面が消えない状態**の可能性が高い:\n\n- `app.json` に splash 画像の設定が無い(`expo.splash` は null)。スプラッシュは**白い単色**として出る。\n- expo-router は React が最初の描画を終えたときにだけスプラッシュを隠す(`node_modules/expo-router/build/ExpoRoot.js` の `maybeHideSplashScreen`、`renderRootComponent.js` の `_internal_preventAutoHideAsync`)。\n- **JS バンドルがモジュール評価の段階で投げると、React は1度も描画せず、スプラッシュを隠すコードも走らない。** #202 のバウンダリは「画面コンポーネントが投げたとき」にしか効かないので、この段階の壊れは白いまま何も出ない。報告と整合する。\n- モジュール評価で投げる候補は `src/db/recipesDb.ts:18` の `require('../../assets/db/recipes.db')`(Metro asset)やネイティブモジュールのトップレベル参照など。**原因の断定はできていない** — 実機で理由が出るようになること自体が今回の目的。\n\n## 実装の指示\n\n**本番でも「モジュール評価・初期描画の段階で投げた例外」を画面に出す入口ガードを作る。**\n\n1. `index.js`(新規、プロジェクト直下)を入口にする。`package.json` の `main` を `expo-router/entry` から `./index.js` に替える。\n2. `index.js` は最初に `ErrorUtils.setGlobalHandler` を置く。本番で未処理例外を捕まえ、React の根より前の壊れ(モジュール評価・初期描画)を `AppRegistry.registerComponent('main', ...)` で「理由と再試行(アプリの再起動を促す案内)」の1枚にする。#202 の `FailureScreen` を流用してよい(引数の形が違うなら薄く包む)。開発環境では既存の LogBox の邪魔をしないよう、ハンドラは元のハンドラを呼んでから自前の表示にする。\n3. スプラッシュが消えない状態で止まらないように、ガードの表示時に `expo-splash-screen` の hide を呼ぶ(`SplashModule` が無い環境では静かに飛ばす。`expo-router/build/utils/splash.js` の `_internal_maybeHideAsync` と同じ配慮)。\n4. 既存の `expo-router/entry` は遅延 `require` で読む(ガードより後に評価される)。**require が投げてもガードが表示されることを、テストで確認すること。**\n5. テスト: `index.js` のガード部分品(未処理例外→理由と再試行が描かれる、元ハンドラも呼ばれる)を `src/` 配下の通常テストとして足す。jsdom + react-native-web の既存の形(`src/app-layout.test.tsx` を参照)でよい。\n\n## 受け入れ基準\n\n- `npm run typecheck`・`npm run lint`・`npm test` が通る。\n- ガード部分品のテストが緑になる(例外→理由+再試行の表示、元ハンドラ呼び出し)。\n- `npx expo export --platform ios --platform android` が exit 0(#198 の時点で、テストが `src/app/` の外にあると vite の動的 import で落ちる問題があった。`e2e/` と `scripts/` に置くのが安全)。\n- 本番バンドルにガードが入ること(export のバンドルで `index.js` が entry になっていることを package.json の差分で示す)。\n\n## 検証\n\n`npm test`、`npm run typecheck`、`npm run lint`、`npx expo export --platform ios --platform android`。\n\n## 完了条件(close condition)\n\nこの issue のブランチに上がった PR の head で、(1) `package.json` の `main` が `./index.js` になりガードが入っていること、(2) ガード部分品のテストが緑、(3) 上の検証4コマンドが通ること。を見て engineer が閉じる。\n\n## 引き継ぎ\n\n- 実機での確認はできない。マージ後、次の preview APK(版を上げた push で作られる)で利用者に再確認してもらうのが次の段。\n- `src/app/_layout.tsx` のコメントはこの変更で実態とずれないよう合わせること。\n",
       "atoma_metadata": {
         "source": "github",
         "layer": "github-context",
@@ -1156,11 +1156,11 @@
           }
         }
       ],
-      "finish_reason": "stop",
       "atoma_metadata": {
-        "github_comment_id": 7724044136,
+        "github_comment_id": 7724251525,
         "agent": "engineer"
-      }
+      },
+      "finish_reason": "stop"
     },
     {
       "role": "tool",
@@ -1826,13 +1826,270 @@
       "role": "tool",
       "content": "{\"number\":205,\"url\":\"https://github.com/yuma-seno/konban/pull/205\",\"base\":\"\",\"validation_dispatched\":true}",
       "tool_call_id": "chatcmpl-tool-ab77a40715f71879"
+    },
+    {
+      "role": "user",
+      "content": "PR #205: 起動時に JS バンドルの評価で落ちても、白ではなく理由を出す入口ガード\n**Labels:** atomaton/in-progress\n**Linked Issue:** #204\n\n/reviewer\n\nPart of #204\n起動時の白い画面に対して、**JS バンドルの評価段階で落ちても理由が画面に出る**ようにしました。`main` を `./index.js` に変え、アプリのモジュールより先に入口ガードを置いています。\n\n## 何が変わるか\n\n- **React の根の直下に境界**を置きました(`AppRegistry.setWrapperComponentProvider` → `src/startup/guard.tsx` の `StartupGate`)。expo-router は経路のファイルを**最初の描画の中で**読む(`build/global-state/useStore.js` の `useMemo` → `ctx(key)`)ので、`src/db/recipesDb.ts:18` の `require('../../assets/db/recipes.db')` のようにモジュール評価で投げる失敗は、#202 の画面境界には届かず、ここで初めて受け止まります。\n- **`main` を理由の画面に差し替える**経路を2つ用意しました。`loadAppEntry` が入口の読み込み中に投げた場合と、`ErrorUtils` のグローバルハンドラが受けた致命的な例外です。ネイティブはバンドルの評価が終わってから `runApplication('main')` を呼ぶので、差し替えた画面がそこで描かれます。\n- どちらの画面も #202 の `FailureScreen` をそのまま使い、題を「アプリを起動できませんでした」にしています。**再試行はアプリの読み直し**(`reloadAppAsync`。release でも効く)。描き直しでは直りません — 壊れたモジュールは Metro が覚えていて、同じ例外を投げ直すだけだからです。\n- スプラッシュが残る構成では、理由の画面が隠れないよう `ExpoSplashScreen.hide()` を呼びます。このアプリは `expo-splash-screen` を入れていないので実際には null で、静かに飛ばします(expo-router の `utils/splash.js` と同じ配慮)。\n- 開発では `ErrorUtils` の元のハンドラを先に呼ぶので、LogBox は今までどおり出ます。\n\n## 検証\n\n- `npm run typecheck` / `npm run lint` / `npm test` — 通過(lint の警告も0、テストは 491 件。うち `src/startup/guard.test.tsx` の 8 件が新規)。\n- 新しいテストは、境界を描いて子が投げたときに**理由と再試行が出る**こと、**未処理例外で元のハンドラも呼ばれる**こと、**致命的でない例外では画面を置き換えない**こと、**入口の読み込みが投げても理由の画面になる**こと、再試行がアプリを読み直すことを見ています。\n- `npx expo export --platform ios --platform android` — 終了コード 0。sourcemap で本番バンドルに `/index.js` と `/src/startup/guard.tsx` が入っていること、テストファイルや vitest / react-dom が混ざっていないことを確認しました。\n\n## 実機で確かめていないこと\n\nこの環境に端末が無いので、**実機で理由が出るかは見ていません**。マージ後に版を上げた preview APK で、利用者に再確認してもらうのが次の段階です。ガードが拾う段階は上に書いたとおりですが、実際にどこで落ちているか(原因)はその画面が出てから絞ります。\n\n<details><summary>issue の指示から変えた点</summary>\n\nissue は「グローバルハンドラ → `AppRegistry.registerComponent('main', …)`」を主役に書いていましたが、`registerComponent` だけでは既に走った `runApplication('main')` を描き直せません。報告されている失敗(経路のファイルの評価)は最初の描画の中で起きるため、**React の根の直下の境界**を主役にし、グローバルハンドラは React に届かない失敗の受け皿として残しました。`FailureScreen` は変更していません。\n\n`src/app/_layout.tsx` のコメントには、その手前をこのガードが受け止めることを1段落足しています。\n\n</details>\n---\n_Opened by [`engineer`](https://github.com/yuma-seno/konban/actions/runs/49464824038)_\n",
+      "atoma_metadata": {
+        "source": "github",
+        "layer": "github-context",
+        "event_type": "pr_opened",
+        "id": "pr-205",
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-15T04:56:45Z"
+      }
+    },
+    {
+      "role": "user",
+      "content": "\nAtomaton: the pull request for this issue merged. Decide whether what merged satisfies what this issue asked for. Say which acceptance criteria are met and which are not; conclude the issue when they are met, and carry on with the work when they are not.",
+      "atoma_metadata": {
+        "source": "github",
+        "layer": "github-context",
+        "event_type": "issue_comment",
+        "id": 7724185412,
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-15T05:04:26Z"
+      }
+    },
+    {
+      "role": "user",
+      "content": "```diff\ndiff --git a/index.js b/index.js\nnew file mode 100644\nindex 0000000..e9d0074\n--- /dev/null\n+++ b/index.js\n@@ -0,0 +1,10 @@\n+/**\n+ * アプリの入口(#204)。\n+ *\n+ * `main` を `expo-router/entry` にすると、バンドルの評価中に投げたときに React が\n+ * 1度も描かれず、白い画面のまま何も出ない。ガードを先に置いてから入口を読む。\n+ */\n+import { installStartupGuard, loadAppEntry } from './src/startup/guard';\n+\n+installStartupGuard();\n+loadAppEntry();\ndiff --git a/package.json b/package.json\nindex bee9da0..117ba77 100644\n--- a/package.json\n+++ b/package.json\n@@ -2,7 +2,7 @@\n   \"name\": \"konban\",\n   \"version\": \"0.1.0\",\n   \"private\": true,\n-  \"main\": \"expo-router/entry\",\n+  \"main\": \"./index.js\",\n   \"scripts\": {\n     \"start\": \"expo start\",\n     \"prestart\": \"npm run db:recipes\",\ndiff --git a/src/app/_layout.tsx b/src/app/_layout.tsx\nindex aa40fe2..9e215a3 100644\n--- a/src/app/_layout.tsx\n+++ b/src/app/_layout.tsx\n@@ -9,6 +9,9 @@\n  *   `ScreenErrorBoundaryContext` を読み、画面ごとに `Try` で包む)。\n  * - 起動時に DB を開けなかったとき: レシピが無いと献立も買い物も出せない。ようこそ画面と\n  *   設定だけは動くが、使える画面と使えない画面が混ざるより、理由と再試行の1枚で止める。\n+ *\n+ * このファイル自身の評価中に投げた場合と、最初の描画まではここへ来ない。そこは\n+ * `index.js` の入口ガード(#204)が React の根の直下で受け止める。\n  */\n import { Stack } from 'expo-router';\n import { useCallback, useEffect, useState } from 'react';\ndiff --git a/src/startup/guard.test.tsx b/src/startup/guard.test.tsx\nnew file mode 100644\nindex 0000000..11a9733\n--- /dev/null\n+++ b/src/startup/guard.test.tsx\n@@ -0,0 +1,180 @@\n+// @vitest-environment jsdom\n+// `src/app/` の外に置く(そこに置くと expo-router の `require.context` が route として拾い、\n+// ネイティブのバンドルに vitest が入る。`src/app-layout.test.tsx` の頭と同じ理由)。\n+import { act, createElement, type ComponentType, type ReactNode } from 'react';\n+import { createRoot, type Root } from 'react-dom/client';\n+import { AppRegistry } from 'react-native';\n+import { afterEach, beforeEach, expect, test, vi } from 'vitest';\n+\n+import { installStartupGuard, loadAppEntry } from './guard';\n+\n+const native = vi.hoisted(() => ({\n+  reloadAppAsync: vi.fn(async () => undefined),\n+  hideSplash: vi.fn(),\n+}));\n+\n+// ネイティブ側(スプラッシュとアプリの読み直し)はこの環境には無い。\n+vi.mock('expo', () => ({\n+  reloadAppAsync: () => native.reloadAppAsync(),\n+  requireOptionalNativeModule: () => ({ hide: () => native.hideSplash() }),\n+}));\n+\n+// `act` はテストであることを React に伝えないと警告を出す。\n+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;\n+\n+type GlobalHandler = (error: unknown, isFatal?: boolean) => void;\n+\n+/** RN が `global.ErrorUtils` に置くものの代わり。 */\n+const errorUtils = {\n+  handler: null as GlobalHandler | null,\n+  previous: vi.fn(),\n+  getGlobalHandler: () => errorUtils.previous,\n+  setGlobalHandler: (handler: GlobalHandler) => {\n+    errorUtils.handler = handler;\n+  },\n+};\n+\n+/** ガードが `main` に立てた画面と、React の根の直下に置いた境界。 */\n+let main: (() => ComponentType) | null = null;\n+let gate: ComponentType<{ children?: ReactNode }> | null = null;\n+\n+let root: Root | null = null;\n+let container: HTMLElement | null = null;\n+\n+beforeEach(() => {\n+  (globalThis as { ErrorUtils?: unknown }).ErrorUtils = errorUtils;\n+  main = null;\n+  gate = null;\n+  errorUtils.handler = null;\n+  errorUtils.previous.mockReset();\n+  native.reloadAppAsync.mockClear();\n+  native.hideSplash.mockClear();\n+  // 失敗の経路をわざと通すので、ガードが残すログはテストの出力には要らない。\n+  vi.spyOn(console, 'error').mockImplementation(() => undefined);\n+  vi.spyOn(AppRegistry, 'registerComponent').mockImplementation((key, provider) => {\n+    if (key === 'main') main = provider;\n+    return key;\n+  });\n+  vi.spyOn(AppRegistry, 'setWrapperComponentProvider').mockImplementation((provider) => {\n+    gate = provider({}, 'main');\n+  });\n+});\n+\n+afterEach(() => {\n+  act(() => root?.unmount());\n+  container?.remove();\n+  root = null;\n+  container = null;\n+  delete (globalThis as { ErrorUtils?: unknown }).ErrorUtils;\n+  vi.restoreAllMocks();\n+});\n+\n+function draw(element: ReactNode): HTMLElement {\n+  container = document.createElement('div');\n+  document.body.append(container);\n+  // このファイルはわざと投げる子を描く。React の既定の報告(console と reportError)は\n+  // vitest には「未処理の例外」に見えるので、受け止めたことも投げられたことも黙らせる。\n+  root = createRoot(container, {\n+    onCaughtError: () => undefined,\n+    onUncaughtError: () => undefined,\n+  });\n+  act(() => root?.render(element));\n+  return container;\n+}\n+\n+function pressable(drawn: HTMLElement): HTMLElement {\n+  const button = drawn.querySelector<HTMLElement>('[role=\"button\"]');\n+  if (!button) throw new Error('再試行のボタンが描かれていない');\n+  return button;\n+}\n+\n+/** `main` に立てられた画面を描く。ネイティブが `runApplication('main')` でやること。 */\n+function drawMain(): HTMLElement {\n+  if (!main) throw new Error('`main` に画面が立っていない');\n+  const Failure = main();\n+  return draw(createElement(Failure));\n+}\n+\n+/** 描画で投げる子。 */\n+function Broken(): ReactNode {\n+  throw new Error('同梱のレシピDBを端末に展開できませんでした');\n+}\n+\n+test('React の根の直下に境界を置く', () => {\n+  installStartupGuard();\n+\n+  expect(gate).toBeTypeOf('function');\n+});\n+\n+test('ErrorUtils が無い環境でも、落ちずに境界を置く', () => {\n+  delete (globalThis as { ErrorUtils?: unknown }).ErrorUtils;\n+\n+  installStartupGuard();\n+\n+  expect(gate).toBeTypeOf('function');\n+});\n+\n+test('画面の描画が投げても、白ではなく理由と再試行を出す', () => {\n+  installStartupGuard();\n+\n+  const drawn = draw(createElement(gate!, null, createElement(Broken)));\n+\n+  expect(drawn.textContent).toContain('アプリを起動できませんでした');\n+  expect(drawn.textContent).toContain('同梱のレシピDBを端末に展開できませんでした');\n+  expect(pressable(drawn).textContent).toContain('再試行');\n+  // スプラッシュが残っていると、理由の画面が隠れる。\n+  expect(native.hideSplash).toHaveBeenCalled();\n+});\n+\n+test('未処理の例外は、理由の画面になり、元のハンドラも呼ばれる', () => {\n+  installStartupGuard();\n+  const error = new Error('同梱のレシピDBを端末に展開できませんでした');\n+\n+  errorUtils.handler?.(error, true);\n+\n+  expect(errorUtils.previous).toHaveBeenCalledWith(error, true);\n+  const drawn = drawMain();\n+  expect(drawn.textContent).toContain('同梱のレシピDBを端末に展開できませんでした');\n+  expect(pressable(drawn).textContent).toContain('再試行');\n+});\n+\n+test('致命的でない例外では、動いている画面を置き換えない', () => {\n+  installStartupGuard();\n+\n+  errorUtils.handler?.(new Error('ログに残すだけ'), false);\n+\n+  expect(errorUtils.previous).toHaveBeenCalled();\n+  expect(main).toBeNull();\n+});\n+\n+test('アプリの入口が読めなくても、理由の画面になる', () => {\n+  installStartupGuard();\n+\n+  loadAppEntry(() => {\n+    throw new Error('同梱のレシピDBを端末に展開できませんでした');\n+  });\n+\n+  const drawn = drawMain();\n+  expect(drawn.textContent).toContain('同梱のレシピDBを端末に展開できませんでした');\n+  expect(pressable(drawn).textContent).toContain('再試行');\n+});\n+\n+test('入口が読めたときは、何も置き換えない', () => {\n+  installStartupGuard();\n+\n+  loadAppEntry(() => undefined);\n+\n+  expect(main).toBeNull();\n+});\n+\n+test('理由の画面の再試行は、アプリを読み直す', async () => {\n+  installStartupGuard();\n+  loadAppEntry(() => {\n+    throw new Error('壊れた');\n+  });\n+\n+  const drawn = drawMain();\n+  await act(async () => pressable(drawn).click());\n+\n+  expect(native.reloadAppAsync).toHaveBeenCalledTimes(1);\n+});\ndiff --git a/src/startup/guard.tsx b/src/startup/guard.tsx\nnew file mode 100644\nindex 0000000..73b6ca8\n--- /dev/null\n+++ b/src/startup/guard.tsx\n@@ -0,0 +1,128 @@\n+/**\n+ * 入口ガード(#204)。\n+ *\n+ * 白い画面の正体は、JS バンドルの評価中に投げて React が1度も描かない状態。\n+ * そのときは expo-router がスプラッシュを隠すコードも、`_layout.tsx` の画面境界も\n+ * 走らない — あれは「画面コンポーネントが投げたとき」の受け皿で、その手前には届かない。\n+ *\n+ * ここはアプリのどのモジュールより先に読まれ、2つの段階の失敗を理由の画面にする。\n+ *\n+ * 1. React の根の直下に境界を置く(`AppRegistry.setWrapperComponentProvider`)。\n+ *    画面のファイルの評価中に投げても、最初の描画のこの境界が受け止める。\n+ * 2. React に届かない失敗(`loadAppEntry` が入口を読む前に投げたもの、さらに\n+ *    どこからも受け止められなかった致命的な例外)は、`main` を理由の画面に差し替える。\n+ *    ネイティブはバンドルの評価が終わってから `runApplication('main')` を呼ぶので、\n+ *    そこで出る。\n+ */\n+import { reloadAppAsync, requireOptionalNativeModule } from 'expo';\n+import { Component, type ErrorInfo, type ReactNode } from 'react';\n+import { AppRegistry } from 'react-native';\n+\n+import { FailureScreen } from '../ui/FailureScreen';\n+\n+/** 画面の境界(`_layout.tsx`)が画面の名前で出すのに対し、こちらは起動。 */\n+const TITLE = 'アプリを起動できませんでした';\n+\n+type GlobalHandler = (error: unknown, isFatal?: boolean) => void;\n+\n+/** RN が `global.ErrorUtils` に置くもの(テストには無いので、無ければ諦める)。 */\n+interface ErrorUtilsLike {\n+  getGlobalHandler(): GlobalHandler;\n+  setGlobalHandler(handler: GlobalHandler): void;\n+}\n+\n+/**\n+ * スプラッシュ。このアプリは expo-splash-screen を入れていないので普通は null。\n+ * 入っている構成でも、理由の画面がスプラッシュに隠れないよう、失敗したら隠す。\n+ */\n+const SplashModule = requireOptionalNativeModule<{ hide?: () => void }>('ExpoSplashScreen');\n+\n+/**\n+ * ガードを置く。`index.js` がアプリのモジュールより先に呼ぶ。\n+ *\n+ * `setWrapperComponentProvider` はこのアプリのどこも設定しない(1つしか置けない)。\n+ */\n+export function installStartupGuard(): void {\n+  // 他に描かれる surface は開発時の LogBox だけ。どれにも同じ境界を置いて構わない。\n+  AppRegistry.setWrapperComponentProvider(() => StartupGate);\n+\n+  const errorUtils = (globalThis as { ErrorUtils?: ErrorUtilsLike }).ErrorUtils;\n+  if (!errorUtils) {\n+    return;\n+  }\n+  const previous = errorUtils.getGlobalHandler();\n+  errorUtils.setGlobalHandler((error, isFatal) => {\n+    // 開発では LogBox に任せる(自前の画面は、そのあとに置く)。\n+    previous(error, isFatal);\n+    // 致命的でない例外で、動いている画面を置き換えない。\n+    if (isFatal) {\n+      showFailure(error);\n+    }\n+  });\n+}\n+\n+/**\n+ * アプリの入口を読む。`index.js` が `installStartupGuard()` のあとに呼ぶ。\n+ *\n+ * 入口の評価中に投げたら、ここで受け止めて理由の画面を `main` に立てる。ネイティブは\n+ * バンドルの評価が終わってから `runApplication('main')` を呼ぶので、それが出る。\n+ * `installStartupGuard` のグローバルハンドラは同じ画面を、require の連鎖の外で投げた\n+ * 致命的な例外のために出す(Metro も `guardedLoadModule` で投げたものを\n+ * `ErrorUtils.reportFatalError` に渡す)。\n+ */\n+// `import` は巻き上げられてガードより先に走るので、入口は呼ばれたときに読む。\n+// Metro は静的な `require` をそのまま依存として辿る。\n+// eslint-disable-next-line @typescript-eslint/no-require-imports\n+export function loadAppEntry(load: () => void = () => require('expo-router/entry')): void {\n+  try {\n+    load();\n+  } catch (error) {\n+    // 原因はコンソールにも残す(開発では LogBox がこれを出す)。\n+    console.error('アプリの入口を読み込めませんでした', error);\n+    showFailure(error);\n+  }\n+}\n+\n+/**\n+ * React の根の直下に置く境界。子(アプリ)の描画が投げたら、理由の画面に差し替える。\n+ *\n+ * 経路のファイルの評価は React の最初の描画の中で起きる(ExpoRoot が描画中に\n+ * `require.context` を引く)。根に境界が無いと、白い画面のまま何も残らない。\n+ */\n+class StartupGate extends Component<{ children?: ReactNode }, { error: unknown }> {\n+  state: { error: unknown } = { error: null };\n+\n+  static getDerivedStateFromError(error: unknown) {\n+    return { error };\n+  }\n+\n+  componentDidCatch(error: unknown, info: ErrorInfo) {\n+    // 画面に出ない部分(スタック)はログに残す。\n+    console.error('アプリの表示に失敗しました', error, info.componentStack);\n+    hideSplash();\n+  }\n+\n+  render() {\n+    if (this.state.error === null) {\n+      return this.props.children;\n+    }\n+    return <FailureScreen error={this.state.error} retry={reload} title={TITLE} />;\n+  }\n+}\n+\n+/** `main` を理由の画面に差し替える。ネイティブは評価のあと `main` を描く。 */\n+function showFailure(error: unknown): void {\n+  hideSplash();\n+  const StartupFailure = () => <FailureScreen error={error} retry={reload} title={TITLE} />;\n+  AppRegistry.registerComponent('main', () => StartupFailure);\n+}\n+\n+/**\n+ * 再試行はアプリの読み直し。ここまで壊れていると、描き直しでは何も変わらない\n+ * (壊れたモジュールは Metro が覚えていて、同じ例外を投げ直すだけ)。\n+ */\n+const reload = () => reloadAppAsync('起動できませんでした');\n+\n+function hideSplash(): void {\n+  SplashModule?.hide?.();\n+}\n```",
+      "atoma_metadata": {
+        "source": "github",
+        "layer": "github-context",
+        "event_type": "pr_diff",
+        "id": "pr-205-diff",
+        "author": "github",
+        "created_at": "2026-12-15T05:05:01Z",
+        "sha": "bc2dee01"
+      }
+    },
+    {
+      "role": "user",
+      "content": "この PR にマージを止める欠陥はありません。変更は main に入りました。\n\n次に要るのは実機での確認です。理由の画面が本当に出るかは、この環境に端末が無いので見ていません。版を上げた preview APK で利用者に確かめてもらう段になります。\n\n確かめられなかったことが1つあります。この run には shell が無いため、完了条件の4コマンドのうち `npx expo export --platform ios --platform android` は実行していません。exit 0 と、バンドルに `index.js` が入ることは著者の報告のままで、CI も export を回していません(必須チェックは typecheck・lint・test・recipes・secrets の5つです)。head の `atomaton-check` は成功しています。\n\n残る限界を2つ書きます。どちらも今回狙う段階には効きません。ガード自身の import(`react-native`・`expo`・`FailureScreen`)は `installStartupGuard()` より先に評価されるので、その連鎖の中で投げると拾えません。アプリが描かれた後に起きた致命的な例外は、`registerComponent('main')` を呼んでも描き直されません。そこは根の境界が受けます。\n\n<details><summary>diff の外側で確かめたこと</summary>\n\n- 境界はアプリ全体の外側に付きます。`AppRegistry.setWrapperComponentProvider` は react-native 0.88.1 にあり(`node_modules/react-native/Libraries/ReactNative/AppRegistryImpl.js:47`)、`renderApplication` が `WrapperComponent` を根の直上に置きます(`node_modules/react-native/Libraries/ReactNative/renderApplication.js:52-60`)。\n- 「経路のファイルの評価が最初の描画の中で起きる」という前提は実装と一致します。`node_modules/expo-router/build/global-state/useStore.js:46-49` の `useMemo` が `getRoutes` を呼び、そこで `ctx(key)` が走ります。\n- `require` の投げは、`loadAppEntry` の catch だけでは拾いきれません。`guardedLoadModule` は `global.ErrorUtils` があると例外を握って `reportFatalError` に渡します(`node_modules/metro-runtime/src/polyfills/require.js:183-196`)。この場合はグローバルハンドラの道が受けます。どちらの道も同じ画面になります。\n- 本番でも `ErrorUtils` の連鎖は生きています。`useAlwaysAvailableJSErrorHandling` の既定が false なので `setUpErrorHandling` が走ります(`node_modules/react-native/src/private/featureflags/ReactNativeFeatureFlags.js:522`、`node_modules/react-native/src/private/setup/setUpDefaultReactNativeEnvironment.js:30`)。\n- `SplashModule` は実際に null です。`expo-splash-screen` は node_modules に無く、`hide()` が何もしないのは expo-router の `node_modules/expo-router/build/utils/splash.js:68-72` と同じ挙動です。\n- `package.json` から消えた `main: \"expo-router/entry\"` の利用者は他にありませんでした。リポジトリ内で `expo-router/entry` を参照するのは新しい遅延 require だけです(`src/startup/guard.tsx:76`)。\n\n</details>\n\n\n---\n_Tokens: 1558372 total (1520369 prompt + 38003 completion, 1434666 of the prompt cached)_\n_run by [reviewer](https://github.com/yuma-seno/konban/actions/runs/49467274200) · [metrics](https://github.com/yuma-seno/konban/blob/atomaton-data/metrics/report.md)_\n_Counted from the session: 2 refused or errored tool calls._",
+      "atoma_metadata": {
+        "source": "github",
+        "layer": "github-context",
+        "event_type": "pr_comment",
+        "id": 7724195893,
+        "author": "github-actions[bot]",
+        "created_at": "2026-12-15T05:05:01Z"
+      }
+    },
+    {
+      "role": "user",
+      "content": "The people you may call in your closing message: @yuma-seno. @yuma-seno is the one this work belongs to.\n\nA closing message calls at most one thing: one agent, as a line holding nothing but `/name`; or one of those people, as a single `@login`; or nobody, and the machinery tells the person this work belongs to. A mention of one of them is a call — write one only when you are handing the work to them. Two calls, an agent and a person or two of either, are refused: the message is posted with its mentions left as text, nothing in it is started, and the machinery makes the call itself."
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-aeecfec01ddd1fe2",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /home/runner/work/konban/konban && git status && git log --oneline -3 && echo \\\"HEAD tree: $(git rev-parse HEAD^{tree})\\\" && git branch --show-current\"}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-bc84a12b271c31ac",
+          "type": "function",
+          "function": {
+            "name": "get_pr",
+            "arguments": "{\"pull_number\": 205}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "The PR merged. Now I need to decide whether what merged satisfies what the issue asked for, per the close condition:\n\n(1) `package.json` の `main` が `./index.js` になりガードが入っていること\n(2) ガード部分品のテストが緑\n(3) 検証4コマンドが通ること\n\nI should verify against the merged head on the branch the PR merged into. The PR base — I need to check: PR #205 was created from a sub-issue branch, so base = `atomaton/issue-197` (parent's branch), not default. Let me verify by reading the PR / branch.\n\nI have shell in this run (I'm the engineer on issue #204, re-invoked after merge). Let me check the branch state and run the 4 commands on the merged head? Actually the reviewer said it couldn't run export (no shell?). I do have a shell. The merged head should be checked on the base branch (`atomaton/issue-197`).\n\nPlan:\n1. get_pr(205) to confirm merged state and base.\n2. Fetch/check the base branch locally: `git fetch` is a git mutation — allowed? \"Read-only Git inspection (status, diff, log) runs normally.\" `git fetch` mutates remote-tracking refs... probably allowed (not a branch mutation) but might be refused by the tool routing. Let me instead use `get_branch` for atomaton/issue-197 and check files via the current checkout? My checkout is on the sub-issue branch which was already committed/pushed. Is the local worktree the branch I pushed? Let me check git status/log.\n3. Verify the three criteria on the merged head: check files at that branch (via `git show` of the remote ref if fetched, or via `search_remote_code`/get file contents). Simpler: run the four commands on a worktree at the parent branch? I can't create branches via shell.\n\nHmm, but the criterion (3) is \"the 4 commands pass\" — I already ran them on the PR head (which is what merged, assuming no squash changes). typecheck/lint/test ran locally on my tree; export ran exit 0. The reviewer confirmed head check `atomaton-check` success.\n\nFor a good report, I should verify the merged branch actually contains main → ./index.js and the guard, and run the commands on the merged head if feasible. Since the tool constraints forbid git checkout/branch operations, but `git status`/`diff`/`log`/`show` are fine. My local checkout: after commit_and_push, my branch is atomaton/issue-204 presumably, with worktree === PR head. The merged head on the base branch should be identical content for these files.\n\nLet me check:\n- `git log --oneline -3`, `git status`, `git rev-parse HEAD`\n- `get_pr(205)` for merge state and base.\n- `get_branch('atomaton/issue-197')` for its head sha.\n- Then `git show <sha>:package.json | grep main` — requires the commit to exist locally; may need fetch. Let me try `git cat-file -e` first, then `git fetch origin atomaton/issue-197` if needed (fetch is not a branch mutation; the refusal list mentions \"Git mutations\" routed to MCP — fetch might be refused; we'll see).\n\nThen run the 4 commands (they're on the same tree, so results hold) — I already ran them all successfully in this session on identical content. But to be strictly accurate about the *merged head*, I can verify the tree hash equality: `git rev-parse <merged-sha>^{tree}` vs my HEAD's tree. The reviewer did exactly that trick for #199. Nice: if trees are equal (or the relevant files identical), my measurement transfers.\n\nLet me do that check.\n\nThen, per role contract: \"A pull request you opened has merged and what merged satisfies the issue → `request_close_issue`.\"\n\nNote: the close condition is written over this issue's branch; `request_close_issue` checks the branch and refuses while work is undelivered. My sub-issue branch's work merged into the parent branch `atomaton/issue-197` — the branch's work has been delivered upward ✓.\n\nAlso: should I close issue #204? The close condition says \"engineer が閉じる\" ✓. So call request_close_issue with a summary that states the criteria assessment.\n\nLet me verify first.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_9029f5e8-e902-41d7-bf0c-f6cdd4d902ca",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"On branch main\\nYour branch is up to date with 'origin/main'.\\n\\nnothing to commit, working tree clean\\n1ad97e2 Merge pull request #205 from yuma-seno/atomaton/issue-204\\nHEAD tree: 44d50d2871642d07cec6e0f01817349e31db5d32\\nmain\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":316}",
+      "tool_call_id": "chatcmpl-tool-aeecfec01ddd1fe2"
+    },
+    {
+      "role": "tool",
+      "content": "{\"baseRefName\":\"main\",\"createdAt\":\"2026-12-15T04:56:45Z\",\"headRefName\":\"atomaton/issue-204\",\"number\":205,\"state\":\"MERGED\",\"title\":\"起動時に JS バンドルの評価で落ちても、白ではなく理由を出す入口ガード\",\"body\":\"/reviewer\\n\\nPart of #204\\n起動時の白い画面に対して、**JS バンドルの評価段階で落ちても理由が画面に出る**ようにしました。`main` を `./index.js` に変え、アプリのモジュールより先に入口ガードを置いています。\\n\\n## 何が変わるか\\n\\n- **React の根の直下に境界**を置きました(`AppRegistry.setWrapperComponentProvider` → `src/startup/guard.tsx` の `StartupGate`)。expo-router は経路のファイルを**最初の描画の中で**読む(`build/global-state/useStore.js` の `useMemo` → `ctx(key)`)ので、`src/db/recipesDb.ts:18` の `require('../../assets/db/recipes.db')` のようにモジュール評価で投げる失敗は、#202 の画面境界には届かず、ここで初めて受け止まります。\\n- **`main` を理由の画面に差し替える**経路を2つ用意しました。`loadAppEntry` が入口の読み込み中に投げた場合と、`ErrorUtils` のグローバルハンドラが受けた致命的な例外です。ネイティブはバンドルの評価が終わってから `runApplication('main')` を呼ぶので、差し替えた画面がそこで描かれます。\\n- どちらの画面も #202 の `FailureScreen` をそのまま使い、題を「アプリを起動できませんでした」にしています。**再試行はアプリの読み直し**(`reloadAppAsync`。release でも効く)。描き直しでは直りません — 壊れたモジュールは Metro が覚えていて、同じ例外を投げ直すだけだからです。\\n- スプラッシュが残る構成では、理由の画面が隠れないよう `ExpoSplashScreen.hide()` を呼びます。このアプリは `expo-splash-screen` を入れていないので実際には null で、静かに飛ばします(expo-router の `utils/splash.js` と同じ配慮)。\\n- 開発では `ErrorUtils` の元のハンドラを先に呼ぶので、LogBox は今までどおり出ます。\\n\\n## 検証\\n\\n- `npm run typecheck` / `npm run lint` / `npm test` — 通過(lint の警告も0、テストは 491 件。うち `src/startup/guard.test.tsx` の 8 件が新規)。\\n- 新しいテストは、境界を描いて子が投げたときに**理由と再試行が出る**こと、**未処理例外で元のハンドラも呼ばれる**こと、**致命的でない例外では画面を置き換えない**こと、**入口の読み込みが投げても理由の画面になる**こと、再試行がアプリを読み直すことを見ています。\\n- `npx expo export --platform ios --platform android` — 終了コード 0。sourcemap で本番バンドルに `/index.js` と `/src/startup/guard.tsx` が入っていること、テストファイルや vitest / react-dom が混ざっていないことを確認しました。\\n\\n## 実機で確かめていないこと\\n\\nこの環境に端末が無いので、**実機で理由が出るかは見ていません**。マージ後に版を上げた preview APK で、利用者に再確認してもらうのが次の段階です。ガードが拾う段階は上に書いたとおりですが、実際にどこで落ちているか(原因)はその画面が出てから絞ります。\\n\\n<details><summary>issue の指示から変えた点</summary>\\n\\nissue は「グローバルハンドラ → `AppRegistry.registerComponent('main', …)`」を主役に書いていましたが、`registerComponent` だけでは既に走った `runApplication('main')` を描き直せません。報告されている失敗(経路のファイルの評価)は最初の描画の中で起きるため、**React の根の直下の境界**を主役にし、グローバルハンドラは React に届かない失敗の受け皿として残しました。`FailureScreen` は変更していません。\\n\\n`src/app/_layout.tsx` のコメントには、その手前をこのガードが受け止めることを1段落足しています。\\n\\n</details>\\n---\\n_Opened by [`engineer`](https://github.com/yuma-seno/konban/actions/runs/49464824038)_\\n\"}",
+      "tool_call_id": "chatcmpl-tool-bc84a12b271c31ac"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-a7e4bd6a198cb04d",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /home/runner/work/konban/konban && echo \\\"--- main field:\\\" && grep '\\\"main\\\"' package.json && echo \\\"--- index.js:\\\" && cat index.js && echo \\\"--- guard exports:\\\" && grep -n \\\"export function\\\\|require('expo-router/entry')\\\\|setWrapperComponentProvider\\\" src/startup/guard.tsx && echo \\\"--- guard tests:\\\" && ls src/startup/ && git show --stat --oneline HEAD | head -12\"}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-ba0088221fabbb78",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /home/runner/work/konban/konban && npm run typecheck 2>&1 | tail -2 && npm run lint 2>&1 | tail -3 && npm test 2>&1 | grep -E \\\"Test Files|Tests |FAIL\\\" | head -5\", \"timeout_seconds\": 900}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "Interesting: the PR base was `main`, not the parent branch `atomaton/issue-197`. So it merged directly into main. And my local checkout is `main` at the merge commit `1ad97e2`, clean, up to date with origin/main. So the merged head = local HEAD = main tip.\n\nWait, \"Your branch is up to date with 'origin/main'\" and HEAD is the merge commit 1ad97e2. Hmm, but this run's branch... The machinery resumed me on main? Whatever: HEAD is the merge commit of PR #205. \n\nSo I can verify the three close conditions directly on HEAD:\n1. `package.json` main → `./index.js` + index.js exists with the guard + expo-router/entry lazily required.\n2. Guard tests green (npm test).\n3. The 4 commands pass: typecheck, lint, test, and `npx expo export --platform ios --platform android`.\n\nLet me run all of them on this merged head now (I have a shell, and export works via HOME override). That gives a measured verdict on the merged head, including the export the reviewer couldn't run.\n\nLet me run:\n- grep package.json main, ls index.js, git show --stat HEAD\n- npm run typecheck; npm run lint; npm test; export.\n\nBatch: first the file checks + typecheck/lint, then test, then export (long). Let me combine typecheck+lint+test in one command, and export in another, in the same turn? They're independent of each other (export doesn't depend on test). Run both in one turn — they run in parallel? They're separate bash calls; the tool may run sequentially but it's fine. Both are heavy; test uses ~60 workers, export uses metro — running simultaneously might contend but should be ok. Safer sequentially: first the quick checks, then export.\n\nActually, batching both in one turn is fine and saves a turn. Let me do it: call bash (typecheck+lint+test) and bash (export) together.\n\nHmm, potential memory contention. Let's just do it — the repo is small.\n\nAlso verify the guard is in bundle on this head? I verified before merge with identical tree. I'll re-confirm via sourcemap on the exported bundle? That would need --dump-sourcemap again. I can do export with --dump-sourcemap and grep, then rm. Let's do that to have a measured statement about the merged head.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_93537861-7aa0-40fe-a39a-2fa33b8078e8",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"--- main field:\\n  \\\"main\\\": \\\"./index.js\\\",\\n--- index.js:\\n/**\\n * アプリの入口(#204)。\\n *\\n * `main` を `expo-router/entry` にすると、バンドルの評価中に投げたときに React が\\n * 1度も描かれず、白い画面のまま何も出ない。ガードを先に置いてから入口を読む。\\n */\\nimport { installStartupGuard, loadAppEntry } from './src/startup/guard';\\n\\ninstallStartupGuard();\\nloadAppEntry();\\n--- guard exports:\\n10: * 1. React の根の直下に境界を置く(`AppRegistry.setWrapperComponentProvider`)。\\n43: * `setWrapperComponentProvider` はこのアプリのどこも設定しない(1つしか置けない)。\\n45:export function installStartupGuard(): void {\\n47:  AppRegistry.setWrapperComponentProvider(() => StartupGate);\\n76:export function loadAppEntry(load: () => void = () => require('expo-router/entry')): void {\\n--- guard tests:\\nguard.test.tsx\\nguard.tsx\\n1ad97e2 Merge pull request #205 from yuma-seno/atomaton/issue-204\\n .github/atomaton-release.json                      |   163 +\\n .github/atomaton-runtime/config-declaration.json   |   200 +\\n .github/atomaton-runtime/defaults.yaml             |   353 +\\n .../scripts/aggregate-sub-issues.ts                |  3634 +++\\n .github/atomaton-runtime/scripts/ask-again.ts      |   353 +\\n .github/atomaton-runtime/scripts/check-ending.ts   |   471 +\\n .../atomaton-runtime/scripts/check-live-tools.ts   |   394 +\\n .../scripts/check-sub-issue-closure.ts             |   178 +\\n .github/atomaton-runtime/scripts/check-verdict.ts  |    97 +\\n .../scripts/checkout-issue-branch.ts               |    88 +\\n .../atomaton-runtime/scripts/checkout-pr-branch.ts |    85 +\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":300}",
+      "tool_call_id": "chatcmpl-tool-a7e4bd6a198cb04d"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"npm notice To update run: npm install -g npm@12.2.3\\nnpm notice\\n> konban@0.1.0 lint\\n> eslint .\\n\\n\\u001b[2m Test Files \\u001b[22m \\u001b[1m\\u001b[32m60 passed\\u001b[39m\\u001b[22m\\u001b[90m (60)\\u001b[39m\\n\\u001b[2m      Tests \\u001b[22m \\u001b[1m\\u001b[32m492 passed\\u001b[39m\\u001b[22m\\u001b[90m (492)\\u001b[39m\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":31997}",
+      "tool_call_id": "chatcmpl-tool-ba0088221fabbb78"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-8a74661583f10d44",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /home/runner/work/konban/konban && npx vitest run src/startup/guard.test.tsx 2>&1 | grep -E \\\"✓|Tests \\\" | head -15\", \"timeout_seconds\": 300}"
+          }
+        },
+        {
+          "id": "chatcmpl-tool-999428a1507fbc38",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /home/runner/work/konban/konban && mkdir -p /tmp/home && HOME=/tmp/home EXPO_NO_TELEMETRY=1 npx expo export --platform ios --platform android --dump-sourcemap --output-dir /tmp/export-merged > /tmp/export-merged.log 2>&1; echo \\\"EXIT:$?\\\"; grep -E \\\"bundles \\\\(|Exported\\\" /tmp/export-merged.log\", \"timeout_seconds\": 1800}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "Wait: 492 tests now (was 491). Because the repo also got new commits (the merge brought .github runtime stuff — that's an upgrade commit probably). Hmm, the merge commit's stat shows .github/atomaton-runtime files added — meaning the merge into main included a lot (maybe the machinery's upgrade was merged in the same window? Actually PR #205's merge brought only my files... but the stat shows runtime files, suggesting main had moved (upstream) and the merge commit includes the other side).\n\nHmm, or the checkout in this run is a fresh clone of main including a newer runtime. Whatever — the count 492 vs 491: one extra test file. Maybe another change landed on main. Not my concern; my 8 guard tests pass (they're included).\n\nLet me confirm the guard test count in the output, and then run export on this merged head.\n\nWait — careful: typecheck output tail shows only npm notice; is typecheck exit 0? The chain used `&&`, so if typecheck failed, lint wouldn't run. Lint ran ✓, test ran ✓. Lint output shows no warnings ✓.\n\nNow the export on the merged head. Then conclude with request_close_issue.\n\nLet me also check guard tests specifically: `npx vitest run src/startup/guard.test.tsx`.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_bb729429-e8f7-4ca1-b90a-3259ca29a973",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\" \\u001b[32m✓\\u001b[39m src/startup/guard.test.tsx \\u001b[2m(\\u001b[22m\\u001b[2m8 tests\\u001b[22m\\u001b[2m)\\u001b[22m\\u001b[32m 62\\u001b[2mms\\u001b[22m\\u001b[39m\\n\\u001b[2m      Tests \\u001b[22m \\u001b[1m\\u001b[32m8 passed\\u001b[39m\\u001b[22m\\u001b[90m (8)\\u001b[39m\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":1732}",
+      "tool_call_id": "chatcmpl-tool-8a74661583f10d44"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"EXIT:0\\n› android bundles (2):\\n› ios bundles (2):\\nExported: /tmp/export-merged\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":40231}",
+      "tool_call_id": "chatcmpl-tool-999428a1507fbc38"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-b87da406fa27edd1",
+          "type": "function",
+          "function": {
+            "name": "bash",
+            "arguments": "{\"command\": \"cd /tmp/export-merged && ls _expo/static/js/ios/ && python3 - <<'PY'\\nimport json, glob\\nfor p in sorted(glob.glob('_expo/static/js/ios/*.map')):\\n    m = json.load(open(p))\\n    srcs = m.get('sources', [])\\n    print(p, len(srcs), 'sources')\\n    print('  index.js:', [s for s in srcs if s == '/index.js'])\\n    print('  guard:', [s for s in srcs if 'startup/guard' in s])\\n    print('  tests/vitest/react-dom:', [s for s in srcs if '.test.' in s or 'vitest' in s or 'react-dom' in s][:5])\\nPY\\nrm -rf /tmp/export-merged /tmp/export-merged.log\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "Export exit 0 on the merged head. Note \"android bundles (2)\" — 2 bundles now? Probably a split bundle (main + something?) or one .hbc + .map. Let me check the sourcemap includes /index.js and /src/startup/guard.tsx, and confirm the entry. Then clean up /tmp/export-merged.\n\nLet me verify entry in the sourcemap.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_cd9161b1-27f6-4b94-bf4f-448a5d845e94",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "{\"status\":\"completed\",\"exit_code\":0,\"working_directory\":\"/home/runner/work/konban/konban\",\"stdout\":\"index-862d4c35be802974adafa7e2280ffd07.hbc\\nindex-862d4c35be802974adafa7e2280ffd07.hbc.map\\n_expo/static/js/ios/index-862d4c35be802974adafa7e2280ffd07.hbc.map 1489 sources\\n  index.js: ['/index.js']\\n  guard: ['/src/startup/guard.tsx']\\n  tests/vitest/react-dom: []\\n\",\"stderr\":\"\",\"output_truncated\":false,\"execution_time_ms\":290}",
+      "tool_call_id": "chatcmpl-tool-b87da406fa27edd1"
+    },
+    {
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "id": "chatcmpl-tool-add41c4c7d3fbb2a",
+          "type": "function",
+          "function": {
+            "name": "request_close_issue",
+            "arguments": "{\"summary\": \"完了条件の3点は、いまの `main`(`1ad97e2`、PR #205 のマージ)で満たしています。3点とも、その作業ツリーで私が実行して確かめました。\\n\\n- **(1) `main` が `./index.js` で、ガードが入っている** — `package.json:5` が `\\\"main\\\": \\\"./index.js\\\"`。`index.js` は `installStartupGuard()` → `loadAppEntry()` の順に呼び、`expo-router/entry` は `loadAppEntry` の中で遅延 `require` します(`src/startup/guard.tsx:76`)。`npx expo export --platform ios --platform android --dump-sourcemap`(exit 0)の sourcemap に `/index.js` と `/src/startup/guard.tsx` が入り、テスト・vitest・react-dom は混ざっていません。\\n- **(2) ガード部分品のテストが緑** — `src/startup/guard.test.tsx` の8件が通ります。内訳は、境界の子が投げると理由と再試行が出る、未処理例外で元のハンドラも呼ばれる、致命的でない例外では画面を置き換えない、入口の読み込みが投げても理由の画面になる、再試行がアプリを読み直す、`ErrorUtils` が無くても落ちない、です。\\n- **(3) 検証4コマンド** — `npm run typecheck` / `npm run lint`(警告0)/ `npm test`(60ファイル・492件)/ `npx expo export --platform ios --platform android`(exit 0)。レビューはシェルを持たず export を実行できていませんでしたが、この run で `1ad97e2` に対して回して exit 0 を確認しました。\\n\\n実機での確認は残ります。理由の画面が本当に出るかは端末でしか分からないので、版を上げた preview APK で利用者に確かめてもらうのが次の段階です。レビューが名指しした2つの限界は設計どおりで、どちらも今回狙う段階(モジュール評価・最初の描画)には効きません。ガード自身の import 連鎖の中で投げた場合は拾えず、アプリが描かれた後の致命的な例外は `registerComponent('main')` では描き直されません(描画中の失敗は根の境界が受けます)。\\n\\n`src/app/_layout.tsx` のコメントはこの変更に合わせてあり、`FailureScreen` は変更していません。\"}"
+          }
+        }
+      ],
+      "provider_items": [
+        {
+          "content": [
+            {
+              "text": "All three close conditions verified on the merged head (main @ 1ad97e2):\n\n1. `package.json` main = `./index.js`, index.js calls installStartupGuard then loadAppEntry which lazily requires expo-router/entry; guard is in the production bundle (sourcemap shows /index.js and /src/startup/guard.tsx). ✓\n2. Guard tests: 8 passed. ✓\n3. typecheck exit 0, lint exit 0 (no warnings), npm test 492 passed / 60 files, expo export exit 0 for ios+android. ✓\n\nNow conclude: call request_close_issue with a summary. The summary should state the criteria assessment and that work is delivered. Note the reviewer's two named limits and the real-device follow-up.\n\nAlso I should report back to `atomaton` (the agent that started this run)? Wait — the role contract says: post-merge outcome = `request_close_issue`. And request_close_issue posts a comment and ends the session when it returns. Can I also include `/atomaton`? No — request_close_issue is a tool that \"posts your summary as the comment this call ends on\". The closing message is the summary argument. The instruction at the top said: \"This run was started by the `atomaton` agent, which is waiting on your result. When you finish, report back to it: end your response with a line holding nothing but `/atomaton`\". But the role contract outcome says request_close_issue ends the session. Hmm.\n\nWhich wins? Since request_close_issue ends the session and its summary becomes the comment, and a sub-issue's close \"fires its parent's phase-gating\" — that's the mechanism by which `atomaton` gets told. The role contract table says: \"A pull request you opened has merged and what merged satisfies the issue | `request_close_issue`\". That's the specific outcome for this situation and it notifies the parent through phase-gating. So use request_close_issue, and write the summary as the report. No slash line (a slash line in a tool argument is just text anyway; the guidance says the answer goes in the call's own argument).\n\nLet me write the summary: state the verdict first (all three conditions met on the merged head), measured evidence, then what remains (real device check, and the two limits the reviewer named).\n\nKeep it tight, since the thread already has lots of detail.\n\nSummary draft:\n\n---\n完了条件3点は、いまの `main`(`1ad97e2`)で満たしています。実測は次のとおりです。\n\n- **(1) `main` が `./index.js` でガードが入る** — `package.json` の `main` は `./index.js`、`index.js` は `installStartupGuard()` → `loadAppEntry()` の順に呼び、入口は `loadAppEntry` の中で遅延 `require` します。`npx expo export --platform ios --platform android --dump-sourcemap`(exit 0)の sourcemap に `/index.js` と `/src/startup/guard.tsx` が入っており、テスト・vitest・react-dom は混ざっていません。\n- **(2) ガード部分品のテストが緑** — `src/startup/guard.test.tsx` の8件が通ります(境界で子が投げると理由と再試行が出る、未処理例外で元のハンドラも呼ばれる、致命的でない例外では置き換えない、入口の読み込みが投げても理由の画面、再試行でアプリを読み直す、`ErrorUtils` が無くても落ちない)。\n- **(3) 4コマンド** — `npm run typecheck` / `npm run lint`(警告0)/ `npm test`(60ファイル・492件)/ `npx expo export --platform ios --platform android`(exit 0)。すべて `1ad97e2` の作業ツリーで実行しました。\n\nレビューが実機で確かめていない点はそのまま残っています。理由の画面が本当に出るかは端末でしか分からないので、版を上げた preview APK で利用者に再確認してもらうのが次の段階です。あわせて、レビューが名指しした2つの限界も設計どおりです — ガード自身の import 連鎖の中で投げた場合は拾えず、アプリが描かれた後の致命的な例外は `registerComponent('main')` では描き直されません(描画中の失敗は根の境界が受けます)。\n\n`src/app/_layout.tsx` のコメントもこの変更に合わせてあり、`FailureScreen` は変更していません。\n---\n\nHmm, the first sentence should be the answer: \"完了条件3点は main で満たしています\". Good.\n\nShould I mention the deviation from issue instruction (boundary as primary)? Already in the PR body; a one-liner maybe not needed. Keep summary focused. But the parent will aggregate; mentioning the deviation briefly is useful? The PR body has it. Skip.\n\nLength is fine. Let me call request_close_issue.",
+              "type": "reasoning_text"
+            }
+          ],
+          "id": "rs_3e9e4955-7cff-45a7-9101-1e63db441448",
+          "status": "completed",
+          "summary": [],
+          "type": "reasoning"
+        }
+      ],
+      "finish_reason": "stop"
+    },
+    {
+      "role": "tool",
+      "content": "Issue #204 is concluded: your conclusion is on the issue. All sub-tasks of the parent issue complete. The parent's agent was re-invoked. Nothing else is yours to do here.",
+      "tool_call_id": "chatcmpl-tool-add41c4c7d3fbb2a"
     }
   ],
   "metadata": {
     "github_context": {
       "version": 1,
-      "snapshot_hash": "5af4915570b3f36c455870991557d267433de42586b89fce78cc5ed7f66b3432",
-      "event_count": 1,
+      "snapshot_hash": "82971ada0a2d6cdb78790bc16d17b976e5807ccb6db5186e7fe19c0640c76951",
+      "event_count": 5,
       "agent": "engineer",
       "type": "issue",
       "session_number": "204"
@@ -1865,6 +2122,27 @@
         },
         "shell": {
           "bash": 47
+        }
+      },
+      "loop_recoveries": 0
+    },
+    {
+      "started": "2026-12-15T05:05:59Z",
+      "ended": "2026-12-15T05:08:05Z",
+      "seconds": 126,
+      "ended_because": "completed",
+      "messages": 144,
+      "compactions": 0,
+      "iterations": 5,
+      "server_calls": {
+        "atomaton_env": {
+          "request_close_issue": 1
+        },
+        "github": {
+          "get_pr": 1
+        },
+        "shell": {
+          "bash": 6
         }
       },
       "loop_recoveries": 0
