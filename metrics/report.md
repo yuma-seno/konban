@@ -10,10 +10,10 @@ A session appears in a dated window only if it recorded when its runs ended. Ses
 
 | window | runs | gave up | median seconds | longest | median round trips | median seconds each |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Last 7 days | 1,446 | 1.5% | 71 | 1,848 | 4 | 16.8 |
-| Last 30 days | 2,259 | 2.8% | 72 | 2,070 | 4 | 18.0 |
-| Last year | 2,259 | 2.8% | 72 | 2,070 | 4 | 18.0 |
-| All time | 2,259 | 2.8% | 72 | 2,070 | 4 | 18.0 |
+| Last 7 days | 1,447 | 1.5% | 71 | 1,848 | 4 | 16.8 |
+| Last 30 days | 2,260 | 2.8% | 72 | 2,070 | 4 | 18.0 |
+| Last year | 2,260 | 2.8% | 72 | 2,070 | 4 | 18.0 |
+| All time | 2,260 | 2.8% | 72 | 2,070 | 4 | 18.0 |
 
 **Gave up** is every ending that is not `completed` — a ceiling reached, a person asking, a provider hanging up, a loop cut short. Each one is a mechanism deciding the run should not continue, which is worth watching whether or not it was right.
 
@@ -21,7 +21,7 @@ What is left over is not the same as work delivered. `completed` is the core say
 
 | ended because | runs |
 | --- | ---: |
-| `completed` | 2,196 |
+| `completed` | 2,197 |
 | `failed` | 44 |
 | `context_limit` | 18 |
 | `stopped` | 1 |
@@ -30,7 +30,7 @@ What is left over is not the same as work delivered. `completed` is the core say
 
 171 sessions.
 
-**Ran to an end without a report:** 53 of 171 sessions whose last run the core recorded as `completed` — 31%. These are not runs that gave up: nothing stopped them, they simply ended without writing a closing line, so the work is in a saved session and nowhere a person or the next agent reads.
+**Ran to an end without a report:** 52 of 171 sessions whose last run the core recorded as `completed` — 30.4%. These are not runs that gave up: nothing stopped them, they simply ended without writing a closing line, so the work is in a saved session and nowhere a person or the next agent reads.
 
 **331,523,054 tokens** over 216 runs that reported them, **99.1% of it prompt** — what the agents were made to read, not what they wrote. Anything spent on making runs cheaper belongs on that side. No money here, deliberately: of the four providers only one reports a cost, and a price table goes quietly stale and then prints confident wrong numbers.
 
@@ -39,7 +39,7 @@ What is left over is not the same as work delivered. `completed` is the core say
 | | p50 | p90 | p99 | max | total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | tokens per run | 820,232 | 3,739,363 | 10,453,945 | 11,126,683 | 331,523,054 |
-| messages per session | 144 | 237 | 535 | 620 | 25,212 |
+| messages per session | 144 | 237 | 535 | 620 | 25,219 |
 
 | agent | sessions | share |
 | --- | ---: | ---: |
@@ -75,7 +75,7 @@ What is left over is not the same as work delivered. `completed` is the core say
 | `merge_pr` | 56 | 0 | 0 | 0% |
 | `create_sub_issue` | 55 | 1 | 0 | 1.8% |
 | `update_pr` | 50 | 4 | 0 | 8% |
-| `request_close_issue` | 48 | 1 | 0 | 2.1% |
+| `request_close_issue` | 49 | 1 | 0 | 2% |
 | `launch_sub_agent` | 42 | 0 | 0 | 0% |
 | `publish_draft` | 41 | 0 | 0 | 0% |
 | `list_pr_review_comments` | 37 | 0 | 0 | 0% |
@@ -121,7 +121,7 @@ What the agents do when they reach for a shell. `search` without a matching `ope
 
 261 sessions.
 
-**Ran to an end without a report:** 69 of 252 sessions whose last run the core recorded as `completed` — 27.4%. These are not runs that gave up: nothing stopped them, they simply ended without writing a closing line, so the work is in a saved session and nowhere a person or the next agent reads.
+**Ran to an end without a report:** 68 of 252 sessions whose last run the core recorded as `completed` — 27%. These are not runs that gave up: nothing stopped them, they simply ended without writing a closing line, so the work is in a saved session and nowhere a person or the next agent reads.
 
 **447,397,313 tokens** over 295 runs that reported them, **99% of it prompt** — what the agents were made to read, not what they wrote. Anything spent on making runs cheaper belongs on that side. No money here, deliberately: of the four providers only one reports a cost, and a price table goes quietly stale and then prints confident wrong numbers.
 
@@ -130,7 +130,7 @@ What the agents do when they reach for a shell. `search` without a matching `ope
 | | p50 | p90 | p99 | max | total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | tokens per run | 827,038 | 3,588,949 | 10,453,945 | 11,126,683 | 447,397,313 |
-| messages per session | 129 | 221 | 473 | 620 | 34,765 |
+| messages per session | 129 | 221 | 473 | 620 | 34,772 |
 
 | agent | sessions | share |
 | --- | ---: | ---: |
@@ -165,7 +165,7 @@ What the agents do when they reach for a shell. `search` without a matching `ope
 | `get_pr_reviews` | 108 | 0 | 0 | 0% |
 | `merge_pr` | 89 | 0 | 0 | 0% |
 | `create_sub_issue` | 75 | 2 | 0 | 2.7% |
-| `request_close_issue` | 74 | 1 | 0 | 1.4% |
+| `request_close_issue` | 75 | 1 | 0 | 1.3% |
 | `list_pr_review_comments` | 70 | 0 | 0 | 0% |
 | `update_pr` | 57 | 5 | 0 | 8.8% |
 | `launch_sub_agent` | 55 | 0 | 0 | 0% |
@@ -213,7 +213,7 @@ What the agents do when they reach for a shell. `search` without a matching `ope
 
 261 sessions.
 
-**Ran to an end without a report:** 69 of 252 sessions whose last run the core recorded as `completed` — 27.4%. These are not runs that gave up: nothing stopped them, they simply ended without writing a closing line, so the work is in a saved session and nowhere a person or the next agent reads.
+**Ran to an end without a report:** 68 of 252 sessions whose last run the core recorded as `completed` — 27%. These are not runs that gave up: nothing stopped them, they simply ended without writing a closing line, so the work is in a saved session and nowhere a person or the next agent reads.
 
 **447,397,313 tokens** over 295 runs that reported them, **99% of it prompt** — what the agents were made to read, not what they wrote. Anything spent on making runs cheaper belongs on that side. No money here, deliberately: of the four providers only one reports a cost, and a price table goes quietly stale and then prints confident wrong numbers.
 
@@ -222,7 +222,7 @@ What the agents do when they reach for a shell. `search` without a matching `ope
 | | p50 | p90 | p99 | max | total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | tokens per run | 827,038 | 3,588,949 | 10,453,945 | 11,126,683 | 447,397,313 |
-| messages per session | 129 | 221 | 473 | 620 | 34,765 |
+| messages per session | 129 | 221 | 473 | 620 | 34,772 |
 
 | agent | sessions | share |
 | --- | ---: | ---: |
@@ -257,7 +257,7 @@ What the agents do when they reach for a shell. `search` without a matching `ope
 | `get_pr_reviews` | 108 | 0 | 0 | 0% |
 | `merge_pr` | 89 | 0 | 0 | 0% |
 | `create_sub_issue` | 75 | 2 | 0 | 2.7% |
-| `request_close_issue` | 74 | 1 | 0 | 1.4% |
+| `request_close_issue` | 75 | 1 | 0 | 1.3% |
 | `list_pr_review_comments` | 70 | 0 | 0 | 0% |
 | `update_pr` | 57 | 5 | 0 | 8.8% |
 | `launch_sub_agent` | 55 | 0 | 0 | 0% |
@@ -305,7 +305,7 @@ What the agents do when they reach for a shell. `search` without a matching `ope
 
 273 sessions.
 
-**Ran to an end without a report:** 69 of 252 sessions whose last run the core recorded as `completed` — 27.4%. These are not runs that gave up: nothing stopped them, they simply ended without writing a closing line, so the work is in a saved session and nowhere a person or the next agent reads.
+**Ran to an end without a report:** 68 of 252 sessions whose last run the core recorded as `completed` — 27%. These are not runs that gave up: nothing stopped them, they simply ended without writing a closing line, so the work is in a saved session and nowhere a person or the next agent reads.
 
 Neither figure covers 12 sessions with no run record at all — without one, neither question can be asked. Everything from before atoma recorded its runs is in there.
 
@@ -316,7 +316,7 @@ Neither figure covers 12 sessions with no run record at all — without one, nei
 | | p50 | p90 | p99 | max | total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | tokens per run | 827,038 | 3,588,949 | 10,453,945 | 11,126,683 | 447,397,313 |
-| messages per session | 124 | 221 | 473 | 620 | 34,826 |
+| messages per session | 124 | 221 | 473 | 620 | 34,833 |
 
 | agent | sessions | share |
 | --- | ---: | ---: |
@@ -351,7 +351,7 @@ Neither figure covers 12 sessions with no run record at all — without one, nei
 | `get_pr_reviews` | 108 | 0 | 0 | 0% |
 | `merge_pr` | 89 | 0 | 0 | 0% |
 | `create_sub_issue` | 75 | 2 | 0 | 2.7% |
-| `request_close_issue` | 74 | 1 | 0 | 1.4% |
+| `request_close_issue` | 75 | 1 | 0 | 1.3% |
 | `list_pr_review_comments` | 70 | 0 | 0 | 0% |
 | `update_pr` | 57 | 5 | 0 | 8.8% |
 | `launch_sub_agent` | 55 | 0 | 0 | 0% |
