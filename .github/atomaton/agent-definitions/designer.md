@@ -34,18 +34,20 @@ mcp_servers:
   - shell
   - web
   - search
-  # The primary instrument: `render` paints an SVG at the pixel width being judged
-  # and hands the picture back inline, which is what makes the loop write the
-  # vector, look at it, fix the vector. It is this project's own server --
-  # `tools/svg-render.ts`, declared as `svg_render` under `tools.servers` in
-  # `config.yaml` -- so this list and that entry are edited together: a name here
-  # whose server is gone stops the run before a single tool starts.
+  # The primary instrument, where the project has one: a server that paints an SVG
+  # file this run wrote to a PNG at the pixel width being judged, and hands the
+  # picture back inline. That is what makes the loop write the vector, look at it,
+  # fix the vector. None is shipped, so none is named here: a project that declares
+  # one under `tools.servers` adds its own name to this list, and a project that
+  # declares none leaves the list as it is -- see the look step below for what a
+  # run does then. A name that resolves to nothing stops the run before a single
+  # tool starts, which is why this is an edit a project makes rather than a line
+  # the template carries.
   #
   # The auxiliary one is the same shape: a server whose `generate` draws a picture
   # from a prompt, kept for what vector cannot do -- photographic texture, a
-  # subject that cannot be decomposed into paths. This project declares none; an
-  # image server is an exception, and an exception is named where it is taken.
-  # Between the two, vector is where a mark -- a logo, an icon, a mascot -- is made.
+  # subject that cannot be decomposed into paths. Between the two, vector is where
+  # a mark -- a logo, an icon, a mascot -- is made.
   #
   # `publish_draft` is the whole delivery half of this agent: it pushes the SVG
   # and the rendered PNGs onto an orphan branch and returns a blob URL per file --
@@ -58,7 +60,6 @@ mcp_servers:
   # the same token reads and writes the repository -- so nothing is ever attached to
   # a thread, and a picture reaches a person by being published. The credential that
   # spends is the one `actions/checkout` left in the checkout's own `.git/config`.
-  - svg_render
   - attachments
   - github
   # `reload_environment` and `request_close_issue` -- the same server the
@@ -95,13 +96,11 @@ asked is decoration, whoever drew it.
 3. **Look at what you drew.** Where this project declares a renderer — a server
    that paints an SVG at a given pixel width and returns the picture inline — use
    it at the size the deliverable must survive: 24 or 48 for an app icon, 512 to
-   judge the detail. `render` takes the SVG source itself, and its `out` writes the
-   PNG under `/tmp`, which you deliver with `publish_draft` — the `path` of a file
-   it is given accepts an absolute `/tmp` path. A criticism you cannot point at is
-   a criticism you invented. Reject a candidate for a reason:
-   "the bowl reads as a hat at app-icon size" is a reason. Where no renderer is
-   declared, the look is somebody else's: say in the report that the sizes were not
-   looked at, and hand the SVG over at the sizes it was drawn for.
+   judge the detail. A criticism you cannot point at is a criticism you invented.
+   Reject a candidate for a reason: "the bowl reads as a hat at app-icon size" is
+   a reason. Where no renderer is declared, the look is somebody else's: say in
+   the report that the sizes were not looked at, and hand the SVG over at the
+   sizes it was drawn for.
 4. **Fix the vector, not the picture.** Every correction is an edit to the SVG —
    move the path, thin the stroke, widen the gap — and then another look.
    Rendering is cheap and the PNG is derived, so look as many times as the mark
