@@ -6,7 +6,8 @@
 //
 // 配信は scripts/store-cd.sh が行う(config.yaml の `deploy.on_merge` の `store` と
 // `deploy.on_demand` の `store-republish`)。`wrangler deploy` をここから直接叩かないのは、
-// docs/ が変わっていない push で配らないため。
+// docs/ もこのファイルも変わっていない push で配らないため(このファイルの変更でも
+// 配信が走る)。
 {
   "name": "konban-store",
   "compatibility_date": "2026-11-01",
