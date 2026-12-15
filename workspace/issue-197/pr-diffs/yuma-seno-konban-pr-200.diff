@@ -1,0 +1,1156 @@
+diff --git a/package-lock.json b/package-lock.json
+index 2604716..9199263 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -35,6 +35,7 @@
+         "esbuild": "^0.28.2",
+         "eslint": "^9.39.5",
+         "eslint-config-expo": "^58.0.4",
++        "jsdom": "^26.1.0",
+         "pngjs": "^3.4.0",
+         "react-native-web": "^0.21.4",
+         "typescript": "~6.0.3",
+@@ -43,6 +44,27 @@
+         "yaml": "^2.8.0"
+       }
+     },
++    "node_modules/@asamuzakjp/css-color": {
++      "version": "3.2.0",
++      "resolved": "https://registry.npmjs.org/@asamuzakjp/css-color/-/css-color-3.2.0.tgz",
++      "integrity": "sha512-K1A6z8tS3XsmCMM86xoWdn7Fkdn9m6RSVtocUrJYIwZnFVkng/PvkEoWtOWmP+Scc6saYWHWZYbndEEXxl24jw==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "@csstools/css-calc": "^2.1.3",
++        "@csstools/css-color-parser": "^3.0.9",
++        "@csstools/css-parser-algorithms": "^3.0.4",
++        "@csstools/css-tokenizer": "^3.0.3",
++        "lru-cache": "^10.4.3"
++      }
++    },
++    "node_modules/@asamuzakjp/css-color/node_modules/lru-cache": {
++      "version": "10.4.3",
++      "resolved": "https://registry.npmjs.org/lru-cache/-/lru-cache-10.4.3.tgz",
++      "integrity": "sha512-JNAzZcXrCt42VGLuYz0zfAzDfAvJWW6AfYlDBQyDV5DClI2m5sAmK+OIO7s59XfsRsWHp02jAJrRadPRGTt6SQ==",
++      "dev": true,
++      "license": "ISC"
++    },
+     "node_modules/@babel/code-frame": {
+       "version": "7.29.17",
+       "resolved": "https://registry.npmjs.org/@babel/code-frame/-/code-frame-7.29.17.tgz",
+@@ -1207,6 +1229,121 @@
+         "node": ">=6.9.0"
+       }
+     },
++    "node_modules/@csstools/color-helpers": {
++      "version": "5.1.0",
++      "resolved": "https://registry.npmjs.org/@csstools/color-helpers/-/color-helpers-5.1.0.tgz",
++      "integrity": "sha512-S11EXWJyy0Mz5SYvRmY8nJYTFFd1LCNV+7cXyAgQtOOuzb4EsgfqDufL+9esx72/eLhsRdGZwaldu/h+E4t4BA==",
++      "dev": true,
++      "funding": [
++        {
++          "type": "github",
++          "url": "https://github.com/sponsors/csstools"
++        },
++        {
++          "type": "opencollective",
++          "url": "https://opencollective.com/csstools"
++        }
++      ],
++      "license": "MIT-0",
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@csstools/css-calc": {
++      "version": "2.1.4",
++      "resolved": "https://registry.npmjs.org/@csstools/css-calc/-/css-calc-2.1.4.tgz",
++      "integrity": "sha512-3N8oaj+0juUw/1H3YwmDDJXCgTB1gKU6Hc/bB502u9zR0q2vd786XJH9QfrKIEgFlZmhZiq6epXl4rHqhzsIgQ==",
++      "dev": true,
++      "funding": [
++        {
++          "type": "github",
++          "url": "https://github.com/sponsors/csstools"
++        },
++        {
++          "type": "opencollective",
++          "url": "https://opencollective.com/csstools"
++        }
++      ],
++      "license": "MIT",
++      "engines": {
++        "node": ">=18"
++      },
++      "peerDependencies": {
++        "@csstools/css-parser-algorithms": "^3.0.5",
++        "@csstools/css-tokenizer": "^3.0.4"
++      }
++    },
++    "node_modules/@csstools/css-color-parser": {
++      "version": "3.1.0",
++      "resolved": "https://registry.npmjs.org/@csstools/css-color-parser/-/css-color-parser-3.1.0.tgz",
++      "integrity": "sha512-nbtKwh3a6xNVIp/VRuXV64yTKnb1IjTAEEh3irzS+HkKjAOYLTGNb9pmVNntZ8iVBHcWDA2Dof0QtPgFI1BaTA==",
++      "dev": true,
++      "funding": [
++        {
++          "type": "github",
++          "url": "https://github.com/sponsors/csstools"
++        },
++        {
++          "type": "opencollective",
++          "url": "https://opencollective.com/csstools"
++        }
++      ],
++      "license": "MIT",
++      "dependencies": {
++        "@csstools/color-helpers": "^5.1.0",
++        "@csstools/css-calc": "^2.1.4"
++      },
++      "engines": {
++        "node": ">=18"
++      },
++      "peerDependencies": {
++        "@csstools/css-parser-algorithms": "^3.0.5",
++        "@csstools/css-tokenizer": "^3.0.4"
++      }
++    },
++    "node_modules/@csstools/css-parser-algorithms": {
++      "version": "3.0.5",
++      "resolved": "https://registry.npmjs.org/@csstools/css-parser-algorithms/-/css-parser-algorithms-3.0.5.tgz",
++      "integrity": "sha512-DaDeUkXZKjdGhgYaHNJTV9pV7Y9B3b644jCLs9Upc3VeNGg6LWARAT6O+Q+/COo+2gg/bM5rhpMAtf70WqfBdQ==",
++      "dev": true,
++      "funding": [
++        {
++          "type": "github",
++          "url": "https://github.com/sponsors/csstools"
++        },
++        {
++          "type": "opencollective",
++          "url": "https://opencollective.com/csstools"
++        }
++      ],
++      "license": "MIT",
++      "engines": {
++        "node": ">=18"
++      },
++      "peerDependencies": {
++        "@csstools/css-tokenizer": "^3.0.4"
++      }
++    },
++    "node_modules/@csstools/css-tokenizer": {
++      "version": "3.0.4",
++      "resolved": "https://registry.npmjs.org/@csstools/css-tokenizer/-/css-tokenizer-3.0.4.tgz",
++      "integrity": "sha512-Vd/9EVDiu6PPJt9yAh6roZP6El1xHrdvIVGjyBsHR0RYwNHgL7FJPyIIW4fANJNG6FtyZfvlRPpFI4ZM/lubvw==",
++      "dev": true,
++      "funding": [
++        {
++          "type": "github",
++          "url": "https://github.com/sponsors/csstools"
++        },
++        {
++          "type": "opencollective",
++          "url": "https://opencollective.com/csstools"
++        }
++      ],
++      "license": "MIT",
++      "engines": {
++        "node": ">=18"
++      }
++    },
+     "node_modules/@esbuild/aix-ppc64": {
+       "version": "0.28.2",
+       "resolved": "https://registry.npmjs.org/@esbuild/aix-ppc64/-/aix-ppc64-0.28.2.tgz",
+@@ -5922,12 +6059,77 @@
+         "url": "https://github.com/sponsors/fb55"
+       }
+     },
++    "node_modules/cssstyle": {
++      "version": "4.6.0",
++      "resolved": "https://registry.npmjs.org/cssstyle/-/cssstyle-4.6.0.tgz",
++      "integrity": "sha512-2z+rWdzbbSZv6/rhtvzvqeZQHrBaqgogqt85sqFNbabZOuFbCVFb8kPeEtZjiKkbrm395irpNKiYeFeLiQnFPg==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "@asamuzakjp/css-color": "^3.2.0",
++        "rrweb-cssom": "^0.8.0"
++      },
++      "engines": {
++        "node": ">=18"
++      }
++    },
+     "node_modules/csstype": {
+       "version": "3.2.4",
+       "resolved": "https://registry.npmjs.org/csstype/-/csstype-3.2.4.tgz",
+       "integrity": "sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ==",
+       "license": "MIT"
+     },
++    "node_modules/data-urls": {
++      "version": "5.0.0",
++      "resolved": "https://registry.npmjs.org/data-urls/-/data-urls-5.0.0.tgz",
++      "integrity": "sha512-ZYP5VBHshaDAiVZxjbRVcFJpc+4xGgT0bK3vzy1HLN8jTO975HEbuYzZJcHoQEY5K1a0z8YayJkyVETa08eNTg==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "whatwg-mimetype": "^4.0.0",
++        "whatwg-url": "^14.0.0"
++      },
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/data-urls/node_modules/tr46": {
++      "version": "5.1.1",
++      "resolved": "https://registry.npmjs.org/tr46/-/tr46-5.1.1.tgz",
++      "integrity": "sha512-hdF5ZgjTqgAntKkklYw0R03MG2x/bSzTtkxmIRw/sTNV8YXsCJ1tfLAX23lhxhHJlEf3CRCOCGGWw3vI3GaSPw==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "punycode": "^2.3.1"
++      },
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/data-urls/node_modules/webidl-conversions": {
++      "version": "7.0.0",
++      "resolved": "https://registry.npmjs.org/webidl-conversions/-/webidl-conversions-7.0.0.tgz",
++      "integrity": "sha512-VwddBukDzu71offAQR975unBIGqfKZpM+8ZX6ySk8nYhVoo5CYaZyzt3YBvYtRtO+aoGlqxPg/B87NGVZ/fu6g==",
++      "dev": true,
++      "license": "BSD-2-Clause",
++      "engines": {
++        "node": ">=12"
++      }
++    },
++    "node_modules/data-urls/node_modules/whatwg-url": {
++      "version": "14.2.0",
++      "resolved": "https://registry.npmjs.org/whatwg-url/-/whatwg-url-14.2.0.tgz",
++      "integrity": "sha512-De72GdQZzNTUBBChsXueQUnPKDkg/5A5zp7pFDuQAj5UFoENpiACU0wlCvzpAGnTkj++ihpKwKyYewn/XNUbKw==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "tr46": "^5.1.0",
++        "webidl-conversions": "^7.0.0"
++      },
++      "engines": {
++        "node": ">=18"
++      }
++    },
+     "node_modules/data-view-buffer": {
+       "version": "1.0.2",
+       "resolved": "https://registry.npmjs.org/data-view-buffer/-/data-view-buffer-1.0.2.tgz",
+@@ -5999,6 +6201,13 @@
+         }
+       }
+     },
++    "node_modules/decimal.js": {
++      "version": "10.6.0",
++      "resolved": "https://registry.npmjs.org/decimal.js/-/decimal.js-10.6.0.tgz",
++      "integrity": "sha512-YpgQiITW3JXGntzdUmyUR1V812Hn8T1YVXhCu+wO3OpS4eU9l4YdD3qjyiKdV6mvV29zapkMeD390UVEf2lkUg==",
++      "dev": true,
++      "license": "MIT"
++    },
+     "node_modules/deep-is": {
+       "version": "0.1.4",
+       "resolved": "https://registry.npmjs.org/deep-is/-/deep-is-0.1.4.tgz",
+@@ -8415,6 +8624,19 @@
+       "integrity": "sha512-JNAzZcXrCt42VGLuYz0zfAzDfAvJWW6AfYlDBQyDV5DClI2m5sAmK+OIO7s59XfsRsWHp02jAJrRadPRGTt6SQ==",
+       "license": "ISC"
+     },
++    "node_modules/html-encoding-sniffer": {
++      "version": "4.0.0",
++      "resolved": "https://registry.npmjs.org/html-encoding-sniffer/-/html-encoding-sniffer-4.0.0.tgz",
++      "integrity": "sha512-Y22oTqIU4uuPgEemfz7NDJz6OeKf12Lsu+QC+s3BVpda64lTiMYCyGwg5ki4vFxkMwQdeZDl2adZoqUgdFuTgQ==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "whatwg-encoding": "^3.1.1"
++      },
++      "engines": {
++        "node": ">=18"
++      }
++    },
+     "node_modules/http-errors": {
+       "version": "2.0.1",
+       "resolved": "https://registry.npmjs.org/http-errors/-/http-errors-2.0.1.tgz",
+@@ -8444,6 +8666,20 @@
+         "node": ">= 0.8"
+       }
+     },
++    "node_modules/http-proxy-agent": {
++      "version": "7.0.2",
++      "resolved": "https://registry.npmjs.org/http-proxy-agent/-/http-proxy-agent-7.0.2.tgz",
++      "integrity": "sha512-T1gkAiYYDWYx3V5Bmyu7HcfcvL7mUrTWiM6yOfa3PIphViJ/gFPbvidQ+veqSOHci/PxBcDabeUNCzpOODJZig==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "agent-base": "^7.1.0",
++        "debug": "^4.3.4"
++      },
++      "engines": {
++        "node": ">= 14"
++      }
++    },
+     "node_modules/https-proxy-agent": {
+       "version": "7.0.6",
+       "resolved": "https://registry.npmjs.org/https-proxy-agent/-/https-proxy-agent-7.0.6.tgz",
+@@ -8464,6 +8700,19 @@
+       "devOptional": true,
+       "license": "BSD-3-Clause"
+     },
++    "node_modules/iconv-lite": {
++      "version": "0.6.3",
++      "resolved": "https://registry.npmjs.org/iconv-lite/-/iconv-lite-0.6.3.tgz",
++      "integrity": "sha512-4fCk79wshMdzMp2rH06qWrJE4iolqLhCUH+OiuIgU++RB0+94NlDL81atO7GX55uUKueo0txHNtvEyI6D7WdMw==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "safer-buffer": ">= 2.1.2 < 3.0.0"
++      },
++      "engines": {
++        "node": ">=0.10.0"
++      }
++    },
+     "node_modules/ignore": {
+       "version": "5.3.2",
+       "resolved": "https://registry.npmjs.org/ignore/-/ignore-5.3.2.tgz",
+@@ -8836,6 +9085,13 @@
+         "url": "https://github.com/sponsors/ljharb"
+       }
+     },
++    "node_modules/is-potential-custom-element-name": {
++      "version": "1.0.1",
++      "resolved": "https://registry.npmjs.org/is-potential-custom-element-name/-/is-potential-custom-element-name-1.0.1.tgz",
++      "integrity": "sha512-bCYeRA2rVibKZd+s2625gGnGF/t7DSqDs4dP7CrLA1m7jKWz6pps0LpYLJN8Q64HtmPKJ1hrN3nzPNKFEKOUiQ==",
++      "dev": true,
++      "license": "MIT"
++    },
+     "node_modules/is-regex": {
+       "version": "1.2.1",
+       "resolved": "https://registry.npmjs.org/is-regex/-/is-regex-1.2.1.tgz",
+@@ -9137,6 +9393,105 @@
+       "integrity": "sha512-0wM3YBWtYePOjfyXQH5MWQ8H7sdk5EXSwZvmSLKk2RboVQ2Bu239jycHDz5J/8Blf3K0Qnoy2b6xD+z10MFB+Q==",
+       "license": "0BSD"
+     },
++    "node_modules/jsdom": {
++      "version": "26.1.0",
++      "resolved": "https://registry.npmjs.org/jsdom/-/jsdom-26.1.0.tgz",
++      "integrity": "sha512-Cvc9WUhxSMEo4McES3P7oK3QaXldCfNWp7pl2NNeiIFlCoLr3kfq9kb1fxftiwk1FLV7CvpvDfonxtzUDeSOPg==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "cssstyle": "^4.2.1",
++        "data-urls": "^5.0.0",
++        "decimal.js": "^10.5.0",
++        "html-encoding-sniffer": "^4.0.0",
++        "http-proxy-agent": "^7.0.2",
++        "https-proxy-agent": "^7.0.6",
++        "is-potential-custom-element-name": "^1.0.1",
++        "nwsapi": "^2.2.16",
++        "parse5": "^7.2.1",
++        "rrweb-cssom": "^0.8.0",
++        "saxes": "^6.0.0",
++        "symbol-tree": "^3.2.4",
++        "tough-cookie": "^5.1.1",
++        "w3c-xmlserializer": "^5.0.0",
++        "webidl-conversions": "^7.0.0",
++        "whatwg-encoding": "^3.1.1",
++        "whatwg-mimetype": "^4.0.0",
++        "whatwg-url": "^14.1.1",
++        "ws": "^8.18.0",
++        "xml-name-validator": "^5.0.0"
++      },
++      "engines": {
++        "node": ">=18"
++      },
++      "peerDependencies": {
++        "canvas": "^3.0.0"
++      },
++      "peerDependenciesMeta": {
++        "canvas": {
++          "optional": true
++        }
++      }
++    },
++    "node_modules/jsdom/node_modules/tr46": {
++      "version": "5.1.1",
++      "resolved": "https://registry.npmjs.org/tr46/-/tr46-5.1.1.tgz",
++      "integrity": "sha512-hdF5ZgjTqgAntKkklYw0R03MG2x/bSzTtkxmIRw/sTNV8YXsCJ1tfLAX23lhxhHJlEf3CRCOCGGWw3vI3GaSPw==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "punycode": "^2.3.1"
++      },
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/jsdom/node_modules/webidl-conversions": {
++      "version": "7.0.0",
++      "resolved": "https://registry.npmjs.org/webidl-conversions/-/webidl-conversions-7.0.0.tgz",
++      "integrity": "sha512-VwddBukDzu71offAQR975unBIGqfKZpM+8ZX6ySk8nYhVoo5CYaZyzt3YBvYtRtO+aoGlqxPg/B87NGVZ/fu6g==",
++      "dev": true,
++      "license": "BSD-2-Clause",
++      "engines": {
++        "node": ">=12"
++      }
++    },
++    "node_modules/jsdom/node_modules/whatwg-url": {
++      "version": "14.2.0",
++      "resolved": "https://registry.npmjs.org/whatwg-url/-/whatwg-url-14.2.0.tgz",
++      "integrity": "sha512-De72GdQZzNTUBBChsXueQUnPKDkg/5A5zp7pFDuQAj5UFoENpiACU0wlCvzpAGnTkj++ihpKwKyYewn/XNUbKw==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "tr46": "^5.1.0",
++        "webidl-conversions": "^7.0.0"
++      },
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/jsdom/node_modules/ws": {
++      "version": "8.23.2",
++      "resolved": "https://registry.npmjs.org/ws/-/ws-8.23.2.tgz",
++      "integrity": "sha512-k8Zc7HsqpROHbKpQHKLrwhmxCjtQjinQaM0+9KTmMvwl+kKvLKS3DZWvJYcBVcc1bRX0lo9T0zgVwmmclQ9V7g==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">=10.0.0"
++      },
++      "peerDependencies": {
++        "bufferutil": "^4.0.1",
++        "utf-8-validate": ">=5.0.2"
++      },
++      "peerDependenciesMeta": {
++        "bufferutil": {
++          "optional": true
++        },
++        "utf-8-validate": {
++          "optional": true
++        }
++      }
++    },
+     "node_modules/jsesc": {
+       "version": "3.1.0",
+       "resolved": "https://registry.npmjs.org/jsesc/-/jsesc-3.1.0.tgz",
+@@ -10297,6 +10652,13 @@
+       "integrity": "sha512-2vPPEi+Z7WqML2jZYddDIfy5Dqb0r2fze2zTxNNknZaFpVHU3mFB3R+DWeJWGVx0ecvttSGlJTI+WG+8Z4cDWw==",
+       "license": "MIT"
+     },
++    "node_modules/nwsapi": {
++      "version": "2.2.28",
++      "resolved": "https://registry.npmjs.org/nwsapi/-/nwsapi-2.2.28.tgz",
++      "integrity": "sha512-IlVB7OS7qrOsVYlpnFIkETjMwT9jwvmocJmmM+GZU/PAB3uGi9Ezd7vcWhWBUnSc0ya4ppmQITOyP1ez9gg8cg==",
++      "dev": true,
++      "license": "MIT"
++    },
+     "node_modules/ob1": {
+       "version": "0.88.1",
+       "resolved": "https://registry.npmjs.org/ob1/-/ob1-0.88.1.tgz",
+@@ -10699,6 +11061,32 @@
+         "node": ">=10"
+       }
+     },
++    "node_modules/parse5": {
++      "version": "7.3.0",
++      "resolved": "https://registry.npmjs.org/parse5/-/parse5-7.3.0.tgz",
++      "integrity": "sha512-IInvU7fabl34qmi9gY8XOVxhYyMyuH2xUNpb2q8/Y+7552KlejkRvqvD19nMoUW/uQGGbqNpA6Tufu5FL5BZgw==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "entities": "^6.0.0"
++      },
++      "funding": {
++        "url": "https://github.com/inikulin/parse5?sponsor=1"
++      }
++    },
++    "node_modules/parse5/node_modules/entities": {
++      "version": "6.0.1",
++      "resolved": "https://registry.npmjs.org/entities/-/entities-6.0.1.tgz",
++      "integrity": "sha512-aN97NXWF6AWBTahfVOIrB/NShkzi5H7F9r1s9mD3cDj4Ko5f2qhhVoYMibXF7GlLveb/D2ioWay8lxI97Ven3g==",
++      "dev": true,
++      "license": "BSD-2-Clause",
++      "engines": {
++        "node": ">=0.12"
++      },
++      "funding": {
++        "url": "https://github.com/fb55/entities?sponsor=1"
++      }
++    },
+     "node_modules/parseurl": {
+       "version": "1.3.3",
+       "resolved": "https://registry.npmjs.org/parseurl/-/parseurl-1.3.3.tgz",
+@@ -11501,6 +11889,13 @@
+         "@rolldown/binding-win32-x64-msvc": "1.4.0"
+       }
+     },
++    "node_modules/rrweb-cssom": {
++      "version": "0.8.0",
++      "resolved": "https://registry.npmjs.org/rrweb-cssom/-/rrweb-cssom-0.8.0.tgz",
++      "integrity": "sha512-guoltQEx+9aMf2gDZ0s62EcV8lsXR+0w8915TC3ITdn2YueuNjdAYh/levpU9nFaoChh9RUS5ZdQMrKfVEN9tw==",
++      "dev": true,
++      "license": "MIT"
++    },
+     "node_modules/safe-array-concat": {
+       "version": "1.1.4",
+       "resolved": "https://registry.npmjs.org/safe-array-concat/-/safe-array-concat-1.1.4.tgz",
+@@ -11576,6 +11971,13 @@
+         "url": "https://github.com/sponsors/ljharb"
+       }
+     },
++    "node_modules/safer-buffer": {
++      "version": "2.1.2",
++      "resolved": "https://registry.npmjs.org/safer-buffer/-/safer-buffer-2.1.2.tgz",
++      "integrity": "sha512-YZo3K82SD7Riyi0E1EQPojLz7kpepnSQI9IyPbHHg1XXXevb5dJI7tpyN2ADxGcQbHG7vcyRHk0cbwqcQriUtg==",
++      "dev": true,
++      "license": "MIT"
++    },
+     "node_modules/sandbox-cli-detector": {
+       "version": "0.2.0",
+       "resolved": "https://registry.npmjs.org/sandbox-cli-detector/-/sandbox-cli-detector-0.2.0.tgz",
+@@ -11597,6 +11999,19 @@
+         "node": ">=11.0.0"
+       }
+     },
++    "node_modules/saxes": {
++      "version": "6.0.0",
++      "resolved": "https://registry.npmjs.org/saxes/-/saxes-6.0.0.tgz",
++      "integrity": "sha512-xAg7SOnEhrm5zI3puOOKyy1OMcMlIJZYNJY7xLBwSze0UjhPLnWfj2GF2EpT0jmzaJKIWKHLsaSSajf35bcYnA==",
++      "dev": true,
++      "license": "ISC",
++      "dependencies": {
++        "xmlchars": "^2.2.0"
++      },
++      "engines": {
++        "node": ">=v12.22.7"
++      }
++    },
+     "node_modules/scheduler": {
+       "version": "0.28.0",
+       "resolved": "https://registry.npmjs.org/scheduler/-/scheduler-0.28.0.tgz",
+@@ -12252,6 +12667,13 @@
+         "url": "https://github.com/sponsors/ljharb"
+       }
+     },
++    "node_modules/symbol-tree": {
++      "version": "3.2.4",
++      "resolved": "https://registry.npmjs.org/symbol-tree/-/symbol-tree-3.2.4.tgz",
++      "integrity": "sha512-9QNk5KwDF+Bvz+PyObkmSYjI5ksVUYtjW7AU22r2NKcfLJcXp96hkDWU3+XndOsUb+AQ9QhfzfCT2O+CNWT5Tw==",
++      "dev": true,
++      "license": "MIT"
++    },
+     "node_modules/terminal-link": {
+       "version": "2.1.1",
+       "resolved": "https://registry.npmjs.org/terminal-link/-/terminal-link-2.1.1.tgz",
+@@ -12363,6 +12785,26 @@
+         "url": "https://github.com/sponsors/jonschlinkert"
+       }
+     },
++    "node_modules/tldts": {
++      "version": "6.1.86",
++      "resolved": "https://registry.npmjs.org/tldts/-/tldts-6.1.86.tgz",
++      "integrity": "sha512-WMi/OQ2axVTf/ykqCQgXiIct+mSQDFdH2fkwhPwgEwvJ1kSzZRiinb0zF2Xb8u4+OqPChmyI6MEu4EezNJz+FQ==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "tldts-core": "^6.1.86"
++      },
++      "bin": {
++        "tldts": "bin/cli.js"
++      }
++    },
++    "node_modules/tldts-core": {
++      "version": "6.1.86",
++      "resolved": "https://registry.npmjs.org/tldts-core/-/tldts-core-6.1.86.tgz",
++      "integrity": "sha512-Je6p7pkk+KMzMv2XXKmAE3McmolOQFdxkKw0R8EYNr7sELW46JqnNeTX8ybPiQgvg1ymCoF8LXs5fzFaZvJPTA==",
++      "dev": true,
++      "license": "MIT"
++    },
+     "node_modules/toidentifier": {
+       "version": "1.0.1",
+       "resolved": "https://registry.npmjs.org/toidentifier/-/toidentifier-1.0.1.tgz",
+@@ -12378,6 +12820,19 @@
+       "integrity": "sha512-FWAPzCIHZHnrE/5/w9MPk0kK25hSQSH2IKhYh9PyjS3SG/+IEMvlwIHbhz+oF7xl54I+ueZlVnMjyzdSwLmAwA==",
+       "license": "MIT"
+     },
++    "node_modules/tough-cookie": {
++      "version": "5.1.2",
++      "resolved": "https://registry.npmjs.org/tough-cookie/-/tough-cookie-5.1.2.tgz",
++      "integrity": "sha512-FVDYdxtnj0G6Qm/DhNPSb8Ju59ULcup3tuJxkFb5K8Bv2pUXILbf0xZWU8PX8Ov19OXljbUyveOFwRMwkXzO+A==",
++      "dev": true,
++      "license": "BSD-3-Clause",
++      "dependencies": {
++        "tldts": "^6.1.32"
++      },
++      "engines": {
++        "node": ">=16"
++      }
++    },
+     "node_modules/tr46": {
+       "version": "0.0.3",
+       "resolved": "https://registry.npmjs.org/tr46/-/tr46-0.0.3.tgz",
+@@ -12944,6 +13399,19 @@
+       "integrity": "sha512-gQpnTgkubC6hQgdIcRdYGDSDc+SaujOdyesZQMv6JlfQee/9Mp0Qhnys6WxDWvQnL5WZdT7o2Ul187aSt0Rq+w==",
+       "license": "MIT"
+     },
++    "node_modules/w3c-xmlserializer": {
++      "version": "5.0.0",
++      "resolved": "https://registry.npmjs.org/w3c-xmlserializer/-/w3c-xmlserializer-5.0.0.tgz",
++      "integrity": "sha512-o8qghlI8NZHU1lLPrpi2+Uq7abh4GGPpYANlalzWxyWteJOCsr/P+oPBA49TOLu5FTZO4d3F9MnWJfiMo4BkmA==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "xml-name-validator": "^5.0.0"
++      },
++      "engines": {
++        "node": ">=18"
++      }
++    },
+     "node_modules/warn-once": {
+       "version": "0.1.1",
+       "resolved": "https://registry.npmjs.org/warn-once/-/warn-once-0.1.1.tgz",
+@@ -12966,12 +13434,36 @@
+       "devOptional": true,
+       "license": "BSD-2-Clause"
+     },
++    "node_modules/whatwg-encoding": {
++      "version": "3.1.1",
++      "resolved": "https://registry.npmjs.org/whatwg-encoding/-/whatwg-encoding-3.1.1.tgz",
++      "integrity": "sha512-6qN4hJdMwfYBtE3YBTTHhoeuUrDBPZmbQaxWAqSALV/MeEnR5z1xd8UKud2RAkFoPkmB+hli1TZSnyi84xz1vQ==",
++      "deprecated": "Use @exodus/bytes instead for a more spec-conformant and faster implementation",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "iconv-lite": "0.6.3"
++      },
++      "engines": {
++        "node": ">=18"
++      }
++    },
+     "node_modules/whatwg-fetch": {
+       "version": "3.6.20",
+       "resolved": "https://registry.npmjs.org/whatwg-fetch/-/whatwg-fetch-3.6.20.tgz",
+       "integrity": "sha512-EqhiFU6daOA8kpjOWTL0olhVOF3i7OrFzSYiGsEMB8GcXS+RrzauAERX65xMeNWVqxA6HXH2m69Z9LaKKdisfg==",
+       "license": "MIT"
+     },
++    "node_modules/whatwg-mimetype": {
++      "version": "4.0.0",
++      "resolved": "https://registry.npmjs.org/whatwg-mimetype/-/whatwg-mimetype-4.0.0.tgz",
++      "integrity": "sha512-QaKxh0eNIi2mE9p2vEdzfagOKHCcj1pJ56EEHGQOVxp8r9/iszLUUV7v89x9O1p/T+NlTM5W7jW6+cz4Fq1YVg==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">=18"
++      }
++    },
+     "node_modules/whatwg-url": {
+       "version": "5.0.0",
+       "resolved": "https://registry.npmjs.org/whatwg-url/-/whatwg-url-5.0.0.tgz",
+@@ -13166,6 +13658,16 @@
+         "node": ">=14.17.0"
+       }
+     },
++    "node_modules/xml-name-validator": {
++      "version": "5.0.0",
++      "resolved": "https://registry.npmjs.org/xml-name-validator/-/xml-name-validator-5.0.0.tgz",
++      "integrity": "sha512-EvGK8EJ3DhaHfbRlETOWAS5pO9MZITeauHKJyb8wyajUfQUenkIg2MvLDTZ4T/TgIcm3HU0TFBgWWboAZ30UHg==",
++      "dev": true,
++      "license": "Apache-2.0",
++      "engines": {
++        "node": ">=18"
++      }
++    },
+     "node_modules/xml2js": {
+       "version": "0.6.0",
+       "resolved": "https://registry.npmjs.org/xml2js/-/xml2js-0.6.0.tgz",
+@@ -13197,6 +13699,13 @@
+         "node": ">=8.0"
+       }
+     },
++    "node_modules/xmlchars": {
++      "version": "2.2.0",
++      "resolved": "https://registry.npmjs.org/xmlchars/-/xmlchars-2.2.0.tgz",
++      "integrity": "sha512-JZnDKK8B0RCDw84FNdDAIpZK+JuJw+s7Lz8nksI7SIuU3UXJJslUthsi+uWBUYOwPFwW7W7PRLRfUKpxjtjFCw==",
++      "dev": true,
++      "license": "MIT"
++    },
+     "node_modules/y18n": {
+       "version": "5.0.8",
+       "resolved": "https://registry.npmjs.org/y18n/-/y18n-5.0.8.tgz",
+diff --git a/package.json b/package.json
+index ccb5982..74831a3 100644
+--- a/package.json
++++ b/package.json
+@@ -51,6 +51,7 @@
+     "esbuild": "^0.28.2",
+     "eslint": "^9.39.5",
+     "eslint-config-expo": "^58.0.4",
++    "jsdom": "^26.1.0",
+     "pngjs": "^3.4.0",
+     "react-native-web": "^0.21.4",
+     "typescript": "~6.0.3",
+diff --git a/src/app/_layout.test.tsx b/src/app/_layout.test.tsx
+new file mode 100644
+index 0000000..2b83b9b
+--- /dev/null
++++ b/src/app/_layout.test.tsx
+@@ -0,0 +1,186 @@
++// @vitest-environment jsdom
++import type { ErrorBoundaryProps } from 'expo-router';
++import { act, Component, type ComponentType, type ReactNode } from 'react';
++import { createRoot, type Root } from 'react-dom/client';
++import { Text } from 'react-native';
++import { afterEach, beforeEach, expect, test, vi } from 'vitest';
++
++import RootLayout from './_layout';
++
++// `act` はテストであることを React に伝えないと警告を出す。
++(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
++
++const mocks = vi.hoisted(() => ({
++  /** 根の Stack が受け取った props。 */
++  stackProps: [] as Record<string, unknown>[],
++  openDatabases: vi.fn(),
++}));
++
++vi.mock('expo-router', () => ({
++  Stack: (props: Record<string, unknown>) => {
++    mocks.stackProps.push(props);
++    return null;
++  },
++}));
++
++vi.mock('../db', () => ({
++  openDatabases: () => mocks.openDatabases(),
++}));
++
++let root: Root | null = null;
++let container: HTMLElement | null = null;
++
++beforeEach(() => {
++  mocks.stackProps.length = 0;
++  mocks.openDatabases.mockReset();
++  // 失敗の経路をわざと通すので、根が残すログはテストの出力には要らない。
++  vi.spyOn(console, 'error').mockImplementation(() => undefined);
++});
++
++afterEach(() => {
++  act(() => root?.unmount());
++  container?.remove();
++  root = null;
++  container = null;
++  vi.restoreAllMocks();
++});
++
++function draw(element: ReactNode): HTMLElement {
++  act(() => root?.unmount());
++  container?.remove();
++  container = document.createElement('div');
++  document.body.append(container);
++  // このファイルはわざと投げる画面を描く。React の既定の報告(console と reportError)は
++  // vitest には「未処理の例外」に見えるので、受け止めたことも投げられたことも黙らせる。
++  root = createRoot(container, {
++    onCaughtError: () => undefined,
++    onUncaughtError: () => undefined,
++  });
++  act(() => root?.render(element));
++  return container;
++}
++
++/** 効果と、効果が待っている Promise の続きを流す。 */
++async function settle(): Promise<void> {
++  await act(async () => {
++    await new Promise((resolve) => setTimeout(resolve, 0));
++  });
++}
++
++function pressable(drawn: HTMLElement): HTMLElement {
++  const button = drawn.querySelector<HTMLElement>('[role="button"]');
++  if (!button) throw new Error('再試行のボタンが描かれていない');
++  return button;
++}
++
++/** 根の Stack に渡した境界を取り出す。 */
++async function boundaryOfRootLayout(): Promise<ComponentType<ErrorBoundaryProps>> {
++  mocks.openDatabases.mockResolvedValue({});
++  draw(<RootLayout />);
++  await settle();
++  const boundary = mocks.stackProps.at(-1)?.unstable_screenErrorBoundary;
++  expect(boundary).toBeTypeOf('function');
++  return boundary as ComponentType<ErrorBoundaryProps>;
++}
++
++/**
++ * expo-router が画面を包むのと同じ形の境界(`expo-router/build/views/Try.js` がやっているのは、
++ * 投げられた値を state に入れることと、retry でそれを消すことの2つ)。
++ */
++class ScreenBoundary extends Component<
++  { catcher: ComponentType<ErrorBoundaryProps>; children: ReactNode },
++  { error: Error | null }
++> {
++  state: { error: Error | null } = { error: null };
++
++  static getDerivedStateFromError(error: Error) {
++    return { error };
++  }
++
++  retry = () =>
++    new Promise<void>((resolve) => {
++      this.setState({ error: null }, resolve);
++    });
++
++  render() {
++    const { catcher: Catcher, children } = this.props;
++    return this.state.error ? <Catcher error={this.state.error} retry={this.retry} /> : children;
++  }
++}
++
++/** `failing()` が真の間は投げる画面。再試行が本当に描き直すかを見るために使う。 */
++function screenFailingWhile(failing: () => boolean): ComponentType {
++  return function BrokenScreen() {
++    if (failing()) throw new Error('献立を組めませんでした');
++    return <Text>今日の献立</Text>;
++  };
++}
++
++test('画面の境界を根の Stack に渡している', async () => {
++  mocks.openDatabases.mockResolvedValue({});
++
++  draw(<RootLayout />);
++  await settle();
++
++  const props = mocks.stackProps.at(-1);
++  expect(typeof props?.unstable_screenErrorBoundary).toBe('function');
++  expect(props?.screenOptions).toEqual({ headerShown: false });
++});
++
++test('画面が投げても、白い画面ではなく理由と再試行を出す', async () => {
++  const Catcher = await boundaryOfRootLayout();
++  const Screen = screenFailingWhile(() => true);
++
++  const shown = draw(
++    <ScreenBoundary catcher={Catcher}>
++      <Screen />
++    </ScreenBoundary>,
++  );
++
++  expect(shown.textContent).toContain('画面を表示できませんでした');
++  expect(shown.textContent).toContain('献立を組めませんでした');
++  expect(pressable(shown).textContent).toContain('再試行');
++});
++
++test('画面の再試行は、もう一度画面を描く', async () => {
++  const Catcher = await boundaryOfRootLayout();
++  let broken = true;
++  const Screen = screenFailingWhile(() => broken);
++
++  const shown = draw(
++    <ScreenBoundary catcher={Catcher}>
++      <Screen />
++    </ScreenBoundary>,
++  );
++  expect(shown.textContent).toContain('献立を組めませんでした');
++
++  broken = false;
++  await act(async () => pressable(shown).click());
++
++  expect(shown.textContent).toContain('今日の献立');
++  expect(shown.textContent).not.toContain('献立を組めませんでした');
++});
++
++test('DBを開けなかったときは、根で理由と再試行を出す', async () => {
++  mocks.openDatabases.mockRejectedValueOnce(new Error('端末の空きがありません'));
++
++  const drawn = draw(<RootLayout />);
++  await settle();
++
++  expect(drawn.textContent).toContain('食材のデータを開けませんでした');
++  expect(drawn.textContent).toContain('端末の空きがありません');
++  expect(pressable(drawn).textContent).toContain('再試行');
++});
++
++test('DBの再試行が通れば、アプリの画面に戻る', async () => {
++  mocks.openDatabases.mockRejectedValueOnce(new Error('端末の空きがありません'));
++  mocks.openDatabases.mockResolvedValue({});
++
++  const drawn = draw(<RootLayout />);
++  await settle();
++  await act(async () => pressable(drawn).click());
++  await settle();
++
++  expect(drawn.textContent).not.toContain('端末の空きがありません');
++  expect(mocks.stackProps.at(-1)?.unstable_screenErrorBoundary).toBeTypeOf('function');
++});
+diff --git a/src/app/_layout.tsx b/src/app/_layout.tsx
+index 1f647f6..aa40fe2 100644
+--- a/src/app/_layout.tsx
++++ b/src/app/_layout.tsx
+@@ -1,15 +1,51 @@
++/**
++ * アプリの根(#198)。
++ *
++ * 描画中に投げた画面は、境界が無いと画面ごと消えて白くなる(本番ビルドには LogBox も無い)。
++ * ここで2つの失敗を受け止め、白い画面の代わりに理由と再試行を出す。
++ *
++ * - 画面が投げたとき: `unstable_screenErrorBoundary` を `Stack` に渡す。expo-router は
++ *   これを各画面の境界にする(`node_modules/expo-router/build/useScreens.js` が
++ *   `ScreenErrorBoundaryContext` を読み、画面ごとに `Try` で包む)。
++ * - 起動時に DB を開けなかったとき: レシピが無いと献立も買い物も出せない。ようこそ画面と
++ *   設定だけは動くが、使える画面と使えない画面が混ざるより、理由と再試行の1枚で止める。
++ */
+ import { Stack } from 'expo-router';
+-import { useEffect } from 'react';
++import { useCallback, useEffect, useState } from 'react';
+ 
+ import { openDatabases } from '../db';
++import { FailureScreen } from '../ui/FailureScreen';
+ 
+ export default function RootLayout() {
+-  useEffect(() => {
+-    // レシピDBの差分更新は openDatabases() の中で済ませる(開く側が順を決める)。
+-    openDatabases().catch((error: unknown) => {
+-      console.error('データベースを開けませんでした', error);
+-    });
++  const [dbError, setDbError] = useState<unknown>(null);
++
++  /** 開けなかった理由を覚える。画面には message しか出ないので、スタックはログに残す。 */
++  const remember = useCallback((error: unknown) => {
++    console.error('データベースを開けませんでした', error);
++    setDbError(error);
+   }, []);
+ 
+-  return <Stack screenOptions={{ headerShown: false }} />;
++  const open = useCallback(async () => {
++    try {
++      // レシピDBの差分更新は openDatabases() の中で済ませる(開く側が順を決める)。
++      await openDatabases();
++      setDbError(null);
++    } catch (error) {
++      remember(error);
++    }
++  }, [remember]);
++
++  useEffect(() => {
++    // 開けなかった Promise は openDatabases() が覚えないので、次は open() で開き直せる。
++    void openDatabases().then(() => undefined, remember);
++  }, [remember]);
++
++  if (dbError !== null) {
++    return <FailureScreen error={dbError} retry={open} title="食材のデータを開けませんでした" />;
++  }
++
++  return (
++    // FailureScreen は expo-router が境界に渡す props(`error` と `retry`)をそのまま受ける。
++    <Stack screenOptions={{ headerShown: false }} unstable_screenErrorBoundary={FailureScreen} />
++  );
+ }
+diff --git a/src/ui/FailureScreen.test.tsx b/src/ui/FailureScreen.test.tsx
+new file mode 100644
+index 0000000..9b7106d
+--- /dev/null
++++ b/src/ui/FailureScreen.test.tsx
+@@ -0,0 +1,79 @@
++// @vitest-environment jsdom
++import { act } from 'react';
++import { createRoot, type Root } from 'react-dom/client';
++import { afterEach, expect, test, vi } from 'vitest';
++
++import { FailureScreen } from './FailureScreen';
++
++// `act` はテストであることを React に伝えないと警告を出す。
++(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
++
++let root: Root | null = null;
++let container: HTMLElement | null = null;
++
++afterEach(() => {
++  act(() => root?.unmount());
++  container?.remove();
++  root = null;
++  container = null;
++});
++
++/** 画面を実際に描く。理由と再試行が出ているかは、描いた結果の文字で見る。 */
++function draw(element: React.ReactNode): HTMLElement {
++  container = document.createElement('div');
++  document.body.append(container);
++  root = createRoot(container);
++  act(() => root?.render(element));
++  return container;
++}
++
++function pressable(container: HTMLElement): HTMLElement {
++  const button = container.querySelector<HTMLElement>('[role="button"]');
++  if (!button) throw new Error('再試行のボタンが描かれていない');
++  return button;
++}
++
++test('画面が投げたときは、白い画面ではなく理由と再試行を出す', () => {
++  const drawn = draw(
++    <FailureScreen error={new Error('同梱のレシピDBを端末に展開できませんでした')} retry={vi.fn()} />,
++  );
++
++  expect(drawn.textContent).toContain('画面を表示できませんでした');
++  expect(drawn.textContent).toContain('同梱のレシピDBを端末に展開できませんでした');
++  expect(pressable(drawn).textContent).toContain('再試行');
++});
++
++test('理由の無い Error でも、理由の欄を空にしない', () => {
++  const drawn = draw(<FailureScreen error={new Error()} retry={vi.fn()} />);
++
++  expect(drawn.textContent).toContain('理由は分かりませんでした。');
++});
++
++test('Error でないものが投げられても、投げられた値をそのまま見せる', () => {
++  const drawn = draw(<FailureScreen error="DBが壊れています" retry={vi.fn()} />);
++
++  expect(drawn.textContent).toContain('DBが壊れています');
++});
++
++test('再試行を押すと、渡された retry を1回だけ呼ぶ', async () => {
++  const retry = vi.fn(async () => undefined);
++  const drawn = draw(<FailureScreen error={new Error('壊れた')} retry={retry} />);
++
++  await act(async () => pressable(drawn).click());
++
++  expect(retry).toHaveBeenCalledTimes(1);
++});
++
++test('再試行が投げても、理由は画面に残る', async () => {
++  const retry = vi.fn(async () => {
++    throw new Error('まだ開けません');
++  });
++  const drawn = draw(<FailureScreen error={new Error('壊れた')} retry={retry} />);
++
++  await act(async () => {
++    pressable(drawn).click();
++  });
++
++  expect(drawn.textContent).toContain('壊れた');
++  expect(pressable(drawn).textContent).toContain('再試行');
++});
+diff --git a/src/ui/FailureScreen.tsx b/src/ui/FailureScreen.tsx
+new file mode 100644
+index 0000000..4cfe238
+--- /dev/null
++++ b/src/ui/FailureScreen.tsx
+@@ -0,0 +1,103 @@
++/**
++ * 起動できなかったときの全画面(#198)。
++ *
++ * 白い画面の代わりに、何が起きたか(理由)と、もう一度試す手段だけを出す。根の
++ * `_layout.tsx` が2か所で使う。画面が描画中に投げたとき(expo-router の画面境界)と、
++ * 起動時に DB を開けなかったとき。
++ *
++ * ここは「何も分からないまま進めない」画面なので、押せるものは再試行だけにする。
++ */
++import { useState } from 'react';
++import { Pressable, StyleSheet, Text, View } from 'react-native';
++
++import { colors, radius, spacing, typography } from '../theme';
++
++export interface FailureScreenProps {
++  /** 投げられた値。`Error` とは限らない(投げたものがそのまま渡ってくる)。 */
++  error: unknown;
++  /** もう一度試す。expo-router の画面境界が渡す `retry` をそのまま呼ぶ。 */
++  retry: () => Promise<void>;
++  /** 何ができなかったか。既定は画面の描画。 */
++  title?: string;
++}
++
++export function FailureScreen({ error, retry, title = '画面を表示できませんでした' }: FailureScreenProps) {
++  const [busy, setBusy] = useState(false);
++
++  const again = () => {
++    if (busy) return;
++    setBusy(true);
++    // 再試行が投げても画面は残す。次に描き直したときにまた理由が出る。
++    void retry()
++      .catch(() => undefined)
++      .finally(() => setBusy(false));
++  };
++
++  return (
++    <View style={styles.screen}>
++      <Text style={styles.title}>{title}</Text>
++      <Text style={styles.reason}>{reasonOf(error)}</Text>
++      <Pressable
++        accessibilityRole="button"
++        accessibilityState={{ disabled: busy }}
++        disabled={busy}
++        onPress={again}
++        style={({ pressed }) => [styles.button, (pressed || busy) && styles.buttonPressed]}
++      >
++        <Text style={styles.buttonLabel}>{busy ? 'もう一度試しています' : '再試行'}</Text>
++      </Pressable>
++      <Text style={styles.hint}>何度も続くときは、アプリを閉じて開き直してください。</Text>
++    </View>
++  );
++}
++
++/**
++ * 理由の文字。空のままにしない — 空の枠は白い画面と同じで、何も伝わらない。
++ * `Error` でないものが投げられることもあるので、文字にしてから見せる。
++ */
++function reasonOf(error: unknown): string {
++  const message = error instanceof Error ? error.message : String(error);
++  return message.trim() === '' ? '理由は分かりませんでした。' : message;
++}
++
++const styles = StyleSheet.create({
++  screen: {
++    flex: 1,
++    justifyContent: 'center',
++    gap: spacing.lg,
++    padding: spacing.xl,
++    backgroundColor: colors.background,
++  },
++  title: {
++    fontSize: typography.size.title,
++    lineHeight: typography.lineHeight.title,
++    fontWeight: typography.weight.semibold,
++    color: colors.text,
++  },
++  reason: {
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.notice,
++  },
++  button: {
++    alignSelf: 'flex-start',
++    paddingVertical: spacing.md,
++    paddingHorizontal: spacing.xl,
++    borderRadius: radius.full,
++    backgroundColor: colors.accent,
++  },
++  buttonPressed: {
++    opacity: 0.7,
++  },
++  buttonLabel: {
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    fontWeight: typography.weight.semibold,
++    color: colors.surface,
++  },
++  hint: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.quiet,
++  },
++});
+diff --git a/vitest.config.mts b/vitest.config.mts
+new file mode 100644
+index 0000000..7842bb3
+--- /dev/null
++++ b/vitest.config.mts
+@@ -0,0 +1,10 @@
++import { defineConfig } from 'vitest/config';
++
++export default defineConfig({
++  resolve: {
++    // 画面の部品(`src/ui/`)をテストで描くため。`react-native` の実体は Flow で
++    // 書かれていて Node からは読めないので、ブラウザ向けの実装に差し替える。
++    // 単体テストは node 環境のまま、描くテストだけが jsdom を名乗る。
++    alias: { 'react-native': 'react-native-web' },
++  },
++});
