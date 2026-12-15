@@ -3,7 +3,7 @@
 #
 # `.github/atomaton/config.yaml` の `deploy.on_merge` から、main への push ごとに
 # 呼ばれる。ジョブはプラットフォームごとに分かれていて(stores-android は
-# ubuntu-24.04、stores-ios は macos-26)、EAS_STORE_PLATFORM が 1 つだけ渡る。
+# ubuntu-24.04、stores-ios は xcode-27)、EAS_STORE_PLATFORM が 1 つだけ渡る。
 #
 # 流れ: この版がすでにストアへ出ていれば何もしない → EAS プロジェクトにリンク
 # (eas init。projectId はコミットしていないので毎回リンクする)→ `eas build --local`
@@ -11,8 +11,8 @@
 # → 提出した版をタグに残す。
 #
 # クラウドビルドを使わないので Expo のビルド枠を消費しない。代わりにビルドの道具は
-# ランナーのイメージから来る: ubuntu-24.04 は Android SDK・NDK・Java 17、macos-26 は
-# Xcode 26・CocoaPods・fastlane。クラウドより遅い(依存の取得からやり直す)ので、
+# ランナーのイメージから来る: ubuntu-24.04 は Android SDK・NDK・Java 17、xcode-27 は
+# Xcode 27・CocoaPods・fastlane。クラウドより遅い(依存の取得からやり直す)ので、
 # timeout_minutes は config.yaml 側で大きく取ってある。
 #
 # ## 版の記録(gate)
