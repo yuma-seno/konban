@@ -104,7 +104,7 @@ function validateRecipe(data, file, errors) {
   if (typeof data.id === 'string' && !ID_PATTERN.test(data.id)) {
     fail(errors, file, `id は小文字英数字とハイフンにしてください(いま "${data.id}")`);
   }
-  // 形式と、README の「ファイル名と揃える」の両方を見る。型の誤り・欠落は上の
+  // 形式と、docs/recipes.md の「ファイル名と揃える」の両方を見る。型の誤り・欠落は上の
   // checkString で落とす。
   checkString(errors, file, 'id', data.id);
   if (typeof data.id === 'string' && ID_PATTERN.test(data.id)) {

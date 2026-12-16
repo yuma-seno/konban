@@ -72,7 +72,7 @@ version="$(node -e "console.log(JSON.parse(require('fs').readFileSync('app.json'
 # トークンの確認。無ければ何もせずに終わる(下の notice と同じ扱い)。gate の問い合わせ
 # (git のタグ)には要らないが、ビルドも提出も EXPO_TOKEN 無しでは通らない。
 if [ -z "${EXPO_TOKEN:-}" ]; then
-  echo "::notice::ストア提出に要るシークレット(EXPO_TOKEN)が未設定のため、ビルドも提出も行いません。設定は docs/store-submission.mdを見てください。"
+  echo "::notice::ストア提出に要るシークレット(EXPO_TOKEN)が未設定のため、ビルドも提出も行いません。設定は docs/store-submission.md を見てください。"
   exit 0
 fi
 
