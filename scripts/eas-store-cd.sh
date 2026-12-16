@@ -52,7 +52,7 @@
 # 前提: environment.setup_commands(npm ci と npm run db:recipes)が先に走っていること。
 # ローカルビルドの中でも `eas-build-post-install`(npm run db:recipes)が走る。iOS の
 # 証明書とプロビジョニングプロファイル、Android のキーストアは EAS 側に置かれている
-# 前提(初回の `eas build` を人がローカルで 1 回走らせて作る。README の「ストア提出」)。
+# 前提(初回の `eas build` を人がローカルで 1 回走らせて作る。docs/store-submission.md)。
 set -euo pipefail
 
 # 対象プラットフォーム。CI の各ジョブは 1 つだけ渡す(stores-android は android、
@@ -72,7 +72,7 @@ version="$(node -e "console.log(JSON.parse(require('fs').readFileSync('app.json'
 # トークンの確認。無ければ何もせずに終わる(下の notice と同じ扱い)。gate の問い合わせ
 # (git のタグ)には要らないが、ビルドも提出も EXPO_TOKEN 無しでは通らない。
 if [ -z "${EXPO_TOKEN:-}" ]; then
-  echo "::notice::ストア提出に要るシークレット(EXPO_TOKEN)が未設定のため、ビルドも提出も行いません。設定は README の「ストア提出」を見てください。"
+  echo "::notice::ストア提出に要るシークレット(EXPO_TOKEN)が未設定のため、ビルドも提出も行いません。設定は docs/store-submission.mdを見てください。"
   exit 0
 fi
 

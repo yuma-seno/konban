@@ -1,5 +1,9 @@
 # Cloudflare R2 の初期セットアップ
 
+**いつ必要か:** レシピDBの配信を始める前に 1 回だけ。済んでいれば読まなくてよい。
+**いまの状態:** 公開 URL は `src/config.ts` の `recipesManifestUrl` に入っている(セットアップ済み)。
+**誰がやるか:** リポジトリの管理者(Cloudflare アカウントと GitHub Secrets を操作できる人)。エージェントや CI はやらない。
+
 レシピDB(`recipes-<版>.db` と `manifest.json`)の配信先を Cloudflare R2 にする。人がやるのは下の 3 手順だけ。バケットの作成、公開 URL の有効化、オブジェクトのアップロードは CD(`scripts/recipes-cd.sh`)が行う。
 
 CD が共通で使う値は次のとおり。変えない。
@@ -64,4 +68,4 @@ r2.dev はレート制限つきで、本番向けの URL ではない。固定�
 
 ## 課金(RevenueCat)
 
-このドキュメントの対象外。課金はリリース準備の段で別に用意する。
+未導入。`package.json` に RevenueCat の SDK(`react-native-purchases`)は入っておらず、R2 の配信とは関係しない。課金を入れるときに別のページで書く。

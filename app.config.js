@@ -14,8 +14,7 @@
  * 置いたシークレット(build 中の環境変数として渡る)。
  *
  * 無いときは空文字のまま残り、`src/data/device.ts` の `googleSignInProvider` が
- * 「この端末では使えない」の stub に落とす。設定手順は README の
- * 「Google サインインの設定」。
+ * 「この端末では使えない」の stub に落とす。設定手順は docs/google-signin.md。
  *
  * @param {import('expo/config').ConfigContext} context
  * @returns {import('expo/config').ExpoConfig}
