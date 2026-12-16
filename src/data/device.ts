@@ -93,7 +93,7 @@ const unavailableSignIn: GoogleAuthProvider = {
  * ネイティブモジュールが無い環境(vitest・Web・Expo Go)では `require` が失敗するので、
  * そのときは stub(`unavailableSignIn`)に落ちる。development build ではネイティブ
  * モジュールがあるので、本物が使われる。クライアント ID が設定されていない場合も
- * stub に落ちる(設定手順は README の「Google サインインの設定」)。
+ * stub に落ちる(設定手順は docs/google-signin.md)。
  */
 function loadGoogleSignin(): typeof GoogleSignin | null {
   try {
