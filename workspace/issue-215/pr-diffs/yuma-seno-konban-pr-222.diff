@@ -1,0 +1,1118 @@
+diff --git a/README.md b/README.md
+index 269d2b79..446b0111 100644
+--- a/README.md
++++ b/README.md
+@@ -1,406 +1,111 @@
+-# コンバン
++<p align="center">
++  <img src="store-assets/feature-graphic.png" alt="コンバン" width="100%">
++</p>
+ 
+-食事最適化アプリ「コンバン」の iOS / Android アプリです。
++<h1 align="center">
++  <img src="store-assets/icon-512.png" alt="" width="48" valign="middle"> コンバン
++</h1>
+ 
+-1ヶ月ぶんの献立を栄養の制約から組み立て、外食や自炊レスで崩れた日は残りの日程で
+-帳尻を合わせます。ユーザーに求めるのは記録ではなく、提案どおりに食べることだけです。
+-プロダクトの背景と要求仕様は [Issue #1](https://github.com/yuma-seno/konban/issues/1)
+-にあります。
++<p align="center">1 か月の献立を栄養の制約から組み、崩れた日は残りの日程で帳尻を合わせる食事アプリ(iOS / Android)</p>
+ 
+-## いまの状態
++<table>
++  <tr>
++    <td><img src="store-assets/appstore-61-1-home.png" alt="今日" width="200"></td>
++    <td><img src="store-assets/appstore-61-2-shopping.png" alt="買い物リスト" width="200"></td>
++    <td><img src="store-assets/appstore-61-3-nutrition.png" alt="栄養" width="200"></td>
++    <td><img src="store-assets/appstore-61-4-declare.png" alt="外食の申告" width="200"></td>
++  </tr>
++</table>
+ 
+-環境構築・基盤、レシピデータ、献立生成エンジン、買い物リスト抽出、レシピDBの差分更新
+-(受け取り側だけ)、Google サインインと Drive 同期のデータ層(`src/data/`。画面は
+-`openAppData()` からここだけを見る)が入っています。`app.db` に残るプロフィールと献立は
+-移行(#148)で読むだけです。画面と課金は未実装で、レシピDBの配信先(Cloudflare R2 の CD)
+-もまだ繋がっていません。
++## どんなアプリか
++
++- 開いた時点で、1 か月ぶんの献立が栄養の目標から組まれています。
++- 外食や自炊レスで崩れた日は、近いものを申告するだけ。残りの日程で栄養を整え直します。
++- 買い物リストは日付の範囲で、食材名ごとに重複を集計して出します。
++- ユーザーに求めるのは記録ではなく、提案どおりに食べることだけです。
++
++プロダクトの背景と要求仕様は [Issue #1](https://github.com/yuma-seno/konban/issues/1) にあります。
++
++## いまの実装状況
++
++React Native(Expo)のアプリとして、次が動いています。
++
++- 画面: 今日・月・買い物・設定のタブ、日ごとの詳細(`day/[date]`)、オンボーディング(`start`)、パントリー、プロフィール(複数対応)、月の結果、栄養
++- 献立生成エンジン(LP ソルバー)と、崩れた日のリカバリー
++- 買い物リスト抽出、同梱レシピDB、レシピDBの差分更新(Cloudflare R2 から配信。`src/config.ts` に配信先を設定済み)
++- Google サインインと Drive 同期のデータ層(`src/data/`)
++
++まだ入っていないもの: 状態管理ライブラリ(Zustand)と課金(RevenueCat)。どちらも `package.json` にありません。
++
++## 技術スタック
+ 
+ | 層 | 選択 |
+ | --- | --- |
+ | 言語 / UI | React Native + Expo + TypeScript |
+ | 画面遷移 | Expo Router(`src/app/` 配下のファイルが画面) |
+ | ローカルDB | expo-sqlite + Drizzle ORM |
+-| ユーザーデータの同期 | Drive の `appDataFolder` に JSON 1ファイル(平文。`src/data/`) |
+-| LPソルバー | YALPS |
++| ユーザーデータの同期 | Drive の `appDataFolder` に JSON 1 ファイル(`src/data/`) |
++| LP ソルバー | YALPS |
+ | レシピデータ | `recipes/*.yaml`(正)→ `npm run db:recipes` で同梱DBを生成 |
++| 配信 | Cloudflare R2(レシピDBの差分配信) |
+ | 状態管理 / 課金 | Zustand / RevenueCat(いずれも未導入) |
+-| 配信先 | Cloudflare R2(未導入。レシピDBの配信) |
+ 
+-## 開発の始め方
++## 最短の起動
+ 
+-Node.js 22 以上が必要です(同梱DBの組み立てに `node:sqlite` を使います)。
++Node.js 22 以上が必要です。
+ 
+ ```sh
+ npm ci
+-npm run db:recipes   # recipes/*.yaml から同梱レシピDBを作る
+ npm start
+ ```
+ 
+-実機で見るときは Expo Go、ネイティブモジュールを足したあとは development build を
+-使います。EAS のビルド設定は `eas.json` にあり、`production` プロファイルは
+-ストア提出の形です。ただし提出は、ストアのアカウントと `EXPO_TOKEN` が揃うまで
+-走りません(「[ストア提出](#ストア提出クローズドテストまで)」)。
++`npm start` は先に `npm run db:recipes` を走らせ、同梱レシピDBを作ります。実機では Expo Go、ネイティブモジュールを足したあとは development build で開きます。
+ 
+-## 主要コマンド
++## 基本の使い方
+ 
+ | コマンド | 何をするか |
+ | --- | --- |
+-| `npm start` | 開発サーバーを立てる(`db:recipes` も自動で走る) |
+-| `npm run typecheck` | `tsc --noEmit` |
+-| `npm run lint` | ESLint(`eslint-config-expo`) |
+-| `npm test` | 単体テスト(Vitest。`db:recipes` も自動で走る) |
+-| `npm run test:e2e` | 起動〜今日のホームの画面 e2e(実ブラウザ。`chromium` が要る。`npm test` にも含まれる) |
+-| `npm run export` | iOS / Android のバンドルを書き出す(`db:recipes` も自動で走る) |
+-| `npm run db:validate` | `recipes/*.yaml` の検証だけ走らせる |
+-| `npm run db:recipes` | YAML を検証し、`assets/db/recipes.sql` と `recipes.db` を作り直す |
+-
+-CI は `.github/atomaton/config.yaml` の `checks` が回します(`setup_commands` で
+-`npm ci` と `npm run db:recipes` を先に実行)。
+-
+-`npm test` には画面の e2e(`e2e/start-to-home.test.ts`)も入ります。画面の部品
+-(`src/onboarding/screens.tsx`、`src/ui/TodayView.tsx`)を react-native-web で束ねて
+-実際の chromium に描き、ボタンを押して次の画面が出ることを DOM で確かめるので、
+-ランナーに `chromium`(か `google-chrome`)が要ります。日本語のフォントは要りません
+-(文字は豆腐になるが、DOM の文字は変わらない)。
+-
+-## 実機ビルド(EAS Build)
+-
+-`eas.json` に 3 つのプロファイルがあります。
+-
+-| プロファイル | 何が出るか |
+-| --- | --- |
+-| `development` | 開発クライアント入りの APK(dev server に繋いで触る) |
+-| `preview` | Android は APK(iOS はシミュレータ向け)。ストアを通さず実機に直接インストールできる |
+-| `production` | Android は AAB、iOS はストア配布の IPA。ストアに提出する形 |
+-
+-```sh
+-npx eas-cli@28 build --platform android --profile preview
+-```
+-
+-初回だけ `npx eas-cli@28 init` で EAS プロジェクトを作ります。手元で上のコマンドを
+-走らせるとビルドは EAS のサーバーで走りますが、**CI はクラウドビルドを使いません**:
+-`config.yaml` の `deploy.on_merge` にある 3 つのジョブが、それぞれのランナーで
+-`eas build --local` を実行し、ストア提出は `eas submit --path` でその成果物を渡します
+-(Expo のビルド枠を消費しません)。`app.json` の `expo.version` を上げた push で自動的に
+-走り(`scripts/eas-cd.sh` は push の差分と版の比較、`scripts/eas-store-cd.sh` は
+-「もうストアに提出した版か」で絞り込みます)、手動で `config.yaml` を編集する必要は
+-ありません。
+-
+-| ジョブ | ランナー | 何をするか |
+-| --- | --- | --- |
+-| `android-preview` | `ubuntu-24.04` | Android の APK を作り、GitHub の Release(`preview-v<版>`)に添える。実機へ素早く入れるための入口 |
+-| `stores-android` | `ubuntu-24.04` | Android の AAB を作り、`eas submit --path` で Play Console へ上げる。`EXPO_TOKEN` が未設定のあいだは何もせずに終わる |
+-| `stores-ios` | `xcode-27` | iOS の IPA を作り、`eas submit --path` で TestFlight へ上げる。資格情報は Expo 側の割り当てを使う。`EXPO_TOKEN` が未設定のあいだは何もせずに終わる。`EXPO_APPLE_TEAM_ID` は ASC キーに Apple チームが紐づいていないときだけ要る(下の「シークレット」) |
+-
+-`stores-android` と `stores-ios` を分けてあるのは、ローカルビルドが遅く、1 つのジョブで
+-2 本を順に回すとジョブの実行時間上限に近づくためです。3 つのジョブは同じ wave で
+-**並列に**走ります(versionCode が競合しない理由は下の「ストア提出」)。timeout は
+-ローカルビルド用に大きく取ってあります(`config.yaml`。90 / 120 / 120 分)。上限を 120 分
+-にしてあるのは、リリースの `.github/workflows/release.yml` がデプロイ run を 180 分まで
+-しか待たないためです。これより長くすると、まだ走っているデプロイをリリースが「失敗」と
+-報告します。
+-
+-iOS のランナーが `xcode-27` なのは Xcode の版のためです。Expo SDK 58 の Swift パッケージは
+-`swift-tools-version: 6.2` を宣言していて、Swift 6.2 のツールチェーン(Xcode 26 以上)を
+-要します。`macos-15` の既定は Xcode 16.4(Swift 6.1)なので、依存解決で落ちます。
+-
+-同梱レシピDB(`assets/db/recipes.db`)は生成物で `.gitignore` 済みのため、EAS には
+-アップロードされません。ビルドの中で `npm run db:recipes` を
+-`eas-build-post-install` が実行して作ります(`package.json`)。
+-
+-`development` は `expo-dev-client` を前提にしています。まだ依存に入れていないので、
+-開発クライアントを使うときに `npx expo install expo-dev-client` を 1 回走らせてください。
+-
+-## ストア提出(クローズドテストまで)
+-
+-**提出の前に identity を確定してください。** `app.json` の `ios.bundleIdentifier` と
+-`android.package` は今は仮の `com.yumaseno.konban` です。ストアに上げたあとは
+-変えられません(別のアプリとして扱われます)。
+-
+-CD がやるのは「ビルドしてストアへアップロードする」ところまでです。**ストア側の
+-アプリ作成は EAS がやりません。** 人が Play Console と App Store Connect で作り、
+-提出先のアプリが無いと提出の段で落ちます。トラックの設定・テスターの招待・公開も
+-同じく人の操作です。
+-
+-`stores-android` と `stores-ios` の gate は「この版をもうストアへ出したか」です
+-(`scripts/eas-store-cd.sh`)。**`eas build --local` は EAS にビルドの記録を作らない**ので、
+-以前の問い合わせ(`eas build:list --distribution store --app-version <版>`)は何も
+-見つけられません。代わりに、提出の登録が済んだ版を git のタグ `store-<platform>-v<版>`
+-として残し、次の push はそのタグを見てスキップします。記録するのは提出が済んだあとだけ
+-なので、途中で落ちた実行やキューで打ち切られた実行は何も残さず、次の push が同じ版を
+-もう一度試します(push の差分で判定すると、deploy が詰まって取り消されたときに版上げが
+-静かに飛びます)。main は ruleset で CD からコミットできませんが、タグはその外なので
+-残せます。提出し直す(同じ版をもう一度上げる)ときは `app.json` の `expo.version` を
+-上げてください。**提出だけが落ちた版も、版を上げるまで再提出されません**(落ちは Expo
+-ダッシュボードの Submissions ページで見ます)。
+-
+-`eas.json` の `production.autoIncrement` が `true` なので、versionCode と buildNumber は
+-ビルドごとに Expo 側が上がります(eas-cli がビルドのたびに最新値を読んで次の値を書き
+-戻します)。カウンタはプラットフォームごとに別なので、`stores-android` と `stores-ios` を
+-並列に走らせても競合しません。`android-preview` は preview プロファイルで `autoIncrement`
+-を持たないため採番しません(値を読むだけで、書き戻すのは版がまだ Expo 側に無い初回だけ
+-です)。だから同じ Android でも `stores-android` と同じ wave にいて安全です。versionCode を
+-上げる production のビルドを同じプラットフォームで 2 本同時に走らせると、2 本が同じ値を
+-読んで片方がストアに弾かれるので、`config.yaml` のストア提出は 1 プラットフォーム 1
+-エントリです(増やすときは wave を分けてください)。
+-
+-`eas submit` は `--no-wait` で呼びます: 提出の登録だけしてジョブは終わり、ストア側の
+-反映(Apple の処理は 10〜15 分)はジョブの外で進みます。提出が落ちたときは Expo
+-ダッシュボードの Submissions ページにログが出ます(上のとおり、その版の再提出は版上げの
+-ときになるので、急ぐときは手元から `eas submit` を走らせる)。
+-
+-`android-preview` の APK はストアに出ないので「提出済みか」で判定できず、push の差分と
+-版の比較のままです(`scripts/eas-cd.sh` が `scripts/gate-range.sh` を source する)。
+-`--local` のビルドは URL を出さないので、APK は GitHub の Release(`preview-v<版>`)に
+-添えます。Releases のページからダウンロードして実機に入れてください。
+-
+-ストアの資格情報(Google のサービスアカウントキー、App Store Connect API キー、iOS の
+-証明書・プロビジョニングプロファイル、Android のキーストア)は **Expo 側**に置きます。
+-GitHub Secrets に置くのは Expo のアクセストークン(`EXPO_TOKEN`)と、iOS の Apple の
+-チーム ID(`EXPO_APPLE_TEAM_ID`)だけです。eas-cli は、
+-Expo 側に割り当てた ASC API キーを自分で読んで Apple の認証に使うので
+-(`AscApiKeyUtils.tryAuthenticateAppStoreWithEasAscApiKeyAsync`。キーの中身は GraphQL
+-から、チーム ID はキーに紐づく AppleTeam から取ります)、CI に ASC キーを
+-渡す必要はありません。**ASC キーは `eas credentials` でも取り出せません**
+-(ダウンロードできるのは証明書とプロファイルだけです)。
+-
+-`EXPO_APPLE_TEAM_ID` だけは例外です。ASC キーに Apple チームが紐づいていないと、
+-eas-cli はチーム ID をキーから取れずに「Apple Team ID:」を問い合わせ、非対話の CI では
+-入力が無いのでビルドが落ちます(expo.dev のダッシュボードからキーを上げたときは、
+-チームキーに作り直してもチームが付かないことがありました)。この値があれば問い合わせ
+-ません。条件は下の「シークレット」に書いてあります。
+-
+-### 人がやること(この順で)
+-
+-1. `app.json` の identity を確定する。
+-2. [Google Play Developer アカウント](https://play.google.com/apps/publish/signup/)を作り、
+-   [Play Console](https://play.google.com/apps/publish/)でアプリを作る(Create app。
+-   アプリ名・デフォルトの言語・アプリ/ゲームの別・無料/有料を答える)。
+-3. Google の[サービスアカウントキー](https://expo.fyi/creating-google-service-account)を
+-   作り、Expo 側のアプリに割り当てる。ダッシュボードなら Credentials → Android →
+-   アプリの Application identifier → Service credentials の「Google service account key
+-   for Expo Submit」で Add、CLI なら `npx eas-cli@28 credentials --platform android` で
+-   production を選び、Google Service Account から Play Store Submissions 用のキーを
+-   設定する。`eas.json` に `serviceAccountKeyPath` を書かなければ、非対話の
+-   `eas submit --non-interactive` はこの割り当てたキーを使う
+-   ([docs.expo.dev/submit/android](https://docs.expo.dev/submit/android/))。
+-   割り当て済みならこの手順は飛ばす。
+-4. [Apple Developer Program](https://developer.apple.com/account/)に加入し、
+-   [App Store Connect](https://appstoreconnect.apple.com/apps)でアプリを作る(New App。
+-   プラットフォーム・名前・プライマリ言語・Bundle ID・SKU・ユーザーアクセスを答える)。
+-   そのアプリの **Apple ID**(数字。App Information → General Information)を
+-   `eas.json` の `submit.production.ios.ascAppId` に入れる
+-   ([expo.fyi/asc-app-id](https://expo.fyi/asc-app-id))。CI の `eas submit` はこれを読むので、
+-   無いと iOS の提出だけが eas-cli のメッセージで落ちる。**環境変数では差し替えられない**
+-   ので、値を決めてコミットする。
+-5. [App Store Connect API キー](https://expo.fyi/creating-asc-api-key)を作り、Expo 側に
+-   割り当てる(`npx eas-cli@28 credentials --platform ios` で production を選び、
+-   App Store Connect: Manage your API Key → 「Set up your project to use an API Key for
+-   Expo Submit」。ダッシュボードの Credentials → iOS からも同じ)。割り当て済みなら
+-   この手順は飛ばす。
+-6. **iOS の資格情報を 1 回だけ作る。** Expo 側にまだ無い配布証明書を非対話で作ることは
+-   eas-cli がしません(CI の `--non-interactive` では、証明書が無い時点で
+-   `MissingCredentialsNonInteractiveError` で止まります)。人が 1 回だけ Apple ID で
+-   ログインして作ります。App ID(`com.yumaseno.konban`)もここで Apple 側に登録されます。
+-
+-   ```sh
+-   npx eas-cli@28 credentials --platform ios   # iOS → Build Credentials → production
+-   npx eas-cli@28 build --platform ios --profile production   # 動作確認を兼ねる
+-   ```
+-
+-   Android のキーストアも同じ理由で 1 回だけ要ります
+-   (`npx eas-cli@28 build --platform android --profile production`)。以降の CI は、
+-   ここでできた資格情報を Expo 側から取って使います
+-   ([docs.expo.dev/build/building-on-ci](https://docs.expo.dev/build/building-on-ci/)の
+-   「Provide an ASC API token for your Apple team」は、資格情報の**修復**が要るときの
+-   話で、CI から新しく作ることはできません)。
+-
+-7. リポジトリのシークレットに `EXPO_TOKEN` を入れる(下の表)。ASC キーは要りません。
+-   iOS の提出が「Apple Team ID:」の入力待ちで落ちるときだけ、Apple Developer の
+-   Team ID を `EXPO_APPLE_TEAM_ID` としても入れる。
+-8. `app.json` の `expo.version` を上げて main に merge する。その merge push で
+-   `stores-android` と `stores-ios` が走り、AAB が Play Console の内部テストへ、
+-   IPA が TestFlight へ届く。提出の登録は `--no-wait` で行われるので、ジョブが緑に
+-   なってもストア側の処理が続いている(Apple は 10〜15 分。Expo ダッシュボードの
+-   Submissions ページで結果を見る)。
+-9. ストア側でテストする。
+-   - Play Console: 内部テストにテスターを招待する
+-     ([クローズドテスト](https://support.google.com/googleplay/android-developer/answer/9845334))。
+-     製品版へ昇格させるのは人の操作。
+-   - App Store Connect: TestFlight で内部テストする。ビルドの処理に 10〜15 分かかる
+-     ([TestFlight](https://docs.expo.dev/submit/testflight/))。審査に出すのは人の操作。
+-
+-### シークレット
+-
+-| 名前 | 中身 |
+-| --- | --- |
+-| `EXPO_TOKEN` | Expo のアクセストークン([expo.dev/settings/access-tokens](https://expo.dev/settings/access-tokens)) |
+-| `EXPO_APPLE_TEAM_ID` | iOS の提出で使う Apple のチーム ID(10 文字。[developer.apple.com/account](https://developer.apple.com/account) の Membership details)。**ASC キーが Issuer ID ありのチームキーで、かつキーに Apple チームが紐づいていないときだけ**要る。`stores-ios` にだけ渡す |
+-
+-`EXPO_TOKEN` が未設定のあいだは、ジョブは notice を出して何もせずに終わります(毎回の
+-merge push を赤くしないため)。あれば、失敗はそのままジョブの失敗になります。
+-`EXPO_APPLE_TEAM_ID` は未設定でもジョブを止めません(キーにチームが紐づいていれば不要な
+-ため)。未設定のときは notice を出し、設定されていればその値でビルドと提出を行うことを
+-ログに残します。
+-
+-ASC API キー(中身・Key ID・Issuer ID)は GitHub Secrets に置きません。eas-cli が
+-Expo 側の割り当てから自分で読むためです(上と `scripts/eas-store-cd.sh` のコメント)。
+-`GOOGLE_SERVICE_ACCOUNT_KEY` も同じ理由で置きません。`eas.json` の submit プロファイルも
+-鍵のパスを指さないので、CI で空のパスを読んで提出が落ちることもありません。
+-
+-Apple の **Team ID** だけは例外で `EXPO_APPLE_TEAM_ID` として渡します。これはキーの
+-中身ではなく、eas-cli が非対話でキーから解決できないときに問い合わせに代えて読む値です
+-(28.2.0 の `resolveAppleTeamAsync`: `options.teamId` → `EXPO_APPLE_TEAM_ID` →
+-「Apple Team ID:」の問い合わせ、の順)。**効くのは Issuer ID ありのチームキーで認証する
+-経路だけ**です。個人キー(Issuer ID なし)は eas-cli が Apple の認証自体を飛ばすので
+-(「has no Issuer ID (individual key). Skipping authentication with Apple.」)、この値では
+-変わりません。チーム種別(`EXPO_APPLE_TEAM_TYPE`)は要りません——配布方法から
+-`COMPANY_OR_ORGANIZATION` が決まります(`SetUpProvisioningProfile` の
+-`getDerivedTeamTypeForAuthentication`)。
+-
+-`eas credentials` の「Credentials.json: Upload/Download」で降ってくるのは、配布証明書と
+-プロビジョニングプロファイルだけです。ASC API キーを取り出す操作は eas-cli にありません
+-(ダウンロードの対象にも入っていません)。eas-cli は Expo の GraphQL からキーの中身を
+-読んで使いますが、それはコマンドとして外に出る口ではありません。ASC キーが要るのは
+-Expo 側の資格情報を**修復**するときだけで、そのときは CI ではなく人の端末で
+-`EXPO_ASC_*` を渡して 1 回走らせます。
+-
+-## レシピデータ
+-
+-レシピDBの正は `recipes/*.yaml`(1ファイル1レシピ)。手で書く SQL はない。
+-`npm run db:recipes` が YAML を検証して `assets/db/recipes.sql` と `assets/db/recipes.db`
+-を作る。この2つは生成物で、コミットしない。
++| `npm start` | 開発サーバーを立てる |
++| `npm test` | 単体テスト(Vitest。画面 e2e も含み、`chromium` が要る) |
++| `npm run lint` / `npm run typecheck` | ESLint / `tsc --noEmit` |
++| `npm run db:recipes` | `recipes/*.yaml` を検証し、同梱レシピDBを作り直す |
+ 
+-YAML の項目:
+-
+-| キー | 必須 | 中身 |
+-| --- | --- | --- |
+-| `id` | する | 小文字英数字とハイフン。ファイル名と揃える |
+-| `name` | する | レシピ名(一食ぶんの献立の名前) |
+-| `mealType` | する | `breakfast` / `lunch` / `dinner` / `snack` |
+-| `kcal` | する | 1食ぶんのエネルギー(kcal、整数) |
+-| `proteinG` / `fatG` / `carbsG` | する | P/F/C(g、小数1位まで) |
+-| `prepMin` | する | 調理時間(分) |
+-| `fiberG` / `saltG` | しない | 食物繊維・塩分相当量(g) |
+-| `tags` | する(空配列可) | 絞り込み用。将来の食べたい/避けたい食材フィルターもタグでやる |
+-| `ingredients` | する | `{name, g}` の配列。食材名はレシピをまたいで同じ表記に揃える(買い物リストは名前一致で集計する) |
+-| `steps` | する | 手順の配列 |
+-
+-検証は `scripts/validate-recipes.mjs`(`npm run db:validate`)。スキーマのほかに、
+-PFC を 4-4-9 kcal 換算した値と `kcal` の照合をする。許容差は
+-max(30 kcal, kcal の 8%)。成分表の丸め(0.1g 刻み)と食品表示の補正(食物繊維や
+-アルコールの扱い)による小幅のずれを吸収しつつ、桁の読み違いのような粗い間違いを
+-落とすのが狙い。`kcal` は原則、換算値を丸めた値を書く。破綻パターンのテストは
+-`src/db/recipes/validate.test.ts` と `src/db/recipes/fixtures/broken/`。
++全コマンドは [docs/commands.md](docs/commands.md) にあります。
+ 
+ ## 構成
+ 
+ ```
+-src/app/            画面(Expo Router)
+-src/data/           データ層。同期する JSON 1ファイルと、画面が使う読み書き
+-src/db/             DB への接続
+-  app.db            ... 旧ユーザーデータ。src/db/app/ にスキーマ・マイグレーション。
+-                        画面はもう書かない(#148 の移行と、設定の削除だけが触る)
+-  recipes.db        ... 同梱のレシピ。読み取り専用
+-src/solver/         LP ソルバーのテスト
+-src/shopping/       買い物リスト抽出(日付範囲の献立を食材名で重複集計)
+-recipes/            レシピDBの正(YAML。1ファイル1レシピ)
+-assets/db/          recipes.sql と recipes.db(どちらも生成物)
+-scripts/            db:validate / db:recipes などの小さな道具
++src/app/         Expo Router の画面(タブ、day/[date]、start、pantry、profile(s)、month-result、nutrition)
++src/screens/     画面の部品(pantry、profile、shopping)
++src/plan/        献立の表示用データ、申告、ensure
++src/onboarding/  オンボーディング
++src/pantry/      パントリー
++src/nutrition/   栄養の集計・充足・画面
++src/mascot/      マスコット
++src/theme/       配色など
++src/ui/          共通 UI(今日・月・日の表示、申告シート、タブバー)
++src/startup/     起動時のガード
++src/settings/    設定画面
++src/shopping/    買い物リスト抽出
++src/profile/     プロフィールの推定
++src/data/        ユーザーデータ層(Drive 同期、端末キャッシュ、移行)
++src/db/          app.db / recipes.db とその更新
++src/solver/      LP ソルバー(献立生成エンジン)
++recipes/         レシピDBの正(YAML。1 ファイル 1 レシピ)
++assets/db/       同梱レシピDB(生成物)
++scripts/         db:validate / db:recipes / 画面スクリプトなどの小さな道具
++store-assets/    ストア掲載用の画像と文言
++docs/            ドキュメント
+ ```
+ 
+-## ローカルDBを2つに分ける理由
+-
+-| | `app.db` | `recipes.db` |
+-| --- | --- | --- |
+-| 中身 | プロフィール・献立・リカバリーの状態 | レシピ・食材・手順と栄養素 |
+-| 書き込み | する | しない(`PRAGMA query_only`) |
+-| 置き場所 | 端末のドキュメント領域 | アプリに同梱し、初回に複製 |
+-| 更新 | マイグレーション(`PRAGMA user_version`) | 版つきファイルの差し替え(アプリの更新・配信の両方) |
+-
+-レシピはユーザーのデータではないので、バックアップ・削除・マイグレーションの対象に
+-しません。差し替えは `recipes/*.yaml` を直して `npm run db:recipes` を走らせ、
+-`src/db/recipes/version.ts` の版を上げるだけです。端末側は新しい版のファイルを展開し、
+-古い版を消します。
+-
+-アプリを更新しなくても、配信されている新しい版を受け取れます。配信側は `recipes.db` と、
+-`{version, dbUrl}` を持つ `manifest.json` を置きます。`updateInstalledRecipesDb`
+-(`src/db/recipes/update.ts` が本体)が manifest の版を手元の版と比べ、新しいときだけ
+-`dbUrl` を取得して `recipes-<版>.db` として置き、旧版を消します。同版・圏外・404・
+-壊れたファイルでは何も変えず、いまの DB のまま動きます(オフラインファースト)。
+-取得先の URL と `fetch` は引数で受け取るので、配信先を決めるのは呼び出し側です。
+-呼ぶのは `openDatabases()`(`src/db/index.ts`)だけで、レシピDBを開く前に必ず通します。
+-
+-`app.db` のマイグレーションは `src/db/app/migrations.ts` の配列に SQL を足す形です。
+-適用済みの版は SQLite 自身の `PRAGMA user_version` に記録します。列名は Drizzle の
+-スキーマ(`src/db/app/schema.ts`)と揃え、`src/db/schema.test.ts` が突き合わせます。
+-
+-クエリは `src/db/app/driver.ts` の口を通すので、テスト(`node:sqlite`)でも
+-端末(expo-sqlite)でも、同じ Drizzle のクエリを本物の SQLite に対して流せます。
+-
+-ユーザーデータの読み書きは `src/data/` が持ちます。画面が呼ぶのは `openAppData()` で、
+-プロフィール・献立・買い物・パントリーの関数(`profiles.ts` / `plans.ts` / `pantry.ts`)は
+-すべてそこを通ります。`app.db` に残っているプロフィールと献立を書く画面はありません。
+-エンジンの入力を組み立てる `src/db/app/planRequest.ts` は、保存してある形を受け取って
+-エンジンの入力にするだけで、DB には触れません。
++## ドキュメント
+ 
+-サインインの実装は `src/data/device.ts` にあります。`@react-native-google-signin/google-signin`
+-を使う本物の実装(`googleSignInProvider`)が差し替え口に入っていて、development build
+-でない環境(vitest・Web・Expo Go)やクライアント ID が未設定のときは
+-`unavailableSignIn`(「この端末では使えない」を返す)に落ちます。そのあいだデータは端末の
+-キャッシュだけで動きます。`app.db` からの移行は決定文書(§4)の条件が揃ったときだけ
+-1回だけ走り、移行済みの印は文書とは別の `konban-meta.json` に置きます。
+-
+-### Google サインインの設定(秘密値はリポジトリに入れない)
+-
+-development build で Google サインインを有効にするには、Google Cloud で OAuth クライアント
+-を作り、クライアント ID を development build に渡します。**クライアント ID は公開値**
+-(秘密鍵ではない)ですが、環境ごとに違う値をリポジトリに固定しないため、`app.json` の
+-`extra` は空文字でコミットしてあり、build 時に環境変数から上書きします
+-(`app.config.js` が `GOOGLE_WEB_CLIENT_ID` / `GOOGLE_IOS_CLIENT_ID` を `extra` に写す)。
+-
+-1. [Google Cloud Console](https://console.cloud.google.com/apis/credentials)で OAuth
+-   同意画面を作る(External、アプリ名・サポートメール)。
+-2. OAuth クライアント ID を 2 つ作る:
+-   - **Web アプリケーション**(Android のサインインで使うサーバーのクライアント ID。
+-     承認済みのリダイレクト URI は不要)。この値を `GOOGLE_WEB_CLIENT_ID` に渡す。
+-   - **iOS**(Bundle ID `com.yumaseno.konban`)。この値を `GOOGLE_IOS_CLIENT_ID` に渡す。
+-     同時に発行される **iOS の URL スキーム**(`com.googleusercontent.apps.<id>` で始まる
+-     反転値)を `ios.infoPlist` の `CFBundleURLSchemes` に足す —
+-     development build では `app.json` の `plugins` に
+-     `["expo-router"]` の代わりに
+-     `["expo-router", ["@react-native-google-signin/google-signin", { "iosUrlScheme": "<反転値>" }]]`
+-     を書くと config plugin が Info.plist に入れてくれる。
+-3. Android は OAuth クライアントを 1 つ作る(Application type: Android、パッケージ名
+-   `com.yumaseno.konban`、SHA-1 は `eas credentials` で出る開発用証明書のフィンガープリント)。
+-   このクライアント ID をコードに渡す必要はない(ネイティブ側がパッケージ名で解決する)。
+-4. 値の渡し方(build ごとに。変数名は `GOOGLE_WEB_CLIENT_ID` と `GOOGLE_IOS_CLIENT_ID`):
+-   - 手元:プロジェクト直下の `.env` に書く(Expo が build 時に読む。**コミットしない**)
+-     か、`GOOGLE_WEB_CLIENT_ID=... npx expo run:[ios|android]` のように渡す。
+-   - EAS:`eas secret:create --name GOOGLE_WEB_CLIENT_ID --value ...`(local ではなく
+-     environment 指定で)置くと、EAS のビルドジョブに環境変数として渡り、
+-     `app.config.js` が `extra` に写す。`eas.json` に値を書く必要はないし、
+-     **`EXPO_PUBLIC_` を付けない**(`EXPO_PUBLIC_` は JS バンドルへの埋め込み用で、
+-     この値はネイティブの configure に渡すものなので経路が違う)。
+-5. Drive への書き込みには `drive.appdata` の権限が要る。`src/data/device.ts` の
+-   `googleSignInProvider` が scope を 1 つだけ要求する(`DRIVE_APPDATA_SCOPE`)。同意画面に
+-   出るのはその 1 つだけなので、広げないこと。
+-
+-実機での確認手順:
+-
+-1. 設定を済ませ、`npx expo run:ios` / `npx expo run:android` で development build を作る。
+-   クライアント ID が届いていない(環境変数が無い)と、「Googleでつづける」を押したときに
+-   「この端末ではまだ Google サインインを使えません」が出ます — そのときは `.env` や
+-   EAS のシークレットの変数名(`GOOGLE_WEB_CLIENT_ID` / `GOOGLE_IOS_CLIENT_ID`)を確認してください。
+-2. ようこそ画面の「Googleでつづける」を押す → Google の同意画面が出る。承認すると
+-   画面が初回設定に進む。
+-3. 設定 → アカウントでサインイン状態が見える。サインアウトして、もう一度
+-   「Googleでつづける」で同意画面がもう出ることを確認する。
+-4. アプリを一度消して起動し直し、サインインの状態が消えていること(トークンは SecureStore、
+-   キャッシュは文書領域)と、「アカウントを作らずに始める」でサインインなしでも端末内で
+-   動くことを確認する。
+-
+-## エージェント運用
++| 知りたいこと | 行き先 |
++| --- | --- |
++| 開発に参加する | [docs/development.md](docs/development.md)、[docs/commands.md](docs/commands.md)、[docs/recipes.md](docs/recipes.md) |
++| データ層の設計 | [docs/data-layer.md](docs/data-layer.md) |
++| 実機ビルド | [docs/eas-build.md](docs/eas-build.md) |
++| ストアに提出する | [docs/store-submission.md](docs/store-submission.md)、[docs/google-signin.md](docs/google-signin.md) |
++| エージェント運用 | [docs/agents.md](docs/agents.md) |
+ 
+-このリポジトリは atomaton で動いています。設定とファイルの置き場所は
+-[`.github/atomaton/README.md`](.github/atomaton/README.md) を見てください。
++目的別の全体表と、旧 README からの対応表は [docs/README.md](docs/README.md) です。
+diff --git a/app.config.js b/app.config.js
+index e7113e30..38893303 100644
+--- a/app.config.js
++++ b/app.config.js
+@@ -14,8 +14,7 @@
+  * 置いたシークレット(build 中の環境変数として渡る)。
+  *
+  * 無いときは空文字のまま残り、`src/data/device.ts` の `googleSignInProvider` が
+- * 「この端末では使えない」の stub に落とす。設定手順は README の
+- * 「Google サインインの設定」。
++ * 「この端末では使えない」の stub に落とす。設定手順は docs/google-signin.md。
+  *
+  * @param {import('expo/config').ConfigContext} context
+  * @returns {import('expo/config').ExpoConfig}
+diff --git a/docs/README.md b/docs/README.md
+new file mode 100644
+index 00000000..de6a26bd
+--- /dev/null
++++ b/docs/README.md
+@@ -0,0 +1,33 @@
++# ドキュメント
++
++トップの [README](../README.md) に導入と基本の使い方があります。ここは詳細ページへの入口です。
++
++## 目的別の行き先
++
++| 目的 | 読むページ |
++| --- | --- |
++| 開発に参加する | [development.md](development.md)(環境・`src/` 構成)→ [commands.md](commands.md)(コマンド・テスト)→ [recipes.md](recipes.md)(レシピデータ) |
++| 仕様・設計を知りたい | [data-layer.md](data-layer.md)(DB と Drive JSON の関係)、[decisions/148-data-layer.md](decisions/148-data-layer.md)(決定記録)、[Issue #1](https://github.com/yuma-seno/konban/issues/1)(要求仕様) |
++| ストア提出を担う | [store-submission.md](store-submission.md)、[eas-build.md](eas-build.md)、[google-signin.md](google-signin.md)、[r2-setup.md](r2-setup.md) |
++| エージェント運用を知りたい | [agents.md](agents.md) |
++
++`index.html` と `store/` は GitHub Pages のストア用サポートページです。
++
++## 旧 README・旧文書 → 新ページ
++
++| 旧 | 新 |
++| --- | --- |
++| README「いまの状態」 | [README](../README.md)「いまの実装状況」「技術スタック」 |
++| README「開発の始め方」 | [README](../README.md)「最短の起動」、詳細は [development.md](development.md) |
++| README「主要コマンド」 | [README](../README.md)「基本の使い方」、全体は [commands.md](commands.md) |
++| README「実機ビルド(EAS Build)」 | [eas-build.md](eas-build.md) |
++| README「ストア提出」 | [store-submission.md](store-submission.md) |
++| README「人がやること」 | [store-submission.md](store-submission.md) |
++| README「シークレット」 | [store-submission.md](store-submission.md) |
++| README「レシピデータ」 | [recipes.md](recipes.md) |
++| README「構成」 | [README](../README.md)「構成」、詳細は [development.md](development.md) |
++| README「ローカルDBを2つに分ける理由」 | [data-layer.md](data-layer.md) |
++| README「Google サインインの設定」 | [google-signin.md](google-signin.md) |
++| README「エージェント運用」 | [agents.md](agents.md) |
++| `docs/148-data-layer-decisions.md` | [decisions/148-data-layer.md](decisions/148-data-layer.md) |
++| `designs/cloudflare-r2-setup.md` | [r2-setup.md](r2-setup.md) |
+diff --git a/docs/agents.md b/docs/agents.md
+new file mode 100644
+index 00000000..72875077
+--- /dev/null
++++ b/docs/agents.md
+@@ -0,0 +1,45 @@
++# エージェント運用
++
++このリポジトリは [atomaton](https://github.com/yuma-seno/atomaton) で動いている。issue と pull request をエージェントが進め、人は判断と、エージェントに許されていない操作を受け持つ。
++
++## どこに何があるか
++
++設定はすべて `.github/atomaton/` にある。置き場所の一覧は [`.github/atomaton/README.md`](../.github/atomaton/README.md) が正。
++
++| パス | 中身 |
++| --- | --- |
++| `.github/atomaton/config.yaml` | 設定の全部。検証(`checks`)、デプロイ(`deploy`)、マージの方針(`merge`)、巡回(`patrol`)など |
++| `.github/atomaton/agent-definitions/<名前>.md` | エージェントの定義。`/<名前>` で呼ばれる |
++| `.github/atomaton/skills/` | 必要なときに読み込む手順書 |
++| `.github/atomaton/prompt-template.md` | 役割ごとのプロンプトを載せるシステムプロンプト |
++| `.github/atomaton/rulesets/main.json` | main のブランチ保護 |
++
++`.github/atomaton-runtime/` と `.github/workflows/` は生成物で、アップグレードで丸ごと置き換わる。直さない。CI やデプロイを変えたいときは `config.yaml` を直す。設定の変更は、マージ後の次の実行から効く。
++
++## エージェント
++
++定義は `.github/atomaton/agent-definitions/` にある 6 つ。
++
++| 名前 | 役割 |
++| --- | --- |
++| `atomaton` | 最初に呼ぶ窓口。質問に答え、仕事を sub-issue に分け、`engineer` に渡し、子の成果をまとめる |
++| `engineer` | 実装できる単位の仕事 1 つを実装し、検証して pull request を開く |
++| `reviewer` | pull request 1 つを見て、マージを止める欠陥を探し、マージ方針を適用する |
++| `architect` | 作り方を決め、決定を書く。作りはしない |
++| `auditor` | 指示された範囲のセキュリティを監査し、証拠つきで報告する。変更しない |
++| `designer` | ロゴ・アイコン・パレットなどの視覚物を SVG で作って公開する |
++
++## 現在の設定(`config.yaml`)
++
++- **検証(`checks`)**: `secrets`・`typecheck`・`lint`・`test`・`recipes`。
++- **マージ(`merge`)**: `policy: auto`(エージェントがマージしてよい)。ただし `.github/**` の変更は人がマージする(`governed_paths`)。
++- **デプロイ(`deploy.on_merge`)**: `recipes`(R2 へのレシピDB)、`store`(`docs/` の公開)、`android-preview`・`stores-android`・`stores-ios`(アプリのビルドと提出)。手動の入口は `on_demand` の `recipes-republish` と `store-republish`。詳細は [r2-setup.md](r2-setup.md)、[eas-build.md](eas-build.md)、[store-submission.md](store-submission.md)。
++- **巡回(`patrol`)**: `mode: on`。
++- **更新(`update`)**: atomaton の新しいリリースが出たら、エージェントが更新の pull request を開く(`on_new_release: pr-agent`)。
++
++## 人がやること
++
++- エージェントが `.github/**` を変えた pull request のマージ。
++- GitHub Secrets の登録([store-submission.md](store-submission.md#シークレット))。
++- ストア側のアプリ作成と資格情報の作成([store-submission.md](store-submission.md))。
++- エージェントが判断を求めて人を呼んだときの返答。
+diff --git a/docs/commands.md b/docs/commands.md
+new file mode 100644
+index 00000000..063408c7
+--- /dev/null
++++ b/docs/commands.md
+@@ -0,0 +1,31 @@
++# コマンド
++
++`package.json` の `scripts` を全て並べています。`pre*` は npm が本体の前に自動で走らせるものです。
++
++| コマンド | 何をするか |
++| --- | --- |
++| `npm start` | 開発サーバーを立てる(`expo start`)。前に `db:recipes` が走る(`prestart`) |
++| `npm run ios` / `npm run android` | 開発サーバーを立ててシミュレータ・実機で開く。前に `db:recipes` が走る(`preios` / `preandroid`) |
++| `npm run db:validate` | `recipes/*.yaml` の検証だけ走らせる |
++| `npm run db:recipes` | YAML を検証し、`assets/db/recipes.sql` と `recipes.db` を作り直す |
++| `npm test` | 単体テストと e2e(`vitest run`)。前に `db:recipes` が走る(`pretest`) |
++| `npm run test:e2e` | `e2e/` だけ(`vitest run e2e`)。前に `db:recipes` が走る(`pretest:e2e`) |
++| `npm run typecheck` | `tsc --noEmit` |
++| `npm run lint` | ESLint(`eslint-config-expo`) |
++| `npm run export` | `expo export` でバンドルを書き出す。前に `db:recipes` が走る(`preexport`) |
++| `npm run screens` | 画面の部品を chromium で撮って 1 枚に並べる(既定の出力は `/tmp/konban-screens/screens.png`。引数で指定) |
++| `npm run screenshots` | 栄養・リザルト・ようこそ・設定の画面を撮る(`designs/130` と見比べる用。`/tmp/konban-screenshots` に PNG) |
++| `npm run screenshots:shopping` | 買い物などの `src/screens/` の画面を 390x844 で撮る(`--out` / `--font-dir` で指定) |
++| (自動) `eas-build-post-install` | EAS のビルド中に `db:recipes` を走らせる。手で呼ばない |
++
++CI は `.github/atomaton/config.yaml` の `checks` が回します。先に `setup_commands` で `npm ci` と `npm run db:recipes` を実行します。
++
++## e2e の前提
++
++- `npm test` にも `e2e/start-to-home.test.ts`(起動から今日のホームまで)が含まれます。画面の部品を react-native-web で束ねて**実際の chromium** に描き、ボタンを押して次の画面が出ることを DOM で確かめます。
++- ランナーに `chromium`(か `google-chrome`)が要ります。別の場所のものは環境変数 `CHROMIUM` で指します(`scripts/browser.mjs` が PATH から探す)。見つからないと「chromium が見つかりません」で落ちます。
++- 日本語フォントは要りません(文字は豆腐になるが DOM の文字は変わらない)。
++
++## 画面を撮るコマンドの前提
++
++`screens` / `screenshots` / `screenshots:shopping` は開発用の道具で、CI は走らせません。どれも `chromium` が要り、`react-native-web` と `esbuild` を使います。日本語フォントが無い環境では豆腐で撮れてしまうので、`@expo-google-fonts/noto-sans-jp` などの ttf を渡します(`screens` は `SCREEN_FONT_DIR`、`screenshots:shopping` は `--font-dir`、`screenshots` は `--font`)。詳細は各スクリプトの冒頭コメントにあります。
+diff --git a/docs/data-layer.md b/docs/data-layer.md
+new file mode 100644
+index 00000000..af653574
+--- /dev/null
++++ b/docs/data-layer.md
+@@ -0,0 +1,84 @@
++# データ層
++
++アプリが扱うデータの置き場所は 3 つあり、役割が違います。このページは現行の実装の説明です。なぜこの形にしたかの決定記録は [decisions/148-data-layer.md](decisions/148-data-layer.md) にあります。
++
++```mermaid
++flowchart LR
++  yaml["recipes/*.yaml<br/>(正)"] -- "npm run db:recipes" --> recipes[("recipes.db<br/>同梱・読み取り専用")]
++  r2["R2 の配信<br/>manifest.json + recipes.db"] -. "起動時に新しい版だけ取得" .-> recipes
++  screens["画面"] -- "openAppData()" --> data["src/data/<br/>データ層"]
++  screens -- "レシピを引く" --> recipes
++  data <--> cache[("端末のキャッシュ<br/>konban-data.json")]
++  data <-- "同期(サインイン時)" --> drive[("Drive appDataFolder<br/>konban.json")]
++  app[("app.db<br/>旧ユーザーデータ")] -- "移行(1回だけ・読むだけ)" --> data
++  data --- meta[("konban-meta.json<br/>移行済みの印")]
++```
++
++| | recipes.db | app.db | ユーザーデータの JSON |
++| --- | --- | --- | --- |
++| 中身 | レシピ・食材・手順と栄養素 | 旧プロフィール・献立・パントリー | プロフィール・献立・買い物・パントリー |
++| 書くのは | 誰も(生成物。`PRAGMA query_only`) | 移行後は消去だけ | 画面(`openAppData()` 経由) |
++| 置き場所 | アプリに同梱し、初回に端末へ複製 | 端末のドキュメント領域(SQLite) | 端末のキャッシュと Drive の `appDataFolder` |
++| 更新 | 版つきファイルの差し替え | (もう変わらない) | 画面の保存のたび。端末間はセクション単位でマージ |
++
++## なぜ分けたか
++
++- **レシピはユーザーのデータではない。** バックアップ・削除・マイグレーションの対象にせず、版つきファイルを丸ごと差し替えられるようにするため、ユーザーデータと別の DB にしてあります。
++- **ユーザーデータは端末をまたぐ。** SQLite の autoincrement id は 2 台で同じ値を採番して衝突するので、同期する形は UUID の JSON 1 ファイルにしました。Drive の `appDataFolder` はユーザーの Drive のほかのファイルに触れず、要求する権限は `drive.appdata` 1 つです。
++- **`app.db` は残して読むだけにした。** すでにここへ保存した端末のデータを失わないための移行元です。画面からはもう書きません。
++
++## recipes.db
++
++- 作り方は [recipes.md](recipes.md)。`src/db/recipes/` が開く側と更新の本体です。版は `src/db/recipes/version.ts` の `RECIPES_DB_VERSION`。
++- 端末では `recipes-<版>.db` として置きます。版が上がると新しいファイルを展開して古い版を消します。
++- 配信されている新しい版の受け取りは `updateInstalledRecipesDb`(`src/db/recipes/update.ts`)です。`manifest.json` の `{version, dbUrl}` を手元の版と比べ、新しいときだけ `dbUrl` を取得します。同版・圏外・404・壊れたファイルでは何も変えず、いまの DB で動きます(オフラインファースト)。
++- 配信先 URL は `src/config.ts` の `recipesManifestUrl`。空なら更新を呼びません。
++- `openDatabases()`(`src/db/index.ts`)が「差分更新 → 開く」を 1 回だけこの順で通します(`src/db/startup.ts`)。開いたあとに更新が走ると、開いている版のファイルを更新の掃除が消しにいくためです。
++- 献立にはレシピ名と栄養を保存します(`src/plan/view.ts`)。DB の版が上がってレシピが消えても、保存済みの献立の表示は残ります。
++
++## ユーザーデータ(`src/data/`)
++
++画面が呼ぶのは `openAppData()` だけです(`src/data/index.ts`)。プロフィール・献立・買い物・パントリーの関数(`profiles.ts` / `plans.ts` / `pantry.ts`)はすべてここを通ります。
++
++文書は 1 つの JSON(`src/data/document.ts`、`DOCUMENT_VERSION = 2`)で、4 つのセクション `profile` / `plans` / `shopping` / `pantry` に分かれ、セクションごとに更新時刻を持ちます。id はすべて文字列の UUID です。
++
++| ファイル | 役割 |
++| --- | --- |
++| `document.ts` | 文書の形・版・空の文書。版が違う文書は `null` として扱い、上書きしない |
++| `localCache.ts` | 端末のキャッシュ(`konban-data.json`) |
++| `drive.ts` | Drive の `appDataFolder` の `konban.json` を読み書きする(Drive API v3) |
++| `merge.ts` | 端末と Drive の文書をセクションごとに比べ、更新時刻が新しい側を採る。同時刻は端末側 |
++| `auth.ts` / `device.ts` | サインイン。`device.ts` が端末の実装(ファイル・SecureStore・UUID・Google サインイン)を差し込む唯一の場所 |
++| `store.ts` | 読み込み・保存・同期・削除・初回の移行の流れ |
++| `app.ts` | 画面向けの口。文書を 1 つ覚え、`read` / `write`(1 セクション単位)を返す |
++| `legacy.ts` / `meta.ts` | `app.db` からの移行の変換と、移行済みの印 |
++| `reset.ts` | 設定の「データを削除」の順 |
++
++### 同期
++
++- サインインしていない(あるいは Expo Go・Web・vitest でサインインが使えない)あいだは、端末のキャッシュだけを読み書きし、Drive を呼びません。
++- 保存は端末へ書いてから Drive と同期します。Drive に出られなかったときは `pending` で返し、端末のデータで動き続けます。
++- セクション単位のマージにしてあるのは、片方の端末が買い物を、もう片方が献立を編集したときに、遅く書いたほうが相手の変更ごと消さないためです。
++- サインインの設定は [google-signin.md](google-signin.md) を見てください。トークンは SecureStore、文書とキャッシュはドキュメント領域です。
++
++### `app.db` からの移行
++
++次が全部成り立つときだけ、1 回だけ `app.db` の行を文書へ写します(`store.ts` の `migrateLegacyOnce`)。
++
++1. 同期先のプロフィールセクションが空(サインインしていない端末はこの条件だけ飛ばす)。
++2. 端末のローカル文書が空。
++3. `app.db` の `profiles` に行がある。
++4. 端末に「移行済み」の印が無い。
++
++- 印は文書ではなく別の `konban-meta.json` に置きます(文書は同期されるので、別端末の印がこの端末の移行を止めてしまうため)。印は `migrated`(写し終えた)と `reconciled`(同期先と突き合わせ終えた)の 2 つです。
++- 数値 id はその場で UUID に振り直し、`plans.profile_id` も同じ対応表で写します。移行したあとも `app.db` の行は消さずに残します。
++- サインインせずに移行した端末は、初回サインインで Drive にプロフィール・献立があればそちらを採ります。同じ人が 2 人にならないためです。
++- 移行の入力は `src/db/app/legacy.ts` が `app.db` を読んで作ります。`src/db/app/planRequest.ts` は保存済みの形をソルバーの入力にするだけで、DB には触れません。
++
++### 削除
++
++設定の「データを削除」は `src/data/reset.ts` の順で行います。(1) `deleteAll` で Drive のファイルと端末のキャッシュを消す。失敗したら `app.db` に触れず、エラーを出す。(2) 成功したら `app.db` の `meal_slots` → `plans` → `profiles` を 1 つのトランザクションで消す。(3) 最後に移行済みの印を消す。逆順だと、Drive の消去に失敗したのに端末だけ空になり、次の同期で古い文書が戻ります。
++
++## app.db(旧)
++
++スキーマは `src/db/app/schema.ts`(`profiles` / `plans` / `meal_slots` / `pantry_items`)、マイグレーションは `src/db/app/migrations.ts` の配列で、適用済みの版は `PRAGMA user_version` に記録します。クエリは `src/db/app/driver.ts` の口を通すので、テスト(`node:sqlite`)でも端末(expo-sqlite)でも同じ Drizzle のクエリが動きます。`src/db/schema.test.ts` がスキーマとマイグレーションの列名を突き合わせます。テーブルを落とすマイグレーションは、移行が全端末に行き渡ったあとの別の仕事です。
+diff --git a/docs/148-data-layer-decisions.md b/docs/decisions/148-data-layer.md
+similarity index 96%
+rename from docs/148-data-layer-decisions.md
+rename to docs/decisions/148-data-layer.md
+index bbc3d8e1..14345fbc 100644
+--- a/docs/148-data-layer-decisions.md
++++ b/docs/decisions/148-data-layer.md
+@@ -1,5 +1,7 @@
+ # #148 データ層接続に先立つ決定(文書スキーマ・id・差し込み口・移行)
+ 
++> **決定記録(実装済みの設計は [data-layer.md](../data-layer.md))。** 実装の現状はそちらを読む。この文書は「なぜそう決めたか」を残し、行番号は決定時のもの。実装の着手順は実装が済んだので削った。
++
+ #148(app.db をやめて `openUserDataStore` のデータ層に画面を接続する)の実装前に確定する事項。#149 で architect の決定を受け、#151(base `atomaton/issue-148`)のツリー上の `src/data/*`・`src/db/app/*` を実読して検証した結果を反映している。**この文書は決定のみを残す。実装は #148 が行う。**
+ 
+ ## 検証済みの前提(#149 の「要確認」3点)
+@@ -58,10 +60,3 @@
+ 3. **「移行済み」の印のファイルを消す。** `app.db` の行も消えているので、印を残す意味が無く、消して初回状態に戻すのが単純。
+ 
+ `app.db` のテーブルは今回は落とさない(行を消すだけ)。テーブルを落とすマイグレーションは移行が全端末に行き渡ったあとの別の仕事にする — ロールバックの余地を残すため。
+-
+-## 実装の着手順(#148 を分ける目安)
+-
+-1. 文書スキーマ(1・2)と `DOCUMENT_VERSION` の更新、`store` / `merge` のテスト更新。
+-2. `app.db` を使う `src/db/app/*` の呼び出しをデータ層に差し替える。`src/plan/{ensure,declare,flow}.test.ts` も同時に更新。
+-3. 差し込み口と暫定サインイン実装(3)、welcome 画面の `store.signIn()`。
+-4. 移行と削除(4)。
+diff --git a/docs/development.md b/docs/development.md
+new file mode 100644
+index 00000000..e83569ac
+--- /dev/null
++++ b/docs/development.md
+@@ -0,0 +1,62 @@
++# 開発環境
++
++手元でアプリを動かし、コードを読み始めるためのページです。コマンドの一覧は [commands.md](commands.md)、レシピは [recipes.md](recipes.md)、データの保存は [data-layer.md](data-layer.md) にあります。
++
++## 必要なもの
++
++- **Node.js 22 以上。** 同梱レシピDBの組み立て(`scripts/build-recipes-db.mjs`)と、DB のテストが組み込みの `node:sqlite` を使います。
++- `npm`(依存は `package-lock.json` で固定。`npm ci` で入れる)。
++- `npm test` / `npm run test:e2e` には `chromium`(か `google-chrome`)が要ります。詳しくは [commands.md](commands.md#e2e-の前提)。
++
++## セットアップ
++
++```sh
++npm ci
++npm run db:recipes   # recipes/*.yaml から同梱レシピDBを作る
++npm start            # 開発サーバー(expo start)
++```
++
++`npm start` / `npm run ios` / `npm run android` は、前に `db:recipes` が自動で走ります(`pre*` スクリプト)。`assets/db/recipes.db` は生成物で `.gitignore` 済みなので、clone 直後は作られていません。
++
++## Expo Go と development build
++
++| | Expo Go | development build |
++| --- | --- | --- |
++| 使いどき | 画面・ロジックの確認 | ネイティブモジュールが要るとき |
++| Google サインイン | 使えない(「この端末では使えない」になり、データは端末だけで動く) | 使える |
++| 作り方 | ストアの Expo Go アプリで QR を読む | `npx expo run:ios` / `run:android`、または EAS の `development` プロファイル |
++
++Google サインイン(`@react-native-google-signin/google-signin`)はネイティブモジュールなので Expo Go では動きません。クライアント ID の渡し方は [google-signin.md](google-signin.md)、EAS のプロファイルは [eas-build.md](eas-build.md) を見てください。
++
++`eas.json` の `development` は `developmentClient: true` ですが、`expo-dev-client` はまだ `package.json` の依存にありません。開発クライアントを EAS で作るときは `npx expo install expo-dev-client` を 1 回走らせます。
++
++## `src/` の構成
++
++```
++src/
++├─ app/         画面のルート(Expo Router。ファイルが画面)
++├─ screens/     ルートから呼ぶ画面の本体(pantry, profile, shopping)
++├─ ui/          共通の部品(Shell, TabBar, TodayView, DayView, MonthView, DeclareSheet ほか)
++├─ onboarding/  はじめの設定(ようこそ・からだのこと)
++├─ settings/    設定画面
++├─ nutrition/   栄養の画面と計算(摂取・基準値・充足)
++├─ plan/        献立を組む・申告して組み直す・画面に並べる形へひらく
++├─ shopping/    買い物リスト(日付範囲の献立を食材名で集計、売り場・買う量)
++├─ pantry/      パントリー(在庫・マスタ・残量)
++├─ profile/     身体情報から目標 kcal / PFC を見積もる
++├─ solver/      献立生成エンジン(YALPS。React Native にも DB にも依存しない純 TS)
++├─ data/        データ層。ユーザーデータの保存・同期・移行([data-layer.md](data-layer.md))
++├─ db/          DB への接続(recipes.db と旧 app.db)
++├─ mascot/      マスコット「つきのこ」(ホームのトップカード)
++├─ theme/       色・余白・角丸・タイポのトークン
++├─ startup/     入口ガード(起動時の失敗を理由つきの画面にする)
++└─ config.ts    アプリの設定値(レシピDBの配信先 `recipesManifestUrl`)
++```
++
++レシピの正は `src/` の外の `recipes/*.yaml`、生成物は `assets/db/`、開発用の道具は `scripts/` にあります。
++
++画面を足すときの目安:
++
++- ルート(`src/app/`)は薄く保ち、画面の中身は `screens/`・`onboarding/`・`nutrition/`・`settings/` に置く。画面の部品は react-native-web で描けるので、`npm run screens` や e2e が同じ部品を使う。
++- ユーザーデータの読み書きは `openAppData()`(`src/data/`)だけを通す。`app.db` を画面から直接書かない。
++- 色や余白は `src/theme/` のトークンを使う。
+diff --git a/docs/eas-build.md b/docs/eas-build.md
+new file mode 100644
+index 00000000..65fcfae9
+--- /dev/null
++++ b/docs/eas-build.md
+@@ -0,0 +1,45 @@
++# EAS ビルド
++
++実機に入れるビルドの種類と、CI がビルドを作る仕組み。ストアへの提出は [store-submission.md](store-submission.md)。
++
++## プロファイル
++
++`eas.json` の `build` に 3 つある。
++
++| プロファイル | 配布 | Android | iOS |
++| --- | --- | --- | --- |
++| `development` | `internal`(`developmentClient: true`) | APK | シミュレータ向け |
++| `preview` | `internal` | APK | シミュレータ向け |
++| `production` | `store`(`autoIncrement: true`) | AAB(`app-bundle`) | ストア配布用(`simulator: false`) |
++
++`submit.production` は Android がトラック `internal`、iOS が `ascAppId`(App Store Connect のアプリ ID)。`cli.appVersionSource` は `remote` で、versionCode と buildNumber は Expo 側が持つ。
++
++`development` は開発クライアント(`expo-dev-client`)を前提にしているが、`package.json` の依存にはまだ入っていない。使うときに `npx expo install expo-dev-client` を 1 回走らせる。
++
++手元から作る例(ビルドは EAS のサーバーで走る):
++
++```sh
++npx eas-cli@28 init                                        # 初回だけ。EAS プロジェクトを作る
++npx eas-cli@28 build --platform android --profile preview
++```
++
++同梱レシピDB(`assets/db/recipes.db`)は生成物で Git に入らない。ビルドの中で `eas-build-post-install`(`package.json`。中身は `npm run db:recipes`)が作る。
++
++## CI のビルド(CD)
++
++CI は EAS のクラウドビルドを使わない。`.github/atomaton/config.yaml` の `deploy.on_merge` にある 3 つのジョブが、それぞれのランナーで `eas build --local` を走らせる(Expo のビルド枠を消費しない)。`app.json` の `expo.version` を上げて main に入れた push が引き金になる。
++
++| ジョブ | ランナー | timeout | スクリプト | 結果 |
++| --- | --- | --- | --- | --- |
++| `android-preview` | `ubuntu-24.04` | 90 分 | `scripts/eas-cd.sh` | preview の APK を GitHub の Release(`preview-v<版>`)に添える |
++| `stores-android` | `ubuntu-24.04` | 120 分 | `scripts/eas-store-cd.sh`(`EAS_STORE_PLATFORM=android`) | production の AAB を作り、`eas submit --path` で Play Console へ |
++| `stores-ios` | `xcode-27` | 120 分 | `scripts/eas-store-cd.sh`(`EAS_STORE_PLATFORM=ios`) | production の IPA を作り、`eas submit --path` で TestFlight へ |
++
++3 つは同じ wave で並列に走る。`EXPO_TOKEN` を全部が使い、`stores-ios` だけ `EXPO_APPLE_TEAM_ID` も使う([シークレット表](store-submission.md#シークレット))。
++
++- **いつ走るか(`android-preview`)**: `scripts/gate-range.sh` が決めた 2 点の間で `app.json` の `expo.version` が上がっていたときだけ。上がっていなければ何もしない。APK は Releases のページから落として実機に入れる(`--local` のビルドは URL を出さない)。
++- **いつ走るか(`stores-*`)**: その版が提出済みでないとき。判定は git のタグ `store-<platform>-v<版>` で、提出の登録が済んだあとにだけ付く。詳細は [store-submission.md](store-submission.md)。
++- **versionCode**: `production` だけが `autoIncrement` を持つ。カウンタはプラットフォームごとに別なので、Android と iOS が並列でも競合しない。同じプラットフォームの production ビルドを 2 本同時に走らせると同じ値を読んで片方がストアに弾かれるので、増やすときは wave を分ける。
++- **timeout の上限**: 120 分。`.github/workflows/release.yml` がデプロイ run を 180 分までしか待たないため、これより長くするとリリースがまだ走っているデプロイを失敗と報告する。
++- **iOS のランナーが `xcode-27` の理由**: Expo SDK 58 の Swift パッケージが Swift 6.2(Xcode 26 以上)を要し、`macos-15` の既定の Xcode 16.4 では依存解決で落ちるため。
++- **eas-cli の版**: スクリプトは `eas-cli@28.2.0` に固定している。
+diff --git a/docs/google-signin.md b/docs/google-signin.md
+new file mode 100644
+index 00000000..dd071a62
+--- /dev/null
++++ b/docs/google-signin.md
+@@ -0,0 +1,33 @@
++# Google サインインの設定
++
++development build / ストア用ビルドで「Googleでつづける」を使えるようにする手順。Google Drive の `appDataFolder` にデータを預けるためのサインインで、使わなくてもアプリは端末内だけで動く(「アカウントを作らずに始める」)。データの扱いは [data-layer.md](data-layer.md)。
++
++**誰がやるか:** Google Cloud のプロジェクトを持つ管理者。**いつ:** Google サインインを実機で試す前に 1 回。
++
++## 秘密値はリポジトリに入れない
++
++クライアント ID は公開値(秘密鍵ではない)。ただし環境ごとに違う値をリポジトリに固定しないため、`app.json` の `extra`(`googleWebClientId`、`googleIosClientId`)は空文字でコミットしてある。`app.config.js` が build 時に環境変数 `GOOGLE_WEB_CLIENT_ID` と `GOOGLE_IOS_CLIENT_ID` を `extra` へ写す。アプリは `src/data/device.ts` の `googleSignInProvider` がそれを読む。
++
++- 環境変数が無い(`googleWebClientId` が空)と、`googleSignInProvider` は「この端末では使えない」の stub に落ち、「Googleでつづける」で「この端末ではまだ Google サインインを使えません」と出る。
++- iOS の ID(`googleIosClientId`)は設定されているときだけ `configure` に渡る。
++- トークンは SecureStore、キャッシュは文書領域に置く。
++- `EXPO_PUBLIC_` は付けない。それは JS バンドルへの埋め込み用で、この値はネイティブの設定に渡すため経路が違う。
++
++## 手順
++
++1. [Google Cloud Console](https://console.cloud.google.com/apis/credentials) で OAuth 同意画面を作る(External、アプリ名・サポートメール)。
++2. OAuth クライアント ID を作る。
++   - **Web アプリケーション**: Android のサインインで使うサーバーのクライアント ID。リダイレクト URI は不要。値を `GOOGLE_WEB_CLIENT_ID` に渡す。
++   - **iOS**(Bundle ID `com.yumaseno.konban`): 値を `GOOGLE_IOS_CLIENT_ID` に渡す。同時に発行される iOS の URL スキーム(`com.googleusercontent.apps.<id>` で始まる反転値)は、`app.json` の `plugins` に `["@react-native-google-signin/google-signin", { "iosUrlScheme": "<反転値>" }]` を足して config plugin に Info.plist へ入れさせる。現在の `plugins` には入っていない。
++   - **Android**(Application type: Android、パッケージ名 `com.yumaseno.konban`、SHA-1 は `eas credentials` で出る証明書のフィンガープリント): このクライアント ID はコードに渡さない。
++3. 値を build に渡す。
++   - 手元: プロジェクト直下の `.env`(Expo が build 時に読む。**コミットしない**)、または `GOOGLE_WEB_CLIENT_ID=... npx expo run:ios` のように渡す。
++   - EAS のビルド: EAS の environment variable / secret に同名で置く。`eas.json` に値を書く必要はない。CI の `--local` ビルドはランナーの環境変数から読むので、CI で使うなら `config.yaml` の該当ジョブの `secrets` に足す(現状は入っていない)。
++4. Drive の権限は `drive.appdata` の 1 つだけ。`src/data/auth.ts` の `DRIVE_APPDATA_SCOPE` を `googleSignInProvider` が要求する。同意画面に出るのはこの 1 つなので、広げない。
++
++## 実機での確認
++
++1. `npx expo run:ios` / `npx expo run:android` で development build を作る(ネイティブモジュールを使うので Expo Go では動かない)。
++2. ようこそ画面の「Googleでつづける」で Google の同意画面が出て、承認すると初回設定に進む。
++3. 設定 → アカウントでサインイン状態が見える。サインアウトして、もう一度サインインできる。
++4. アプリを消して入れ直すとサインイン状態が消えている。「アカウントを作らずに始める」でもサインインなしで動く。
+diff --git a/designs/cloudflare-r2-setup.md b/docs/r2-setup.md
+similarity index 91%
+rename from designs/cloudflare-r2-setup.md
+rename to docs/r2-setup.md
+index 37482eaf..a5c1bcca 100644
+--- a/designs/cloudflare-r2-setup.md
++++ b/docs/r2-setup.md
+@@ -1,5 +1,9 @@
+ # Cloudflare R2 の初期セットアップ
+ 
++**いつ必要か:** レシピDBの配信を始める前に 1 回だけ。済んでいれば読まなくてよい。
++**いまの状態:** 公開 URL は `src/config.ts` の `recipesManifestUrl` に入っている(セットアップ済み)。
++**誰がやるか:** リポジトリの管理者(Cloudflare アカウントと GitHub Secrets を操作できる人)。エージェントや CI はやらない。
++
+ レシピDB(`recipes-<版>.db` と `manifest.json`)の配信先を Cloudflare R2 にする。人がやるのは下の 3 手順だけ。バケットの作成、公開 URL の有効化、オブジェクトのアップロードは CD(`scripts/recipes-cd.sh`)が行う。
+ 
+ CD が共通で使う値は次のとおり。変えない。
+@@ -64,4 +68,4 @@ r2.dev はレート制限つきで、本番向けの URL ではない。固定
+ 
+ ## 課金(RevenueCat)
+ 
+-このドキュメントの対象外。課金はリリース準備の段で別に用意する。
++未導入。`package.json` に RevenueCat の SDK(`react-native-purchases`)は入っておらず、R2 の配信とは関係しない。課金を入れるときに別のページで書く。
+diff --git a/docs/recipes.md b/docs/recipes.md
+new file mode 100644
+index 00000000..795452ee
+--- /dev/null
++++ b/docs/recipes.md
+@@ -0,0 +1,58 @@
++# レシピデータ
++
++レシピの**正は `recipes/*.yaml`**(1 ファイル 1 レシピ)です。手で書く SQL はありません。YAML から同梱の `recipes.db` を作り、必要なら R2 から配信します。
++
++```
++recipes/*.yaml ──validate──▶ assets/db/recipes.sql ──▶ assets/db/recipes.db (アプリに同梱)
++                                                       └─▶ R2 に manifest.json と一緒に配信
++```
++
++`assets/db/recipes.sql` と `recipes.db` は生成物で、コミットしません。
++
++## 道具
++
++| ファイル | 役割 |
++| --- | --- |
++| `scripts/validate-recipes.mjs` | YAML の検証。`npm run db:validate` で単体で走り、`build-recipes-db.mjs` の中からも呼ばれる |
++| `scripts/build-recipes-db.mjs` | 検証して `recipes.sql` と `recipes.db` を作る(`npm run db:recipes`)。DB の版は `src/db/recipes/version.ts` の `RECIPES_DB_VERSION` を読む |
++| `scripts/recipes-release.mjs` | 配信物(`recipes.db` と `manifest.json`)を作って R2 へ上げる。サブコマンド: `manifest-url` / `check-version` / `base-url` / `build` / `upload` |
++| `scripts/recipes-cd.sh` | main への push で呼ばれる配信の CD。`recipes/` に変更があるときだけ動く |
++
++## YAML の書き方
++
++| キー | 必須 | 中身 |
++| --- | --- | --- |
++| `id` | する | 小文字英数字とハイフン。ファイル名と揃える |
++| `name` | する | レシピ名(一食ぶんの献立の名前) |
++| `mealType` | する | `breakfast` / `lunch` / `dinner` / `snack` |
++| `kcal` | する | 1食ぶんのエネルギー(kcal、整数) |
++| `proteinG` / `fatG` / `carbsG` | する | P/F/C(g、小数1位まで) |
++| `prepMin` | する | 調理時間(分) |
++| `fiberG` / `saltG` | しない | 食物繊維・塩分相当量(g) |
++| `tags` | する(空配列可) | 絞り込み用 |
++| `ingredients` | する | `{name, g}` の配列。食材名はレシピをまたいで同じ表記に揃える(買い物リストは名前一致で集計する) |
++| `steps` | する | 手順の配列 |
++
++知らないキーは検証で落ちます。キーの全体は `scripts/validate-recipes.mjs` の `RECIPE_KEYS` が正です。
++
++## 検証
++
++`npm run db:validate` は、構造(知らないキー・型・範囲)のほかに、PFC を 4-4-9 kcal に換算した値と `kcal` を照合します。許容差は max(30 kcal, kcal の 8%) で、成分表の丸めや食品表示の補正による小幅のずれは通し、桁の読み違いのような粗い間違いを落とします。`kcal` は原則、換算値を丸めた値を書きます。壊れた YAML が落ちることのテストは `src/db/recipes/validate.test.ts` と `src/db/recipes/fixtures/broken/` にあります。
++
++## レシピを変える手順
++
++1. `recipes/*.yaml` を直す(足す・消す)。
++2. `npm run db:validate` で検証する。
++3. `src/db/recipes/version.ts` の `RECIPES_DB_VERSION` を上げる。生成される DB の `PRAGMA user_version` と同じ値で、ずれは `src/db/schema.test.ts` が落とします。
++4. `npm run db:recipes` で DB を作り直し、`npm test` を通す。
++
++端末は新しい版の `recipes-<版>.db` を展開して古い版を消します。仕組みは [data-layer.md](data-layer.md#recipesdb)。
++
++## 配信(Cloudflare R2)
++
++- アプリは起動時に `src/config.ts` の `recipesManifestUrl`(`manifest.json` の URL)を見ます。いまは R2 の公開ドメインの URL が入っており、空に戻すと更新を呼ばず同梱 DB だけで動きます。
++- main への push ごとに `scripts/recipes-cd.sh` が呼ばれます(`.github/atomaton/config.yaml` の `deploy.on_merge` の `recipes`)。`recipes/` に変更が無ければ何もしません。変更があって `RECIPES_DB_VERSION` が上がっていなければ失敗して、版上げを促します。
++- 配信先が未設定なら、変更も版も見ずに初回の配信を行います。`recipes-cd.sh --republish`(手動実行の `recipes-republish`)は、変更と版の確認を飛ばして、いまの版を上げ直します。
++- 配信先の公開ドメインは R2 の API から取ります。`recipesManifestUrl` が設定済みで食い違うときは配信を止めます(CD は `src/config.ts` を書き換えられません)。
++
++バケットの用意とトークンなどの手順は [r2-setup.md](r2-setup.md) にあります。
+diff --git a/docs/store-submission.md b/docs/store-submission.md
+new file mode 100644
+index 00000000..6380576c
+--- /dev/null
++++ b/docs/store-submission.md
+@@ -0,0 +1,73 @@
++# ストア提出(クローズドテストまで)
++
++CD がやるのは「ビルドしてストアへアップロードする」ところまで。ストア側のアプリ作成、トラックの設定、テスターの招待、審査への提出・公開は人がやる。ビルドの仕組みは [eas-build.md](eas-build.md)。ストア用の画像と文言は [store-assets/README.md](../store-assets/README.md) と [store-assets/store-copy.md](../store-assets/store-copy.md) にあり、ここには複製しない。
++
++**提出の前に identity を確定する。** `app.json` の `ios.bundleIdentifier` と `android.package` は現在どちらも `com.yumaseno.konban`。ストアに上げたあとは変えられない(別のアプリとして扱われる)。
++
++## 流れ
++
++```mermaid
++flowchart TD
++    A["人: app.json の identity を確定する"] --> B["人: Play Console でアプリを作る"]
++    A --> C["人: App Store Connect でアプリを作り ascAppId を eas.json に入れる"]
++    B --> D["人: Google サービスアカウントキーを Expo に割り当てる"]
++    C --> E["人: ASC API キーを Expo に割り当てる"]
++    D --> F["人: 手元で eas build を 1 回(Android キーストア)"]
++    E --> G["人: eas credentials と eas build で iOS 資格情報を 1 回作る"]
++    F --> H["人: GitHub Secrets に EXPO_TOKEN を入れる"]
++    G --> H
++    H --> I["人: app.json の expo.version を上げて main にマージ"]
++    I --> J["CD: stores-android と stores-ios が並列でビルドして提出"]
++    J --> K["CD: 提出の登録後に git タグ store-platform-v版 を付ける"]
++    K --> L["人: Play 内部テストと TestFlight でテスト"]
++    L --> M["人: 製品版への昇格・審査への提出"]
++```
++
++## 人がやること(この順で)
++
++1. `app.json` の identity を確定する。
++2. [Google Play Developer アカウント](https://play.google.com/apps/publish/signup/)を作り、[Play Console](https://play.google.com/apps/publish/) でアプリを作る(Create app)。
++3. Google の[サービスアカウントキー](https://expo.fyi/creating-google-service-account)を作り、Expo 側のアプリに割り当てる。ダッシュボードの Credentials → Android → Service credentials の「Google service account key for Expo Submit」、または `npx eas-cli@28 credentials --platform android` で production を選ぶ。`eas.json` に `serviceAccountKeyPath` は無いので、非対話の `eas submit` はこの割り当てたキーを使う([docs.expo.dev/submit/android](https://docs.expo.dev/submit/android/))。割り当て済みなら飛ばす。
++4. [Apple Developer Program](https://developer.apple.com/account/) に加入し、[App Store Connect](https://appstoreconnect.apple.com/apps) でアプリを作る。そのアプリの Apple ID(数字。App Information → General Information)を `eas.json` の `submit.production.ios.ascAppId` に入れてコミットする([expo.fyi/asc-app-id](https://expo.fyi/asc-app-id))。環境変数では差し替えられない。無いと iOS の提出だけが落ちる。
++5. [App Store Connect API キー](https://expo.fyi/creating-asc-api-key)を作り、Expo 側に割り当てる(`npx eas-cli@28 credentials --platform ios` で production、またはダッシュボードの Credentials → iOS)。割り当て済みなら飛ばす。
++6. **資格情報を 1 回だけ人が作る。** CI の `--non-interactive` は、Expo 側に配布証明書や Android のキーストアが無いと止まる(iOS は `MissingCredentialsNonInteractiveError`)。以降の CI は Expo 側の資格情報を使う。
++
++   ```sh
++   npx eas-cli@28 credentials --platform ios                    # Build Credentials → production
++   npx eas-cli@28 build --platform ios --profile production
++   npx eas-cli@28 build --platform android --profile production
++   ```
++7. GitHub のリポジトリの Secrets に `EXPO_TOKEN` を入れる(下の表)。iOS の提出が「Apple Team ID:」の入力待ちで落ちるときだけ `EXPO_APPLE_TEAM_ID` も入れる。
++8. `app.json` の `expo.version` を上げて main にマージする。その push で `stores-android` と `stores-ios` が走り、AAB が Play Console の内部テストへ、IPA が TestFlight へ届く。提出は `--no-wait` で登録するだけなので、ジョブが緑でもストア側の処理は続く(Apple は 10〜15 分)。結果は Expo ダッシュボードの Submissions ページで見る。
++9. ストア側でテストする。Play Console は内部テストにテスターを招待する([クローズドテスト](https://support.google.com/googleplay/android-developer/answer/9845334))。App Store Connect は TestFlight で内部テストする([TestFlight](https://docs.expo.dev/submit/testflight/))。製品版への昇格と審査への提出は人の操作。
++
++## CD がやること(`scripts/eas-store-cd.sh`)
++
++- `EXPO_TOKEN` が無いと notice を出して何もせずに終わる(毎回のマージ push を赤くしないため)。あるときの失敗はジョブの失敗になる。
++- 「この版をもう提出したか」を git のタグ `store-<platform>-v<版>` で見る。`eas build --local` は EAS にビルドの記録を作らないので `eas build:list` では分からない。タグは提出の登録が済んだあとにだけ付けるので、途中で落ちた実行や取り消された実行は何も残さず、次の push が同じ版をもう一度試す。main は ruleset で CD からコミットできないが、タグはその外なので付けられる。
++- 提出し直す(同じ版を上げ直す)ときは `app.json` の `expo.version` を上げる。**提出だけが落ちた版も、版を上げるまで再提出されない。** 急ぐときは手元から `eas submit` を走らせる。
++- 手順は `eas init --non-interactive --force` → `eas build --profile production --local --output <成果物>` → `eas submit --path <成果物> --no-wait` → タグを push。
++
++## シークレット
++
++GitHub の **Settings > Secrets and variables > Actions** に置く。値はここにもリポジトリにも書かない。
++
++| 名前 | 使うもの | 中身 | 要る条件 |
++| --- | --- | --- | --- |
++| `EXPO_TOKEN` | `android-preview`、`stores-android`、`stores-ios`(`config.yaml`) | Expo のアクセストークン([expo.dev/settings/access-tokens](https://expo.dev/settings/access-tokens)) | ビルドと提出に必須。ストア提出のジョブは未設定なら何もせず終わる |
++| `EXPO_APPLE_TEAM_ID` | `stores-ios` のみ | Apple の Team ID(10 文字。[developer.apple.com/account](https://developer.apple.com/account) の Membership details) | ASC キーが Issuer ID ありのチームキーで、キーに Apple チームが紐づいていないときだけ。未設定でも止まらない |
++| `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID` | `recipes`、`store` ジョブと `on_demand` の 2 つ | Cloudflare の API トークンとアカウント ID | ストア提出ではなく、レシピDBの配信と `docs/` の公開用。[r2-setup.md](r2-setup.md) |
++
++`GOOGLE_WEB_CLIENT_ID` と `GOOGLE_IOS_CLIENT_ID` はビルドの環境変数で、[google-signin.md](google-signin.md) にある。
++
++次の資格情報は GitHub Secrets に置かない。Expo 側に割り当て、eas-cli が自分で読む。
++
++- Google のサービスアカウントキー(`GOOGLE_SERVICE_ACCOUNT_KEY` のような名前では置かない)
++- App Store Connect API キー(中身・Key ID・Issuer ID)。`eas credentials` でも取り出せない
++- iOS の証明書とプロビジョニングプロファイル、Android のキーストア
++
++`EXPO_APPLE_TEAM_ID` が効くのは Issuer ID ありのチームキーで認証する経路だけ。個人キー(Issuer ID なし)は eas-cli が Apple の認証自体を飛ばすので、この値では何も変わらない。
++
++## プレビュー APK
++
++`android-preview` の APK はストアに出ない。`scripts/eas-cd.sh` が GitHub の Release(`preview-v<版>`)に添えるので、Releases のページから落として実機に入れる。
+diff --git a/scripts/eas-store-cd.sh b/scripts/eas-store-cd.sh
+index 77f586f3..7dad770a 100755
+--- a/scripts/eas-store-cd.sh
++++ b/scripts/eas-store-cd.sh
+@@ -52,7 +52,7 @@
+ # 前提: environment.setup_commands(npm ci と npm run db:recipes)が先に走っていること。
+ # ローカルビルドの中でも `eas-build-post-install`(npm run db:recipes)が走る。iOS の
+ # 証明書とプロビジョニングプロファイル、Android のキーストアは EAS 側に置かれている
+-# 前提(初回の `eas build` を人がローカルで 1 回走らせて作る。README の「ストア提出」)。
++# 前提(初回の `eas build` を人がローカルで 1 回走らせて作る。docs/store-submission.md)。
+ set -euo pipefail
+ 
+ # 対象プラットフォーム。CI の各ジョブは 1 つだけ渡す(stores-android は android、
+@@ -72,7 +72,7 @@ version="$(node -e "console.log(JSON.parse(require('fs').readFileSync('app.json'
+ # トークンの確認。無ければ何もせずに終わる(下の notice と同じ扱い)。gate の問い合わせ
+ # (git のタグ)には要らないが、ビルドも提出も EXPO_TOKEN 無しでは通らない。
+ if [ -z "${EXPO_TOKEN:-}" ]; then
+-  echo "::notice::ストア提出に要るシークレット(EXPO_TOKEN)が未設定のため、ビルドも提出も行いません。設定は README の「ストア提出」を見てください。"
++  echo "::notice::ストア提出に要るシークレット(EXPO_TOKEN)が未設定のため、ビルドも提出も行いません。設定は docs/store-submission.md を見てください。"
+   exit 0
+ fi
+ 
+diff --git a/scripts/validate-recipes.mjs b/scripts/validate-recipes.mjs
+index 6f15c635..22f3a201 100644
+--- a/scripts/validate-recipes.mjs
++++ b/scripts/validate-recipes.mjs
+@@ -104,7 +104,7 @@ function validateRecipe(data, file, errors) {
+   if (typeof data.id === 'string' && !ID_PATTERN.test(data.id)) {
+     fail(errors, file, `id は小文字英数字とハイフンにしてください(いま "${data.id}")`);
+   }
+-  // 形式と、README の「ファイル名と揃える」の両方を見る。型の誤り・欠落は上の
++  // 形式と、docs/recipes.md の「ファイル名と揃える」の両方を見る。型の誤り・欠落は上の
+   // checkString で落とす。
+   checkString(errors, file, 'id', data.id);
+   if (typeof data.id === 'string' && ID_PATTERN.test(data.id)) {
+diff --git a/src/data/device.ts b/src/data/device.ts
+index 313ce441..57a5a041 100644
+--- a/src/data/device.ts
++++ b/src/data/device.ts
+@@ -93,7 +93,7 @@ const unavailableSignIn: GoogleAuthProvider = {
+  * ネイティブモジュールが無い環境(vitest・Web・Expo Go)では `require` が失敗するので、
+  * そのときは stub(`unavailableSignIn`)に落ちる。development build ではネイティブ
+  * モジュールがあるので、本物が使われる。クライアント ID が設定されていない場合も
+- * stub に落ちる(設定手順は README の「Google サインインの設定」)。
++ * stub に落ちる(設定手順は docs/google-signin.md)。
+  */
+ function loadGoogleSignin(): typeof GoogleSignin | null {
+   try {
