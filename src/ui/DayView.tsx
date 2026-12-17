@@ -19,6 +19,8 @@ export interface DayMealView {
   /** 「900 kcal ・ P 42 ・ F 16 ・ C 72」。申告した枠はここに「申告済み」が入る。 */
   meta: string;
   declared: boolean;
+  /** レシピ詳細の行き先。申告した食事は null。 */
+  recipeId: string | null;
   /** いま記録した枠。 */
   highlighted: boolean;
 }
@@ -36,6 +38,7 @@ export function DayView({
   failure,
   onBack,
   onOpenMeal,
+  onRecord,
   onOpenShopping,
 }: {
   dateLabel: string;
@@ -44,7 +47,8 @@ export function DayView({
   /** 組み直しに失敗した理由。献立は前のまま残っていることを伝える。 */
   failure: string | null;
   onBack: () => void;
-  onOpenMeal: (mealType: MealType) => void;
+  onOpenMeal: (meal: DayMealView) => void;
+  onRecord: () => void;
   onOpenShopping: () => void;
 }) {
   return (
@@ -87,10 +91,20 @@ export function DayView({
             meta={meal.meta}
             declared={meal.declared}
             highlighted={meal.highlighted}
-            onPress={() => onOpenMeal(meal.mealType)}
+            onPress={() => onOpenMeal(meal)}
           />
         ))}
       </View>
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="食べたものを記録する"
+        onPress={onRecord}
+        hitSlop={8}
+        style={({ pressed }) => pressed && styles.pressed}
+      >
+        <Text style={styles.record}>食べたものを記録する ›</Text>
+      </Pressable>
 
       <Pressable
         accessibilityRole="button"
@@ -172,8 +186,15 @@ const styles = StyleSheet.create({
   meals: {
     gap: 8,
   },
+  record: {
+    marginTop: 32,
+    textAlign: 'center',
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.accent,
+  },
   shopping: {
-    marginTop: 52,
+    marginTop: 20,
     textAlign: 'center',
     fontSize: 12,
     lineHeight: 17,

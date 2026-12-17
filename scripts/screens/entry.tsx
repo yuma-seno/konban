@@ -133,6 +133,7 @@ function todayContent() {
   const meals = mealsOn(plan, TODAY).map((meal) => ({
     mealType: meal.slot.mealType,
     name: meal.name,
+    recipeId: meal.slot.recipeId,
   }));
   return (
     <Screen>
@@ -209,6 +210,7 @@ function dayRows(plan: StoredPlan, declared: boolean) {
           }`
         : formatMealMeta(meal.slot.nutrition),
       declared: isDeclared,
+      recipeId: meal.slot.recipeId,
       highlighted: isDeclared,
     };
   });
@@ -226,6 +228,7 @@ function sheetContent() {
           failure={null}
           onBack={noop}
           onOpenMeal={noop}
+          onRecord={noop}
           onOpenShopping={noop}
         />
         <DeclareSheet
@@ -265,6 +268,7 @@ function recordedContent() {
           failure={null}
           onBack={noop}
           onOpenMeal={noop}
+        onRecord={noop}
         onOpenShopping={noop}
       />
     </Screen>

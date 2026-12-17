@@ -16,6 +16,8 @@ import { MealSummaryRow, RecordCard } from './rows';
 export interface TodayMeal {
   mealType: MealType;
   name: string;
+  /** レシピ詳細の行き先。申告した食事はレシピを持たないので null。 */
+  recipeId: string | null;
 }
 
 export function TodayView({
@@ -37,7 +39,7 @@ export function TodayView({
   /** 一時的な知らせ(プロフィールを保存しました)。無いときは帯を出さない。 */
   notice?: string;
   meals: readonly TodayMeal[];
-  onOpenMeal: (mealType: MealType) => void;
+  onOpenMeal: (meal: TodayMeal) => void;
   onRecord: () => void;
   onOpenPlan: () => void;
 }) {
@@ -80,7 +82,7 @@ export function TodayView({
               key={meal.mealType}
               mealType={meal.mealType}
               name={meal.name}
-              onPress={() => onOpenMeal(meal.mealType)}
+              onPress={() => onOpenMeal(meal)}
             />
           ))}
         </View>

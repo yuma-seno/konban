@@ -42,7 +42,7 @@ function Home({ data, saved }: { data: PlanScreenData; saved: boolean }) {
     const meal = dayMeals(data.plan, today, data.recipes, data.steps).find(
       (candidate) => candidate.slot.mealType === mealType,
     );
-    return meal ? [{ mealType, name: meal.name }] : [];
+    return meal ? [{ mealType, name: meal.name, recipeId: meal.slot.recipeId }] : [];
   });
 
   return (
@@ -52,7 +52,9 @@ function Home({ data, saved }: { data: PlanScreenData; saved: boolean }) {
       initial={data.profile.name.slice(0, 1)}
       notice={saved ? 'プロフィールを保存しました。' : undefined}
       meals={meals}
-      onOpenMeal={() => router.push(`/day/${today}`)}
+      onOpenMeal={(meal) =>
+        router.push(meal.recipeId === null ? `/day/${today}` : `/recipe/${meal.recipeId}`)
+      }
       onRecord={() =>
         router.push({ pathname: '/day/[date]', params: { date: today, declare: 'dinner' } })
       }

@@ -155,13 +155,20 @@ function Day({
                   }`
                 : formatMealMeta(meal.slot.nutrition),
               declared,
+              recipeId: meal.slot.recipeId,
               highlighted: banner?.mealType === meal.slot.mealType,
             };
           })}
           banner={banner === null ? null : { title: banner.title, lines: RECOMPUTED_LINES }}
           failure={failure}
           onBack={() => (router.canGoBack() ? router.back() : router.replace('/month'))}
-          onOpenMeal={open}
+          // レシピの食事は詳細へ。申告した食事はレシピが無いので、選び直すシートを開く。
+          onOpenMeal={(meal) =>
+            meal.recipeId === null
+              ? open(meal.mealType)
+              : router.push(`/recipe/${meal.recipeId}`)
+          }
+          onRecord={() => open('dinner')}
           onOpenShopping={() => router.push({ pathname: '/shopping', params: { from: date } })}
         />
       </SafeAreaView>
