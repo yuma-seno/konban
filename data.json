@@ -1,7 +1,8 @@
 {
   "schemaVersion": 1,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-17T08:17:18.862Z",
+  "generatedAt": "2026-12-17T08:19:41.837Z",
+  "runNumber": "17",
   "issues": [
     {
       "number": 223,
@@ -156,6 +157,20 @@
           "updatedAt": "2026-12-17T04:19:21Z"
         }
       ]
+    },
+    {
+      "number": 245,
+      "title": "公開ページ（konban-store）を、きちんとしたアプリのホームページに作り直す",
+      "url": "https://github.com/yuma-seno/konban/issues/245",
+      "state": "running",
+      "parent": null,
+      "children": [],
+      "progress": {
+        "done": 0,
+        "total": 0
+      },
+      "updatedAt": "2026-12-17T08:19:40Z",
+      "prs": []
     },
     {
       "number": 243,
