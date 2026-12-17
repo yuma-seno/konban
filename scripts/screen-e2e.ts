@@ -108,11 +108,14 @@ async function launch(dir: string): Promise<{ child: ChildProcess; port: number 
   });
 
   const portFile = join(userDataDir, 'DevToolsActivePort');
-  const deadline = Date.now() + 20_000;
+  // 共有ランナーでは初回の起動に 20 秒を超えることがある(手元では 1 秒未満)。短い期限で
+  // 切ると、遅いだけの起動が「起動しなかった」ことになる。落ちたときは待たずに知らせる。
+  const deadline = Date.now() + 60_000;
   while (!existsSync(portFile)) {
-    if (Date.now() > deadline) {
+    if (child.exitCode !== null || Date.now() > deadline) {
       child.kill('SIGKILL');
-      throw new Error(`chromium が起動しませんでした: ${errors.trim()}`);
+      const how = child.exitCode !== null ? `終了コード ${child.exitCode}` : '60 秒待っても口が開かなかった';
+      throw new Error(`chromium が起動しませんでした(${how}): ${errors.trim()}`);
     }
     await sleep(25);
   }
