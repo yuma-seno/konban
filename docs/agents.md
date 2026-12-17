@@ -33,7 +33,7 @@
 
 - **検証(`checks`)**: `secrets`・`typecheck`・`lint`・`test`・`recipes`。
 - **マージ(`merge`)**: `policy: auto`(エージェントがマージしてよい)。ただし `.github/**` の変更は人がマージする(`governed_paths`)。
-- **デプロイ(`deploy.on_merge`)**: `recipes`(R2 へのレシピDB)、`store`(`docs/` の公開)、`android-preview`・`stores-android`・`stores-ios`(アプリのビルドと提出)。手動の入口は `on_demand` の `recipes-republish` と `store-republish`。詳細は [r2-setup.md](r2-setup.md)、[eas-build.md](eas-build.md)、[store-submission.md](store-submission.md)。
+- **デプロイ(`deploy.on_merge`)**: `recipes`(R2 へのレシピDB)、`store`(`site/` の公開)、`android-preview`・`stores-android`・`stores-ios`(アプリのビルドと提出)。手動の入口は `on_demand` の `recipes-republish` と `store-republish`。詳細は [r2-setup.md](r2-setup.md)、[eas-build.md](eas-build.md)、[store-submission.md](store-submission.md)。
 - **巡回(`patrol`)**: `mode: on`。
 - **更新(`update`)**: atomaton の新しいリリースが出たら、エージェントが更新の pull request を開く(`on_new_release: pr-agent`)。
 

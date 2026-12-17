@@ -6,12 +6,12 @@ import { describe, expect, it } from "vitest";
 import { parseDocument } from "yaml";
 
 /**
- * ストア公開用のページ(`docs/` の `index.html` と `support/`・`privacy/`・`terms/`)。
+ * ストア公開用のページ(`site/` の `index.html` と `support/`・`privacy/`・`terms/`)。
  * Cloudflare Workers の静的アセットがこのファイルをそのまま配るので(`wrangler.jsonc` の
- * `assets.directory` が `docs/`)、ビルドも検証も挟まらない。壊れたリンクだけはここで止める:
+ * `assets.directory` が `site/`)、ビルドも検証も挟まらない。壊れたリンクだけはここで止める:
  * ストアや OAuth 同意画面に登録した URL が 404 でも、審査で指摘されるまで誰も気づかない。
  */
-const docsDir = fileURLToPath(new URL("./docs/", import.meta.url));
+const siteDir = fileURLToPath(new URL("./site/", import.meta.url));
 
 /** 公開 URL のパスと、それを配るファイル。 */
 const pages: Record<string, string> = {
@@ -28,7 +28,7 @@ function localLinks(html: string): string[] {
   );
 }
 
-/** リンクを、`docs/` からのファイル名に直す。末尾が `/` のものは index.html。 */
+/** リンクを、`site/` からのファイル名に直す。末尾が `/` のものは index.html。 */
 function pageFile(href: string): string {
   const path = href.slice(1);
   return path === "" || path.endsWith("/") ? `${path}index.html` : path;
@@ -36,32 +36,32 @@ function pageFile(href: string): string {
 
 describe("ストア公開用ページ", () => {
   it.each(Object.entries(pages))("%s は %s で直接開ける", (_url, file) => {
-    expect(existsSync(join(docsDir, file))).toBe(true);
+    expect(existsSync(join(siteDir, file))).toBe(true);
   });
 
   it("ホームはリダイレクトではなくページそのもの", () => {
-    expect(readFileSync(join(docsDir, "index.html"), "utf8")).not.toContain(
+    expect(readFileSync(join(siteDir, "index.html"), "utf8")).not.toContain(
       'http-equiv="refresh"',
     );
   });
 
   it.each(Object.values(pages))("%s のリンク先がすべて存在する", (page) => {
-    const html = readFileSync(join(docsDir, page), "utf8");
+    const html = readFileSync(join(siteDir, page), "utf8");
     const missing = localLinks(html).filter(
-      (href) => !existsSync(join(docsDir, pageFile(href))),
+      (href) => !existsSync(join(siteDir, pageFile(href))),
     );
     expect(missing).toEqual([]);
   });
 
   it.each(Object.values(pages))("%s から4ページすべてに辿れる", (page) => {
-    const html = readFileSync(join(docsDir, page), "utf8");
+    const html = readFileSync(join(siteDir, page), "utf8");
     expect(localLinks(html)).toEqual(
       expect.arrayContaining(Object.keys(pages)),
     );
   });
 
   it("旧 /store/ の URL は新 URL へ転送される", () => {
-    const rules = readFileSync(join(docsDir, "_redirects"), "utf8");
+    const rules = readFileSync(join(siteDir, "_redirects"), "utf8");
     for (const rule of [
       "/store/ /support/",
       "/store/privacy.html /privacy/",
@@ -73,14 +73,14 @@ describe("ストア公開用ページ", () => {
 });
 
 /**
- * 配信の設定。上のリンク検証は「docs/ の中が正しい」ことしか見ていないので、公開される木が
- * docs/ であることと、マージのたびに配るジョブがあることは、ここで押さえる。片方だけ直すと
+ * 配信の設定。上のリンク検証は「site/ の中が正しい」ことしか見ていないので、公開される木が
+ * site/ であることと、マージのたびに配るジョブがあることは、ここで押さえる。片方だけ直すと
  * テストは緑のままページだけが届かなくなる。
  */
 describe("ストア公開用ページの配信", () => {
   const root = fileURLToPath(new URL("./", import.meta.url));
 
-  it("Worker は docs/ をそのまま配る", () => {
+  it("Worker は site/ をそのまま配る", () => {
     // wrangler.jsonc はコメント入りの JSON。行頭の `//` だけ落として読む。
     const config = JSON.parse(
       readFileSync(join(root, "wrangler.jsonc"), "utf8").replace(
@@ -89,10 +89,10 @@ describe("ストア公開用ページの配信", () => {
       ),
     );
     expect(config.name).toBe("konban-store");
-    expect(resolve(root, config.assets.directory)).toBe(resolve(root, "docs/"));
+    expect(resolve(root, config.assets.directory)).toBe(resolve(root, "site/"));
   });
 
-  it("main へのマージで docs/ を配るジョブと、人が上げ直す入口がある", () => {
+  it("main へのマージで site/ を配るジョブと、人が上げ直す入口がある", () => {
     const { deploy } = parseDocument(
       readFileSync(join(root, ".github/atomaton/config.yaml"), "utf8"),
     ).toJS() as {

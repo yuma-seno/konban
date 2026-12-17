@@ -12,15 +12,15 @@
 import { createRoot } from 'react-dom/client';
 import { View } from 'react-native';
 
-import { AddItemSheet } from '../src/screens/pantry/AddItemSheet';
-import { PantryScreen } from '../src/screens/pantry/PantryScreen';
-import { ProfileListScreen } from '../src/screens/profile/ProfileListScreen';
-import { RangePicker } from '../src/screens/shopping/RangePicker';
-import { ShoppingScreen } from '../src/screens/shopping/ShoppingScreen';
-import type { PantryItem } from '../src/data';
-import { pantryGroups } from '../src/pantry/view';
-import { colors } from '../src/theme';
-import { TabBarView } from '../src/ui/TabBar';
+import { AddItemSheet } from '../../src/screens/pantry/AddItemSheet';
+import { PantryScreen } from '../../src/screens/pantry/PantryScreen';
+import { ProfileListScreen } from '../../src/screens/profile/ProfileListScreen';
+import { RangePicker } from '../../src/screens/shopping/RangePicker';
+import { ShoppingScreen } from '../../src/screens/shopping/ShoppingScreen';
+import type { PantryItem } from '../../src/data';
+import { pantryGroups } from '../../src/pantry/view';
+import { colors } from '../../src/theme';
+import { TabBarView } from '../../src/ui/TabBar';
 
 const TODAY = '2025-12-12';
 

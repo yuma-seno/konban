@@ -115,7 +115,7 @@ html,body,#root{margin:0;padding:0;background:${'#F3F1E9'}}
     outDir: ${JSON.stringify(directory)},
     emptyOutDir: false,
     rollupOptions: {
-      input: ${JSON.stringify(join(REPO, 'scripts/screenshot-entry.tsx'))},
+      input: ${JSON.stringify(join(REPO, 'scripts/screenshots-shopping/entry.tsx'))},
       output: { entryFileNames: 'bundle.js', assetFileNames: '[name][extname]' },
     },
   },

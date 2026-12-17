@@ -93,10 +93,22 @@ src/db/          app.db / recipes.db とその更新
 src/solver/      LP ソルバー(献立生成エンジン)
 recipes/         レシピDBの正(YAML。1 ファイル 1 レシピ)
 assets/db/       同梱レシピDB(生成物)
-scripts/         db:validate / db:recipes / 画面スクリプトなどの小さな道具
-store-assets/    ストア掲載用の画像と文言
-docs/            ドキュメント
+e2e/             画面の e2e テスト
+scripts/         db:validate / db:recipes / 画面スクリプトなどの小さな道具(entry は scripts/<道具>/)
+assets/          アプリに同梱するもの(アイコン、同梱レシピDBなど)
+store-assets/    ストア掲載用の画像と文言(SVG が元データ)
+docs/            開発者向けドキュメント(公開されない)
+site/            公開ページ(そのまま Cloudflare Workers で配信)
+*.test.ts        ルートのテスト(ルートの設定ファイルを検証)
 ```
+
+置き場所の規則:
+
+- 画面は `src/app/`、テストは対象の隣に置きます。ルートのテストはルートの設定ファイルを検証するものです。
+- `assets/` はアプリに同梱するもの、`store-assets/` はストア掲載用です(SVG が元データ)。
+- `site/` は公開ページで、そのまま配信されます。
+- `docs/` は開発者向けの文書で、公開されません。
+- `scripts/<道具>.mjs` の entry は `scripts/<道具>/` に置きます。
 
 ## ドキュメント
 
@@ -108,4 +120,4 @@ docs/            ドキュメント
 | ストアに提出する | [docs/store-submission.md](docs/store-submission.md)、[docs/google-signin.md](docs/google-signin.md) |
 | エージェント運用 | [docs/agents.md](docs/agents.md) |
 
-目的別の全体表と、旧 README からの対応表は [docs/README.md](docs/README.md) です。
+目的別の全体表は [docs/README.md](docs/README.md) です。
