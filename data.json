@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-17T08:32:48.786Z",
-  "runNumber": "467",
+  "generatedAt": "2026-12-17T08:33:26.750Z",
+  "runNumber": "468",
   "issues": [
     {
       "number": 223,
@@ -169,7 +169,7 @@
         "done": 0,
         "total": 0
       },
-      "updatedAt": "2026-12-17T08:31:51Z",
+      "updatedAt": "2026-12-17T08:33:26Z",
       "prs": [
         {
           "number": 246,
