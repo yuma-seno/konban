@@ -1,46 +1,74 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { existsSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
-import { describe, expect, it } from 'vitest';
-import { parseDocument } from 'yaml';
+import { describe, expect, it } from "vitest";
+import { parseDocument } from "yaml";
 
 /**
- * ストア公開用のページ(`docs/store/`)。Cloudflare Workers の静的アセットがこのファイルを
- * そのまま配るので(`wrangler.jsonc` の `assets.directory` が `docs/`)、ビルドも検証も
- * 挟まらない。壊れたリンクだけはここで止める: ストアに登録した URL が 404 でも、審査に
- * 出して指摘されるまで誰も気づかない。
+ * ストア公開用のページ(`docs/` の `index.html` と `support/`・`privacy/`・`terms/`)。
+ * Cloudflare Workers の静的アセットがこのファイルをそのまま配るので(`wrangler.jsonc` の
+ * `assets.directory` が `docs/`)、ビルドも検証も挟まらない。壊れたリンクだけはここで止める:
+ * ストアや OAuth 同意画面に登録した URL が 404 でも、審査で指摘されるまで誰も気づかない。
  */
-const storeDir = fileURLToPath(new URL('./docs/store/', import.meta.url));
+const docsDir = fileURLToPath(new URL("./docs/", import.meta.url));
 
-/** そのページの中の、同じディレクトリを指すリンク。外部 URL と mailto は対象外。 */
+/** 公開 URL のパスと、それを配るファイル。 */
+const pages: Record<string, string> = {
+  "/": "index.html",
+  "/support/": "support/index.html",
+  "/privacy/": "privacy/index.html",
+  "/terms/": "terms/index.html",
+};
+
+/** そのページの中の、サイト内を指す絶対パスのリンク。外部 URL と mailto は対象外。 */
 function localLinks(html: string): string[] {
-  return [...html.matchAll(/href="([^"#:]+)(?:#[^"]*)?"/g)].map((match) => match[1]);
+  return [...html.matchAll(/(?:href|src)="(\/[^"#]*)(?:#[^"]*)?"/g)].map(
+    (match) => match[1],
+  );
 }
 
-/** リンクを、`docs/store/` からのファイル名に直す。`./` とディレクトリは index.html。 */
+/** リンクを、`docs/` からのファイル名に直す。末尾が `/` のものは index.html。 */
 function pageFile(href: string): string {
-  const path = href.replace(/^\.\//, '');
-  return path === '' || path.endsWith('/') ? `${path}index.html` : path;
+  const path = href.slice(1);
+  return path === "" || path.endsWith("/") ? `${path}index.html` : path;
 }
 
-const pages = readdirSync(storeDir).filter((name) => name.endsWith('.html'));
-
-describe('ストア公開用ページ', () => {
-  it('サポート・プライバシーポリシー・利用規約の3ページがある', () => {
-    expect(pages.sort()).toEqual(['index.html', 'privacy.html', 'terms.html']);
+describe("ストア公開用ページ", () => {
+  it.each(Object.entries(pages))("%s は %s で直接開ける", (_url, file) => {
+    expect(existsSync(join(docsDir, file))).toBe(true);
   });
 
-  it.each(pages)('%s のリンク先がすべて存在する', (page) => {
-    const html = readFileSync(join(storeDir, page), 'utf8');
-    const missing = localLinks(html).filter((href) => !existsSync(join(storeDir, pageFile(href))));
+  it("ホームはリダイレクトではなくページそのもの", () => {
+    expect(readFileSync(join(docsDir, "index.html"), "utf8")).not.toContain(
+      'http-equiv="refresh"',
+    );
+  });
+
+  it.each(Object.values(pages))("%s のリンク先がすべて存在する", (page) => {
+    const html = readFileSync(join(docsDir, page), "utf8");
+    const missing = localLinks(html).filter(
+      (href) => !existsSync(join(docsDir, pageFile(href))),
+    );
     expect(missing).toEqual([]);
   });
 
-  it.each(pages)('%s から3ページすべてに辿れる', (page) => {
-    const html = readFileSync(join(storeDir, page), 'utf8');
-    const linked = localLinks(html).map(pageFile);
-    expect(linked).toEqual(expect.arrayContaining(['index.html', 'privacy.html', 'terms.html']));
+  it.each(Object.values(pages))("%s から4ページすべてに辿れる", (page) => {
+    const html = readFileSync(join(docsDir, page), "utf8");
+    expect(localLinks(html)).toEqual(
+      expect.arrayContaining(Object.keys(pages)),
+    );
+  });
+
+  it("旧 /store/ の URL は新 URL へ転送される", () => {
+    const rules = readFileSync(join(docsDir, "_redirects"), "utf8");
+    for (const rule of [
+      "/store/ /support/",
+      "/store/privacy.html /privacy/",
+      "/store/terms.html /terms/",
+    ]) {
+      expect(rules).toContain(rule);
+    }
   });
 });
 
@@ -49,36 +77,39 @@ describe('ストア公開用ページ', () => {
  * docs/ であることと、マージのたびに配るジョブがあることは、ここで押さえる。片方だけ直すと
  * テストは緑のままページだけが届かなくなる。
  */
-describe('ストア公開用ページの配信', () => {
-  const root = fileURLToPath(new URL('./', import.meta.url));
+describe("ストア公開用ページの配信", () => {
+  const root = fileURLToPath(new URL("./", import.meta.url));
 
-  it('Worker は docs/ をそのまま配る', () => {
+  it("Worker は docs/ をそのまま配る", () => {
     // wrangler.jsonc はコメント入りの JSON。行頭の `//` だけ落として読む。
     const config = JSON.parse(
-      readFileSync(join(root, 'wrangler.jsonc'), 'utf8').replace(/^\s*\/\/.*$/gm, ''),
+      readFileSync(join(root, "wrangler.jsonc"), "utf8").replace(
+        /^\s*\/\/.*$/gm,
+        "",
+      ),
     );
-    expect(config.name).toBe('konban-store');
-    expect(resolve(root, config.assets.directory)).toBe(resolve(root, 'docs/'));
+    expect(config.name).toBe("konban-store");
+    expect(resolve(root, config.assets.directory)).toBe(resolve(root, "docs/"));
   });
 
-  it('main へのマージで docs/ を配るジョブと、人が上げ直す入口がある', () => {
+  it("main へのマージで docs/ を配るジョブと、人が上げ直す入口がある", () => {
     const { deploy } = parseDocument(
-      readFileSync(join(root, '.github/atomaton/config.yaml'), 'utf8'),
+      readFileSync(join(root, ".github/atomaton/config.yaml"), "utf8"),
     ).toJS() as {
       deploy: { on_merge: unknown[]; on_demand: unknown[] };
     };
     const named = (entries: unknown[], name: string) =>
       entries.find((entry) => (entry as { name?: string }).name === name);
 
-    expect(named(deploy.on_merge, 'store')).toEqual({
-      name: 'store',
-      secrets: ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID'],
-      commands: ['bash scripts/store-cd.sh'],
+    expect(named(deploy.on_merge, "store")).toEqual({
+      name: "store",
+      secrets: ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"],
+      commands: ["bash scripts/store-cd.sh"],
     });
-    expect(named(deploy.on_demand, 'store-republish')).toEqual({
-      name: 'store-republish',
-      secrets: ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID'],
-      commands: ['bash scripts/store-cd.sh --republish'],
+    expect(named(deploy.on_demand, "store-republish")).toEqual({
+      name: "store-republish",
+      secrets: ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"],
+      commands: ["bash scripts/store-cd.sh --republish"],
     });
   });
 });
