@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-17T08:09:17.439Z",
+  "generatedAt": "2026-12-17T08:11:08.213Z",
   "runNumber": "164",
   "issues": [
     {
@@ -169,7 +169,31 @@
         "done": 0,
         "total": 0
       },
-      "updatedAt": "2026-12-17T08:09:16Z",
+      "updatedAt": "2026-12-17T08:11:07Z",
+      "prs": [
+        {
+          "number": 244,
+          "title": "公開ページの URL を /, /support/, /privacy/, /terms/ に整える",
+          "url": "https://github.com/yuma-seno/konban/pull/244",
+          "state": "OPEN",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-17T08:10:36Z"
+        }
+      ]
+    },
+    {
+      "number": 243,
+      "title": "Restore the local changes v0.45.2 overwrote",
+      "url": "https://github.com/yuma-seno/konban/issues/243",
+      "state": "open",
+      "parent": null,
+      "children": [],
+      "progress": {
+        "done": 0,
+        "total": 0
+      },
+      "updatedAt": "2026-12-17T08:09:40Z",
       "prs": []
     },
     {
