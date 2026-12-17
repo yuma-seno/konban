@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-17T11:30:47.502Z",
+  "generatedAt": "2026-12-17T11:32:38.319Z",
   "runNumber": "475",
   "issues": [
     {
@@ -176,16 +176,16 @@
             "done": 0,
             "total": 0
           },
-          "updatedAt": "2026-12-17T11:14:30Z",
+          "updatedAt": "2026-12-17T11:31:29Z",
           "prs": [
             {
               "number": 251,
               "title": "scripts の entry の置き場所をそろえ、置き場所の規則を README に書く",
               "url": "https://github.com/yuma-seno/konban/pull/251",
-              "state": "OPEN",
+              "state": "MERGED",
               "draft": false,
               "checks": "PENDING",
-              "updatedAt": "2026-12-17T11:30:44Z"
+              "updatedAt": "2026-12-17T11:32:32Z"
             }
           ]
         },
