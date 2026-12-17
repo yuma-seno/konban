@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-17T08:34:32.199Z",
+  "generatedAt": "2026-12-17T09:01:01.858Z",
   "issues": [
     {
       "number": 223,
@@ -161,14 +161,14 @@
       "number": 243,
       "title": "Restore the local changes v0.45.2 overwrote",
       "url": "https://github.com/yuma-seno/konban/issues/243",
-      "state": "open",
+      "state": "done",
       "parent": null,
       "children": [],
       "progress": {
         "done": 0,
         "total": 0
       },
-      "updatedAt": "2026-12-17T08:09:40Z",
+      "updatedAt": "2026-12-17T09:00:45Z",
       "prs": []
     },
     {
