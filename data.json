@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-17T08:31:16.168Z",
+  "generatedAt": "2026-12-17T08:32:48.786Z",
   "runNumber": "467",
   "issues": [
     {
@@ -169,16 +169,16 @@
         "done": 0,
         "total": 0
       },
-      "updatedAt": "2026-12-17T08:28:43Z",
+      "updatedAt": "2026-12-17T08:31:51Z",
       "prs": [
         {
           "number": 246,
           "title": "公開ページ(konban-store)をアプリの紹介ページに作り直す",
           "url": "https://github.com/yuma-seno/konban/pull/246",
-          "state": "OPEN",
+          "state": "MERGED",
           "draft": false,
           "checks": "PENDING",
-          "updatedAt": "2026-12-17T08:31:14Z"
+          "updatedAt": "2026-12-17T08:32:45Z"
         }
       ]
     },
