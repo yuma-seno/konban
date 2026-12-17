@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ストア用ページ(docs/)の CD。
+# ストア用ページ(site/)の CD。
 #
 # `.github/atomaton/config.yaml` の `deploy.on_merge` から、main への push ごとに
 # 呼ばれる(手動実行は `deploy.on_demand` の `store-republish` から)。deploy には
@@ -7,8 +7,8 @@
 # ワークフローファイルを足さないのは、エージェントの資格情報では
 # `.github/workflows/**` を書けないため(config.yaml が deploy の置き場)。
 #
-# 流れ: docs/ も wrangler.jsonc も変わっていなければ何もしない → 変わっていれば Worker へ配る。
-# ビルドは無い: wrangler.jsonc の `assets.directory` が docs/ を指していて、
+# 流れ: site/ も wrangler.jsonc も変わっていなければ何もしない → 変わっていれば Worker へ配る。
+# ビルドは無い: wrangler.jsonc の `assets.directory` が site/ を指していて、
 # `wrangler deploy` はその木をそのまま上げる。
 #
 # `--republish` を付けると、変更の確認を飛ばしていまの版をそのまま上げ直す。
@@ -21,7 +21,7 @@
 set -euo pipefail
 
 if [ "${1:-}" = "--republish" ]; then
-  echo "::notice::いまの版をそのまま上げ直します(docs/ の変更は見ません)。"
+  echo "::notice::いまの版をそのまま上げ直します(site/ の変更は見ません)。"
 else
   # 比べる 2 点は scripts/gate-range.sh が決める(HEAD^ HEAD を直に見ない理由は
   # あのファイルの先頭)。
@@ -31,9 +31,9 @@ else
   # 「変更なし」と区別なく飛ばさず、そのまま失敗させるため。
   # wrangler.jsonc も見る: Worker の設定だけが変わった push(初回の配信を含む)でも
   # 配らないと、設定を入れたのに Worker ができない。
-  changed="$(git diff --name-only "$GATE_BEFORE" "$GATE_AFTER" -- docs wrangler.jsonc)"
+  changed="$(git diff --name-only "$GATE_BEFORE" "$GATE_AFTER" -- site wrangler.jsonc)"
   if [ -z "$changed" ]; then
-    echo "::notice::docs/ と wrangler.jsonc に変更が無いため、配信は行いません。"
+    echo "::notice::site/ と wrangler.jsonc に変更が無いため、配信は行いません。"
     exit 0
   fi
 fi

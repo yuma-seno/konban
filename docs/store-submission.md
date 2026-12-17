@@ -56,7 +56,7 @@ GitHub の **Settings > Secrets and variables > Actions** に置く。値はこ�
 | --- | --- | --- | --- |
 | `EXPO_TOKEN` | `android-preview`、`stores-android`、`stores-ios`(`config.yaml`) | Expo のアクセストークン([expo.dev/settings/access-tokens](https://expo.dev/settings/access-tokens)) | ビルドと提出に必須。ストア提出のジョブは未設定なら何もせず終わる |
 | `EXPO_APPLE_TEAM_ID` | `stores-ios` のみ | Apple の Team ID(10 文字。[developer.apple.com/account](https://developer.apple.com/account) の Membership details) | ASC キーが Issuer ID ありのチームキーで、キーに Apple チームが紐づいていないときだけ。未設定でも止まらない |
-| `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID` | `recipes`、`store` ジョブと `on_demand` の 2 つ | Cloudflare の API トークンとアカウント ID | ストア提出ではなく、レシピDBの配信と `docs/` の公開用。[r2-setup.md](r2-setup.md) |
+| `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID` | `recipes`、`store` ジョブと `on_demand` の 2 つ | Cloudflare の API トークンとアカウント ID | ストア提出ではなく、レシピDBの配信と `site/` の公開用。[r2-setup.md](r2-setup.md) |
 
 `GOOGLE_WEB_CLIENT_ID` と `GOOGLE_IOS_CLIENT_ID` はビルドの環境変数で、[google-signin.md](google-signin.md) にある。
 
