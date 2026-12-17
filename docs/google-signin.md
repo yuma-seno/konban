@@ -18,11 +18,13 @@ development build / ストア用ビルドで「Googleでつづける」を使え
 1. [Google Cloud Console](https://console.cloud.google.com/apis/credentials) で OAuth 同意画面を作る(External、アプリ名・サポートメール)。
 2. OAuth クライアント ID を作る。
    - **Web アプリケーション**: Android のサインインで使うサーバーのクライアント ID。リダイレクト URI は不要。値を `GOOGLE_WEB_CLIENT_ID` に渡す。
-   - **iOS**(Bundle ID `com.yumaseno.konban`): 値を `GOOGLE_IOS_CLIENT_ID` に渡す。同時に発行される iOS の URL スキーム(`com.googleusercontent.apps.<id>` で始まる反転値)は、`app.json` の `plugins` に `["@react-native-google-signin/google-signin", { "iosUrlScheme": "<反転値>" }]` を足して config plugin に Info.plist へ入れさせる。現在の `plugins` には入っていない。
+   - **iOS**(Bundle ID `com.yumaseno.konban`): 値を `GOOGLE_IOS_CLIENT_ID` に渡す。同時に発行される iOS の URL スキーム(`com.googleusercontent.apps.<id>` で始まる反転値)は、`app.json` の `plugins` に `["@react-native-google-signin/google-signin", { "iosUrlScheme": "<反転値>" }]` を足して config plugin に Info.plist へ入れさせる。`app.config.js` が `GOOGLE_IOS_CLIENT_ID` から反転値を組み立て、plugin を自動で加える(ID が無いときは plugin ごと外れる)ので、`app.json` に書く必要はない。
    - **Android**(Application type: Android、パッケージ名 `com.yumaseno.konban`、SHA-1 は `eas credentials` で出る証明書のフィンガープリント): このクライアント ID はコードに渡さない。
+     - **ストア版は Play Console の「アプリ署名鍵」の SHA-1 も別のクライアントとして登録する。** Google Play が配布時に別の鍵で署名し直すので、アップロード鍵の SHA-1 だけではストア経由のインストールで `DEVELOPER_ERROR` になる。Play Console → アプリの完全性 → アプリ署名 で確認できる。
+     - サインインに失敗すると画面にエラーコードが出る。`DEVELOPER_ERROR` は SHA-1 の未登録(または登録先の取り違え)を疑う。
 3. 値を build に渡す。
    - 手元: プロジェクト直下の `.env`(Expo が build 時に読む。**コミットしない**)、または `GOOGLE_WEB_CLIENT_ID=... npx expo run:ios` のように渡す。
-   - EAS のビルド: EAS の environment variable / secret に同名で置く。`eas.json` に値を書く必要はない。CI の `--local` ビルドはランナーの環境変数から読むので、CI で使うなら `config.yaml` の該当ジョブの `secrets` に足す(現状は入っていない)。
+   - EAS のビルド: EAS の environment variable / secret に同名で置く。`eas.json` に値を書く必要はない。CI の `--local` ビルドはランナーの環境変数から読む。`config.yaml` の `android-preview`・`stores-android`・`stores-ios` の `secrets` に両方入れてあるので、リポジトリの secret に同名で登録する。
 4. Drive の権限は `drive.appdata` の 1 つだけ。`src/data/auth.ts` の `DRIVE_APPDATA_SCOPE` を `googleSignInProvider` が要求する。同意画面に出るのはこの 1 つなので、広げない。
 
 ## 実機での確認

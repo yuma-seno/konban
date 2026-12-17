@@ -51,6 +51,22 @@ export class SignInUnavailableError extends Error {
   }
 }
 
+/**
+ * サインイン失敗を画面に出す文言にする。ネイティブの失敗は `code`(`DEVELOPER_ERROR` など)を
+ * 持つので、メッセージだけでは切り分けられないために添える。`DEVELOPER_ERROR` は
+ * Android で署名鍵の SHA-1 が Google Cloud に未登録のときに返る。
+ */
+export function describeSignInError(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code: unknown }).code)
+      : '';
+  if (code === '') return message;
+  const hint = code === 'DEVELOPER_ERROR' ? '(SHA-1 が未登録の可能性があります)' : '';
+  return `${message} [${code}]${hint}`;
+}
+
 /** トークンの置き場所。端末では expo-secure-store、テストではメモリ。 */
 export type TokenStorage = {
   read(): Promise<string | null>;

@@ -22,6 +22,7 @@ import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
+  describeSignInError,
   listProfiles,
   openAppData,
   saveProfile,
@@ -80,7 +81,7 @@ export default function StartRoute() {
         // ようこそと3択は初回だけ。設定からからだのことを開いたときは3段目だけ出す。
         if (stepParam !== 'body') router.replace('/');
       })
-      .catch((error: unknown) => setNotice(messageOf(error)));
+      .catch((error: unknown) => setNotice(describeSignInError(error)));
     return () => {
       alive = false;
     };
@@ -106,11 +107,11 @@ export default function StartRoute() {
       if (result.status === 'unavailable') {
         setNotice('この端末ではまだ Google サインインを使えません。データは端末の中だけに保存して、そのまま続けます。');
       } else if (result.status === 'failed') {
-        setNotice(messageOf(result.error));
+        setNotice(describeSignInError(result.error));
       }
       setStep('goal');
     } catch (error: unknown) {
-      setNotice(messageOf(error));
+      setNotice(describeSignInError(error));
     } finally {
       setBusy(false);
     }
@@ -157,7 +158,7 @@ export default function StartRoute() {
       if (stepParam === 'body') router.back();
       else router.replace('/');
     } catch (error: unknown) {
-      setNotice(messageOf(error));
+      setNotice(describeSignInError(error));
       setBusy(false);
     }
   };
@@ -223,10 +224,6 @@ function check(values: BodyValues, mode: BodyMode, typed: NutritionTargets): str
     return `体重は ${LIMITS.weightKg.min}〜${LIMITS.weightKg.max} kg で入れてください。`;
   }
   return null;
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 const styles = StyleSheet.create({

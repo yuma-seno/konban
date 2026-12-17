@@ -23,7 +23,7 @@
 export { createAppData } from './app';
 export type { AppData } from './app';
 export { clearMigrationMark, openAppData, openUserDataStore } from './device';
-export { DRIVE_APPDATA_SCOPE } from './auth';
+export { describeSignInError, DRIVE_APPDATA_SCOPE } from './auth';
 export { SECTION_KEYS } from './document';
 export { addPantryItem, listPantry, removePantryItem, setPantryQuantity } from './pantry';
 export type { PantryItemInput } from './pantry';
