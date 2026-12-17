@@ -1,8 +1,7 @@
 {
   "schemaVersion": 1,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-17T11:48:26.587Z",
-  "runNumber": "479",
+  "generatedAt": "2026-12-17T11:49:14.612Z",
   "issues": [
     {
       "number": 223,
@@ -162,7 +161,7 @@
       "number": 247,
       "title": "フォルダ整理：一時ファイルの削除と、構成の見直し",
       "url": "https://github.com/yuma-seno/konban/issues/247",
-      "state": "running",
+      "state": "done",
       "parent": null,
       "children": [
         {
@@ -218,7 +217,7 @@
         "done": 2,
         "total": 2
       },
-      "updatedAt": "2026-12-17T11:48:25Z",
+      "updatedAt": "2026-12-17T11:49:06Z",
       "prs": [
         {
           "number": 252,
