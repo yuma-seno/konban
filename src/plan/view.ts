@@ -34,7 +34,16 @@ export interface DayCell {
    * した枠はレシピを持ったままなので、これとは区別できる。
    */
   declared: boolean;
+  /** 朝・昼・夕それぞれの状態。マスの3つの点になる。間食は点にしない。 */
+  meals: Record<DotMealType, MealState>;
 }
+
+/** マスの点になる食事。 */
+export const DOT_MEAL_TYPES = ['breakfast', 'lunch', 'dinner'] as const;
+export type DotMealType = (typeof DOT_MEAL_TYPES)[number];
+
+/** その食事の状態。none は献立に無い、planned はレシピがある、declared は申告した。 */
+export type MealState = 'none' | 'planned' | 'declared';
 
 /** 1日詳細の1食。 */
 export interface DayMeal {
@@ -61,7 +70,13 @@ export interface DayMeal {
 export function dayCells(plan: StoredPlan, targets: NutritionTargets): DayCell[] {
   const totals = new Map<string, NutritionTargets>();
   const declared = new Set<string>();
+  const states = new Map<string, Record<DotMealType, MealState>>();
   for (const slot of plan.slots) {
+    const day = states.get(slot.date) ?? { breakfast: 'none', lunch: 'none', dinner: 'none' };
+    if ((DOT_MEAL_TYPES as readonly MealType[]).includes(slot.mealType)) {
+      day[slot.mealType as DotMealType] = slot.recipeId === null ? 'declared' : 'planned';
+    }
+    states.set(slot.date, day);
     const total = totals.get(slot.date) ?? zeroNutrition();
     for (const nutrient of NUTRIENTS) total[nutrient] += slot.nutrition[nutrient];
     totals.set(slot.date, total);
@@ -76,6 +91,7 @@ export function dayCells(plan: StoredPlan, targets: NutritionTargets): DayCell[]
       actual,
       gap: subtractNutrition(actual, targets),
       declared: declared.has(date),
+      meals: states.get(date)!,
     }));
 }
 
