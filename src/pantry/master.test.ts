@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
-import { AISLES, MARGIN_CONDIMENT, MARGIN_MINOR, PANTRY_STAPLES, ingredientInfo } from './master';
+import { AISLES, MARGIN_CONDIMENT, MARGIN_MINOR, PANTRY_STAPLES, ingredientInfo, searchIngredients } from './master';
 
 const RECIPES = new URL('../../recipes/', import.meta.url);
 
@@ -61,5 +61,14 @@ describe('常備品', () => {
       expect(ingredientInfo(staple.name).condiment).toBe(true);
       expect(staple.packageG).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('食材の検索', () => {
+  it('マスタ全体から名前で探せる。買わない水は出さない', () => {
+    expect(searchIngredients('玉')).toContain('玉ねぎ');
+    expect(searchIngredients('ごま')).toEqual(expect.arrayContaining(['白ごま', 'ごま油']));
+    expect(searchIngredients('水')).not.toContain('水');
+    expect(searchIngredients('  ')).toEqual([]);
   });
 });

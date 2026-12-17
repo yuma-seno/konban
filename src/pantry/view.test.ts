@@ -33,7 +33,7 @@ describe('pantryGroups', () => {
     expect(group.rows[0]).toEqual({
       item: item('しょうゆ', '2026-03-31'),
       expiry: '2026/3 まで',
-      remaining: '残り 50%',
+      remaining: 'ある',
       expiringSoon: false,
     });
   });

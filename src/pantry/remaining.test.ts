@@ -4,56 +4,12 @@ import type { PantryItem } from './items';
 import {
   expiryLabel,
   isExpiringSoon,
-  isRunningLow,
-  lowestCondiment,
   remainingLabel,
-  remainingRatio,
 } from './remaining';
 
 function item(name: string, quantity: number, purchased: number): PantryItem {
   return { name, quantity, purchased, unit: 'g', expiresAt: '2026-12-14' };
 }
-
-describe('remainingRatio', () => {
-  it('買った量に対する残りの割合', () => {
-    expect(remainingRatio(item('しょうゆ', 90, 500))).toBeCloseTo(0.18);
-  });
-
-  it('記録が壊れていても0〜1に収める', () => {
-    expect(remainingRatio(item('しょうゆ', 700, 500))).toBe(1);
-    expect(remainingRatio(item('しょうゆ', -10, 500))).toBe(0);
-    expect(remainingRatio(item('しょうゆ', 100, 0))).toBe(0);
-  });
-});
-
-describe('isRunningLow', () => {
-  it('味を決める調味料が20%を切ったら true', () => {
-    expect(isRunningLow(item('しょうゆ', 99, 500))).toBe(true);
-    // ちょうど20%はまだ切っていない。
-    expect(isRunningLow(item('しょうゆ', 100, 500))).toBe(false);
-    expect(isRunningLow(item('しょうゆ', 101, 500))).toBe(false);
-  });
-
-  it('調味料でない食材は、少なくても買い物リストに上げない', () => {
-    expect(isRunningLow(item('玉ねぎ', 10, 500))).toBe(false);
-  });
-});
-
-describe('lowestCondiment', () => {
-  it('少なくなった調味料のうち、いちばん残りが少ないものだけを返す', () => {
-    const lowest = lowestCondiment([
-      item('しょうゆ', 90, 500),
-      item('みりん', 300, 500),
-      item('塩', 200, 500),
-    ]);
-    expect(lowest?.name).toBe('しょうゆ');
-  });
-
-  it('20%を切った調味料が無ければ null', () => {
-    expect(lowestCondiment([item('しょうゆ', 400, 500)])).toBeNull();
-    expect(lowestCondiment([])).toBeNull();
-  });
-});
 
 describe('expiryLabel', () => {
   it('今年の期限は月日だけ', () => {
@@ -80,8 +36,9 @@ describe('isExpiringSoon', () => {
 });
 
 describe('remainingLabel', () => {
-  it('調味料は割合、それ以外は量と単位', () => {
-    expect(remainingLabel(item('しょうゆ', 90, 500))).toBe('残り 18%');
+  it('調味料は「ある／切れた」、それ以外は量と単位', () => {
+    expect(remainingLabel(item('しょうゆ', 90, 500))).toBe('ある');
+    expect(remainingLabel(item('しょうゆ', 0, 500))).toBe('切れた');
     expect(remainingLabel(item('鶏むね肉', 200, 400))).toBe('残り 200 g');
   });
 });

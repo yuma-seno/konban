@@ -8,7 +8,8 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { PantryItem } from '../../data';
-import { quantityStep } from '../../pantry/items';
+import { isOut, quantityStep } from '../../pantry/items';
+import { ingredientInfo } from '../../pantry/master';
 import type { PantryGroup } from '../../pantry/view';
 import { colors, radius, spacing, typography } from '../../theme';
 
@@ -17,6 +18,8 @@ export interface PantryScreenProps {
   editing: boolean;
   onToggleEdit: () => void;
   onStep: (item: PantryItem, direction: 1 | -1) => void;
+  /** 調味料の「ある／切れた」を入れ替える。 */
+  onToggleHave: (item: PantryItem) => void;
   onRemove: (item: PantryItem) => void;
   onAdd: () => void;
   onBack: () => void;
@@ -27,11 +30,12 @@ export function PantryScreen({
   editing,
   onToggleEdit,
   onStep,
+  onToggleHave,
   onRemove,
   onAdd,
   onBack,
 }: PantryScreenProps) {
-  // 何も入っていないときは、直す量の例を出さない(刻みが1つも無い)。
+  // 量を直す品(調味料以外)が無いときは、直す量の例を出さない。
   const hint = editing ? stepHint(groups) : null;
 
   return (
@@ -57,7 +61,7 @@ export function PantryScreen({
 
       <View style={styles.lead}>
         <Text style={styles.leadText}>期限が近い順に並びます。</Text>
-        <Text style={styles.leadNote}>残りは推定。少なくなった調味料は、買い物リストに出ます。</Text>
+        <Text style={styles.leadNote}>調味料は「ある／切れた」を押して切り替えます。切れたものは買い物リストに出ます。</Text>
       </View>
 
       {groups.map((group) => (
@@ -79,7 +83,22 @@ export function PantryScreen({
                   </View>
                 </View>
 
-                {editing ? (
+                {condiment(row.item) ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${row.item.name}を${isOut(row.item) ? 'ある' : '切れた'}にする`}
+                    onPress={() => onToggleHave(row.item)}
+                    style={({ pressed }) => [
+                      styles.have,
+                      isOut(row.item) && styles.haveOut,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={[styles.haveText, isOut(row.item) && styles.haveTextOut]}>
+                      {row.remaining}
+                    </Text>
+                  </Pressable>
+                ) : editing ? (
                   <View style={styles.stepper}>
                     <Pressable
                       accessibilityRole="button"
@@ -110,7 +129,7 @@ export function PantryScreen({
                   >
                     <Text style={styles.removeText}>削除</Text>
                   </Pressable>
-                ) : (
+                ) : condiment(row.item) ? null : (
                   <Text style={styles.remaining}>{row.remaining}</Text>
                 )}
               </View>
@@ -138,9 +157,15 @@ export function PantryScreen({
   );
 }
 
+function condiment(item: PantryItem): boolean {
+  return ingredientInfo(item.name).condiment;
+}
+
 /** 直す量が何g かは品ごとに違う。編集中だけ、いちばん小さい刻みを例に出す。 */
 function stepHint(groups: PantryGroup<PantryItem>[]): string | null {
-  const steps = groups.flatMap((group) => group.rows.map((row) => quantityStep(row.item)));
+  const steps = groups.flatMap((group) =>
+    group.rows.filter((row) => !condiment(row.item)).map((row) => quantityStep(row.item)),
+  );
   if (steps.length === 0) return null;
   return `残りは1割ずつ動きます。1品あたり ${Math.min(...steps)} g まで。`;
 }
@@ -254,6 +279,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+  },
+  have: {
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.full,
+    backgroundColor: colors.accentSoft,
+  },
+  haveOut: {
+    backgroundColor: colors.noticeSoft,
+  },
+  haveText: {
+    fontSize: typography.size.caption,
+    lineHeight: typography.lineHeight.caption,
+    color: colors.accent,
+  },
+  haveTextOut: {
+    color: colors.notice,
   },
   remove: {
     paddingLeft: spacing.md,

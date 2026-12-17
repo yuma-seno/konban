@@ -49,6 +49,12 @@ export function planPurchase({ items, pantry, usePantry }: BuyRequest): BuyPlan 
     if (!info.buyable) continue;
 
     const have = stock.get(item.name) ?? 0;
+    // 調味料は量でなく「ある／切れた」。ある(量が1以上の行がある)なら買わず、
+    // 切れたものは、レシピの量をそのまま買い物に上げる。
+    if (info.condiment) {
+      if (have <= 0) purchases.push({ name: item.name, g: roundUpWithMargin(item.g, info.margin) });
+      continue;
+    }
     // 家にある量が、丸めてよい幅の中に入っていれば買わない。300g あれば 320g の
     // レシピはそのまま作れる、という判断がこれ。
     if (have >= item.g * (1 - info.margin)) continue;
