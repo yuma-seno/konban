@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-17T08:33:26.750Z",
+  "generatedAt": "2026-12-17T08:34:27.682Z",
   "runNumber": "468",
   "issues": [
     {
@@ -159,30 +159,6 @@
       ]
     },
     {
-      "number": 245,
-      "title": "公開ページ（konban-store）を、きちんとしたアプリのホームページに作り直す",
-      "url": "https://github.com/yuma-seno/konban/issues/245",
-      "state": "running",
-      "parent": null,
-      "children": [],
-      "progress": {
-        "done": 0,
-        "total": 0
-      },
-      "updatedAt": "2026-12-17T08:33:26Z",
-      "prs": [
-        {
-          "number": 246,
-          "title": "公開ページ(konban-store)をアプリの紹介ページに作り直す",
-          "url": "https://github.com/yuma-seno/konban/pull/246",
-          "state": "MERGED",
-          "draft": false,
-          "checks": "PENDING",
-          "updatedAt": "2026-12-17T08:32:45Z"
-        }
-      ]
-    },
-    {
       "number": 243,
       "title": "Restore the local changes v0.45.2 overwrote",
       "url": "https://github.com/yuma-seno/konban/issues/243",
@@ -195,6 +171,30 @@
       },
       "updatedAt": "2026-12-17T08:09:40Z",
       "prs": []
+    },
+    {
+      "number": 245,
+      "title": "公開ページ（konban-store）を、きちんとしたアプリのホームページに作り直す",
+      "url": "https://github.com/yuma-seno/konban/issues/245",
+      "state": "done",
+      "parent": null,
+      "children": [],
+      "progress": {
+        "done": 0,
+        "total": 0
+      },
+      "updatedAt": "2026-12-17T08:34:26Z",
+      "prs": [
+        {
+          "number": 246,
+          "title": "公開ページ(konban-store)をアプリの紹介ページに作り直す",
+          "url": "https://github.com/yuma-seno/konban/pull/246",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-17T08:32:45Z"
+        }
+      ]
     },
     {
       "number": 241,
