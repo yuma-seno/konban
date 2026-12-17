@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-17T11:46:28.555Z",
+  "generatedAt": "2026-12-17T11:47:57.497Z",
   "runNumber": "478",
   "issues": [
     {
@@ -218,16 +218,16 @@
         "done": 2,
         "total": 2
       },
-      "updatedAt": "2026-12-17T11:40:45Z",
+      "updatedAt": "2026-12-17T11:47:00Z",
       "prs": [
         {
           "number": 252,
           "title": "フォルダ整理：公開ページを site/ に分け、置き場所の規則を追記",
           "url": "https://github.com/yuma-seno/konban/pull/252",
-          "state": "OPEN",
+          "state": "MERGED",
           "draft": false,
           "checks": "PENDING",
-          "updatedAt": "2026-12-17T11:46:26Z"
+          "updatedAt": "2026-12-17T11:47:53Z"
         }
       ]
     },
