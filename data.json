@@ -1,0 +1,2384 @@
+{
+  "schemaVersion": 1,
+  "repo": "yuma-seno/konban",
+  "generatedAt": "2026-12-17T02:16:46.797Z",
+  "runNumber": "463",
+  "issues": [
+    {
+      "number": 223,
+      "title": "実際に使えるレベルにブラッシュアップして",
+      "url": "https://github.com/yuma-seno/konban/issues/223",
+      "state": "running",
+      "parent": null,
+      "children": [
+        {
+          "number": 230,
+          "title": "カレンダーを見やすくする",
+          "url": "https://github.com/yuma-seno/konban/issues/230",
+          "state": "done",
+          "parent": 223,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-17T02:11:52Z",
+          "prs": [
+            {
+              "number": 236,
+              "title": "カレンダーを見やすくする",
+              "url": "https://github.com/yuma-seno/konban/pull/236",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-17T02:10:25Z"
+            }
+          ]
+        },
+        {
+          "number": 229,
+          "title": "レシピ詳細画面 recipe/[id] を作る",
+          "url": "https://github.com/yuma-seno/konban/issues/229",
+          "state": "done",
+          "parent": 223,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-17T02:00:43Z",
+          "prs": [
+            {
+              "number": 235,
+              "title": "月画面の1食からレシピ詳細を開けるようにする",
+              "url": "https://github.com/yuma-seno/konban/pull/235",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-17T01:59:02Z"
+            },
+            {
+              "number": 234,
+              "title": "レシピ詳細画面 recipe/[id] を作る",
+              "url": "https://github.com/yuma-seno/konban/pull/234",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-17T01:52:12Z"
+            }
+          ]
+        },
+        {
+          "number": 228,
+          "title": "家にあるもの：調味料の初期値と入力 UI",
+          "url": "https://github.com/yuma-seno/konban/issues/228",
+          "state": "done",
+          "parent": 223,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-17T01:41:06Z",
+          "prs": [
+            {
+              "number": 233,
+              "title": "家にあるもの：調味料の「ある／切れた」化・基本調味料の初期値・食材の検索追加",
+              "url": "https://github.com/yuma-seno/konban/pull/233",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-17T01:38:57Z"
+            }
+          ]
+        },
+        {
+          "number": 227,
+          "title": "献立の作り直しと、作り直し中の画面",
+          "url": "https://github.com/yuma-seno/konban/issues/227",
+          "state": "done",
+          "parent": 223,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-17T01:39:01Z",
+          "prs": [
+            {
+              "number": 232,
+              "title": "献立の作り直しと、作り直し中の画面",
+              "url": "https://github.com/yuma-seno/konban/pull/232",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-17T01:37:27Z"
+            }
+          ]
+        },
+        {
+          "number": 226,
+          "title": "Google サインインをビルドで使えるようにする",
+          "url": "https://github.com/yuma-seno/konban/issues/226",
+          "state": "done",
+          "parent": 223,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-17T01:38:29Z",
+          "prs": [
+            {
+              "number": 231,
+              "title": "Google サインインをビルドで使えるようにする",
+              "url": "https://github.com/yuma-seno/konban/pull/231",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-17T01:36:47Z"
+            }
+          ]
+        }
+      ],
+      "progress": {
+        "done": 5,
+        "total": 5
+      },
+      "updatedAt": "2026-12-17T02:13:55Z",
+      "prs": [
+        {
+          "number": 238,
+          "title": "実際に使えるレベルにブラッシュアップ（Google サインイン・作り直し画面・調味料・レシピ詳細・カレンダー）",
+          "url": "https://github.com/yuma-seno/konban/pull/238",
+          "state": "OPEN",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-17T02:16:44Z"
+        }
+      ]
+    },
+    {
+      "number": 239,
+      "title": "Restore the local changes v0.45.1 overwrote",
+      "url": "https://github.com/yuma-seno/konban/issues/239",
+      "state": "open",
+      "parent": null,
+      "children": [],
+      "progress": {
+        "done": 0,
+        "total": 0
+      },
+      "updatedAt": "2026-12-17T02:13:29Z",
+      "prs": []
+    },
+    {
+      "number": 225,
+      "title": "Restore the local changes v0.45.0 overwrote",
+      "url": "https://github.com/yuma-seno/konban/issues/225",
+      "state": "open",
+      "parent": null,
+      "children": [],
+      "progress": {
+        "done": 0,
+        "total": 0
+      },
+      "updatedAt": "2026-12-17T01:09:31Z",
+      "prs": []
+    },
+    {
+      "number": 208,
+      "title": "App StoreからのSDKバージョンの警告に対応する",
+      "url": "https://github.com/yuma-seno/konban/issues/208",
+      "state": "done",
+      "parent": null,
+      "children": [],
+      "progress": {
+        "done": 0,
+        "total": 0
+      },
+      "updatedAt": "2026-12-17T01:27:10Z",
+      "prs": [
+        {
+          "number": 210,
+          "title": "iOS ビルドのランナーを xcode-27 に上げる",
+          "url": "https://github.com/yuma-seno/konban/pull/210",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-15T12:19:49Z"
+        }
+      ]
+    },
+    {
+      "number": 215,
+      "title": "docs: ドキュメント体系をゼロから作り直す（全面刷新）",
+      "url": "https://github.com/yuma-seno/konban/issues/215",
+      "state": "done",
+      "parent": null,
+      "children": [
+        {
+          "number": 217,
+          "title": "docs(2/3): 開発環境・コマンド・レシピデータ・データ層の docs ページを作る",
+          "url": "https://github.com/yuma-seno/konban/issues/217",
+          "state": "done",
+          "parent": 215,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-16T09:29:10Z",
+          "prs": [
+            {
+              "number": 220,
+              "title": "docs(2/3): 開発環境・コマンド・レシピデータ・データ層の docs ページ",
+              "url": "https://github.com/yuma-seno/konban/pull/220",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-16T09:26:19Z"
+            }
+          ]
+        },
+        {
+          "number": 218,
+          "title": "docs(3/3): EAS ビルド・ストア提出・Google サインイン・R2・エージェント運用の docs ページを作る",
+          "url": "https://github.com/yuma-seno/konban/issues/218",
+          "state": "done",
+          "parent": 215,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-16T02:39:01Z",
+          "prs": [
+            {
+              "number": 221,
+              "title": "docs(3/3): EAS ビルド・ストア提出・Google サインイン・R2・エージェント運用の docs ページ",
+              "url": "https://github.com/yuma-seno/konban/pull/221",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-16T02:37:14Z"
+            }
+          ]
+        },
+        {
+          "number": 216,
+          "title": "docs(1/3): README を LP として作り直し、docs/README.md（目次・旧→新対応表）を作る",
+          "url": "https://github.com/yuma-seno/konban/issues/216",
+          "state": "done",
+          "parent": 215,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-16T02:30:02Z",
+          "prs": [
+            {
+              "number": 219,
+              "title": "docs(1/3): README を LP として作り直し、docs/README.md を作る",
+              "url": "https://github.com/yuma-seno/konban/pull/219",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-16T02:27:37Z"
+            }
+          ]
+        }
+      ],
+      "progress": {
+        "done": 3,
+        "total": 3
+      },
+      "updatedAt": "2026-12-16T09:44:06Z",
+      "prs": [
+        {
+          "number": 222,
+          "title": "docs: ドキュメント体系を作り直す(README を LP 化、docs/ を目的別に再編)",
+          "url": "https://github.com/yuma-seno/konban/pull/222",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-16T09:42:51Z"
+        },
+        {
+          "number": 219,
+          "title": "docs(1/3): README を LP として作り直し、docs/README.md を作る",
+          "url": "https://github.com/yuma-seno/konban/pull/219",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-16T02:27:37Z"
+        }
+      ]
+    },
+    {
+      "number": 212,
+      "title": "Restore the local changes v0.44.1 overwrote",
+      "url": "https://github.com/yuma-seno/konban/issues/212",
+      "state": "done",
+      "parent": null,
+      "children": [],
+      "progress": {
+        "done": 0,
+        "total": 0
+      },
+      "updatedAt": "2026-12-16T01:58:09Z",
+      "prs": []
+    },
+    {
+      "number": 197,
+      "title": "アプリを開いたら真っ白な画面になり進めない",
+      "url": "https://github.com/yuma-seno/konban/issues/197",
+      "state": "done",
+      "parent": null,
+      "children": [
+        {
+          "number": 204,
+          "title": "本番でも JS バンドルの初期段階の壊れを白ではなく理由の画面に出す(入口ガード)",
+          "url": "https://github.com/yuma-seno/konban/issues/204",
+          "state": "done",
+          "parent": 197,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-15T05:08:41Z",
+          "prs": [
+            {
+              "number": 205,
+              "title": "起動時に JS バンドルの評価で落ちても、白ではなく理由を出す入口ガード",
+              "url": "https://github.com/yuma-seno/konban/pull/205",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-15T05:05:34Z"
+            }
+          ]
+        },
+        {
+          "number": 198,
+          "title": "起動時の真っ白な画面を直す(エラーの見える化と原因特定)",
+          "url": "https://github.com/yuma-seno/konban/issues/198",
+          "state": "done",
+          "parent": 197,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-15T02:46:00Z",
+          "prs": [
+            {
+              "number": 200,
+              "title": "起動時の例外とDB失敗を、白い画面ではなく理由と再試行で見せる",
+              "url": "https://github.com/yuma-seno/konban/pull/200",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-15T02:44:13Z"
+            }
+          ]
+        },
+        {
+          "number": 199,
+          "title": "起動〜ホームの画面レベル e2e テストを入れる",
+          "url": "https://github.com/yuma-seno/konban/issues/199",
+          "state": "done",
+          "parent": 197,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-15T02:36:24Z",
+          "prs": [
+            {
+              "number": 201,
+              "title": "起動〜ホームの画面 e2e を入れる",
+              "url": "https://github.com/yuma-seno/konban/pull/201",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-15T02:34:09Z"
+            }
+          ]
+        }
+      ],
+      "progress": {
+        "done": 3,
+        "total": 3
+      },
+      "updatedAt": "2026-12-16T01:49:42Z",
+      "prs": [
+        {
+          "number": 213,
+          "title": "fix: Tabs レイアウトに各タブ画面を明示し起動時の白い画面を修正 (#197)",
+          "url": "https://github.com/yuma-seno/konban/pull/213",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-16T01:49:44Z"
+        },
+        {
+          "number": 202,
+          "title": "起動時の真っ白な画面を理由と再試行に変え、起動〜ホームの e2e を入れる",
+          "url": "https://github.com/yuma-seno/konban/pull/202",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-15T02:56:44Z"
+        }
+      ]
+    },
+    {
+      "number": 192,
+      "title": "ストア用のページをCloudflareに移す",
+      "url": "https://github.com/yuma-seno/konban/issues/192",
+      "state": "done",
+      "parent": null,
+      "children": [],
+      "progress": {
+        "done": 0,
+        "total": 0
+      },
+      "updatedAt": "2026-12-15T12:19:55Z",
+      "prs": [
+        {
+          "number": 209,
+          "title": "store の配信 gate に wrangler.jsonc を加え、初回の配信を走らせる",
+          "url": "https://github.com/yuma-seno/konban/pull/209",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-15T11:36:01Z"
+        },
+        {
+          "number": 193,
+          "title": "ストア用ページを Cloudflare Workers の静的アセットで配る",
+          "url": "https://github.com/yuma-seno/konban/pull/193",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-14T16:50:41Z"
+        }
+      ]
+    },
+    {
+      "number": 196,
+      "title": "Restore the local changes v0.44.0 overwrote",
+      "url": "https://github.com/yuma-seno/konban/issues/196",
+      "state": "done",
+      "parent": null,
+      "children": [],
+      "progress": {
+        "done": 0,
+        "total": 0
+      },
+      "updatedAt": "2026-12-15T01:46:31Z",
+      "prs": []
+    },
+    {
+      "number": 187,
+      "title": "デプロイをEASローカルビルドに移行する",
+      "url": "https://github.com/yuma-seno/konban/issues/187",
+      "state": "done",
+      "parent": null,
+      "children": [],
+      "progress": {
+        "done": 0,
+        "total": 0
+      },
+      "updatedAt": "2026-12-14T17:43:56Z",
+      "prs": [
+        {
+          "number": 190,
+          "title": "iOS のランナーを macos-26 にし、Xcode 26(Swift 6.2)を要する依存を解決できるようにする",
+          "url": "https://github.com/yuma-seno/konban/pull/190",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-14T03:41:08Z"
+        },
+        {
+          "number": 189,
+          "title": "デプロイをランナー上のローカルビルドに移し、EAS のクラウドビルド枠を使わない",
+          "url": "https://github.com/yuma-seno/konban/pull/189",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-14T03:17:48Z"
+        }
+      ]
+    },
+    {
+      "number": 184,
+      "title": "Androidでインストールしたら、アイコンの周りに白い余白ができる",
+      "url": "https://github.com/yuma-seno/konban/issues/184",
+      "state": "done",
+      "parent": null,
+      "children": [],
+      "progress": {
+        "done": 0,
+        "total": 0
+      },
+      "updatedAt": "2026-12-13T12:33:10Z",
+      "prs": [
+        {
+          "number": 185,
+          "title": "Android のアダプティブアイコンを設定して白い余白をなくす",
+          "url": "https://github.com/yuma-seno/konban/pull/185",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-13T12:05:29Z"
+        }
+      ]
+    },
+    {
+      "number": 170,
+      "title": "全体的な挙動の改善",
+      "url": "https://github.com/yuma-seno/konban/issues/170",
+      "state": "done",
+      "parent": null,
+      "children": [
+        {
+          "number": 173,
+          "title": "全画面を縦断した違和感(直観に反する操作)の洗い出しと修正",
+          "url": "https://github.com/yuma-seno/konban/issues/173",
+          "state": "done",
+          "parent": 170,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-13T08:24:14Z",
+          "prs": [
+            {
+              "number": 179,
+              "title": "全画面の違和感:押下フィードバック・戻る導線・下端とキーボード・読み込み/失敗の案内を揃える",
+              "url": "https://github.com/yuma-seno/konban/pull/179",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-13T08:22:54Z"
+            }
+          ]
+        },
+        {
+          "number": 172,
+          "title": "カレンダー画面:選択日の強調表示と長押しで買い物リストを開く導線を足す",
+          "url": "https://github.com/yuma-seno/konban/issues/172",
+          "state": "done",
+          "parent": 170,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-13T08:01:36Z",
+          "prs": [
+            {
+              "number": 178,
+              "title": "カレンダー: 選択日を枠で強調し、日付の長押しでその日の買い物リストを開く",
+              "url": "https://github.com/yuma-seno/konban/pull/178",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-13T07:57:48Z"
+            }
+          ]
+        },
+        {
+          "number": 171,
+          "title": "タブ切り替えで画面が作り直される問題を expo-router Tabs で恒久化し、下部セーフエリアも直す",
+          "url": "https://github.com/yuma-seno/konban/issues/171",
+          "state": "done",
+          "parent": 170,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-13T07:46:55Z",
+          "prs": [
+            {
+              "number": 175,
+              "title": "タブを expo-router Tabs に移し、下部セーフエリアを直す",
+              "url": "https://github.com/yuma-seno/konban/pull/175",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-13T07:45:52Z"
+            }
+          ]
+        }
+      ],
+      "progress": {
+        "done": 3,
+        "total": 3
+      },
+      "updatedAt": "2026-12-13T08:45:45Z",
+      "prs": [
+        {
+          "number": 181,
+          "title": "全体的な挙動の改善:タブ・カレンダー・横断的な違和感の修正",
+          "url": "https://github.com/yuma-seno/konban/pull/181",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-13T08:43:47Z"
+        }
+      ]
+    },
+    {
+      "number": 165,
+      "title": "Googleアカウントなしでアプリを使えるようにする（AppStoreの審査対応）",
+      "url": "https://github.com/yuma-seno/konban/issues/165",
+      "state": "done",
+      "parent": null,
+      "children": [
+        {
+          "number": 176,
+          "title": "本物の Google サインイン provider を差し込む（#168 のやり直し）",
+          "url": "https://github.com/yuma-seno/konban/issues/176",
+          "state": "done",
+          "parent": 165,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-13T08:08:45Z",
+          "prs": [
+            {
+              "number": 177,
+              "title": "本物の Google サインイン provider を差し込む(#168 のやり直し)",
+              "url": "https://github.com/yuma-seno/konban/pull/177",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-13T08:07:20Z"
+            }
+          ]
+        },
+        {
+          "number": 169,
+          "title": "設定画面にサインイン済みの状態表示とサインアウトを足す",
+          "url": "https://github.com/yuma-seno/konban/issues/169",
+          "state": "done",
+          "parent": 165,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-13T07:39:11Z",
+          "prs": [
+            {
+              "number": 174,
+              "title": "設定のアカウント行: サインイン済みの表示とサインアウト",
+              "url": "https://github.com/yuma-seno/konban/pull/174",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-13T07:37:39Z"
+            }
+          ]
+        },
+        {
+          "number": 168,
+          "title": "本物の Google サインイン provider を差し込む（development build）",
+          "url": "https://github.com/yuma-seno/konban/issues/168",
+          "state": "done",
+          "parent": 165,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-13T07:25:12Z",
+          "prs": []
+        }
+      ],
+      "progress": {
+        "done": 3,
+        "total": 3
+      },
+      "updatedAt": "2026-12-13T08:28:37Z",
+      "prs": [
+        {
+          "number": 180,
+          "title": "アカウントなしでも使える（App Store 審査対応）: ようこそ・設定・Google サインイン provider",
+          "url": "https://github.com/yuma-seno/konban/pull/180",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-13T08:21:05Z"
+        },
+        {
+          "number": 167,
+          "title": "ようこそ画面: Google サインインを主に、アカウントなしはリンク風の副に",
+          "url": "https://github.com/yuma-seno/konban/pull/167",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-13T07:19:29Z"
+        },
+        {
+          "number": 166,
+          "title": "ようこそ画面: アカウントなしの「はじめる」を主、Google サインインを副にする",
+          "url": "https://github.com/yuma-seno/konban/pull/166",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-13T06:32:05Z"
+        }
+      ]
+    },
+    {
+      "number": 130,
+      "title": "機能改善",
+      "url": "https://github.com/yuma-seno/konban/issues/130",
+      "state": "done",
+      "parent": null,
+      "children": [
+        {
+          "number": 162,
+          "title": "App Store スクリーンショットを 6.1/6.3インチの寸法（1179×2556 / 1206×2622）に出し直す",
+          "url": "https://github.com/yuma-seno/konban/issues/162",
+          "state": "done",
+          "parent": 130,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-13T05:59:06Z",
+          "prs": [
+            {
+              "number": 163,
+              "title": "store-assets: App Store スクリーンショットを 6.1/6.3インチの寸法に組み直す",
+              "url": "https://github.com/yuma-seno/konban/pull/163",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-13T05:56:17Z"
+            }
+          ]
+        },
+        {
+          "number": 152,
+          "title": "ストア画像・文言の作り直し：見せたい機能の整理から、対話で磨く",
+          "url": "https://github.com/yuma-seno/konban/issues/152",
+          "state": "done",
+          "parent": 130,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-13T04:53:36Z",
+          "prs": []
+        },
+        {
+          "number": 150,
+          "title": "ストア公開用アセットの作成（アイコン・スクリーンショット・フィーチャーグラフィック・文言下書き）",
+          "url": "https://github.com/yuma-seno/konban/issues/150",
+          "state": "done",
+          "parent": 130,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-13T03:49:05Z",
+          "prs": []
+        },
+        {
+          "number": 134,
+          "title": "画面実装②：買い物リスト・範囲選択・家にあるもの（パントリー）",
+          "url": "https://github.com/yuma-seno/konban/issues/134",
+          "state": "done",
+          "parent": 130,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-13T03:04:35Z",
+          "prs": [
+            {
+              "number": 141,
+              "title": "買い物リスト（範囲選択つき）と家にあるもの画面を実装 (#134)",
+              "url": "https://github.com/yuma-seno/konban/pull/141",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-13T03:03:20Z"
+            }
+          ]
+        },
+        {
+          "number": 135,
+          "title": "画面実装③：栄養（今日・今週・今月・月末リザルト）・設定・ようこそ",
+          "url": "https://github.com/yuma-seno/konban/issues/135",
+          "state": "done",
+          "parent": 130,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-13T02:54:59Z",
+          "prs": [
+            {
+              "number": 145,
+              "title": "ようこそ・はじめの設定・設定の画面を実装する(#135)",
+              "url": "https://github.com/yuma-seno/konban/pull/145",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-13T02:52:52Z"
+            },
+            {
+              "number": 139,
+              "title": "栄養(今日/今週/今月)と月末リザルトの画面を実装する(#135)",
+              "url": "https://github.com/yuma-seno/konban/pull/139",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-13T02:23:30Z"
+            }
+          ]
+        },
+        {
+          "number": 133,
+          "title": "画面実装①：今日ホーム・月間カレンダー・1日詳細・申告シート",
+          "url": "https://github.com/yuma-seno/konban/issues/133",
+          "state": "done",
+          "parent": 130,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-13T02:41:56Z",
+          "prs": [
+            {
+              "number": 142,
+              "title": "今日・月間・1日詳細・申告シートの4画面を作る",
+              "url": "https://github.com/yuma-seno/konban/pull/142",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-13T02:39:51Z"
+            }
+          ]
+        },
+        {
+          "number": 136,
+          "title": "マスコットアニメーション実装：10種の動きをホームトップカードへ",
+          "url": "https://github.com/yuma-seno/konban/issues/136",
+          "state": "done",
+          "parent": 130,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-13T02:19:35Z",
+          "prs": [
+            {
+              "number": 138,
+              "title": "マスコットの10モーションを SVG キーフレーム評価で再生する",
+              "url": "https://github.com/yuma-seno/konban/pull/138",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-13T02:15:45Z"
+            }
+          ]
+        },
+        {
+          "number": 132,
+          "title": "データ層：Google サインインと Drive appDataFolder 同期（JSON 1ファイル）",
+          "url": "https://github.com/yuma-seno/konban/issues/132",
+          "state": "done",
+          "parent": 130,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-13T02:17:25Z",
+          "prs": [
+            {
+              "number": 137,
+              "title": "データ層：Drive appDataFolder 同期（JSON 1ファイル・セクション単位マージ）",
+              "url": "https://github.com/yuma-seno/konban/pull/137",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-13T02:15:22Z"
+            }
+          ]
+        }
+      ],
+      "progress": {
+        "done": 8,
+        "total": 8
+      },
+      "updatedAt": "2026-12-13T06:06:30Z",
+      "prs": [
+        {
+          "number": 164,
+          "title": "App Store スクリーンショットを 6.1/6.3インチの寸法に出し直す",
+          "url": "https://github.com/yuma-seno/konban/pull/164",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-13T06:03:51Z"
+        },
+        {
+          "number": 161,
+          "title": "バージョンを 0.2.0 に上げる",
+          "url": "https://github.com/yuma-seno/konban/pull/161",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-13T05:25:10Z"
+        },
+        {
+          "number": 160,
+          "title": "ストア公開用アセットを `store-assets/` に取り込む",
+          "url": "https://github.com/yuma-seno/konban/pull/160",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-13T05:08:38Z"
+        },
+        {
+          "number": 147,
+          "title": "機能改善：ユーザー管理・栄養拡張・買い物/パントリー・画面一式・マスコットの実装",
+          "url": "https://github.com/yuma-seno/konban/pull/147",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-13T03:32:17Z"
+        }
+      ]
+    },
+    {
+      "number": 148,
+      "title": "データ層を画面に接続する（app.db をやめて Drive 同期の JSON 1ファイルにする）",
+      "url": "https://github.com/yuma-seno/konban/issues/148",
+      "state": "done",
+      "parent": null,
+      "children": [
+        {
+          "number": 155,
+          "title": "#148 実装(3・4/4): 暫定サインインと app.db からの移行・削除",
+          "url": "https://github.com/yuma-seno/konban/issues/155",
+          "state": "done",
+          "parent": 148,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-13T04:57:24Z",
+          "prs": [
+            {
+              "number": 158,
+              "title": "app.db からの移行と、差し替え口1つの暫定サインイン(#148 第3・4段)",
+              "url": "https://github.com/yuma-seno/konban/pull/158",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-13T04:55:54Z"
+            }
+          ]
+        },
+        {
+          "number": 154,
+          "title": "#148 実装(2/4): 画面の読み書きをデータ層に差し替える",
+          "url": "https://github.com/yuma-seno/konban/issues/154",
+          "state": "done",
+          "parent": 148,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-13T04:37:17Z",
+          "prs": [
+            {
+              "number": 157,
+              "title": "画面のユーザーデータをデータ層(同期する JSON)へ移す",
+              "url": "https://github.com/yuma-seno/konban/pull/157",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-13T04:36:28Z"
+            }
+          ]
+        },
+        {
+          "number": 153,
+          "title": "#148 実装(1/4): 文書スキーマを画面側の形に寄せ、id を UUID にする",
+          "url": "https://github.com/yuma-seno/konban/issues/153",
+          "state": "done",
+          "parent": 148,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-13T04:19:55Z",
+          "prs": [
+            {
+              "number": 156,
+              "title": "data: 文書スキーマを画面の保存形に寄せ、id を UUID にする",
+              "url": "https://github.com/yuma-seno/konban/pull/156",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-13T04:18:16Z"
+            }
+          ]
+        },
+        {
+          "number": 149,
+          "title": "#148 を実装可能にする: 文書スキーマ・id 方針・差し込み口の決定",
+          "url": "https://github.com/yuma-seno/konban/issues/149",
+          "state": "done",
+          "parent": 148,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-13T04:01:53Z",
+          "prs": [
+            {
+              "number": 151,
+              "title": "docs: #148 データ層接続に先立つ決定(文書スキーマ・id・差し込み口・移行)",
+              "url": "https://github.com/yuma-seno/konban/pull/151",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-13T04:00:40Z"
+            }
+          ]
+        }
+      ],
+      "progress": {
+        "done": 4,
+        "total": 4
+      },
+      "updatedAt": "2026-12-13T05:06:00Z",
+      "prs": [
+        {
+          "number": 159,
+          "title": "データ層を画面に接続する（app.db をやめて Drive 同期の JSON 1ファイルにする）",
+          "url": "https://github.com/yuma-seno/konban/pull/159",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-13T05:05:09Z"
+        }
+      ]
+    },
+    {
+      "number": 140,
+      "title": "fetch が保存する大きいファイルを 500 文字ごとに改行し、中身を黙って壊す",
+      "url": "https://github.com/yuma-seno/konban/issues/140",
+      "state": "done",
+      "parent": null,
+      "children": [],
+      "progress": {
+        "done": 0,
+        "total": 0
+      },
+      "updatedAt": "2026-12-13T02:45:36Z",
+      "prs": [
+        {
+          "number": 144,
+          "title": "fetch: 保存ファイルを 500 文字で折り返さず元のバイト列のまま保存する",
+          "url": "https://github.com/yuma-seno/konban/pull/144",
+          "state": "CLOSED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-13T02:44:25Z"
+        }
+      ]
+    },
+    {
+      "number": 143,
+      "title": "fetch-body: 保存時に 500 文字折り返しで本文を黙って壊す( upstream fetch-body.ts への修正が必要)",
+      "url": "https://github.com/yuma-seno/konban/issues/143",
+      "state": "done",
+      "parent": null,
+      "children": [],
+      "progress": {
+        "done": 0,
+        "total": 0
+      },
+      "updatedAt": "2026-12-13T02:44:58Z",
+      "prs": [
+        {
+          "number": 146,
+          "title": "fetch-body: save the response, not a 500-character-wrapped copy of it",
+          "url": "https://github.com/yuma-seno/konban/pull/146",
+          "state": "CLOSED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-13T02:45:21Z"
+        }
+      ]
+    },
+    {
+      "number": 127,
+      "title": "iOSの輸出コンプライアンスをapp.jsonで申告する",
+      "url": "https://github.com/yuma-seno/konban/issues/127",
+      "state": "done",
+      "parent": null,
+      "children": [],
+      "progress": {
+        "done": 0,
+        "total": 0
+      },
+      "updatedAt": "2026-12-12T09:48:48Z",
+      "prs": [
+        {
+          "number": 128,
+          "title": "iOS輸出コンプライアンス申告をapp.jsonに追加",
+          "url": "https://github.com/yuma-seno/konban/pull/128",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-12T09:42:37Z"
+        }
+      ]
+    },
+    {
+      "number": 1,
+      "title": "環境構築・初期実装",
+      "url": "https://github.com/yuma-seno/konban/issues/1",
+      "state": "done",
+      "parent": null,
+      "children": [
+        {
+          "number": 122,
+          "title": "ストア提出 CD の gate を「まだ提出していない版か」に変え、submit --no-wait と production の autoIncrement を入れる",
+          "url": "https://github.com/yuma-seno/konban/issues/122",
+          "state": "done",
+          "parent": 1,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-11T19:22:37Z",
+          "prs": [
+            {
+              "number": 123,
+              "title": "ストア提出 CD の gate を「提出済みの版か」に変え、submit --no-wait と autoIncrement を入れる",
+              "url": "https://github.com/yuma-seno/konban/pull/123",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-11T19:21:40Z"
+            }
+          ]
+        },
+        {
+          "number": 102,
+          "title": "ストア提出の資格情報を Expo 側に寄せる(GitHub Secrets 4 件を外す)",
+          "url": "https://github.com/yuma-seno/konban/issues/102",
+          "state": "done",
+          "parent": 1,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-09T17:24:52Z",
+          "prs": [
+            {
+              "number": 103,
+              "title": "ストア提出の資格情報を Expo 側に寄せ、CI のシークレットを EXPO_TOKEN 1 件にする",
+              "url": "https://github.com/yuma-seno/konban/pull/103",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-09T17:21:44Z"
+            }
+          ]
+        },
+        {
+          "number": 98,
+          "title": "ストア提出の CD:Android/iOS の production ビルドと eas submit、クローズドテストまでの手順",
+          "url": "https://github.com/yuma-seno/konban/issues/98",
+          "state": "done",
+          "parent": 1,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-09T15:55:13Z",
+          "prs": [
+            {
+              "number": 99,
+              "title": "ストア提出の CD:production の AAB/IPA を作って eas submit まで運ぶ",
+              "url": "https://github.com/yuma-seno/konban/pull/99",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-09T15:52:52Z"
+            }
+          ]
+        },
+        {
+          "number": 94,
+          "title": "EAS Build の導線:eas.json と CI からのビルド(実機にインストールできる形)",
+          "url": "https://github.com/yuma-seno/konban/issues/94",
+          "state": "done",
+          "parent": 1,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-09T07:34:16Z",
+          "prs": [
+            {
+              "number": 95,
+              "title": "EAS Build の導線:eas.json(preview は Android APK / iOS シミュレータ)と CI の追記行",
+              "url": "https://github.com/yuma-seno/konban/pull/95",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-09T07:33:08Z"
+            }
+          ]
+        },
+        {
+          "number": 89,
+          "title": "R2 配信の実走:terraform apply・CD の実アップロード・manifestUrl の設定",
+          "url": "https://github.com/yuma-seno/konban/issues/89",
+          "state": "done",
+          "parent": 1,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-09T05:41:42Z",
+          "prs": [
+            {
+              "number": 91,
+              "title": "初回の配信を main へのマージで自動実行する(配信先が未設定の間は gate を飛ばす)",
+              "url": "https://github.com/yuma-seno/konban/pull/91",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-09T05:26:26Z"
+            },
+            {
+              "number": 90,
+              "title": "R2 バケット作成を CD に寄せる(手元の適用を不要に)",
+              "url": "https://github.com/yuma-seno/konban/pull/90",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-09T05:01:26Z"
+            }
+          ]
+        },
+        {
+          "number": 80,
+          "title": "レシピ配信を Cloudflare R2 へ:IaC・CD・manifestUrl の配線",
+          "url": "https://github.com/yuma-seno/konban/issues/80",
+          "state": "done",
+          "parent": 1,
+          "children": [
+            {
+              "number": 82,
+              "title": "レシピ配信の CD(GitHub Actions → R2 アップロード)",
+              "url": "https://github.com/yuma-seno/konban/issues/82",
+              "state": "done",
+              "parent": 80,
+              "children": [],
+              "progress": {
+                "done": 0,
+                "total": 0
+              },
+              "updatedAt": "2026-12-08T17:16:00Z",
+              "prs": [
+                {
+                  "number": 84,
+                  "title": "レシピ配信の CD:R2 へのアップロードを deploy に置く",
+                  "url": "https://github.com/yuma-seno/konban/pull/84",
+                  "state": "MERGED",
+                  "draft": false,
+                  "checks": "PENDING",
+                  "updatedAt": "2026-12-08T17:14:38Z"
+                }
+              ]
+            },
+            {
+              "number": 81,
+              "title": "R2 の IaC(Terraform)と初期セットアップ手順書",
+              "url": "https://github.com/yuma-seno/konban/issues/81",
+              "state": "done",
+              "parent": 80,
+              "children": [],
+              "progress": {
+                "done": 0,
+                "total": 0
+              },
+              "updatedAt": "2026-12-08T14:10:11Z",
+              "prs": [
+                {
+                  "number": 83,
+                  "title": "R2 の IaC(Terraform)と初期セットアップ手順書",
+                  "url": "https://github.com/yuma-seno/konban/pull/83",
+                  "state": "MERGED",
+                  "draft": false,
+                  "checks": "PENDING",
+                  "updatedAt": "2026-12-08T14:08:10Z"
+                }
+              ]
+            }
+          ],
+          "progress": {
+            "done": 2,
+            "total": 2
+          },
+          "updatedAt": "2026-12-08T17:59:14Z",
+          "prs": [
+            {
+              "number": 88,
+              "title": "レシピ配信を Cloudflare R2 へ:IaC・CD・手順書の集約",
+              "url": "https://github.com/yuma-seno/konban/pull/88",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-08T17:57:07Z"
+            }
+          ]
+        },
+        {
+          "number": 79,
+          "title": "手順書の最小版への書き直し(Supabase は token 1 つ、RevenueCat は保留)",
+          "url": "https://github.com/yuma-seno/konban/issues/79",
+          "state": "done",
+          "parent": 1,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-08T13:54:40Z",
+          "prs": []
+        },
+        {
+          "number": 64,
+          "title": "Supabase / RevenueCat の進め方の手順書(本人がやる設定の一冊)",
+          "url": "https://github.com/yuma-seno/konban/issues/64",
+          "state": "done",
+          "parent": 1,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-08T12:57:08Z",
+          "prs": []
+        },
+        {
+          "number": 63,
+          "title": "テーマカラーとロゴの最終選定(designer と直接議論)",
+          "url": "https://github.com/yuma-seno/konban/issues/63",
+          "state": "done",
+          "parent": 1,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-07T15:40:42Z",
+          "prs": [
+            {
+              "number": 74,
+              "title": "テーマ A「宵の食卓」とアイコン h(満月)を反映",
+              "url": "https://github.com/yuma-seno/konban/pull/74",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-07T15:38:32Z"
+            }
+          ]
+        },
+        {
+          "number": 34,
+          "title": "テーマカラーとロゴのイメージ案(designer)",
+          "url": "https://github.com/yuma-seno/konban/issues/34",
+          "state": "done",
+          "parent": 1,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-06T15:30:57Z",
+          "prs": []
+        },
+        {
+          "number": 57,
+          "title": "自炊レス逃げ道プリセット:コンビニ商品データと PFC 最適化組み合わせ",
+          "url": "https://github.com/yuma-seno/konban/issues/57",
+          "state": "done",
+          "parent": 1,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-06T15:16:21Z",
+          "prs": [
+            {
+              "number": 59,
+              "title": "自炊レス逃げ道(§3.3):コンビニ商品データと PFC 最適化組み合わせの申告導線",
+              "url": "https://github.com/yuma-seno/konban/pull/59",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-06T15:14:36Z"
+            }
+          ]
+        },
+        {
+          "number": 35,
+          "title": "UI 実装(仮トークン):プロフィール・献立・申告・買い物リスト",
+          "url": "https://github.com/yuma-seno/konban/issues/35",
+          "state": "done",
+          "parent": 1,
+          "children": [
+            {
+              "number": 43,
+              "title": "統合テスト:プロフィール→献立生成→申告→再計算→買い物リストの一連",
+              "url": "https://github.com/yuma-seno/konban/issues/43",
+              "state": "done",
+              "parent": 35,
+              "children": [],
+              "progress": {
+                "done": 0,
+                "total": 0
+              },
+              "updatedAt": "2026-12-06T14:29:07Z",
+              "prs": [
+                {
+                  "number": 54,
+                  "title": "統合テスト:プロフィール→献立生成→申告→再計算→買い物リストの一連",
+                  "url": "https://github.com/yuma-seno/konban/pull/54",
+                  "state": "MERGED",
+                  "draft": false,
+                  "checks": "PENDING",
+                  "updatedAt": "2026-12-06T14:27:30Z"
+                }
+              ]
+            },
+            {
+              "number": 41,
+              "title": "申告導線(§3.3):1タップ申告と選び直し、再計算での差し替え",
+              "url": "https://github.com/yuma-seno/konban/issues/41",
+              "state": "done",
+              "parent": 35,
+              "children": [],
+              "progress": {
+                "done": 0,
+                "total": 0
+              },
+              "updatedAt": "2026-12-06T14:14:28Z",
+              "prs": [
+                {
+                  "number": 53,
+                  "title": "申告導線(§3.3):1タップ申告と選び直し、再計算での差し替え",
+                  "url": "https://github.com/yuma-seno/konban/pull/53",
+                  "state": "MERGED",
+                  "draft": false,
+                  "checks": "PENDING",
+                  "updatedAt": "2026-12-06T14:12:48Z"
+                }
+              ]
+            },
+            {
+              "number": 50,
+              "title": "プロフィール保存後の導線:/profile から献立画面へ進めない",
+              "url": "https://github.com/yuma-seno/konban/issues/50",
+              "state": "done",
+              "parent": 35,
+              "children": [],
+              "progress": {
+                "done": 0,
+                "total": 0
+              },
+              "updatedAt": "2026-12-06T14:05:53Z",
+              "prs": [
+                {
+                  "number": 52,
+                  "title": "プロフィール保存後に献立画面へ移る導線を足す",
+                  "url": "https://github.com/yuma-seno/konban/pull/52",
+                  "state": "MERGED",
+                  "draft": false,
+                  "checks": "PENDING",
+                  "updatedAt": "2026-12-06T14:04:35Z"
+                }
+              ]
+            },
+            {
+              "number": 49,
+              "title": "起動順の欠落:openDatabases の呼び出しが差分更新より先に走る",
+              "url": "https://github.com/yuma-seno/konban/issues/49",
+              "state": "done",
+              "parent": 35,
+              "children": [],
+              "progress": {
+                "done": 0,
+                "total": 0
+              },
+              "updatedAt": "2026-12-06T14:05:49Z",
+              "prs": [
+                {
+                  "number": 51,
+                  "title": "起動順:レシピDBの「更新→開く」を openDatabases の1か所で決める",
+                  "url": "https://github.com/yuma-seno/konban/pull/51",
+                  "state": "MERGED",
+                  "draft": false,
+                  "checks": "PENDING",
+                  "updatedAt": "2026-12-06T14:04:24Z"
+                }
+              ]
+            },
+            {
+              "number": 40,
+              "title": "献立画面(§3.2):月間俯瞰と1日詳細、初回生成",
+              "url": "https://github.com/yuma-seno/konban/issues/40",
+              "state": "done",
+              "parent": 35,
+              "children": [],
+              "progress": {
+                "done": 0,
+                "total": 0
+              },
+              "updatedAt": "2026-12-06T13:54:51Z",
+              "prs": [
+                {
+                  "number": 47,
+                  "title": "献立画面(§3.2):月間俯瞰と1日詳細、初回生成",
+                  "url": "https://github.com/yuma-seno/konban/pull/47",
+                  "state": "MERGED",
+                  "draft": false,
+                  "checks": "PENDING",
+                  "updatedAt": "2026-12-06T13:51:37Z"
+                }
+              ]
+            },
+            {
+              "number": 39,
+              "title": "プロフィール入力画面(§3.1):初心者/玄人の切替つき初期設定",
+              "url": "https://github.com/yuma-seno/konban/issues/39",
+              "state": "done",
+              "parent": 35,
+              "children": [],
+              "progress": {
+                "done": 0,
+                "total": 0
+              },
+              "updatedAt": "2026-12-06T13:52:29Z",
+              "prs": [
+                {
+                  "number": 46,
+                  "title": "プロフィール入力画面(§3.1):初心者/玄人の切替つき初期設定",
+                  "url": "https://github.com/yuma-seno/konban/pull/46",
+                  "state": "MERGED",
+                  "draft": false,
+                  "checks": "PENDING",
+                  "updatedAt": "2026-12-06T13:48:51Z"
+                }
+              ]
+            },
+            {
+              "number": 42,
+              "title": "買い物リスト(§3.4):範囲選択と食材の重複集計の一覧",
+              "url": "https://github.com/yuma-seno/konban/issues/42",
+              "state": "done",
+              "parent": 35,
+              "children": [],
+              "progress": {
+                "done": 0,
+                "total": 0
+              },
+              "updatedAt": "2026-12-06T13:49:55Z",
+              "prs": [
+                {
+                  "number": 45,
+                  "title": "買い物リスト(§3.4):範囲選択と食材の重複集計の一覧",
+                  "url": "https://github.com/yuma-seno/konban/pull/45",
+                  "state": "MERGED",
+                  "draft": false,
+                  "checks": "PENDING",
+                  "updatedAt": "2026-12-06T13:48:07Z"
+                }
+              ]
+            },
+            {
+              "number": 38,
+              "title": "UI 土台:テーマ仮トークン・config・起動時差分更新の配線・レシピローダ",
+              "url": "https://github.com/yuma-seno/konban/issues/38",
+              "state": "done",
+              "parent": 35,
+              "children": [],
+              "progress": {
+                "done": 0,
+                "total": 0
+              },
+              "updatedAt": "2026-12-06T13:37:17Z",
+              "prs": [
+                {
+                  "number": 44,
+                  "title": "UI 土台:テーマ仮トークン・config・起動時差分更新の配線・レシピローダ",
+                  "url": "https://github.com/yuma-seno/konban/pull/44",
+                  "state": "MERGED",
+                  "draft": false,
+                  "checks": "PENDING",
+                  "updatedAt": "2026-12-06T13:35:29Z"
+                }
+              ]
+            }
+          ],
+          "progress": {
+            "done": 8,
+            "total": 8
+          },
+          "updatedAt": "2026-12-06T14:49:21Z",
+          "prs": [
+            {
+              "number": 55,
+              "title": "UI 実装の集約:仮トークンでプロフィール・献立・申告・買い物リストをデータ層に接続",
+              "url": "https://github.com/yuma-seno/konban/pull/55",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-06T14:47:33Z"
+            }
+          ]
+        },
+        {
+          "number": 36,
+          "title": "updateRecipesDb の旧版削除を try で包む(結果で返す約束の維持)",
+          "url": "https://github.com/yuma-seno/konban/issues/36",
+          "state": "done",
+          "parent": 1,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-06T13:30:13Z",
+          "prs": [
+            {
+              "number": 37,
+              "title": "updateRecipesDb: 旧版削除と置き場所の読み取りを try で包み、結果で返す約束を守る",
+              "url": "https://github.com/yuma-seno/konban/pull/37",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-06T13:26:18Z"
+            }
+          ]
+        },
+        {
+          "number": 28,
+          "title": "リカバリー再計算の修正:食数の引き継ぎと選び直し枠の固定",
+          "url": "https://github.com/yuma-seno/konban/issues/28",
+          "state": "done",
+          "parent": 1,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-06T12:36:35Z",
+          "prs": [
+            {
+              "number": 30,
+              "title": "リカバリー再計算の修正:食数の引き継ぎと選び直し枠の固定",
+              "url": "https://github.com/yuma-seno/konban/pull/30",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-06T12:34:23Z"
+            }
+          ]
+        },
+        {
+          "number": 29,
+          "title": "同梱レシピDBの差分更新:マニフェスト比較と差し替え(配信先は注入)",
+          "url": "https://github.com/yuma-seno/konban/issues/29",
+          "state": "done",
+          "parent": 1,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-06T12:33:01Z",
+          "prs": [
+            {
+              "number": 31,
+              "title": "レシピDBの差分更新:マニフェスト比較・差し替え・失敗時のフォールバック",
+              "url": "https://github.com/yuma-seno/konban/pull/31",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-06T12:30:54Z"
+            }
+          ]
+        },
+        {
+          "number": 14,
+          "title": "レシピプールの拡充:朝食・昼食・間食を中心に15〜20件追加",
+          "url": "https://github.com/yuma-seno/konban/issues/14",
+          "state": "done",
+          "parent": 1,
+          "children": [
+            {
+              "number": 16,
+              "title": "献立生成エンジン:丸めと持ち越し補正の修正(38件プールで乖離テストを通す)",
+              "url": "https://github.com/yuma-seno/konban/issues/16",
+              "state": "done",
+              "parent": 14,
+              "children": [
+                {
+                  "number": 20,
+                  "title": "日をまたぐ割り当ての見直し:38件プールで全乖離テストを通す",
+                  "url": "https://github.com/yuma-seno/konban/issues/20",
+                  "state": "done",
+                  "parent": 16,
+                  "children": [],
+                  "progress": {
+                    "done": 0,
+                    "total": 0
+                  },
+                  "updatedAt": "2026-12-06T11:30:13Z",
+                  "prs": [
+                    {
+                      "number": 21,
+                      "title": "レシピプールを52品に広げ、現行プロフィールと許容値のまま日次乖離を通す",
+                      "url": "https://github.com/yuma-seno/konban/pull/21",
+                      "state": "MERGED",
+                      "draft": false,
+                      "checks": "PENDING",
+                      "updatedAt": "2026-12-06T11:28:27Z"
+                    }
+                  ]
+                }
+              ],
+              "progress": {
+                "done": 1,
+                "total": 1
+              },
+              "updatedAt": "2026-12-06T11:42:43Z",
+              "prs": [
+                {
+                  "number": 22,
+                  "title": "献立生成:丸めの整数解選択に修正し、プールを52品に拡充",
+                  "url": "https://github.com/yuma-seno/konban/pull/22",
+                  "state": "MERGED",
+                  "draft": false,
+                  "checks": "PENDING",
+                  "updatedAt": "2026-12-06T11:41:24Z"
+                }
+              ]
+            }
+          ],
+          "progress": {
+            "done": 1,
+            "total": 1
+          },
+          "updatedAt": "2026-12-06T12:19:33Z",
+          "prs": [
+            {
+              "number": 23,
+              "title": "レシピプールを52品に拡充し、献立の丸めを整数解の選択に直す",
+              "url": "https://github.com/yuma-seno/konban/pull/23",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-06T11:50:02Z"
+            }
+          ]
+        },
+        {
+          "number": 25,
+          "title": "app.db のデータ層:プロフィール・献立・申告の保存と読み出し",
+          "url": "https://github.com/yuma-seno/konban/issues/25",
+          "state": "done",
+          "parent": 1,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-06T12:14:20Z",
+          "prs": [
+            {
+              "number": 26,
+              "title": "app.db のデータ層:プロフィール・献立・申告の保存と読み出し",
+              "url": "https://github.com/yuma-seno/konban/pull/26",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-06T12:13:17Z"
+            }
+          ]
+        },
+        {
+          "number": 12,
+          "title": "買い物リスト抽出の実装(範囲選択 → 食材の重複集計)",
+          "url": "https://github.com/yuma-seno/konban/issues/12",
+          "state": "done",
+          "parent": 1,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-04T23:35:21Z",
+          "prs": [
+            {
+              "number": 15,
+              "title": "買い物リスト抽出: 日付範囲の献立を食材名で重複集計する純TS関数",
+              "url": "https://github.com/yuma-seno/konban/pull/15",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-04T23:33:08Z"
+            }
+          ]
+        },
+        {
+          "number": 10,
+          "title": "献立生成エンジンの設計と実装(端末内 LP・再計算の入口つき)",
+          "url": "https://github.com/yuma-seno/konban/issues/10",
+          "state": "done",
+          "parent": 1,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-04T23:21:30Z",
+          "prs": [
+            {
+              "number": 11,
+              "title": "献立生成エンジン: 日次スラックの LP・反復上限・持ち越し補正・再計算の入口",
+              "url": "https://github.com/yuma-seno/konban/pull/11",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-04T23:19:47Z"
+            }
+          ]
+        },
+        {
+          "number": 6,
+          "title": "レシピYAMLのスキーマ・破綻チェック・初回ドラフト(夕食15件〜)",
+          "url": "https://github.com/yuma-seno/konban/issues/6",
+          "state": "done",
+          "parent": 1,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-04T14:57:37Z",
+          "prs": [
+            {
+              "number": 8,
+              "title": "レシピYAMLのスキーマ・破綻チェック・初回ドラフト(夕食17件+α)",
+              "url": "https://github.com/yuma-seno/konban/pull/8",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-04T14:56:17Z"
+            }
+          ]
+        },
+        {
+          "number": 2,
+          "title": "環境構築と基盤整備(Expo+TypeScript プロジェクト・CI 検証・README 書き換え)",
+          "url": "https://github.com/yuma-seno/konban/issues/2",
+          "state": "done",
+          "parent": 1,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-04T14:08:51Z",
+          "prs": []
+        },
+        {
+          "number": 3,
+          "title": "環境構築と基盤整備(Expo+TypeScript プロジェクト・CI 検証・README 書き換え)",
+          "url": "https://github.com/yuma-seno/konban/issues/3",
+          "state": "done",
+          "parent": 1,
+          "children": [],
+          "progress": {
+            "done": 0,
+            "total": 0
+          },
+          "updatedAt": "2026-12-04T14:03:29Z",
+          "prs": [
+            {
+              "number": 4,
+              "title": "Expo + TypeScript の土台、2つのローカルDB、ソルバーの健全性テスト",
+              "url": "https://github.com/yuma-seno/konban/pull/4",
+              "state": "MERGED",
+              "draft": false,
+              "checks": "PENDING",
+              "updatedAt": "2026-12-04T13:59:36Z"
+            }
+          ]
+        }
+      ],
+      "progress": {
+        "done": 22,
+        "total": 22
+      },
+      "updatedAt": "2026-12-12T09:31:50Z",
+      "prs": [
+        {
+          "number": 125,
+          "title": "iOS の提出に Apple Team ID を渡す(EXPO_APPLE_TEAM_ID)+ 0.1.7 で実提出",
+          "url": "https://github.com/yuma-seno/konban/pull/125",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-12T08:50:01Z"
+        },
+        {
+          "number": 120,
+          "title": "expo.version 0.1.6: ストア提出 CD の再実行(iOS の資格情報は設定済み)",
+          "url": "https://github.com/yuma-seno/konban/pull/120",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-11T18:12:39Z"
+        },
+        {
+          "number": 118,
+          "title": "deploy の gate を「この run が配るコミット」で判定する(HEAD が進んでも版上げを飛ばさない)",
+          "url": "https://github.com/yuma-seno/konban/pull/118",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-11T17:57:47Z"
+        },
+        {
+          "number": 115,
+          "title": "expo.version を 0.1.5 に上げてストア提出 CD を再実行する",
+          "url": "https://github.com/yuma-seno/konban/pull/115",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-11T15:26:05Z"
+        },
+        {
+          "number": 114,
+          "title": "expo.version 0.1.4:ストア提出 CD の再実行(iOS の資格情報の実測)",
+          "url": "https://github.com/yuma-seno/konban/pull/114",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-11T11:21:47Z"
+        },
+        {
+          "number": 113,
+          "title": "ストア提出のシークレットを EXPO_TOKEN だけにする(ASC キーは Expo 側の割り当てを使う)",
+          "url": "https://github.com/yuma-seno/konban/pull/113",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-11T07:45:12Z"
+        },
+        {
+          "number": 111,
+          "title": "version 0.1.3: App ID 登録のためにストア提出を iOS 先頭で再実行する",
+          "url": "https://github.com/yuma-seno/konban/pull/111",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-11T07:16:42Z"
+        },
+        {
+          "number": 110,
+          "title": "ストア提出の CD をプラットフォームごとのジョブに分ける(60 分上限の解消)",
+          "url": "https://github.com/yuma-seno/konban/pull/110",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-11T02:46:23Z"
+        },
+        {
+          "number": 109,
+          "title": "expo.version を 0.1.2 に上げて stores ジョブの初回実走を起こす(iOS の App ID 登録を目的に、提出の失敗は許容)",
+          "url": "https://github.com/yuma-seno/konban/pull/109",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-10T16:07:05Z"
+        },
+        {
+          "number": 104,
+          "title": "ストア提出の集約:資格情報を Expo 側に寄せ、CI のシークレットを EXPO_TOKEN 1 件に",
+          "url": "https://github.com/yuma-seno/konban/pull/104",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "FAILURE",
+          "updatedAt": "2026-12-10T11:47:30Z"
+        },
+        {
+          "number": 100,
+          "title": "stores ジョブを deploy.on_merge に追加(PR #99 の締め)",
+          "url": "https://github.com/yuma-seno/konban/pull/100",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-09T16:17:12Z"
+        },
+        {
+          "number": 97,
+          "title": "EAS ビルドの CD:app.json のバージョンが上がったときだけ Android APK を作る(初回ビルドつき)",
+          "url": "https://github.com/yuma-seno/konban/pull/97",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-09T08:46:22Z"
+        },
+        {
+          "number": 96,
+          "title": "EAS Build 導線の集約:eas.json(preview は APK)と app.json の identity",
+          "url": "https://github.com/yuma-seno/konban/pull/96",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-09T07:40:00Z"
+        },
+        {
+          "number": 93,
+          "title": "レシピ配信先(R2 の manifest.json)を src/config.ts に設定",
+          "url": "https://github.com/yuma-seno/konban/pull/93",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-09T06:45:45Z"
+        },
+        {
+          "number": 92,
+          "title": "R2 配信の実走準備:バケット作成の CD への集約と初回配信の自動化",
+          "url": "https://github.com/yuma-seno/konban/pull/92",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-09T05:47:52Z"
+        },
+        {
+          "number": 77,
+          "title": "テーマ A「宵の食卓」とアプリアイコンの集約",
+          "url": "https://github.com/yuma-seno/konban/pull/77",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-08T13:03:00Z"
+        },
+        {
+          "number": 60,
+          "title": "自炊レス逃げ道プリセットの集約:コンビニ商品データと PFC 最適化組み合わせ",
+          "url": "https://github.com/yuma-seno/konban/pull/60",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-06T15:21:24Z"
+        },
+        {
+          "number": 56,
+          "title": "UI 実装の集約:仮トークンでプロフィール・献立・申告・買い物リストを接続",
+          "url": "https://github.com/yuma-seno/konban/pull/56",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-06T14:57:00Z"
+        },
+        {
+          "number": 32,
+          "title": "リカバリー再計算の修正と同梱レシピDBの差分更新の集約",
+          "url": "https://github.com/yuma-seno/konban/pull/32",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-06T12:41:45Z"
+        },
+        {
+          "number": 27,
+          "title": "app.db のデータ層の集約:プロフィール・献立・申告の保存と読み出し",
+          "url": "https://github.com/yuma-seno/konban/pull/27",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-06T12:19:04Z"
+        },
+        {
+          "number": 24,
+          "title": "初期実装の第2弾:買い物リスト抽出・レシピ52品・献立丸めの改善",
+          "url": "https://github.com/yuma-seno/konban/pull/24",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-06T11:55:51Z"
+        },
+        {
+          "number": 13,
+          "title": "献立生成エンジンの集約:端末内 LP・反復上限・再計算の入口",
+          "url": "https://github.com/yuma-seno/konban/pull/13",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-04T23:26:42Z"
+        },
+        {
+          "number": 9,
+          "title": "「コンバン」環境構築フェーズの集約:Expo 土台・2つのローカルDB・レシピYAML基盤",
+          "url": "https://github.com/yuma-seno/konban/pull/9",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-04T15:13:09Z"
+        }
+      ]
+    },
+    {
+      "number": 117,
+      "title": "ストア公開に必要なページを作成",
+      "url": "https://github.com/yuma-seno/konban/issues/117",
+      "state": "done",
+      "parent": null,
+      "children": [],
+      "progress": {
+        "done": 0,
+        "total": 0
+      },
+      "updatedAt": "2026-12-11T18:15:42Z",
+      "prs": [
+        {
+          "number": 119,
+          "title": "ストア公開用のページ(サポート・プライバシーポリシー・利用規約)を追加",
+          "url": "https://github.com/yuma-seno/konban/pull/119",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-11T18:12:41Z"
+        }
+      ]
+    },
+    {
+      "number": 85,
+      "title": "エージェントの資格情報では .github/workflows/** を push できない(workflows permission が必要)",
+      "url": "https://github.com/yuma-seno/konban/issues/85",
+      "state": "done",
+      "parent": null,
+      "children": [],
+      "progress": {
+        "done": 0,
+        "total": 0
+      },
+      "updatedAt": "2026-12-08T16:02:26Z",
+      "prs": [
+        {
+          "number": 86,
+          "title": "config.yaml の deploy に workflows 権限の制約と運用を追記",
+          "url": "https://github.com/yuma-seno/konban/pull/86",
+          "state": "CLOSED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-08T15:41:17Z"
+        }
+      ]
+    },
+    {
+      "number": 65,
+      "title": "tool: delegate_large が upstream_unavailable で継続的に失敗する(無料 delegate も枠切れ)",
+      "url": "https://github.com/yuma-seno/konban/issues/65",
+      "state": "done",
+      "parent": null,
+      "children": [],
+      "progress": {
+        "done": 0,
+        "total": 0
+      },
+      "updatedAt": "2026-12-08T13:17:09Z",
+      "prs": []
+    },
+    {
+      "number": 61,
+      "title": "attach_file が 404 で何も添付できない(designer の納品経路)",
+      "url": "https://github.com/yuma-seno/konban/issues/61",
+      "state": "done",
+      "parent": null,
+      "children": [],
+      "progress": {
+        "done": 0,
+        "total": 0
+      },
+      "updatedAt": "2026-12-08T13:07:48Z",
+      "prs": [
+        {
+          "number": 62,
+          "title": "designer の納品経路を publish_draft に置き換える(attach_file は run token で 404)",
+          "url": "https://github.com/yuma-seno/konban/pull/62",
+          "state": "CLOSED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-06T16:49:42Z"
+        }
+      ]
+    },
+    {
+      "number": 71,
+      "title": "svg_render まわりの attach_file 前提の記述が publish_draft の手順と矛盾している",
+      "url": "https://github.com/yuma-seno/konban/issues/71",
+      "state": "done",
+      "parent": null,
+      "children": [],
+      "progress": {
+        "done": 0,
+        "total": 0
+      },
+      "updatedAt": "2026-12-07T06:59:14Z",
+      "prs": [
+        {
+          "number": 72,
+          "title": "svg_render の説明を attach_file 前提から publish_draft 前提に修正",
+          "url": "https://github.com/yuma-seno/konban/pull/72",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-07T06:47:59Z"
+        }
+      ]
+    },
+    {
+      "number": 70,
+      "title": "grep ignores its `path` argument and always searches the working directory",
+      "url": "https://github.com/yuma-seno/konban/issues/70",
+      "state": "done",
+      "parent": null,
+      "children": [],
+      "progress": {
+        "done": 0,
+        "total": 0
+      },
+      "updatedAt": "2026-12-07T06:14:09Z",
+      "prs": []
+    },
+    {
+      "number": 67,
+      "title": "designer の run に SVG→PNG の描き出しが無く、毎回 /tmp に入れ直している",
+      "url": "https://github.com/yuma-seno/konban/issues/67",
+      "state": "done",
+      "parent": null,
+      "children": [],
+      "progress": {
+        "done": 0,
+        "total": 0
+      },
+      "updatedAt": "2026-12-06T20:04:20Z",
+      "prs": [
+        {
+          "number": 68,
+          "title": "designer: svg_render — 書いた SVG を PNG にしてインラインで返す道具を run に入れる",
+          "url": "https://github.com/yuma-seno/konban/pull/68",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-06T20:02:20Z"
+        }
+      ]
+    },
+    {
+      "number": 48,
+      "title": "プロフィール保存後に献立画面へ進めない(アプリを起動し直すまで /profile に留まる)",
+      "url": "https://github.com/yuma-seno/konban/issues/48",
+      "state": "done",
+      "parent": null,
+      "children": [],
+      "progress": {
+        "done": 0,
+        "total": 0
+      },
+      "updatedAt": "2026-12-06T14:21:01Z",
+      "prs": []
+    },
+    {
+      "number": 17,
+      "title": "fetch: 8000文字を超える応答の続きを読む手段がない",
+      "url": "https://github.com/yuma-seno/konban/issues/17",
+      "state": "done",
+      "parent": null,
+      "children": [],
+      "progress": {
+        "done": 0,
+        "total": 0
+      },
+      "updatedAt": "2026-12-06T12:37:01Z",
+      "prs": []
+    },
+    {
+      "number": 5,
+      "title": "npm run ios / npm run android が同梱レシピDBを作らずにバンドルで落ちる",
+      "url": "https://github.com/yuma-seno/konban/issues/5",
+      "state": "done",
+      "parent": null,
+      "children": [],
+      "progress": {
+        "done": 0,
+        "total": 0
+      },
+      "updatedAt": "2026-12-04T14:35:32Z",
+      "prs": [
+        {
+          "number": 7,
+          "title": "preios / preandroid を追加し、4つの入口で同梱レシピDBの前提を満たす",
+          "url": "https://github.com/yuma-seno/konban/pull/7",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-04T14:33:58Z"
+        }
+      ]
+    }
+  ]
+}
