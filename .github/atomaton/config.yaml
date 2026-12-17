@@ -3,7 +3,7 @@
 # Every setting is explained in docs/, one entry per key. The comments here name
 # what a key is; the entry says why, and where the key goes is indexed here:
 #
-#   https://github.com/yuma-seno/atomaton/blob/main/docs/reference/config.md
+#   https://github.com/yuma-seno/atomaton/blob/main/docs/config/reference.md
 #
 # Grouped by who consumes the value. Nothing here says where a file lives --
 # .github/atomaton/README.md has that, and why.
@@ -17,7 +17,10 @@ base_branch: ""
 
 # Run before checks, before deployments, and before an agent starts.
 environment:
-  setup_commands: []
+  setup_commands:
+    - npm ci
+    # 同梱レシピDBは recipes/*.yaml から作る生成物(.gitignore 済み)。
+    - npm run db:recipes
   # Rebuilds of the environment one piece of work may ask for. The refusal goes
   # to the agent, which carries on -- unlike the counters under `chain`.
   max_reloads: 3
@@ -52,6 +55,17 @@ checks:
     - name: secrets
       commands:
         - bun run "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton-runtime/scripts/scan-secrets.ts"
+    # 依存は environment.setup_commands が先に入れる。ここはそれを読むだけ。
+    - name: typecheck
+      commands: ["npm run typecheck"]
+    - name: lint
+      commands: ["npm run lint"]
+    - name: test
+      commands: ["npm test"]
+    # レシピYAMLの破綻チェック。db:recipes(検証つき生成)と同じ検証を名前付きで
+    # 出す。CI はここをデフォルトブランチから読むので、追加は次の PR から効く。
+    - name: recipes
+      commands: ["npm run db:validate"]
     # - name: test-macos
     #   runs_on: macos-latest
     #   commands: ["bun test"]
@@ -81,16 +95,89 @@ checks:
 #
 # That is a change from declared order, which is what these lists used to run in.
 # When this release arrives, a list whose order was load-bearing has to say so with
-# `wave` in the same change — see docs/reference/pipeline-entries.md.
+# `wave` in the same change — see docs/pipeline/reference.md, "Migrating a
+# repository to waves".
 deploy:
   # Ships when a change lands on a branch. `branches` is how you say which; leave it
   # out and it means the default branch.
-  on_merge: []
-  # on_merge:
-  #   - name: staging
-  #     branches: [develop]
-  #     secrets: [STAGING_TOKEN]
-  #     commands: ["./deploy.sh staging"]
+  #
+  # レシピ配信の CD。main への push ごとに呼ばれるが、`recipes/` が変わったときだけ
+  # 何かする(絞り込みは scripts/recipes-cd.sh。deploy に変更パスでの絞り込みは無い)。
+  # 配信先はバケットの公開ドメイン(R2 の managed domain)を API から取る。バケットが
+  # 無い・トークンの権限が足りないときは失敗する(黙って配信しないより、
+  # 配信できていないことを出す)。
+  on_merge:
+    - name: recipes
+      secrets: [CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID]
+      commands: ["bash scripts/recipes-cd.sh"]
+    # ストア用ページ(docs/)を Cloudflare Workers の静的アセットとして配る。main への
+    # push ごとに呼ばれるが、`docs/` が変わったときだけ何かする(絞り込みは
+    # scripts/store-cd.sh)。配るのは docs/ の中身そのままで、ビルドは無い
+    # (wrangler.jsonc の `assets.directory`)。
+    - name: store
+      secrets: [CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID]
+      commands: ["bash scripts/store-cd.sh"]
+  # staging などの例:
+  # - name: staging
+  #   branches: [develop]
+  #   secrets: [STAGING_TOKEN]
+  #   commands: ["./deploy.sh staging"]
+  #
+  # アプリのビルドは EAS のサーバー(クラウドビルド枠)ではなく、このジョブのランナー上で
+  # `eas build --local` として走らせる(scripts/eas-cd.sh と scripts/eas-store-cd.sh)。
+  # だからランナーにはビルドの道具が要る:
+  #   ubuntu-24.04  Android SDK・NDK・Java 17(GitHub のイメージに同梱)
+  #   xcode-27      Xcode 27(既定 27.1)・CocoaPods・fastlane(iOS は macOS でしかビルドできない)
+  # `-latest` ではなく版を書いているのは、この道具の版がビルドの成否を決めるため。
+  # イメージが上がれば黙って変わる。
+  #
+  # iOS が macos-15 ではなく xcode-27 なのは Xcode の版のため。Expo SDK 58 の Swift
+  # パッケージは swift-tools-version 6.2 を宣言していて(expo-status-bar、expo-asset、
+  # expo-constants、expo-linking、expo-secure-store、expo-modules-macros など)、
+  # これは Swift 6.2 のツールチェーンを要する——expo-modules-macros の README は
+  # 「Xcode 26 以上」と書いている。macos-15 の既定は Xcode 16.4(Swift 6.1)なので、
+  # 依存解決の段(xcodebuild の "Could not resolve package dependencies")で落ちる。
+  # xcode-27 の既定は Xcode 27.1(App Store Connect が 2027 年 4 月から iOS 27 SDK を要求するため 26 系から上げた)。React Native 0.88.1 が要求する Xcode 16.1 以上は
+  # どちらも満たすので、決めているのは Expo 側のほう。
+  #
+  # timeout_minutes はローカルビルド用に大きくとってある: クラウドと違って依存の取得から
+  # やり直すので 1 本 20〜60 分かかる。上限は 120 分。1 wave の待ちは「その wave の最大
+  # timeout + 15 分」(3 つとも wave 1 なので 135 分)で、デプロイの待ちの上限 330 分には
+  # 遠いが、リリース(`.github/workflows/release.yml` の merge-release)がデプロイ run を
+  # 180 分までしか待たず、その前に 35 分使うので、計画は 140 分に収める必要がある。
+  #
+  # 3 つとも wave 1(既定)で、互いに並列に走る。versionCode の採番が競合しないのは、
+  # カウンタがプラットフォームごとに別だから(Android と iOS は別の値を読む)。
+  # android-preview は preview プロファイルで autoIncrement を持たないので採番しない
+  # ——stores-android と同じ Android でも競合しない。versionCode を上げる production の
+  # ビルドを同じプラットフォームで 2 本同時に走らせると、2 本が同じ値を読んで書き戻し、
+  # 片方がストアに弾かれる——そのときは wave を分ける(理由の全文は
+  # scripts/eas-store-cd.sh の先頭)。
+  #
+  # preview の APK は実機へ持っていけるように GitHub の Release に添える(--local の
+  # ビルドは URL を出さないため)。ストア提出の「もう出した版か」は git のタグ
+  # `store-<platform>-v<version>` で見る(ローカルビルドは EAS にビルドの記録を
+  # 作らないので、build:list では判定できない)。
+    - name: android-preview
+      runs_on: ubuntu-24.04
+      timeout_minutes: 90
+      secrets: [EXPO_TOKEN]
+      commands: ["bash scripts/eas-cd.sh"]
+    - name: stores-android
+      runs_on: ubuntu-24.04
+      timeout_minutes: 120
+      secrets: [EXPO_TOKEN]
+      commands: ["EAS_STORE_PLATFORM=android bash scripts/eas-store-cd.sh"]
+    # iOS だけ EXPO_APPLE_TEAM_ID を渡す。eas-cli は ASC キーに Apple チームが
+    # 紐づいていないと「Apple Team ID:」を問い合わせ、非対話の CI ではそこに
+    # 入力が無いので止まる(ビルドの SetUpProvisioningProfile →
+    # tryAuthenticateAppStoreWithEasAscApiKeyAsync → authenticateWithApiKeyAsync →
+    # resolveAppleTeamAsync)。値は Apple Developer の Team ID(10 文字)。
+    - name: stores-ios
+      runs_on: xcode-27
+      timeout_minutes: 120
+      secrets: [EXPO_TOKEN, EXPO_APPLE_TEAM_ID]
+      commands: ["EAS_STORE_PLATFORM=ios bash scripts/eas-store-cd.sh"]
 
   # Ships when a matching tag is pushed. A literal tag, or a prefix and a `*`.
   #
@@ -107,7 +194,21 @@ deploy:
 
   # Never ships by itself. Run one of these by name from the Actions tab, or with
   # `gh workflow run atomaton-deploy.yml -f target=rollback`.
-  on_demand: []
+  #
+  # 実アップロードを人が確かめるための入口。`recipes/` の変更も版の比較も見ずに、
+  # いまの main の版をそのまま上げ直す(何度流しても同じものが出る)。
+  #   gh workflow run atomaton-deploy.yml -f target=recipes-republish
+  on_demand:
+    - name: recipes-republish
+      secrets: [CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID]
+      commands: ["bash scripts/recipes-cd.sh --republish"]
+    # ストア用ページの実配信を人が確かめる入口。`docs/` の変更を見ずに、いまの main の
+    # ページをそのまま上げ直す(何度流しても同じものが出る)。初回の配信はここから流すと
+    # 公開 URL がログに出る。
+    #   gh workflow run atomaton-deploy.yml -f target=store-republish
+    - name: store-republish
+      secrets: [CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID]
+      commands: ["bash scripts/store-cd.sh --republish"]
   # on_demand:
   #   - name: rollback
   #     commands: ["./rollback.sh"]
@@ -136,6 +237,7 @@ merge:
 #            opens one follow-up issue naming each of them, with its old content and
 #            where it still is. That pull request does not merge itself while the work
 #            is outstanding, so the restoring commits land on it before it lands.
+#
 # `pr` needs the ATOMATON_UPDATE_TOKEN secret, which the update itself
 # needs anyway. Without it nothing is started and the machinery writes the notice
 # after all, headed by a warning that says why: neither that nor a refused dispatch
@@ -172,7 +274,7 @@ update:
     # cannot be read stops the run with an error rather than reading as "nothing is
     # marked" -- a watch that silently stopped for as long as the API was blipping
     # would say nothing about having done so.
-    marked
+    all
 
 
 # When a chain of runs stops and asks a person.
@@ -242,10 +344,39 @@ tools:
   #
   # A name Atomaton does not ship is added. A name it does ship is overridden field by
   # field, so raising one timeout does not mean copying an argv. The shipped set is
-  # listed in .github/atomaton/README.md and in docs/reference/tools.md; it is not here
+  # listed in .github/atomaton/README.md and in docs/tools/reference.md; it is not here
   # because deleting one breaks a run, and an agent only starts the servers its own
   # `mcp_servers` names.
-  servers: {}
+  servers:
+    # `render`: an SVG in, the PNG back inline, so a designer judges the mark it
+    # drew instead of handing over something nobody looked at. The server is this
+    # project's own -- `.github/atomaton/tools/svg-render.ts` -- and `designer.md`
+    # names it, so the two are edited together: a name here that no longer resolves,
+    # or a name there whose entry is gone, stops the run before a single tool starts.
+    svg_render:
+      description: "Paints an SVG to a PNG at the given width and returns the picture inline."
+      unprefixed: true
+      command: bun
+      args:
+        - run
+        - "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton/tools/svg-render.ts"
+      env: {}
+      hooks: {}
+
+  # What a server this project added imports or runs, installed beside the machinery
+  # in the runner's temp directory before the agent starts -- `npm` for a name that
+  # has to be on PATH, `bun` for a library a server imports, `pip` for Python. The
+  # shipped servers' own packages are in `atomaton-runtime/tools/packages.json`, and
+  # are not repeated here.
+  #
+  # `@resvg/resvg-js` paints the PNG. `@expo-google-fonts/noto-sans-jp` is what makes
+  # Japanese text render at all: the runner's system fonts carry no CJK, so `<text>`
+  # came out as tofu. Measured at 55MB together, and none of it lands in the
+  # repository.
+  packages:
+    bun:
+      - "@resvg/resvg-js"
+      - "@expo-google-fonts/noto-sans-jp"
 
   # Your own hooks, run after Atomaton's on every call to every server.
   # Added to what Atomaton watches, never replacing it.
