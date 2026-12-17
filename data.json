@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-17T11:03:05.368Z",
+  "generatedAt": "2026-12-17T11:04:39.950Z",
   "runNumber": "471",
   "issues": [
     {
@@ -176,16 +176,16 @@
             "done": 0,
             "total": 0
           },
-          "updatedAt": "2026-12-17T10:51:58Z",
+          "updatedAt": "2026-12-17T11:03:44Z",
           "prs": [
             {
               "number": 249,
               "title": "公開ページを docs/ から site/ へ移す",
               "url": "https://github.com/yuma-seno/konban/pull/249",
-              "state": "OPEN",
+              "state": "MERGED",
               "draft": false,
               "checks": "PENDING",
-              "updatedAt": "2026-12-17T11:03:03Z"
+              "updatedAt": "2026-12-17T11:04:36Z"
             }
           ]
         }
