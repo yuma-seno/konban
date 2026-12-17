@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-17T08:14:03.745Z",
+  "generatedAt": "2026-12-17T08:15:45.864Z",
   "runNumber": "465",
   "issues": [
     {
@@ -169,16 +169,16 @@
         "done": 0,
         "total": 0
       },
-      "updatedAt": "2026-12-17T08:11:07Z",
+      "updatedAt": "2026-12-17T08:14:48Z",
       "prs": [
         {
           "number": 244,
           "title": "公開ページの URL を /, /support/, /privacy/, /terms/ に整える",
           "url": "https://github.com/yuma-seno/konban/pull/244",
-          "state": "OPEN",
+          "state": "MERGED",
           "draft": false,
           "checks": "PENDING",
-          "updatedAt": "2026-12-17T08:14:01Z"
+          "updatedAt": "2026-12-17T08:15:41Z"
         }
       ]
     },
