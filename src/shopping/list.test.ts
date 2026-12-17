@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import { addDays } from '../solver/model';
 import { planMeals } from '../solver/plan';
@@ -216,14 +216,17 @@ describe('buildShoppingList', () => {
 describe('buildShoppingList(planMeals の献立)', () => {
   const RECIPES = loadRecipePool();
   const START = '2026-01-05';
-  const plan = planMeals({
-    recipes: RECIPES,
-    profile: { targets: { kcal: 1600, proteinG: 60, fatG: 50, carbsG: 230 } },
-    startDate: START,
-    days: 7,
+  let plannedMeals: ShoppingMeal[] = [];
+  beforeAll(async () => {
+    const plan = await planMeals({
+      recipes: RECIPES,
+      profile: { targets: { kcal: 1600, proteinG: 60, fatG: 50, carbsG: 230 } },
+      startDate: START,
+      days: 7,
+    });
+    // MealSlot は date と recipeId を持つので、そのまま ShoppingMeal として渡せる。
+    plannedMeals = plan.days.flatMap((day) => day.meals);
   });
-  // MealSlot は date と recipeId を持つので、そのまま ShoppingMeal として渡せる。
-  const plannedMeals: ShoppingMeal[] = plan.days.flatMap((day) => day.meals);
   const byId = new Map(RECIPES.map((item) => [item.id, item]));
 
   const gramsOf = (meal: ShoppingMeal) =>

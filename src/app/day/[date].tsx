@@ -14,6 +14,9 @@ import { BackHandler, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { openAppData } from '../../data';
+import { DEFAULT_PLAN_DAYS } from '../../plan/ensure';
+import { withMinimumDuration } from '../../plan/rebuild';
+import type { RebuildProgress } from '../../plan/useRebuild';
 import {
   RECOMPUTED_LINES,
   declarationFrom,
@@ -30,6 +33,7 @@ import { dayMeals, formatDayLabel, formatKcal, formatMealMeta } from '../../plan
 import { MEAL_TYPES, type MealType } from '../../solver/types';
 import { DeclareSheet } from '../../ui/DeclareSheet';
 import { DayView } from '../../ui/DayView';
+import { RebuildingScreen } from '../../ui/RebuildingScreen';
 import { Notice, Shell } from '../../ui/Shell';
 
 export default function DayScreen() {
@@ -73,6 +77,8 @@ function Day({
   /** 記録した直後の帯。次に記録するまで出す。 */
   const [banner, setBanner] = useState<{ title: string; mealType: MealType } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  /** 組み直しているあいだだけ入る。全画面の「組み直しています」を出す。 */
+  const [progress, setProgress] = useState<RebuildProgress | null>(null);
 
   // 申告シートは画面の中の状態なので、Android の戻るで画面ごと閉じると記録の途中で
   // 消える。シートが開いている間は、戻るでシートだけを閉じる。別の画面が上に来た
@@ -102,13 +108,17 @@ function Day({
     setFailure(null);
     try {
       // 開いたデータ層は読み込みと同じものが返る(`openAppData` は2回目以降を覚えている)。
-      const result = await recomputeAndSave({
-        data: openAppData(),
-        recipes: [...data.recipes.values()],
-        profile: data.profile,
-        plan,
-        declarations: [declarationFrom({ food, date, mealType: target.mealType })],
-      });
+      setProgress({ done: 0, total: DEFAULT_PLAN_DAYS });
+      const result = await withMinimumDuration(
+        recomputeAndSave({
+          data: openAppData(),
+          recipes: [...data.recipes.values()],
+          profile: data.profile,
+          plan,
+          declarations: [declarationFrom({ food, date, mealType: target.mealType })],
+          onProgress: (done, total) => setProgress({ done, total }),
+        }),
+      );
       setRecomputed(result);
       setBanner({ title: recordedMessage(path, sheetFor), mealType: target.mealType });
       setSheetFor(null);
@@ -118,9 +128,12 @@ function Day({
       // 献立は前のまま残っている。同じ枠から選び直せる。
       setFailure(recoveryMessage(error));
     } finally {
+      setProgress(null);
       setBusy(false);
     }
   };
+
+  if (progress !== null) return <RebuildingScreen done={progress.done} total={progress.total} />;
 
   return (
     <View style={styles.screen}>

@@ -40,7 +40,7 @@ async function savedPlan(mealTypes?: readonly MealType[]) {
   const { data } = openTestAppData();
   const profileId = await saveProfile(data, { name: 'ゆうま', targets: TARGETS, avoidTags: ['卵'] });
   const profile = (await loadProfile(data, profileId))!;
-  const plan = planMeals(
+  const plan = await planMeals(
     buildPlanRequest({
       recipes: RECIPES,
       profile,

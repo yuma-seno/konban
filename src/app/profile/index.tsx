@@ -17,6 +17,8 @@ import { carriedBody } from '../../onboarding/body';
 import { estimateTargets, type Activity, type Goal, type Sex } from '../../profile/estimate';
 import type { NutritionTargets } from '../../solver/types';
 import { colors, radius, spacing, typography } from '../../theme';
+import { useRebuild } from '../../plan/useRebuild';
+import { RebuildingScreen } from '../../ui/RebuildingScreen';
 import { Notice } from '../../ui/Shell';
 
 /** 入力のしかた。初心者は身体情報から目安を出し、玄人は数値を直接入れる。 */
@@ -55,6 +57,7 @@ export default function ProfileScreen() {
   const adding = params.new === '1';
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const { progress, rebuild } = useRebuild();
   const [notice, setNotice] = useState<string | null>(null);
 
   const [profileId, setProfileId] = useState<string | null>(null);
@@ -205,10 +208,22 @@ export default function ProfileScreen() {
         ...(limited === undefined ? {} : { maxPrepMin: limited }),
       };
 
+      let savedId: string;
       if (profileId === null) {
-        setProfileId(await saveProfile(data, input));
+        savedId = await saveProfile(data, input);
+        setProfileId(savedId);
       } else {
         await updateProfile(data, profileId, input);
+        savedId = profileId;
+      }
+
+      // 目標や体の情報が変わったので、この人の献立を組み直す。保存はもう済んでいる。
+      try {
+        await rebuild(savedId);
+      } catch (error) {
+        console.error('献立を組み直せませんでした', error);
+        setNotice('保存しました。献立を組み直せませんでした。もう一度保存してください。');
+        return;
       }
 
       if (adding) {
@@ -266,6 +281,8 @@ function parseId(value: string | string[] | undefined): string | null {
   // 押しても何も起きない状態にせず、ホームへ移る。
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const insets = useSafeAreaInsets();
+
+  if (progress !== null) return <RebuildingScreen done={progress.done} total={progress.total} />;
 
   return (
     <ScrollView
