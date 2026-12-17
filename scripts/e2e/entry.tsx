@@ -201,7 +201,7 @@ function homeMeals(screen: PlanScreenData, today: string): TodayMeal[] {
   const meals = dayMeals(screen.plan, today, screen.recipes, screen.steps);
   return HOME_MEALS.flatMap((mealType) => {
     const meal = meals.find((candidate) => candidate.slot.mealType === mealType);
-    return meal ? [{ mealType, name: meal.name }] : [];
+    return meal ? [{ mealType, name: meal.name, recipeId: meal.slot.recipeId }] : [];
   });
 }
 
