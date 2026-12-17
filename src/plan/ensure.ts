@@ -7,7 +7,7 @@
  * 同じ `savePlan` を同じ期間に対して通る。
  */
 import { addDays } from '../solver/model';
-import { planMeals } from '../solver/plan';
+import { planMeals, type PlanProgress } from '../solver/plan';
 import type { EngineRecipe } from '../solver/types';
 import type { AppData } from '../data/app';
 import { listPlans, loadPlan, savePlan, type PlanSummary, type StoredPlan } from '../data/plans';
@@ -52,14 +52,26 @@ export async function ensurePlanForDate(input: EnsurePlanInput): Promise<Ensured
     if (plan) return { plan, warnings: [] };
   }
 
+  return generateAndSavePlan(input);
+}
+
+/**
+ * 今日から組んで保存し、読み出す。同じ期間の献立があれば差し替わる(`savePlan`)。
+ * `onProgress` には組み終えた日数が1日ごとに届く。
+ */
+export async function generateAndSavePlan(
+  input: EnsurePlanInput,
+  onProgress?: PlanProgress,
+): Promise<EnsuredPlan> {
   const days = input.days ?? DEFAULT_PLAN_DAYS;
-  const generated = planMeals(
+  const generated = await planMeals(
     buildPlanRequest({
       recipes: input.recipes,
       profile: input.profile,
       startDate: input.today,
       days,
     }),
+    onProgress,
   );
   const planId = await savePlan(input.data, { profileId: input.profile.id, plan: generated });
   const plan = await loadPlan(input.data, planId);

@@ -231,7 +231,7 @@ describe('プロフィール保存→献立生成→申告→再計算→買い�
     expect(profile.maxPrepMin).toBe(MAX_PREP_MIN);
 
     // 2. プロフィールから献立を組み、保存する(§3.2)。
-    const plan = planMeals(
+    const plan = await planMeals(
       buildPlanRequest({
         recipes: RECIPES,
         profile,
@@ -274,7 +274,7 @@ describe('プロフィール保存→献立生成→申告→再計算→買い�
     const selectedOn = addDays(START, 4);
     const selection: FixedRecipeMeal = { date: selectedOn, mealType: 'lunch', recipeId: 'l-saba' };
 
-    const recomputed = planMeals(
+    const recomputed = await planMeals(
       buildRecoveryPlanRequest({
         recipes: RECIPES,
         profile,

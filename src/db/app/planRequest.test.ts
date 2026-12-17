@@ -31,7 +31,7 @@ async function savedPlan(mealTypes?: readonly MealType[]) {
   const { data } = openTestAppData();
   const profileId = await saveProfile(data, { name: 'ゆうま', targets: TARGETS, avoidTags: ['卵'] });
   const profile = (await loadProfile(data, profileId))!;
-  const plan = planMeals(
+  const plan = await planMeals(
     buildPlanRequest({
       recipes: RECIPES,
       profile,
@@ -99,7 +99,7 @@ describe('buildRecoveryPlanRequest', () => {
       label: '外食(焼肉)',
     };
 
-    const recomputed = planMeals(
+    const recomputed = await planMeals(
       buildRecoveryPlanRequest({ recipes: RECIPES, profile, plan: stored, declarations: [declaration] }),
     );
 
@@ -139,7 +139,7 @@ describe('buildRecoveryPlanRequest', () => {
   it('申告が空なら、同じ期間を最初から組み直す', async () => {
     const { profile, plan, stored } = await savedPlan();
 
-    const recomputed = planMeals(
+    const recomputed = await planMeals(
       buildRecoveryPlanRequest({ recipes: RECIPES, profile, plan: stored, declarations: [] }),
     );
 
@@ -157,7 +157,7 @@ describe('buildRecoveryPlanRequest', () => {
       ),
     };
 
-    const recomputed = planMeals(
+    const recomputed = await planMeals(
       buildRecoveryPlanRequest({
         recipes: RECIPES,
         profile,
@@ -185,7 +185,7 @@ describe('buildRecoveryPlanRequest', () => {
     const { profile, plan, stored } = await savedPlan(THREE_MEALS);
     const declaredOn = addDays(START, 2);
 
-    const recomputed = planMeals(
+    const recomputed = await planMeals(
       buildRecoveryPlanRequest({
         recipes: RECIPES,
         profile,
@@ -215,7 +215,7 @@ describe('buildRecoveryPlanRequest', () => {
 
     // 食タイプは保存した献立からしか広げない。申告の食タイプまで足すと、間食の枠を
     // 持たない済んだ日が空き枠になり、エンジンが食べていない間食で埋めてしまう。
-    expect(() =>
+    await expect(
       planMeals(
         buildRecoveryPlanRequest({
           recipes: RECIPES,
@@ -224,7 +224,7 @@ describe('buildRecoveryPlanRequest', () => {
           declarations: [eaten(addDays(START, 2), 'snack', '間食(プロテイン)')],
         }),
       ),
-    ).toThrow(PlanInputError);
+    ).rejects.toThrow(PlanInputError);
   });
 
   it('申告日より後に選び直した枠は、組み直しても選んだレシピのまま固定する', async () => {
@@ -242,7 +242,7 @@ describe('buildRecoveryPlanRequest', () => {
       recipeId: picked.id,
     };
 
-    const recomputed = planMeals(
+    const recomputed = await planMeals(
       buildRecoveryPlanRequest({
         recipes: RECIPES,
         profile,
@@ -280,7 +280,7 @@ describe('buildRecoveryPlanRequest', () => {
         recipe.mealType === 'dinner' && recipe.id !== before && !recipe.tags.includes('卵'),
     )!;
 
-    const recomputed = planMeals(
+    const recomputed = await planMeals(
       buildRecoveryPlanRequest({
         recipes: RECIPES,
         profile,

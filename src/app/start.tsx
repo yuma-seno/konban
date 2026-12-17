@@ -42,7 +42,9 @@ import {
 import { BodyScreen, GoalScreen, WelcomeScreen } from '../onboarding/screens';
 import type { Goal } from '../profile/estimate';
 import type { NutritionTargets } from '../solver/types';
+import { useRebuild } from '../plan/useRebuild';
 import { colors } from '../theme';
+import { RebuildingScreen } from '../ui/RebuildingScreen';
 
 type Step = 'welcome' | 'goal' | 'body';
 
@@ -58,6 +60,7 @@ export default function StartRoute() {
   const [typed, setTyped] = useState<NutritionTargets>(typedFrom(targetsFor(DEFAULT_BODY, 'maintain')));
   const [existing, setExisting] = useState<StoredProfile | null>(null);
   const [busy, setBusy] = useState(false);
+  const { progress, rebuild } = useRebuild();
   const [notice, setNotice] = useState<string | null>(null);
 
   // 既にプロフィールがあるかを読む。無ければようこそから、あれば指定の段から。
@@ -149,11 +152,15 @@ export default function StartRoute() {
 
     try {
       const data = openAppData();
+      let savedId: string;
       if (existing === null) {
-        await saveProfile(data, input);
+        savedId = await saveProfile(data, input);
       } else {
         await updateProfile(data, existing.id, input);
+        savedId = existing.id;
       }
+      // 目標や体の情報が変わったので、この人の献立を組み直す。
+      await rebuild(savedId);
       // 初回設定はそのまま献立の画面へ。設定から開いたときは設定に戻す。
       if (stepParam === 'body') router.back();
       else router.replace('/');
@@ -162,6 +169,8 @@ export default function StartRoute() {
       setBusy(false);
     }
   };
+
+  if (progress !== null) return <RebuildingScreen done={progress.done} total={progress.total} />;
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right', 'bottom']}>
