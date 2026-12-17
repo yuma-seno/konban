@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-17T11:37:22.818Z",
+  "generatedAt": "2026-12-17T11:38:34.817Z",
   "runNumber": "476",
   "issues": [
     {
@@ -169,14 +169,14 @@
           "number": 250,
           "title": "scripts の entry の置き場所をそろえ、置き場所の規則を README に書く",
           "url": "https://github.com/yuma-seno/konban/issues/250",
-          "state": "running",
+          "state": "done",
           "parent": 247,
           "children": [],
           "progress": {
             "done": 0,
             "total": 0
           },
-          "updatedAt": "2026-12-17T11:37:22Z",
+          "updatedAt": "2026-12-17T11:38:33Z",
           "prs": [
             {
               "number": 251,
@@ -215,10 +215,10 @@
         }
       ],
       "progress": {
-        "done": 1,
+        "done": 2,
         "total": 2
       },
-      "updatedAt": "2026-12-17T11:11:20Z",
+      "updatedAt": "2026-12-17T11:37:52Z",
       "prs": []
     },
     {
