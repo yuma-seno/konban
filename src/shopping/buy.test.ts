@@ -42,6 +42,15 @@ describe('planPurchase', () => {
     expect(plan.groups[0].items).toEqual([{ name: '玉ねぎ', g: 400 }]);
   });
 
+  it('調味料は「ある」なら量が少なくても出さず、「切れた」なら必要量を出す', () => {
+    const plan = planPurchase({
+      items: ITEMS,
+      pantry: [pantryItem('しょうゆ', 1), pantryItem('塩', 0)],
+      usePantry: true,
+    });
+    expect(plan.condiments).toEqual([{ name: '塩', g: 4 }]);
+  });
+
   it('買わないもの(水)は出さない', () => {
     const plan = planPurchase({ items: [{ name: '水', g: 200 }], pantry: [], usePantry: true });
     expect(plan).toEqual({ groups: [], condiments: [] });

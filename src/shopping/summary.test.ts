@@ -19,7 +19,6 @@ const ITEMS: ShoppingView = {
     { name: 'しょうゆ', g: 18 },
     { name: '塩', g: 4 },
   ],
-  low: null,
 };
 
 describe('shoppingSummary', () => {
@@ -56,7 +55,6 @@ describe('shoppingSummary', () => {
         kind: 'items',
         groups: [{ aisle: '肉・魚', items: [{ name: '鶏むね肉', g: 400 }] }],
         condiments: [],
-        low: null,
       },
     );
     expect(summary.more).toBe('');

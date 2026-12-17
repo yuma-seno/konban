@@ -15,6 +15,7 @@ import { Alert } from 'react-native';
 import {
   clearMigrationMark,
   deleteEverything,
+  describeSignInError,
   listProfiles,
   openAppData,
   type StoredProfile,
@@ -88,14 +89,14 @@ export default function SettingsRoute() {
             'この端末ではまだ Google サインインを使えません。データは端末の中だけに保存されます。',
           );
         } else if (result.status === 'failed') {
-          Alert.alert('サインインできません', messageOf(result.error));
+          Alert.alert('サインインできません', describeSignInError(result.error));
         } else if (result.status === 'signed-in') {
           // 同期先の文書と突き合わさった。アカウント行と人数を読み直す。
           setSignedIn(true);
           setProfiles(await listProfiles(openAppData()));
         }
       } catch (error: unknown) {
-        Alert.alert('サインインできません', messageOf(error));
+        Alert.alert('サインインできません', describeSignInError(error));
       }
     })();
   };

@@ -126,6 +126,8 @@ export interface PantryItem {
 /** 家にあるもの。 */
 export interface PantrySection {
   items: PantryItem[];
+  /** 基本の調味料を一度入れたか。入れ直さないための印で、消した調味料を戻さない。 */
+  condimentsSeeded?: boolean;
 }
 
 /** セクションの値の対応。 */

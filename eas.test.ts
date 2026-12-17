@@ -133,6 +133,9 @@ let scratch: string[] = [];
 /** チェックアウトの先端と、この run が配るコミット。run 48813336776 の実際の値。 */
 const HEAD_SHA = "60cd742aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const DISPATCHED_SHA = "7538f29bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+/** Google サインインのクライアント ID。ビルドに渡らないと実機でサインインできない。 */
+const GOOGLE_SECRETS = ["GOOGLE_WEB_CLIENT_ID", "GOOGLE_IOS_CLIENT_ID"];
+
 /** app.json の expo.version。タグ名と成果物の名前に出る。 */
 const appVersion: string = JSON.parse(
   readFileSync(new URL("./app.json", import.meta.url), "utf8"),
@@ -738,8 +741,9 @@ describe("config.yaml のアプリビルドのジョブ", () => {
     expect(byName["stores-ios"].secrets).toEqual([
       "EXPO_TOKEN",
       "EXPO_APPLE_TEAM_ID",
+      ...GOOGLE_SECRETS,
     ]);
-    expect(byName["stores-android"].secrets).toEqual(["EXPO_TOKEN"]);
+    expect(byName["stores-android"].secrets).toEqual(["EXPO_TOKEN", ...GOOGLE_SECRETS]);
     for (const entry of entries.filter((entry) =>
       entry.name.startsWith("stores-"),
     )) {

@@ -10,7 +10,7 @@ import type { AppData } from '../data/app';
 import { loadPlan, savePlan, type StoredPlan } from '../data/plans';
 import type { StoredProfile } from '../data/profiles';
 import { buildRecoveryPlanRequest } from '../db/app/planRequest';
-import { planMeals } from '../solver/plan';
+import { planMeals, type PlanProgress } from '../solver/plan';
 import type {
   EngineRecipe,
   FixedExternalMeal,
@@ -138,6 +138,8 @@ export interface RecomputeInput {
   declarations?: readonly FixedExternalMeal[];
   /** この操作で選び直した枠。 */
   selections?: readonly FixedRecipeMeal[];
+  /** 組み直しの進み具合(組み終えた日数)。作り直し中の画面が使う。 */
+  onProgress?: PlanProgress;
 }
 
 export interface RecomputedPlan {
@@ -167,7 +169,7 @@ export async function recomputeAndSave(input: RecomputeInput): Promise<Recompute
   const keepCarried = <T extends { date: string; mealType: MealType }>(items: readonly T[]) =>
     items.filter((item) => !replaced.has(slotKey(item)));
 
-  const plan = planMeals(
+  const plan = await planMeals(
     buildRecoveryPlanRequest({
       recipes: input.recipes,
       profile: input.profile,
@@ -175,6 +177,7 @@ export async function recomputeAndSave(input: RecomputeInput): Promise<Recompute
       declarations: [...keepCarried(carried.declarations), ...declared],
       selections: [...keepCarried(carried.selections), ...selected],
     }),
+    input.onProgress,
   );
 
   const planId = await savePlan(input.data, { profileId: input.profile.id, plan });

@@ -3,7 +3,7 @@
  * `src/screens/pantry/PantryScreen.tsx` が決める。
  *
  * 残量は「買った量 − レシピで使った量」の推定なので、ずれはここで手で直す
- * (編集 → − / + と削除)。買ったものは買い物リストのしるしから戻ってくる。
+ * (調味料は「ある／切れた」、ほかは編集 → − / + と削除)。買ったものは買い物リストのしるしから戻ってくる。
  */
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -16,10 +16,11 @@ import {
   listPantry,
   openAppData,
   removePantryItem,
+  seedBasicCondiments,
   setPantryQuantity,
   type PantryItem,
 } from '../data';
-import { quantityStep, stapleItem } from '../pantry/items';
+import { ingredientItem, quantityStep, toggledQuantity } from '../pantry/items';
 import { pantryGroups } from '../pantry/view';
 import { AddItemSheet } from '../screens/pantry/AddItemSheet';
 import { PantryScreen } from '../screens/pantry/PantryScreen';
@@ -37,7 +38,9 @@ export default function PantryRoute() {
 
   useEffect(() => {
     let alive = true;
-    listPantry(openAppData())
+    const data = openAppData();
+    seedBasicCondiments(data, todayIso(new Date()))
+      .then(() => listPantry(data))
       .then((saved) => {
         if (alive) setItems(saved);
       })
@@ -75,8 +78,8 @@ export default function PantryRoute() {
         <AddItemSheet
           existing={items.map((item) => item.name)}
           onClose={() => setAdding(false)}
-          onAdd={(name) => {
-            void add(name);
+          onAdd={(name, g) => {
+            void add(name, g);
           }}
         />
       ) : (
@@ -86,6 +89,9 @@ export default function PantryRoute() {
           onToggleEdit={() => setEditing((current) => !current)}
           onStep={(item, direction) => {
             void step(item, direction);
+          }}
+          onToggleHave={(item) => {
+            void toggleHave(item);
           }}
           onRemove={(item) => {
             void remove(item);
@@ -107,10 +113,13 @@ export default function PantryRoute() {
     await reload();
   }
 
-  async function add(name: string) {
-    const item = stapleItem(name, today);
-    if (!item) return;
-    await addPantryItem(openAppData(), item);
+  async function toggleHave(item: PantryItem) {
+    await setPantryQuantity(openAppData(), item.id, toggledQuantity(item));
+    await reload();
+  }
+
+  async function add(name: string, g: number) {
+    await addPantryItem(openAppData(), ingredientItem(name, today, g));
     setAdding(false);
     await reload();
   }

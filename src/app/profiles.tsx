@@ -18,7 +18,9 @@ import {
   type StoredProfile,
 } from '../data';
 import { ProfileListScreen } from '../screens/profile/ProfileListScreen';
+import { useRebuild } from '../plan/useRebuild';
 import { colors } from '../theme';
+import { RebuildingScreen } from '../ui/RebuildingScreen';
 import { Notice } from '../ui/Shell';
 
 export default function ProfilesRoute() {
@@ -26,6 +28,7 @@ export default function ProfilesRoute() {
   const [activeId, setActiveId] = useState<string | null>(null);
   /** 読み込みに失敗した理由。空の一覧を出すと、消えたように見える。 */
   const [failure, setFailure] = useState<string | null>(null);
+  const { progress, rebuild } = useRebuild();
 
   useEffect(() => {
     let alive = true;
@@ -46,6 +49,8 @@ export default function ProfilesRoute() {
       alive = false;
     };
   }, []);
+
+  if (progress !== null) return <RebuildingScreen done={progress.done} total={progress.total} />;
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right', 'bottom']}>
@@ -73,7 +78,9 @@ export default function ProfilesRoute() {
           onEdit={() =>
             router.push(activeId === null ? '/profile' : `/profile?id=${activeId}`)
           }
-          onRebuild={() => router.dismissTo('/')}
+          onRebuild={() => {
+            void rebuildActive();
+          }}
           onBack={() => {
             if (router.canGoBack()) {
               router.back();
@@ -85,6 +92,21 @@ export default function ProfilesRoute() {
       )}
     </SafeAreaView>
   );
+
+  /** 献立を組み直し、終わったらホームへ戻る。失敗したら一覧に理由を残す。 */
+  async function rebuildActive() {
+    if (activeId === null) {
+      router.dismissTo('/');
+      return;
+    }
+    try {
+      await rebuild(activeId);
+      router.dismissTo('/');
+    } catch (error) {
+      console.error('献立を組み直せませんでした', error);
+      setFailure('献立を組み直せませんでした。もう一度試してください。');
+    }
+  }
 
   async function select(id: string) {
     const data = openAppData();

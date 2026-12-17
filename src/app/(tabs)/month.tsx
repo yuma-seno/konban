@@ -52,6 +52,7 @@ function Month({ data, requested }: { data: PlanScreenData; requested?: string }
         meals: dayMeals(data.plan, selected, data.recipes, data.steps).map((meal) => ({
           mealType: meal.slot.mealType,
           name: meal.name,
+          recipeId: meal.slot.recipeId,
         })),
       }
     : null;
@@ -68,6 +69,9 @@ function Month({ data, requested }: { data: PlanScreenData; requested?: string }
       onNextMonth={() => setShown(shiftMonth(shown, 1))}
       onSelectDay={setSelected}
       onOpenDay={(date) => router.push(`/day/${date}`)}
+      onOpenMeal={(date, meal) =>
+        router.push(meal.recipeId === null ? `/day/${date}` : `/recipe/${meal.recipeId}`)
+      }
       onOpenShopping={(date) => router.push({ pathname: '/shopping', params: { from: date } })}
       onOpenNutrition={() => router.push('/nutrition')}
     />

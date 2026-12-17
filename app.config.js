@@ -19,11 +19,38 @@
  * @param {import('expo/config').ConfigContext} context
  * @returns {import('expo/config').ExpoConfig}
  */
-export default ({ config }) => ({
-  ...config,
-  extra: {
-    ...config.extra,
-    googleWebClientId: process.env.GOOGLE_WEB_CLIENT_ID ?? config.extra?.googleWebClientId ?? '',
-    googleIosClientId: process.env.GOOGLE_IOS_CLIENT_ID ?? config.extra?.googleIosClientId ?? '',
-  },
-});
+export default ({ config }) => {
+  const webClientId = process.env.GOOGLE_WEB_CLIENT_ID ?? config.extra?.googleWebClientId ?? '';
+  const iosClientId = process.env.GOOGLE_IOS_CLIENT_ID ?? config.extra?.googleIosClientId ?? '';
+  // ConfigContext の config は name / slug が省略可の型だが、app.json が持つので実際は揃っている。
+  const base = /** @type {import('expo/config').ExpoConfig} */ (config);
+  return {
+    ...base,
+    plugins: /** @type {NonNullable<import('expo/config').ExpoConfig['plugins']>} */ ([
+      ...(config.plugins ?? []),
+      ...googleSignInPlugins(iosClientId),
+    ]),
+    extra: {
+      ...config.extra,
+      googleWebClientId: webClientId,
+      googleIosClientId: iosClientId,
+    },
+  };
+};
+
+/**
+ * `@react-native-google-signin/google-signin` の config plugin。iOS のクライアント ID
+ * (`<数字>-<文字>.apps.googleusercontent.com`)の反転が URL スキーム
+ * (`com.googleusercontent.apps.<数字>-<文字>`)になる。plugin は `iosUrlScheme` が無いと
+ * prebuild で例外を投げるので、ID が無い・形が違うときは plugin ごと加えない
+ * (Android はネイティブモジュールの autolink で足り、iOS は stub に落ちる)。
+ *
+ * @param {string} iosClientId
+ * @returns {Array<[string, { iosUrlScheme: string }]>}
+ */
+export function googleSignInPlugins(iosClientId) {
+  const suffix = '.apps.googleusercontent.com';
+  if (!iosClientId.endsWith(suffix)) return [];
+  const iosUrlScheme = `com.googleusercontent.apps.${iosClientId.slice(0, -suffix.length)}`;
+  return [['@react-native-google-signin/google-signin', { iosUrlScheme }]];
+}

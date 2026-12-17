@@ -85,7 +85,20 @@ interface DayInput {
   target: NutritionTargets;
 }
 
-export function planMeals(request: PlanRequest): MealPlan {
+/** 1日ぶん進むたびに呼ばれる。`done` は組み終えた日数、`total` は全日数。 */
+export type PlanProgress = (done: number, total: number) => void;
+
+/** JS スレッドを一度空け、描画やタイマーに順番を回す。 */
+const yieldToEventLoop = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+/**
+ * 28日ぶんの計算は同期で続けると描画を止めるので、1日ごとに `await` で区切る。
+ * 結果は同期版と同じで、区切りは計算の順序を変えない。
+ */
+export async function planMeals(
+  request: PlanRequest,
+  onProgress?: PlanProgress,
+): Promise<MealPlan> {
   const { recipes, profile, startDate, days } = request;
   const mealTypes = request.mealTypes ?? MEAL_TYPES;
 
@@ -160,6 +173,8 @@ export function planMeals(request: PlanRequest): MealPlan {
       target,
       deviation: subtractNutrition(actual, target),
     });
+    onProgress?.(index + 1, dates.length);
+    await yieldToEventLoop();
   }
 
   const totalTarget = scaleTargets(profile.targets, days);

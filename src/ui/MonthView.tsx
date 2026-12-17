@@ -2,8 +2,8 @@
  * 月間カレンダー(designs/130/03-today-calendar の ⑤)。
  *
  * 数字を並べるのは日付だけで、その日の栄養は出さない。献立のある日は数字の下に
- * 短い印を置き、申告した日は琥珀にする(赤は使わない)。選んだ日は1枚のカードに
- * まとめ、3食の名前を札で見せる。カードが出せない日(献立が無い日)は、カードの
+ * 3食の点を置き、申告した日は琥珀にする(赤は使わない)。選んだ日は1枚のカードに
+ * まとめ、3食の名前を1行ずつ見せる。カードが出せない日(献立が無い日)は、カードの
  * 位置にその旨を出す。
  *
  * 選んだ日は地ではなく枠で囲む。地を敷くと、下に置いた印(献立・申告)が地に沈んで
@@ -14,7 +14,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { MealType } from '../solver/types';
 import { colors, typography } from '../theme';
-import { formatDayLabel, formatMealType, type MonthCell } from '../plan/view';
+import { DOT_MEAL_TYPES, formatDayLabel, formatMealType, type MonthCell } from '../plan/view';
 
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'] as const;
 
@@ -24,7 +24,7 @@ export interface MonthSummary {
   /** 「12月12日(金)」。 */
   dateLabel: string;
   mealCount: number;
-  meals: readonly { mealType: MealType; name: string }[];
+  meals: readonly { mealType: MealType; name: string; recipeId: string | null }[];
 }
 
 export function MonthView({
@@ -38,6 +38,7 @@ export function MonthView({
   onNextMonth,
   onSelectDay,
   onOpenDay,
+  onOpenMeal,
   onOpenShopping,
   onOpenNutrition,
 }: {
@@ -53,6 +54,8 @@ export function MonthView({
   onNextMonth: () => void;
   onSelectDay: (date: string) => void;
   onOpenDay: (date: string) => void;
+  /** 日のカードの1食。レシピの食事は詳細へ、申告した食事は1日詳細へ。 */
+  onOpenMeal: (date: string, meal: MonthSummary['meals'][number]) => void;
   /** その日の買い物リストへ。日付の長押しから入る。 */
   onOpenShopping: (date: string) => void;
   /** 栄養画面(#135)へ。デザイン ⑤ の右上の導線。 */
@@ -139,14 +142,18 @@ export function MonthView({
                 <Text style={styles.cardOpen}>開く ›</Text>
               </Pressable>
             </View>
-            <Text style={styles.cardNote}>{summary.mealCount}食</Text>
-            <View style={styles.chips}>
+            <View style={styles.meals}>
               {summary.meals.map((meal) => (
-                <View key={meal.mealType} style={styles.chip}>
-                  <Text style={styles.chipText} numberOfLines={1}>
-                    {`${formatMealType(meal.mealType)[0]}${meal.name}`}
-                  </Text>
-                </View>
+                <Pressable
+                  key={meal.mealType}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${formatMealType(meal.mealType)}の${meal.name}を開く`}
+                  onPress={() => onOpenMeal(summary.date, meal)}
+                  style={({ pressed }) => [styles.mealRow, pressed && styles.pressed]}
+                >
+                  <Text style={styles.mealType}>{formatMealType(meal.mealType)}</Text>
+                  <Text style={styles.mealName}>{meal.name}</Text>
+                </Pressable>
               ))}
             </View>
           </View>
@@ -159,7 +166,7 @@ export function MonthView({
           </View>
         )}
 
-        <Text style={styles.legend}>琥珀は、申告した日。</Text>
+        <Text style={styles.legend}>点は朝・昼・夕の順。琥珀は申告した食事、輪は献立に無い食事。</Text>
       </ScrollView>
     </View>
   );
@@ -179,8 +186,6 @@ function DayNumber({
   onLongPress: () => void;
 }) {
   const marked = day.cell !== null;
-  const declared = day.cell?.declared ?? false;
-  const markColor = declared ? colors.declared : colors.mark;
   return (
     <View style={styles.cell}>
       <Pressable
@@ -207,8 +212,29 @@ function DayNumber({
         >
           {day.dayOfMonth}
         </Text>
-        {marked && (
-          <View style={[styles.mark, { backgroundColor: isToday ? colors.surface : markColor }]} />
+        {day.cell && (
+          <View style={styles.dots}>
+            {DOT_MEAL_TYPES.map((type) => {
+              const state = day.cell!.meals[type];
+              return (
+                <View
+                  key={type}
+                  style={[
+                    styles.dot,
+                    state === 'none'
+                      ? { borderWidth: 1, borderColor: isToday ? colors.surface : colors.quiet }
+                      : {
+                          backgroundColor: isToday
+                            ? colors.surface
+                            : state === 'declared'
+                              ? colors.declared
+                              : colors.mark,
+                        },
+                  ]}
+                />
+              );
+            })}
+          </View>
         )}
       </Pressable>
     </View>
@@ -320,11 +346,15 @@ const styles = StyleSheet.create({
     fontWeight: typography.weight.semibold,
     color: colors.accent,
   },
-  mark: {
+  dots: {
+    flexDirection: 'row',
+    gap: 3,
     marginTop: 4,
-    width: 16,
-    height: 3,
-    borderRadius: 1.5,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   card: {
     marginTop: 22,
@@ -356,29 +386,32 @@ const styles = StyleSheet.create({
     lineHeight: 16,
     color: colors.textMuted,
   },
-  chips: {
+  meals: {
+    marginTop: 8,
+  },
+  mealRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 12,
+    gap: 12,
+    minHeight: 44,
+    paddingVertical: 10,
+    alignItems: 'center',
   },
-  chip: {
-    maxWidth: 94,
-    height: 24,
-    justifyContent: 'center',
-    paddingHorizontal: 10,
-    borderRadius: 12,
-    backgroundColor: colors.accentSoft,
+  mealType: {
+    width: 40,
+    fontSize: 13,
+    lineHeight: 20,
+    color: colors.textMuted,
   },
-  chipText: {
-    fontSize: 9.5,
-    lineHeight: 13,
+  mealName: {
+    flex: 1,
+    fontSize: 14,
+    lineHeight: 20,
     fontWeight: typography.weight.medium,
-    color: colors.accent,
+    color: colors.text,
   },
   legend: {
     marginTop: 34,
-    fontSize: 9,
+    fontSize: 11,
     lineHeight: 13,
     color: colors.quiet,
   },

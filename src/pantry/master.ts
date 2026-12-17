@@ -24,7 +24,7 @@ export const MARGIN_MINOR = 0.5;
 /** 食材1品について、店と買い方の側から決まること。 */
 export interface IngredientInfo {
   readonly aisle: Aisle;
-  /** 味を決める調味料。畳んで1行にし、残りが20%を切ったら買い物リストに上げる。 */
+  /** 味を決める調味料。畳んで1行にし、量ではなく「ある／切れた」で管理する。 */
   readonly condiment: boolean;
   /** 常備品。買ったその日から残量で管理する。 */
   readonly staple: boolean;
@@ -37,17 +37,22 @@ export interface IngredientInfo {
 }
 
 /**
- * 常備品。「食材を追加」の先頭に出し、1本買ったときの量を残量100%として数える
- * (`packageG`)。1本を使い切るまでに何度も献立に入るものだけを並べる。
+ * 基本の調味料。最初から「ある」にしておき(`seedBasicCondiments`)、買ったときの量を
+ * `packageG` に持つ。レシピが使う調味料のうち、どの家にもあるものだけを並べる。
  */
 export const PANTRY_STAPLES: readonly { readonly name: string; readonly packageG: number }[] = [
-  { name: 'しょうゆ', packageG: 500 },
   { name: '塩', packageG: 500 },
   { name: '砂糖', packageG: 500 },
-  { name: 'サラダ油', packageG: 900 },
-  { name: 'みりん', packageG: 500 },
+  { name: 'しょうゆ', packageG: 500 },
   { name: '味噌', packageG: 500 },
+  { name: 'みりん', packageG: 500 },
+  { name: '酢', packageG: 500 },
+  { name: '酒', packageG: 500 },
+  { name: 'サラダ油', packageG: 900 },
+  { name: 'ごま油', packageG: 100 },
+  { name: 'こしょう', packageG: 50 },
   { name: '塩こしょう', packageG: 100 },
+  { name: '顆粒だし', packageG: 100 },
 ];
 
 const VEGETABLES = [
@@ -137,6 +142,8 @@ const CONDIMENTS = [
   '顆粒だし',
   'オリーブオイル',
   '塩',
+  '酢',
+  'こしょう',
   'ポン酢',
   'ウスターソース',
   '中濃ソース',
@@ -216,4 +223,17 @@ const UNKNOWN: IngredientInfo = {
 /** 食材1品の情報。表に無ければ「その他」として扱う。 */
 export function ingredientInfo(name: string): IngredientInfo {
   return TABLE.get(name) ?? UNKNOWN;
+}
+
+/** マスタにある食材の名前。「食材を追加」の検索はここから探す。 */
+export const INGREDIENT_NAMES: readonly string[] = [...TABLE.keys()].filter(
+  (name) => TABLE.get(name)?.buyable,
+);
+
+/** 検索語を含む食材(前方一致を先に)。空の検索語は何も返さない。 */
+export function searchIngredients(query: string): string[] {
+  const q = query.trim();
+  if (q === '') return [];
+  const hits = INGREDIENT_NAMES.filter((name) => name.includes(q));
+  return [...hits.filter((n) => n.startsWith(q)), ...hits.filter((n) => !n.startsWith(q))];
 }

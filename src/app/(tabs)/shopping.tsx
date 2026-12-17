@@ -20,6 +20,7 @@ import { loadEngineRecipes } from '../../db/recipes/load';
 import {
   addPantryItem,
   listPantry,
+  seedBasicCondiments,
   loadActiveProfile,
   loadLatestPlan,
   loadPlan,
@@ -181,7 +182,6 @@ export default function ShoppingRoute() {
       <ShoppingScreen
         rangeLabel={summary.rangeLabel}
         summary={summary.summary}
-        low={view.kind === 'items' ? view.low : null}
         usePantry={usePantry}
         onTogglePantry={() => setUsePantry((current) => !current)}
         onChangeRange={() => setPicking(true)}
@@ -251,6 +251,7 @@ function findPurchase(
  */
 async function readSource(planId: string | null): Promise<Source> {
   const data = openAppData();
+  await seedBasicCondiments(data, todayIso(new Date()));
   const { recipes } = await openDatabases();
   const plan =
     planId === null ? await loadLatestPlanForActive() : await loadPlan(data, planId);

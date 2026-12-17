@@ -22,6 +22,7 @@ import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
+  describeSignInError,
   listProfiles,
   openAppData,
   saveProfile,
@@ -41,7 +42,9 @@ import {
 import { BodyScreen, GoalScreen, WelcomeScreen } from '../onboarding/screens';
 import type { Goal } from '../profile/estimate';
 import type { NutritionTargets } from '../solver/types';
+import { useRebuild } from '../plan/useRebuild';
 import { colors } from '../theme';
+import { RebuildingScreen } from '../ui/RebuildingScreen';
 
 type Step = 'welcome' | 'goal' | 'body';
 
@@ -57,6 +60,7 @@ export default function StartRoute() {
   const [typed, setTyped] = useState<NutritionTargets>(typedFrom(targetsFor(DEFAULT_BODY, 'maintain')));
   const [existing, setExisting] = useState<StoredProfile | null>(null);
   const [busy, setBusy] = useState(false);
+  const { progress, rebuild } = useRebuild();
   const [notice, setNotice] = useState<string | null>(null);
 
   // 既にプロフィールがあるかを読む。無ければようこそから、あれば指定の段から。
@@ -80,7 +84,7 @@ export default function StartRoute() {
         // ようこそと3択は初回だけ。設定からからだのことを開いたときは3段目だけ出す。
         if (stepParam !== 'body') router.replace('/');
       })
-      .catch((error: unknown) => setNotice(messageOf(error)));
+      .catch((error: unknown) => setNotice(describeSignInError(error)));
     return () => {
       alive = false;
     };
@@ -106,11 +110,11 @@ export default function StartRoute() {
       if (result.status === 'unavailable') {
         setNotice('この端末ではまだ Google サインインを使えません。データは端末の中だけに保存して、そのまま続けます。');
       } else if (result.status === 'failed') {
-        setNotice(messageOf(result.error));
+        setNotice(describeSignInError(result.error));
       }
       setStep('goal');
     } catch (error: unknown) {
-      setNotice(messageOf(error));
+      setNotice(describeSignInError(error));
     } finally {
       setBusy(false);
     }
@@ -148,19 +152,25 @@ export default function StartRoute() {
 
     try {
       const data = openAppData();
+      let savedId: string;
       if (existing === null) {
-        await saveProfile(data, input);
+        savedId = await saveProfile(data, input);
       } else {
         await updateProfile(data, existing.id, input);
+        savedId = existing.id;
       }
+      // 目標や体の情報が変わったので、この人の献立を組み直す。
+      await rebuild(savedId);
       // 初回設定はそのまま献立の画面へ。設定から開いたときは設定に戻す。
       if (stepParam === 'body') router.back();
       else router.replace('/');
     } catch (error: unknown) {
-      setNotice(messageOf(error));
+      setNotice(describeSignInError(error));
       setBusy(false);
     }
   };
+
+  if (progress !== null) return <RebuildingScreen done={progress.done} total={progress.total} />;
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right', 'bottom']}>
@@ -223,10 +233,6 @@ function check(values: BodyValues, mode: BodyMode, typed: NutritionTargets): str
     return `体重は ${LIMITS.weightKg.min}〜${LIMITS.weightKg.max} kg で入れてください。`;
   }
   return null;
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 const styles = StyleSheet.create({
