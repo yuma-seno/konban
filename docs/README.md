@@ -12,22 +12,3 @@
 | エージェント運用を知りたい | [agents.md](agents.md) |
 
 公開ページ(`index.html`(ホーム)・`support/`・`privacy/`・`terms/`)は [../site/](../site/) にあり、Cloudflare Workers が配ります(`/store/…` の旧 URL は `_redirects` で新 URL へ転送)。
-
-## 旧 README・旧文書 → 新ページ
-
-| 旧 | 新 |
-| --- | --- |
-| README「いまの状態」 | [README](../README.md)「いまの実装状況」「技術スタック」 |
-| README「開発の始め方」 | [README](../README.md)「最短の起動」、詳細は [development.md](development.md) |
-| README「主要コマンド」 | [README](../README.md)「基本の使い方」、全体は [commands.md](commands.md) |
-| README「実機ビルド(EAS Build)」 | [eas-build.md](eas-build.md) |
-| README「ストア提出」 | [store-submission.md](store-submission.md) |
-| README「人がやること」 | [store-submission.md](store-submission.md) |
-| README「シークレット」 | [store-submission.md](store-submission.md) |
-| README「レシピデータ」 | [recipes.md](recipes.md) |
-| README「構成」 | [README](../README.md)「構成」、詳細は [development.md](development.md) |
-| README「ローカルDBを2つに分ける理由」 | [data-layer.md](data-layer.md) |
-| README「Google サインインの設定」 | [google-signin.md](google-signin.md) |
-| README「エージェント運用」 | [agents.md](agents.md) |
-| `docs/148-data-layer-decisions.md` | [decisions/148-data-layer.md](decisions/148-data-layer.md) |
-| `designs/cloudflare-r2-setup.md` | [r2-setup.md](r2-setup.md) |
