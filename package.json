@@ -23,7 +23,8 @@
     "test:e2e": "vitest run e2e",
     "screens": "node scripts/screens.mjs",
     "screenshots": "node scripts/screenshots.mjs",
-    "screenshots:shopping": "node scripts/screenshots-shopping.mjs"
+    "screenshots:shopping": "node scripts/screenshots-shopping.mjs",
+    "site:images": "node scripts/site-images.mjs"
   },
   "dependencies": {
     "@react-native-google-signin/google-signin": "^17.0.0",

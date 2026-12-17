@@ -3,17 +3,23 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>コンバン</title>
+    <meta name="color-scheme" content="light dark" />
+    <title>コンバン - 1か月の献立と買い物リスト</title>
     <meta
       name="description"
-      content="1ヶ月ぶんの献立を栄養の制約から組み立て、買い物リストを作るアプリ「コンバン」。"
+      content="1か月ぶんの献立を栄養の目標から先に組み立て、買い物リストは3日分ずつ出すアプリ「コンバン」。外食した日は近いものを申告するだけ。"
     />
+    <meta property="og:title" content="コンバン - 1か月の献立と買い物リスト" />
+    <meta property="og:description" content="今夜のごはんを、決めておく。1か月ぶんの献立と、3日分ずつの買い物リスト。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/img/icon-512.png" />
+    <link rel="icon" type="image/png" href="/img/icon-48.png" />
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
     <header class="site-header">
-      <div class="wrap">
-        <a class="brand" href="/">コンバン</a>
+      <div class="wrap wide">
+        <a class="brand" href="/"><img src="/img/icon-48.png" alt="" width="32" height="32" />コンバン</a>
         <nav class="site-nav" aria-label="サイト内">
           <ul>
             <li><a href="/support/">サポート</a></li>
@@ -24,31 +30,144 @@
       </div>
     </header>
 
-    <main class="wrap">
-      <h1>コンバン</h1>
-      <p class="lead">
-        献立の提案と買い物リストのアプリです。
-      </p>
+    <main>
+      <section class="hero">
+        <div class="wrap wide">
+          <div class="hero-copy">
+            <img class="hero-icon" src="/img/icon-512.png" alt="コンバンのアイコン" width="88" height="88" />
+            <h1>コンバン</h1>
+            <p class="tagline">今夜のごはんを、決めておく。</p>
+            <p class="summary">
+              1か月ぶんの献立を、栄養の目標から先に組み立てます。買い物リストは3日分ずつ。毎日の「何にしよう」を減らすアプリです。
+            </p>
+            <ul class="badges">
+              <li>献立は開いた時点で決まっている</li>
+              <li>毎日の記録は要らない</li>
+              <li>アカウントなしで使える</li>
+            </ul>
+          </div>
+          <img
+            class="hero-shot"
+            src="/img/screen-home.png"
+            alt="コンバンの今日の画面。朝食・昼食・夕食の3食の献立が並んでいる。"
+            width="601"
+            height="1400"
+          />
+        </div>
+      </section>
 
-      <h2>できること</h2>
-      <p>
-        1ヶ月ぶんの献立を、栄養の制約から組み立てます。外食や自炊をしなかった日があっても、残りの日程で帳尻を合わせるので、毎日の記録を続ける必要はありません。献立からは、期間を選んで買い物リストを作れます。
-      </p>
-      <p>
-        本アプリは端末の中で完結して動き、プロフィールと献立を開発者のサーバーへ送ることはありません。
-      </p>
+      <section class="section" id="features">
+        <div class="wrap wide">
+          <h2>コンバンでできること</h2>
+          <p class="sub">献立づくりの手間を、ぜんぶ先に済ませておきます。</p>
+          <ul class="features">
+            <li>
+              <span class="mark" aria-hidden="true">月</span>
+              <h3>1か月ぶんの献立を、先に組む</h3>
+              <p>朝・昼・夕の3食を、年齢と体格から決めた栄養の目標に合わせて並べます。その日のメニューを選ぶ作業はありません。</p>
+            </li>
+            <li>
+              <span class="mark" aria-hidden="true">買</span>
+              <h3>買い物リストは3日分ずつ</h3>
+              <p>野菜、肉と魚、乳製品と卵の順に並ぶので、売り場を行き来せずに済みます。調味料と、家にあるものは外れています。</p>
+            </li>
+            <li>
+              <span class="mark" aria-hidden="true">外</span>
+              <h3>外食した日は、申告するだけ</h3>
+              <p>近いものを選ぶだけで、グラムの入力も写真も要りません。その日から先の献立を、自動で組み直します。</p>
+            </li>
+            <li>
+              <span class="mark" aria-hidden="true">栄</span>
+              <h3>栄養は、ひと目で</h3>
+              <p>たんぱく質・脂質・炭水化物に加えて、ビタミンとミネラルまで。今日・今週・今月を切り替えられ、月末には結果を1枚にまとめます。</p>
+            </li>
+            <li>
+              <span class="mark" aria-hidden="true">家</span>
+              <h3>家族で1台でも</h3>
+              <p>プロフィールを分けられます。栄養の目標は、人ごとに決められます。</p>
+            </li>
+            <li>
+              <span class="mark" aria-hidden="true">雲</span>
+              <h3>Google ドライブで引き継ぎ</h3>
+              <p>Google でサインインすると、データを自分の Google ドライブのアプリ専用フォルダに預けられます。機種変更でも、続きから使えます。</p>
+            </li>
+          </ul>
+        </div>
+      </section>
 
-      <h2>案内</h2>
-      <ul>
-        <li><a href="/support/">サポート</a>:よくある質問とお問い合わせ先</li>
-        <li><a href="/privacy/">プライバシーポリシー</a></li>
-        <li><a href="/terms/">利用規約</a></li>
-      </ul>
+      <section class="section" id="screens">
+        <div class="wrap wide">
+          <h2>アプリの画面</h2>
+          <p class="sub">見た目は、夜の食卓のように落ち着いた緑とあたたかい白。</p>
+          <ul class="shots">
+            <li>
+              <img src="/img/screen-home.png" alt="今日の画面。今日の3食と、食べたものの記録の入口。" width="601" height="1400" loading="lazy" />
+              <strong>今日の3食</strong>
+              <span>開くと、今日の献立が決まっています。</span>
+            </li>
+            <li>
+              <img src="/img/screen-shopping.png" alt="買い物リストの画面。3日分の食材が売り場の順に並んでいる。" width="601" height="1400" loading="lazy" />
+              <strong>買い物リスト</strong>
+              <span>3日分ずつ。売り場の順に並びます。</span>
+            </li>
+            <li>
+              <img src="/img/screen-nutrition.png" alt="栄養の画面。ビタミンとミネラルまで同じ画面で見られる。" width="601" height="1400" loading="lazy" />
+              <strong>栄養</strong>
+              <span>ビタミンとミネラルまで見られます。</span>
+            </li>
+            <li>
+              <img src="/img/screen-declare.png" alt="外食の申告の画面。近い料理を選ぶだけで残りの献立を組み直す。" width="601" height="1400" loading="lazy" />
+              <strong>外食の申告</strong>
+              <span>近いものを選ぶだけ。残りを組み直します。</span>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="section" id="start">
+        <div class="wrap wide">
+          <h2>使い始め方</h2>
+          <p class="sub">はじめの設定は、1分ほどです。</p>
+          <ol class="steps">
+            <li>
+              <strong>アプリを入れる</strong>
+              <span>iPhone は App Store、Android は Google Play から入れます。</span>
+            </li>
+            <li>
+              <strong>始め方を選ぶ</strong>
+              <span>「Googleでつづける」か「アカウントを作らずに始める」を選びます。どちらでも、機能は同じです。</span>
+            </li>
+            <li>
+              <strong>年齢と体格を入れる</strong>
+              <span>栄養の目標を、アプリが計算します。避けたい食材も選べます。</span>
+            </li>
+            <li>
+              <strong>献立を開く</strong>
+              <span>1か月ぶんの献立ができています。買い物リストは、期間を選んで出します。</span>
+            </li>
+          </ol>
+          <p class="store">App Store と Google Play のリンクは、公開しだいここに載せます。</p>
+        </div>
+      </section>
+
+      <section class="section" id="privacy">
+        <div class="wrap wide">
+          <h2>データの扱い</h2>
+          <p class="sub">預けるのは、あなたの Google ドライブだけです。</p>
+          <ul class="trust">
+            <li>プロフィールと献立は、端末の中に保存します。広告も、アクセス解析も入れていません。</li>
+            <li>Google でサインインしたときだけ、あなたの Google ドライブの「アプリ専用フォルダ」に同じデータを置きます。ドライブのほかのファイルは見えません。</li>
+            <li>開発者のサーバーには、利用者のデータを送りません。</li>
+          </ul>
+          <p class="more"><a href="/privacy/">プライバシーポリシーを読む</a></p>
+        </div>
+      </section>
     </main>
 
     <footer class="site-footer">
-      <div class="wrap">
+      <div class="wrap wide">
         <span>提供: yuma-seno</span>
+        <a href="/">ホーム</a>
         <a href="/support/">サポート</a>
         <a href="/privacy/">プライバシーポリシー</a>
         <a href="/terms/">利用規約</a>
