@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-17T10:48:52.048Z",
-  "runNumber": "469",
+  "generatedAt": "2026-12-17T10:49:53.314Z",
+  "runNumber": "470",
   "issues": [
     {
       "number": 223,
@@ -169,14 +169,14 @@
           "number": 248,
           "title": "公開ページを docs/ から site/ へ移す",
           "url": "https://github.com/yuma-seno/konban/issues/248",
-          "state": "open",
+          "state": "running",
           "parent": 247,
           "children": [],
           "progress": {
             "done": 0,
             "total": 0
           },
-          "updatedAt": "2026-12-17T10:48:15Z",
+          "updatedAt": "2026-12-17T10:49:52Z",
           "prs": []
         }
       ],
