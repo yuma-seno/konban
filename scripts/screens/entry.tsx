@@ -176,12 +176,13 @@ function monthContent() {
             date: TODAY,
             dateLabel: formatDayLabel(TODAY),
             mealCount: meals.length,
-            meals: meals.map((meal) => ({ mealType: meal.slot.mealType, name: meal.name })),
+            meals: meals.map((meal) => ({ mealType: meal.slot.mealType, name: meal.name, recipeId: meal.slot.recipeId })),
           }}
           onPrevMonth={noop}
           onNextMonth={noop}
           onSelectDay={noop}
           onOpenDay={noop}
+          onOpenMeal={noop}
           onOpenShopping={noop}
           onOpenNutrition={noop}
         />
@@ -268,8 +269,8 @@ function recordedContent() {
           failure={null}
           onBack={noop}
           onOpenMeal={noop}
-        onRecord={noop}
-        onOpenShopping={noop}
+          onRecord={noop}
+          onOpenShopping={noop}
       />
     </Screen>
   );

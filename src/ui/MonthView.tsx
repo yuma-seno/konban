@@ -24,7 +24,7 @@ export interface MonthSummary {
   /** 「12月12日(金)」。 */
   dateLabel: string;
   mealCount: number;
-  meals: readonly { mealType: MealType; name: string }[];
+  meals: readonly { mealType: MealType; name: string; recipeId: string | null }[];
 }
 
 export function MonthView({
@@ -38,6 +38,7 @@ export function MonthView({
   onNextMonth,
   onSelectDay,
   onOpenDay,
+  onOpenMeal,
   onOpenShopping,
   onOpenNutrition,
 }: {
@@ -53,6 +54,8 @@ export function MonthView({
   onNextMonth: () => void;
   onSelectDay: (date: string) => void;
   onOpenDay: (date: string) => void;
+  /** 日のカードの1食。レシピの食事は詳細へ、申告した食事は1日詳細へ。 */
+  onOpenMeal: (date: string, meal: MonthSummary['meals'][number]) => void;
   /** その日の買い物リストへ。日付の長押しから入る。 */
   onOpenShopping: (date: string) => void;
   /** 栄養画面(#135)へ。デザイン ⑤ の右上の導線。 */
@@ -142,11 +145,17 @@ export function MonthView({
             <Text style={styles.cardNote}>{summary.mealCount}食</Text>
             <View style={styles.chips}>
               {summary.meals.map((meal) => (
-                <View key={meal.mealType} style={styles.chip}>
+                <Pressable
+                  key={meal.mealType}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${formatMealType(meal.mealType)}の${meal.name}を開く`}
+                  onPress={() => onOpenMeal(summary.date, meal)}
+                  style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
+                >
                   <Text style={styles.chipText} numberOfLines={1}>
                     {`${formatMealType(meal.mealType)[0]}${meal.name}`}
                   </Text>
-                </View>
+                </Pressable>
               ))}
             </View>
           </View>
