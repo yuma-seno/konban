@@ -122,6 +122,7 @@ function Screen({ name }: { name: string }) {
           editing={false}
           onToggleEdit={noop}
           onStep={noop}
+          onToggleHave={noop}
           onRemove={noop}
           onAdd={noop}
           onBack={noop}
@@ -134,6 +135,7 @@ function Screen({ name }: { name: string }) {
           editing
           onToggleEdit={noop}
           onStep={noop}
+          onToggleHave={noop}
           onRemove={noop}
           onAdd={noop}
           onBack={noop}

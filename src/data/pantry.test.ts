@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { emptyUserData, parseUserData } from './document';
-import { addPantryItem, listPantry, removePantryItem, setPantryQuantity } from './pantry';
+import {
+  addPantryItem,
+  listPantry,
+  removePantryItem,
+  seedBasicCondiments,
+  setPantryQuantity,
+} from './pantry';
 import { openTestAppData } from './testing';
 
 const SOY = {
@@ -65,5 +71,36 @@ describe('pantry', () => {
     expect(await listPantry(reopen(file.content))).toEqual([
       { ...SOY, id, name: '卵', quantity: 200, expiresAt: '2026-01-05' },
     ]);
+  });
+
+  describe('基本の調味料', () => {
+    const TODAY = '2026-06-01';
+
+    it('最初に「ある」で入り、既にあるものは重ねない', async () => {
+      const { data } = openTestAppData();
+      await addPantryItem(data, SOY);
+
+      await seedBasicCondiments(data, TODAY);
+
+      const items = await listPantry(data);
+      const names = items.map((item) => item.name);
+      expect(names).toEqual(expect.arrayContaining(['塩', '砂糖', 'しょうゆ', '味噌', 'みりん', '酢', '酒']));
+      expect(names.filter((name) => name === 'しょうゆ')).toHaveLength(1);
+      expect(items.every((item) => item.quantity > 0)).toBe(true);
+    });
+
+    it('一度だけ入り、消した後に開き直しても戻らない', async () => {
+      const { data, file } = openTestAppData();
+      await seedBasicCondiments(data, TODAY);
+      const salt = (await listPantry(data)).find((item) => item.name === '塩')!;
+
+      await removePantryItem(data, salt.id);
+      await seedBasicCondiments(data, TODAY);
+      expect((await listPantry(data)).some((item) => item.name === '塩')).toBe(false);
+
+      const reopened = reopen(file.content);
+      await seedBasicCondiments(reopened, TODAY);
+      expect((await listPantry(reopened)).some((item) => item.name === '塩')).toBe(false);
+    });
   });
 });

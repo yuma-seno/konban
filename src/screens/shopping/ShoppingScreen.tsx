@@ -9,7 +9,6 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import type { LowCondiment } from '../../shopping/view';
 import type { AisleGroup } from '../../shopping/aisles';
 import type { Purchase } from '../../shopping/buy';
 import { colors, radius, spacing, typography } from '../../theme';
@@ -19,7 +18,6 @@ export interface ShoppingScreenProps {
   rangeLabel: string;
   /** 「3日分 ・ 18品 ・ 調味料を除く」。 */
   summary: string;
-  low: LowCondiment | null;
   usePantry: boolean;
   onTogglePantry: () => void;
   onChangeRange: () => void;
@@ -36,7 +34,6 @@ export interface ShoppingScreenProps {
 export function ShoppingScreen({
   rangeLabel,
   summary,
-  low,
   usePantry,
   onTogglePantry,
   onChangeRange,
@@ -77,7 +74,6 @@ export function ShoppingScreen({
         </Pressable>
       </View>
 
-      {low ? <LowLine condiment={low} /> : null}
 
       <Pressable
         accessibilityRole="switch"
@@ -137,17 +133,6 @@ export function ShoppingScreen({
         </View>
       ) : null}
     </ScrollView>
-  );
-}
-
-/** 買い物リストの上に出す1行。いちばん残りが少ない調味料だけ。 */
-function LowLine({ condiment }: { condiment: LowCondiment }) {
-  return (
-    <View style={styles.low}>
-      <View style={styles.lowDot} />
-      <Text style={styles.lowText}>{condiment.name}が、そろそろ切れます</Text>
-      <Text style={styles.lowPercent}>残り {condiment.percent}%</Text>
-    </View>
   );
 }
 
@@ -237,33 +222,6 @@ const styles = StyleSheet.create({
     lineHeight: typography.lineHeight.caption,
     fontWeight: typography.weight.semibold,
     color: colors.accent,
-  },
-  low: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.noticeSoft,
-  },
-  lowDot: {
-    width: 8,
-    height: 8,
-    borderRadius: radius.full,
-    backgroundColor: colors.notice,
-  },
-  lowText: {
-    flex: 1,
-    fontSize: typography.size.caption,
-    lineHeight: typography.lineHeight.caption,
-    fontWeight: typography.weight.medium,
-    color: colors.notice,
-  },
-  lowPercent: {
-    fontSize: typography.size.caption,
-    lineHeight: typography.lineHeight.caption,
-    color: colors.notice,
   },
   toggleRow: {
     flexDirection: 'row',

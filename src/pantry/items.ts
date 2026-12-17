@@ -44,7 +44,7 @@ export function fromPurchase(
   };
 }
 
-/** 常備品を1本買ったときの行。「食材を追加」から選んだときに作る。 */
+/** 基本の調味料1品を「ある」で入れた行。 */
 export function stapleItem(name: string, today: string): PantryItem | null {
   const staple = PANTRY_STAPLES.find((candidate) => candidate.name === name);
   if (!staple) return null;
@@ -55,6 +55,33 @@ export function stapleItem(name: string, today: string): PantryItem | null {
     unit: 'g',
     expiresAt: addDays(today, ingredientInfo(name).shelfLifeDays),
   };
+}
+
+/**
+ * 「食材を追加」で選んだ食材の行。調味料は量を持たず「ある」で入れる(基本の調味料は
+ * 1本ぶん、それ以外は1)。ほかは入力された量(g)。
+ */
+export function ingredientItem(name: string, today: string, g: number): PantryItem {
+  const staple = stapleItem(name, today);
+  if (staple) return staple;
+  const amount = ingredientInfo(name).condiment ? 1 : g;
+  return {
+    name,
+    quantity: amount,
+    purchased: amount,
+    unit: 'g',
+    expiresAt: addDays(today, ingredientInfo(name).shelfLifeDays),
+  };
+}
+
+/** 調味料が切れているか。調味料は量ではなく、0 を「切れた」、それ以外を「ある」と読む。 */
+export function isOut(item: PantryItem): boolean {
+  return item.quantity <= 0;
+}
+
+/** 調味料の「ある／切れた」を入れ替えた後の残量。「ある」に戻すときは買った量に戻す。 */
+export function toggledQuantity(item: PantryItem): number {
+  return isOut(item) ? Math.max(1, item.purchased) : 0;
 }
 
 /**

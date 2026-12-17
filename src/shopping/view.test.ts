@@ -46,20 +46,16 @@ describe('shoppingView', () => {
       kind: 'items',
       groups: [{ aisle: '野菜', items: [{ name: '玉ねぎ', g: 200 }] }],
       condiments: [{ name: 'しょうゆ', g: 20 }],
-      low: null,
     });
   });
 
-  it('少なくなった調味料があれば、上に出す1行を添える', () => {
-    const view = shoppingView(
-      request({
-        meals: [{ date: '2026-01-05', recipeId: 'stew' }],
-        pantry: [pantryItem('しょうゆ', 90, 500)],
-      }),
-    );
+  it('「ある」調味料は出さず、「切れた」調味料は出す', () => {
+    const meals = [{ date: '2026-01-05', recipeId: 'stew' }];
+    const have = shoppingView(request({ meals, pantry: [pantryItem('しょうゆ', 5, 500)] }));
+    const out = shoppingView(request({ meals, pantry: [pantryItem('しょうゆ', 0, 500)] }));
 
-    expect(view.kind).toBe('items');
-    expect(view.kind === 'items' && view.low).toEqual({ name: 'しょうゆ', percent: 18 });
+    expect(have.kind === 'items' && have.condiments).toEqual([]);
+    expect(out.kind === 'items' && out.condiments).toEqual([{ name: 'しょうゆ', g: 10 }]);
   });
 
   it('範囲内に食事が無ければ空(献立がまだ無いときも同じ)', () => {
