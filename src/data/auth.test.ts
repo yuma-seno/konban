@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createGoogleAuth, type GoogleAuthProvider, type GoogleTokens } from './auth';
+import { createGoogleAuth, describeSignInError, type GoogleAuthProvider, type GoogleTokens } from './auth';
 import { memoryTokenStorage } from './testing';
 
 const NOW = Date.parse('2026-01-02T00:00:00.000Z');
@@ -110,5 +110,21 @@ describe('googleAuth', () => {
     const auth = createGoogleAuth({ provider: provider().provider, storage, now: () => NOW });
 
     expect(await auth.accessToken()).toBeNull();
+  });
+});
+
+describe('describeSignInError', () => {
+  it('コードがあれば文言に含める', () => {
+    const error = Object.assign(new Error('失敗'), { code: 'SIGN_IN_REQUIRED' });
+    expect(describeSignInError(error)).toBe('失敗 [SIGN_IN_REQUIRED]');
+  });
+
+  it('DEVELOPER_ERROR には SHA-1 未登録の可能性を添える', () => {
+    const error = Object.assign(new Error('失敗'), { code: 'DEVELOPER_ERROR' });
+    expect(describeSignInError(error)).toBe('失敗 [DEVELOPER_ERROR](SHA-1 が未登録の可能性があります)');
+  });
+
+  it('コードが無ければメッセージだけ', () => {
+    expect(describeSignInError(new Error('失敗'))).toBe('失敗');
   });
 });
