@@ -1,7 +1,8 @@
 {
   "schemaVersion": 1,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-17T04:39:07.102Z",
+  "generatedAt": "2026-12-17T08:09:17.439Z",
+  "runNumber": "164",
   "issues": [
     {
       "number": 223,
@@ -156,6 +157,20 @@
           "updatedAt": "2026-12-17T04:19:21Z"
         }
       ]
+    },
+    {
+      "number": 241,
+      "title": "公開ページの URL をきれいな形に整える（ホーム・サポート・プライバシー・利用規約）",
+      "url": "https://github.com/yuma-seno/konban/issues/241",
+      "state": "running",
+      "parent": null,
+      "children": [],
+      "progress": {
+        "done": 0,
+        "total": 0
+      },
+      "updatedAt": "2026-12-17T08:09:16Z",
+      "prs": []
     },
     {
       "number": 225,
