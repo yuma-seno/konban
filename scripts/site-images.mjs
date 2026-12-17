@@ -1,9 +1,9 @@
 /**
- * 公開ページ(docs/)に載せる画像を作る(#245)。
+ * 公開ページ(site/)に載せる画像を作る(#245)。
  *
  * `store-assets/play-*.png`(ストア用のスクリーンショット。画面は `scripts/screenshots*.mjs` で
  * 撮ったもの)から、見出しの帯を除いた「端末の枠つきの画面」だけを切り出し、角を丸く透過して
- * `docs/img/screen-*.png` に書く。アイコンも同じ元から写す。
+ * `site/img/screen-*.png` に書く。アイコンも同じ元から写す。
  *
  *   node scripts/site-images.mjs
  */
@@ -30,7 +30,7 @@ function coverage(x, y) {
   return Math.max(0, Math.min(1, RADIUS - dist + 0.5));
 }
 
-const outDir = join(ROOT, 'docs/img');
+const outDir = join(ROOT, 'site/img');
 mkdirSync(outDir, { recursive: true });
 
 for (const [name, source] of Object.entries(SCREENS)) {

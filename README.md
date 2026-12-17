@@ -95,7 +95,8 @@ recipes/         レシピDBの正(YAML。1 ファイル 1 レシピ)
 assets/db/       同梱レシピDB(生成物)
 scripts/         db:validate / db:recipes / 画面スクリプトなどの小さな道具
 store-assets/    ストア掲載用の画像と文言
-docs/            ドキュメント
+docs/            開発者向けドキュメント
+site/            公開ページ(Cloudflare Workers で配信)
 ```
 
 ## ドキュメント

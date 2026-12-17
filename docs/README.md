@@ -11,7 +11,7 @@
 | ストア提出を担う | [store-submission.md](store-submission.md)、[eas-build.md](eas-build.md)、[google-signin.md](google-signin.md)、[r2-setup.md](r2-setup.md) |
 | エージェント運用を知りたい | [agents.md](agents.md) |
 
-`index.html`(ホーム)・`support/`・`privacy/`・`terms/` はストア用の公開ページで、Cloudflare Workers が配ります(`/store/…` の旧 URL は `_redirects` で新 URL へ転送)。
+公開ページ(`index.html`(ホーム)・`support/`・`privacy/`・`terms/`)は [../site/](../site/) にあり、Cloudflare Workers が配ります(`/store/…` の旧 URL は `_redirects` で新 URL へ転送)。
 
 ## 旧 README・旧文書 → 新ページ
 

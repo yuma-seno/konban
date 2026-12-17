@@ -1,17 +1,17 @@
-// ストア用ページ(docs/)の配信先。Cloudflare Workers の静的アセットとして配る。
+// ストア用ページ(site/)の配信先。Cloudflare Workers の静的アセットとして配る。
 //
-// 配るのは docs/ の中身そのままで、ビルドは挟まない。docs/ の木がそのまま公開される
+// 配るのは site/ の中身そのままで、ビルドは挟まない。site/ の木がそのまま公開される
 // ことが、store-pages.test.ts のリンク検証の前提になっている(テストが見ているのは
 // 公開されるファイルそのもの)。
 //
 // 配信は scripts/store-cd.sh が行う(config.yaml の `deploy.on_merge` の `store` と
 // `deploy.on_demand` の `store-republish`)。`wrangler deploy` をここから直接叩かないのは、
-// docs/ もこのファイルも変わっていない push で配らないため(このファイルの変更でも
+// site/ もこのファイルも変わっていない push で配らないため(このファイルの変更でも
 // 配信が走る)。
 {
   "name": "konban-store",
   "compatibility_date": "2026-11-01",
   "assets": {
-    "directory": "./docs"
+    "directory": "./site"
   }
 }
