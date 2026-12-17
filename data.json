@@ -1,9 +1,33 @@
 {
   "schemaVersion": 1,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-17T08:15:56.351Z",
+  "generatedAt": "2026-12-17T08:17:00.071Z",
   "runNumber": "466",
   "issues": [
+    {
+      "number": 241,
+      "title": "公開ページの URL をきれいな形に整える（ホーム・サポート・プライバシー・利用規約）",
+      "url": "https://github.com/yuma-seno/konban/issues/241",
+      "state": "needs",
+      "parent": null,
+      "children": [],
+      "progress": {
+        "done": 0,
+        "total": 0
+      },
+      "updatedAt": "2026-12-17T08:16:58Z",
+      "prs": [
+        {
+          "number": 244,
+          "title": "公開ページの URL を /, /support/, /privacy/, /terms/ に整える",
+          "url": "https://github.com/yuma-seno/konban/pull/244",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-17T08:15:41Z"
+        }
+      ]
+    },
     {
       "number": 223,
       "title": "実際に使えるレベルにブラッシュアップして",
@@ -155,30 +179,6 @@
           "draft": false,
           "checks": "PENDING",
           "updatedAt": "2026-12-17T04:19:21Z"
-        }
-      ]
-    },
-    {
-      "number": 241,
-      "title": "公開ページの URL をきれいな形に整える（ホーム・サポート・プライバシー・利用規約）",
-      "url": "https://github.com/yuma-seno/konban/issues/241",
-      "state": "running",
-      "parent": null,
-      "children": [],
-      "progress": {
-        "done": 0,
-        "total": 0
-      },
-      "updatedAt": "2026-12-17T08:15:55Z",
-      "prs": [
-        {
-          "number": 244,
-          "title": "公開ページの URL を /, /support/, /privacy/, /terms/ に整える",
-          "url": "https://github.com/yuma-seno/konban/pull/244",
-          "state": "MERGED",
-          "draft": false,
-          "checks": "PENDING",
-          "updatedAt": "2026-12-17T08:15:41Z"
         }
       ]
     },
