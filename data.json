@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-17T02:18:16.402Z",
-  "runNumber": "463",
+  "generatedAt": "2026-12-17T04:20:36.408Z",
+  "runNumber": "464",
   "issues": [
     {
       "number": 223,
@@ -145,16 +145,16 @@
         "done": 5,
         "total": 5
       },
-      "updatedAt": "2026-12-17T02:13:55Z",
+      "updatedAt": "2026-12-17T04:20:35Z",
       "prs": [
         {
           "number": 238,
           "title": "実際に使えるレベルにブラッシュアップ（Google サインイン・作り直し画面・調味料・レシピ詳細・カレンダー）",
           "url": "https://github.com/yuma-seno/konban/pull/238",
-          "state": "OPEN",
+          "state": "MERGED",
           "draft": false,
           "checks": "PENDING",
-          "updatedAt": "2026-12-17T02:18:13Z"
+          "updatedAt": "2026-12-17T04:19:21Z"
         }
       ]
     },
