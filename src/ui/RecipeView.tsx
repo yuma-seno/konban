@@ -46,7 +46,7 @@ export function RecipeView({
       <Text style={styles.heading}>手順</Text>
       <View style={styles.list}>
         {steps.map((step, index) => (
-          <View key={step} style={styles.step}>
+          <View key={`${index}-${step}`} style={styles.step}>
             <Text style={styles.stepNumber}>{index + 1}</Text>
             <Text style={[styles.text, styles.stepText]}>{step}</Text>
           </View>
