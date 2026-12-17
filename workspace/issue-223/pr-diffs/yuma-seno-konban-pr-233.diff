@@ -1,0 +1,1153 @@
+diff --git a/scripts/screenshot-entry.tsx b/scripts/screenshot-entry.tsx
+index db365bd0..0becf53c 100644
+--- a/scripts/screenshot-entry.tsx
++++ b/scripts/screenshot-entry.tsx
+@@ -122,6 +122,7 @@ function Screen({ name }: { name: string }) {
+           editing={false}
+           onToggleEdit={noop}
+           onStep={noop}
++          onToggleHave={noop}
+           onRemove={noop}
+           onAdd={noop}
+           onBack={noop}
+@@ -134,6 +135,7 @@ function Screen({ name }: { name: string }) {
+           editing
+           onToggleEdit={noop}
+           onStep={noop}
++          onToggleHave={noop}
+           onRemove={noop}
+           onAdd={noop}
+           onBack={noop}
+diff --git a/src/app/(tabs)/shopping.tsx b/src/app/(tabs)/shopping.tsx
+index c54bf56a..aa8f38e8 100644
+--- a/src/app/(tabs)/shopping.tsx
++++ b/src/app/(tabs)/shopping.tsx
+@@ -20,6 +20,7 @@ import { loadEngineRecipes } from '../../db/recipes/load';
+ import {
+   addPantryItem,
+   listPantry,
++  seedBasicCondiments,
+   loadActiveProfile,
+   loadLatestPlan,
+   loadPlan,
+@@ -181,7 +182,6 @@ export default function ShoppingRoute() {
+       <ShoppingScreen
+         rangeLabel={summary.rangeLabel}
+         summary={summary.summary}
+-        low={view.kind === 'items' ? view.low : null}
+         usePantry={usePantry}
+         onTogglePantry={() => setUsePantry((current) => !current)}
+         onChangeRange={() => setPicking(true)}
+@@ -251,6 +251,7 @@ function findPurchase(
+  */
+ async function readSource(planId: string | null): Promise<Source> {
+   const data = openAppData();
++  await seedBasicCondiments(data, todayIso(new Date()));
+   const { recipes } = await openDatabases();
+   const plan =
+     planId === null ? await loadLatestPlanForActive() : await loadPlan(data, planId);
+diff --git a/src/app/pantry.tsx b/src/app/pantry.tsx
+index 546a51d3..23bcce23 100644
+--- a/src/app/pantry.tsx
++++ b/src/app/pantry.tsx
+@@ -3,7 +3,7 @@
+  * `src/screens/pantry/PantryScreen.tsx` が決める。
+  *
+  * 残量は「買った量 − レシピで使った量」の推定なので、ずれはここで手で直す
+- * (編集 → − / + と削除)。買ったものは買い物リストのしるしから戻ってくる。
++ * (調味料は「ある／切れた」、ほかは編集 → − / + と削除)。買ったものは買い物リストのしるしから戻ってくる。
+  */
+ import { router } from 'expo-router';
+ import { StatusBar } from 'expo-status-bar';
+@@ -16,10 +16,11 @@ import {
+   listPantry,
+   openAppData,
+   removePantryItem,
++  seedBasicCondiments,
+   setPantryQuantity,
+   type PantryItem,
+ } from '../data';
+-import { quantityStep, stapleItem } from '../pantry/items';
++import { ingredientItem, quantityStep, toggledQuantity } from '../pantry/items';
+ import { pantryGroups } from '../pantry/view';
+ import { AddItemSheet } from '../screens/pantry/AddItemSheet';
+ import { PantryScreen } from '../screens/pantry/PantryScreen';
+@@ -37,7 +38,9 @@ export default function PantryRoute() {
+ 
+   useEffect(() => {
+     let alive = true;
+-    listPantry(openAppData())
++    const data = openAppData();
++    seedBasicCondiments(data, todayIso(new Date()))
++      .then(() => listPantry(data))
+       .then((saved) => {
+         if (alive) setItems(saved);
+       })
+@@ -75,8 +78,8 @@ export default function PantryRoute() {
+         <AddItemSheet
+           existing={items.map((item) => item.name)}
+           onClose={() => setAdding(false)}
+-          onAdd={(name) => {
+-            void add(name);
++          onAdd={(name, g) => {
++            void add(name, g);
+           }}
+         />
+       ) : (
+@@ -87,6 +90,9 @@ export default function PantryRoute() {
+           onStep={(item, direction) => {
+             void step(item, direction);
+           }}
++          onToggleHave={(item) => {
++            void toggleHave(item);
++          }}
+           onRemove={(item) => {
+             void remove(item);
+           }}
+@@ -107,10 +113,13 @@ export default function PantryRoute() {
+     await reload();
+   }
+ 
+-  async function add(name: string) {
+-    const item = stapleItem(name, today);
+-    if (!item) return;
+-    await addPantryItem(openAppData(), item);
++  async function toggleHave(item: PantryItem) {
++    await setPantryQuantity(openAppData(), item.id, toggledQuantity(item));
++    await reload();
++  }
++
++  async function add(name: string, g: number) {
++    await addPantryItem(openAppData(), ingredientItem(name, today, g));
+     setAdding(false);
+     await reload();
+   }
+diff --git a/src/data/document.ts b/src/data/document.ts
+index 0e42d2ab..2920fc5c 100644
+--- a/src/data/document.ts
++++ b/src/data/document.ts
+@@ -126,6 +126,8 @@ export interface PantryItem {
+ /** 家にあるもの。 */
+ export interface PantrySection {
+   items: PantryItem[];
++  /** 基本の調味料を一度入れたか。入れ直さないための印で、消した調味料を戻さない。 */
++  condimentsSeeded?: boolean;
+ }
+ 
+ /** セクションの値の対応。 */
+diff --git a/src/data/index.ts b/src/data/index.ts
+index 6f53f8aa..130510f6 100644
+--- a/src/data/index.ts
++++ b/src/data/index.ts
+@@ -25,7 +25,13 @@ export type { AppData } from './app';
+ export { clearMigrationMark, openAppData, openUserDataStore } from './device';
+ export { DRIVE_APPDATA_SCOPE } from './auth';
+ export { SECTION_KEYS } from './document';
+-export { addPantryItem, listPantry, removePantryItem, setPantryQuantity } from './pantry';
++export {
++  addPantryItem,
++  listPantry,
++  removePantryItem,
++  seedBasicCondiments,
++  setPantryQuantity,
++} from './pantry';
+ export type { PantryItemInput } from './pantry';
+ export {
+   listPlans,
+diff --git a/src/data/pantry.test.ts b/src/data/pantry.test.ts
+index 9a2a8588..a7c7c3f5 100644
+--- a/src/data/pantry.test.ts
++++ b/src/data/pantry.test.ts
+@@ -1,7 +1,13 @@
+ import { describe, expect, it } from 'vitest';
+ 
+ import { emptyUserData, parseUserData } from './document';
+-import { addPantryItem, listPantry, removePantryItem, setPantryQuantity } from './pantry';
++import {
++  addPantryItem,
++  listPantry,
++  removePantryItem,
++  seedBasicCondiments,
++  setPantryQuantity,
++} from './pantry';
+ import { openTestAppData } from './testing';
+ 
+ const SOY = {
+@@ -66,4 +72,35 @@ describe('pantry', () => {
+       { ...SOY, id, name: '卵', quantity: 200, expiresAt: '2026-01-05' },
+     ]);
+   });
++
++  describe('基本の調味料', () => {
++    const TODAY = '2026-06-01';
++
++    it('最初に「ある」で入り、既にあるものは重ねない', async () => {
++      const { data } = openTestAppData();
++      await addPantryItem(data, SOY);
++
++      await seedBasicCondiments(data, TODAY);
++
++      const items = await listPantry(data);
++      const names = items.map((item) => item.name);
++      expect(names).toEqual(expect.arrayContaining(['塩', '砂糖', 'しょうゆ', '味噌', 'みりん', '酢', '酒']));
++      expect(names.filter((name) => name === 'しょうゆ')).toHaveLength(1);
++      expect(items.every((item) => item.quantity > 0)).toBe(true);
++    });
++
++    it('一度だけ入り、消した後に開き直しても戻らない', async () => {
++      const { data, file } = openTestAppData();
++      await seedBasicCondiments(data, TODAY);
++      const salt = (await listPantry(data)).find((item) => item.name === '塩')!;
++
++      await removePantryItem(data, salt.id);
++      await seedBasicCondiments(data, TODAY);
++      expect((await listPantry(data)).some((item) => item.name === '塩')).toBe(false);
++
++      const reopened = reopen(file.content);
++      await seedBasicCondiments(reopened, TODAY);
++      expect((await listPantry(reopened)).some((item) => item.name === '塩')).toBe(false);
++    });
++  });
+ });
+diff --git a/src/data/pantry.ts b/src/data/pantry.ts
+index 98e24c7d..730a7e88 100644
+--- a/src/data/pantry.ts
++++ b/src/data/pantry.ts
+@@ -7,7 +7,9 @@
+  * 残量は推定なので、`quantity` は画面から書き換える(`setPantryQuantity`)。
+  */
+ import type { AppData } from './app';
+-import type { PantryItem } from './document';
++import { stapleItem } from '../pantry/items';
++import { PANTRY_STAPLES } from '../pantry/master';
++import type { PantryItem, PantrySection } from './document';
+ 
+ /** 保存する1品。id はデータ層が決めるので渡さない。 */
+ export type PantryItemInput = Omit<PantryItem, 'id'>;
+@@ -16,14 +18,14 @@ export type PantryItemInput = Omit<PantryItem, 'id'>;
+ export async function addPantryItem(data: AppData, item: PantryItemInput): Promise<string> {
+   const saved = await itemsOf(data);
+   const next: PantryItem = { ...item, id: data.newId() };
+-  await data.write('pantry', { items: [...saved, next] });
++  await write(data, [...saved, next]);
+   return next.id;
+ }
+ 
+ /** 1品を落とす。 */
+ export async function removePantryItem(data: AppData, id: string): Promise<void> {
+   const saved = await itemsOf(data);
+-  await data.write('pantry', { items: saved.filter((item) => item.id !== id) });
++  await write(data, saved.filter((item) => item.id !== id));
+ }
+ 
+ /** 残量を手で直す。0 を下回らせない。 */
+@@ -33,11 +35,10 @@ export async function setPantryQuantity(
+   quantity: number,
+ ): Promise<void> {
+   const saved = await itemsOf(data);
+-  await data.write('pantry', {
+-    items: saved.map((item) =>
+-      item.id === id ? { ...item, quantity: Math.max(0, quantity) } : item,
+-    ),
+-  });
++  await write(
++    data,
++    saved.map((item) => (item.id === id ? { ...item, quantity: Math.max(0, quantity) } : item)),
++  );
+ }
+ 
+ /** 保存してあるものを、買った順に返す。 */
+@@ -45,6 +46,31 @@ export async function listPantry(data: AppData): Promise<PantryItem[]> {
+   return itemsOf(data);
+ }
+ 
++/**
++ * 基本の調味料を「ある」で入れる。画面が家にあるものを読む前に呼ぶ。入れたことは `condimentsSeeded` に残し、2回目からは
++ * 何もしない: 利用者が消したものを入れ直さない。印は端末のメタではなくパントリーの
++ * セクションに置く。同期されるので、別の端末で消した調味料が、その端末の初回起動で
++ * 戻ってこない。既に家にある名前は足さない。
++ */
++export async function seedBasicCondiments(data: AppData, today: string): Promise<void> {
++  const section = await sectionOf(data);
++  if (section.condimentsSeeded) return;
++  const have = new Set(section.items.map((item) => item.name));
++  const added: PantryItem[] = PANTRY_STAPLES.filter((staple) => !have.has(staple.name)).map(
++    (staple) => ({ ...(stapleItem(staple.name, today) as Omit<PantryItem, 'id'>), id: data.newId() }),
++  );
++  await data.write('pantry', { items: [...section.items, ...added], condimentsSeeded: true });
++}
++
++async function sectionOf(data: AppData): Promise<PantrySection> {
++  return (await data.read()).sections.pantry.value;
++}
++
+ async function itemsOf(data: AppData): Promise<PantryItem[]> {
+-  return (await data.read()).sections.pantry.value.items;
++  return (await sectionOf(data)).items;
++}
++
++/** 品だけを書き換える。印(`condimentsSeeded`)を落とさない。 */
++async function write(data: AppData, items: PantryItem[]): Promise<void> {
++  await data.write('pantry', { ...(await sectionOf(data)), items });
+ }
+diff --git a/src/pantry/items.test.ts b/src/pantry/items.test.ts
+index 83845a7e..f1ff1ac3 100644
+--- a/src/pantry/items.test.ts
++++ b/src/pantry/items.test.ts
+@@ -1,6 +1,13 @@
+ import { describe, expect, it } from 'vitest';
+ 
+-import { fromPurchase, isPantryUnit, stapleItem } from './items';
++import {
++  fromPurchase,
++  ingredientItem,
++  isOut,
++  isPantryUnit,
++  stapleItem,
++  toggledQuantity,
++} from './items';
+ 
+ describe('fromPurchase', () => {
+   it('買った量がそのまま購入量になり、期限は食材の日数だけ先', () => {
+@@ -31,6 +38,30 @@ describe('stapleItem', () => {
+   });
+ });
+ 
++describe('ingredientItem', () => {
++  it('調味料以外は入力した量で作る', () => {
++    expect(ingredientItem('玉ねぎ', '2026-06-01', 250)).toMatchObject({
++      name: '玉ねぎ',
++      quantity: 250,
++      purchased: 250,
++      expiresAt: '2026-06-08',
++    });
++  });
++
++  it('調味料は量を持たず「ある」で作る', () => {
++    expect(isOut(ingredientItem('ポン酢', '2026-06-01', 250))).toBe(false);
++  });
++});
++
++describe('ある／切れた', () => {
++  it('切り替えると、ある → 切れた → ある(買った量に戻る)', () => {
++    const have = stapleItem('塩', '2026-06-01')!;
++    expect(toggledQuantity(have)).toBe(0);
++    expect(toggledQuantity({ ...have, quantity: 0 })).toBe(500);
++    expect(isOut({ ...have, quantity: 0 })).toBe(true);
++  });
++});
++
+ describe('isPantryUnit', () => {
+   it('知っている単位だけを受ける', () => {
+     expect(isPantryUnit('g')).toBe(true);
+diff --git a/src/pantry/items.ts b/src/pantry/items.ts
+index 9db44ecf..42686ff1 100644
+--- a/src/pantry/items.ts
++++ b/src/pantry/items.ts
+@@ -44,7 +44,7 @@ export function fromPurchase(
+   };
+ }
+ 
+-/** 常備品を1本買ったときの行。「食材を追加」から選んだときに作る。 */
++/** 基本の調味料1品を「ある」で入れた行。 */
+ export function stapleItem(name: string, today: string): PantryItem | null {
+   const staple = PANTRY_STAPLES.find((candidate) => candidate.name === name);
+   if (!staple) return null;
+@@ -57,6 +57,33 @@ export function stapleItem(name: string, today: string): PantryItem | null {
+   };
+ }
+ 
++/**
++ * 「食材を追加」で選んだ食材の行。調味料は量を持たず「ある」で入れる(基本の調味料は
++ * 1本ぶん、それ以外は1)。ほかは入力された量(g)。
++ */
++export function ingredientItem(name: string, today: string, g: number): PantryItem {
++  const staple = stapleItem(name, today);
++  if (staple) return staple;
++  const amount = ingredientInfo(name).condiment ? 1 : g;
++  return {
++    name,
++    quantity: amount,
++    purchased: amount,
++    unit: 'g',
++    expiresAt: addDays(today, ingredientInfo(name).shelfLifeDays),
++  };
++}
++
++/** 調味料が切れているか。調味料は量ではなく、0 を「切れた」、それ以外を「ある」と読む。 */
++export function isOut(item: PantryItem): boolean {
++  return item.quantity <= 0;
++}
++
++/** 調味料の「ある／切れた」を入れ替えた後の残量。「ある」に戻すときは買った量に戻す。 */
++export function toggledQuantity(item: PantryItem): number {
++  return isOut(item) ? Math.max(1, item.purchased) : 0;
++}
++
+ /**
+  * 残量を手で直すときの1歩。買った量の1割(最小1)。ずれは少しずつ溜まるものなので、
+  * 1割動かせれば当てにいくには足りる。
+diff --git a/src/pantry/master.test.ts b/src/pantry/master.test.ts
+index 839b0788..915e7f25 100644
+--- a/src/pantry/master.test.ts
++++ b/src/pantry/master.test.ts
+@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
+ import { describe, expect, it } from 'vitest';
+ import { parse } from 'yaml';
+ 
+-import { AISLES, MARGIN_CONDIMENT, MARGIN_MINOR, PANTRY_STAPLES, ingredientInfo } from './master';
++import { AISLES, MARGIN_CONDIMENT, MARGIN_MINOR, PANTRY_STAPLES, ingredientInfo, searchIngredients } from './master';
+ 
+ const RECIPES = new URL('../../recipes/', import.meta.url);
+ 
+@@ -63,3 +63,12 @@ describe('常備品', () => {
+     }
+   });
+ });
++
++describe('食材の検索', () => {
++  it('マスタ全体から名前で探せる。買わない水は出さない', () => {
++    expect(searchIngredients('玉')).toContain('玉ねぎ');
++    expect(searchIngredients('ごま')).toEqual(expect.arrayContaining(['白ごま', 'ごま油']));
++    expect(searchIngredients('水')).not.toContain('水');
++    expect(searchIngredients('  ')).toEqual([]);
++  });
++});
+diff --git a/src/pantry/master.ts b/src/pantry/master.ts
+index d1099bee..ee4f902d 100644
+--- a/src/pantry/master.ts
++++ b/src/pantry/master.ts
+@@ -24,7 +24,7 @@ export const MARGIN_MINOR = 0.5;
+ /** 食材1品について、店と買い方の側から決まること。 */
+ export interface IngredientInfo {
+   readonly aisle: Aisle;
+-  /** 味を決める調味料。畳んで1行にし、残りが20%を切ったら買い物リストに上げる。 */
++  /** 味を決める調味料。畳んで1行にし、量ではなく「ある／切れた」で管理する。 */
+   readonly condiment: boolean;
+   /** 常備品。買ったその日から残量で管理する。 */
+   readonly staple: boolean;
+@@ -37,17 +37,22 @@ export interface IngredientInfo {
+ }
+ 
+ /**
+- * 常備品。「食材を追加」の先頭に出し、1本買ったときの量を残量100%として数える
+- * (`packageG`)。1本を使い切るまでに何度も献立に入るものだけを並べる。
++ * 基本の調味料。最初から「ある」にしておき(`seedBasicCondiments`)、買ったときの量を
++ * `packageG` に持つ。レシピが使う調味料のうち、どの家にもあるものだけを並べる。
+  */
+ export const PANTRY_STAPLES: readonly { readonly name: string; readonly packageG: number }[] = [
+-  { name: 'しょうゆ', packageG: 500 },
+   { name: '塩', packageG: 500 },
+   { name: '砂糖', packageG: 500 },
+-  { name: 'サラダ油', packageG: 900 },
+-  { name: 'みりん', packageG: 500 },
++  { name: 'しょうゆ', packageG: 500 },
+   { name: '味噌', packageG: 500 },
++  { name: 'みりん', packageG: 500 },
++  { name: '酢', packageG: 500 },
++  { name: '酒', packageG: 500 },
++  { name: 'サラダ油', packageG: 900 },
++  { name: 'ごま油', packageG: 100 },
++  { name: 'こしょう', packageG: 50 },
+   { name: '塩こしょう', packageG: 100 },
++  { name: '顆粒だし', packageG: 100 },
+ ];
+ 
+ const VEGETABLES = [
+@@ -137,6 +142,8 @@ const CONDIMENTS = [
+   '顆粒だし',
+   'オリーブオイル',
+   '塩',
++  '酢',
++  'こしょう',
+   'ポン酢',
+   'ウスターソース',
+   '中濃ソース',
+@@ -217,3 +224,16 @@ const UNKNOWN: IngredientInfo = {
+ export function ingredientInfo(name: string): IngredientInfo {
+   return TABLE.get(name) ?? UNKNOWN;
+ }
++
++/** マスタにある食材の名前。「食材を追加」の検索はここから探す。 */
++export const INGREDIENT_NAMES: readonly string[] = [...TABLE.keys()].filter(
++  (name) => TABLE.get(name)?.buyable,
++);
++
++/** 検索語を含む食材(前方一致を先に)。空の検索語は何も返さない。 */
++export function searchIngredients(query: string): string[] {
++  const q = query.trim();
++  if (q === '') return [];
++  const hits = INGREDIENT_NAMES.filter((name) => name.includes(q));
++  return [...hits.filter((n) => n.startsWith(q)), ...hits.filter((n) => !n.startsWith(q))];
++}
+diff --git a/src/pantry/remaining.test.ts b/src/pantry/remaining.test.ts
+index 33fc512c..b96bab56 100644
+--- a/src/pantry/remaining.test.ts
++++ b/src/pantry/remaining.test.ts
+@@ -4,57 +4,13 @@ import type { PantryItem } from './items';
+ import {
+   expiryLabel,
+   isExpiringSoon,
+-  isRunningLow,
+-  lowestCondiment,
+   remainingLabel,
+-  remainingRatio,
+ } from './remaining';
+ 
+ function item(name: string, quantity: number, purchased: number): PantryItem {
+   return { name, quantity, purchased, unit: 'g', expiresAt: '2026-12-14' };
+ }
+ 
+-describe('remainingRatio', () => {
+-  it('買った量に対する残りの割合', () => {
+-    expect(remainingRatio(item('しょうゆ', 90, 500))).toBeCloseTo(0.18);
+-  });
+-
+-  it('記録が壊れていても0〜1に収める', () => {
+-    expect(remainingRatio(item('しょうゆ', 700, 500))).toBe(1);
+-    expect(remainingRatio(item('しょうゆ', -10, 500))).toBe(0);
+-    expect(remainingRatio(item('しょうゆ', 100, 0))).toBe(0);
+-  });
+-});
+-
+-describe('isRunningLow', () => {
+-  it('味を決める調味料が20%を切ったら true', () => {
+-    expect(isRunningLow(item('しょうゆ', 99, 500))).toBe(true);
+-    // ちょうど20%はまだ切っていない。
+-    expect(isRunningLow(item('しょうゆ', 100, 500))).toBe(false);
+-    expect(isRunningLow(item('しょうゆ', 101, 500))).toBe(false);
+-  });
+-
+-  it('調味料でない食材は、少なくても買い物リストに上げない', () => {
+-    expect(isRunningLow(item('玉ねぎ', 10, 500))).toBe(false);
+-  });
+-});
+-
+-describe('lowestCondiment', () => {
+-  it('少なくなった調味料のうち、いちばん残りが少ないものだけを返す', () => {
+-    const lowest = lowestCondiment([
+-      item('しょうゆ', 90, 500),
+-      item('みりん', 300, 500),
+-      item('塩', 200, 500),
+-    ]);
+-    expect(lowest?.name).toBe('しょうゆ');
+-  });
+-
+-  it('20%を切った調味料が無ければ null', () => {
+-    expect(lowestCondiment([item('しょうゆ', 400, 500)])).toBeNull();
+-    expect(lowestCondiment([])).toBeNull();
+-  });
+-});
+-
+ describe('expiryLabel', () => {
+   it('今年の期限は月日だけ', () => {
+     expect(expiryLabel('2026-12-14', '2026-12-12')).toBe('12/14 まで');
+@@ -80,8 +36,9 @@ describe('isExpiringSoon', () => {
+ });
+ 
+ describe('remainingLabel', () => {
+-  it('調味料は割合、それ以外は量と単位', () => {
+-    expect(remainingLabel(item('しょうゆ', 90, 500))).toBe('残り 18%');
++  it('調味料は「ある／切れた」、それ以外は量と単位', () => {
++    expect(remainingLabel(item('しょうゆ', 90, 500))).toBe('ある');
++    expect(remainingLabel(item('しょうゆ', 0, 500))).toBe('切れた');
+     expect(remainingLabel(item('鶏むね肉', 200, 400))).toBe('残り 200 g');
+   });
+ });
+diff --git a/src/pantry/remaining.ts b/src/pantry/remaining.ts
+index e03f38a0..e15ece60 100644
+--- a/src/pantry/remaining.ts
++++ b/src/pantry/remaining.ts
+@@ -1,46 +1,15 @@
+ /**
+  * 残量と消費期限の読み取り(親 Issue §3.4)。
+  *
+- * 残量は「買った量 − レシピで使った量」の推定。確定値ではないので、通知もバッジも
+- * 出さず、少なくなった調味料だけを買い物リストの1行に上げる。まだあるのに警告が出る
+- * ほうが、切れてから気づくより煩わしいという判断(親 Issue)。
++ * 調味料以外の残量は推定で、確定値ではないので通知もバッジも出さない。調味料は量を
++ * 追わず、「ある／切れた」を本人が切り替える。
+  */
+-import type { PantryItem } from './items';
++import { isOut, type PantryItem } from './items';
+ import { ingredientInfo } from './master';
+ 
+-/**
+- * 味を決める調味料の、買い物リストに上げるしきい値。これを切ったら上げる。
+- * 「20%を切った」なので、ちょうど20%はまだ上げない。
+- */
+-export const LOW_CONDIMENT_RATIO = 0.2;
+-
+ /** 消費期限が近いとみなす日数。今日・明日・明後日を琥珀の点で示す。 */
+ export const EXPIRING_SOON_DAYS = 2;
+ 
+-/** 残量の割合(0〜1)。買った量より多い記録が入っていても100%で止める。 */
+-export function remainingRatio(item: PantryItem): number {
+-  if (item.purchased <= 0) return 0;
+-  return Math.min(1, Math.max(0, item.quantity / item.purchased));
+-}
+-
+-/** 少なくなった調味料か。味を決める調味料で、残りが20%を切ったものだけ。 */
+-export function isRunningLow(item: PantryItem): boolean {
+-  return ingredientInfo(item.name).condiment && remainingRatio(item) < LOW_CONDIMENT_RATIO;
+-}
+-
+-/**
+- * 買い物リストの上に出す1行。少なくなった調味料のうち、いちばん残りが少ないもの。
+- * 1行しか出さないので、複数あってもいちばん困っているものだけを言う。
+- */
+-export function lowestCondiment(items: readonly PantryItem[]): PantryItem | null {
+-  let lowest: PantryItem | null = null;
+-  for (const item of items) {
+-    if (!isRunningLow(item)) continue;
+-    if (lowest === null || remainingRatio(item) < remainingRatio(lowest)) lowest = item;
+-  }
+-  return lowest;
+-}
+-
+ /** 期限が今日から数えて `EXPIRING_SOON_DAYS` 日以内か。切れているものも含める。 */
+ export function isExpiringSoon(expiresAt: string, today: string): boolean {
+   return daysBetween(today, expiresAt) <= EXPIRING_SOON_DAYS;
+@@ -56,11 +25,9 @@ export function expiryLabel(expiresAt: string, today: string): string {
+   return `${year}/${Number(month)} まで`;
+ }
+ 
+-/** 残量の表示。調味料は割合、それ以外は量と単位。 */
++/** 残量の表示。調味料は「ある／切れた」、それ以外は量と単位。 */
+ export function remainingLabel(item: PantryItem): string {
+-  if (ingredientInfo(item.name).condiment) {
+-    return `残り ${Math.round(remainingRatio(item) * 100)}%`;
+-  }
++  if (ingredientInfo(item.name).condiment) return isOut(item) ? '切れた' : 'ある';
+   return `残り ${formatAmount(item.quantity)} ${item.unit}`;
+ }
+ 
+diff --git a/src/pantry/view.test.ts b/src/pantry/view.test.ts
+index 6d9a44b3..02f6e252 100644
+--- a/src/pantry/view.test.ts
++++ b/src/pantry/view.test.ts
+@@ -33,7 +33,7 @@ describe('pantryGroups', () => {
+     expect(group.rows[0]).toEqual({
+       item: item('しょうゆ', '2026-03-31'),
+       expiry: '2026/3 まで',
+-      remaining: '残り 50%',
++      remaining: 'ある',
+       expiringSoon: false,
+     });
+   });
+diff --git a/src/screens/pantry/AddItemSheet.tsx b/src/screens/pantry/AddItemSheet.tsx
+index 412bc91d..89e6c8cf 100644
+--- a/src/screens/pantry/AddItemSheet.tsx
++++ b/src/screens/pantry/AddItemSheet.tsx
+@@ -1,22 +1,49 @@
+ /**
+  * 「食材を追加」のシート(画面 07)。
+  *
+- * 常備品を先に出す。買ったその日に1本ぶんを入れて、あとは残量で管理する。すでに
+- * 入っているものは選べない(2本目を買ったときは、買い物リストから戻す)。
++ * マスタ全体を名前で検索して選ぶ。調味料は「ある」で入り、それ以外は量(g)を数字で
++ * 入力してから入れる。調味料はすでに入っていれば選べない(切れたときは、家にあるものの
++ * 画面で「ある」に戻す)。検索語が空のときは、基本の調味料を候補に出す。
+  */
+-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
++import { useState } from 'react';
++import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+ 
+-import { PANTRY_STAPLES } from '../../pantry/master';
++import { PANTRY_STAPLES, ingredientInfo, searchIngredients } from '../../pantry/master';
+ import { colors, radius, spacing, typography } from '../../theme';
+ 
+ export interface AddItemSheetProps {
+   /** すでに家にあるもの。 */
+   existing: readonly string[];
+-  onAdd: (name: string) => void;
++  /** 調味料の `g` は使われない。 */
++  onAdd: (name: string, g: number) => void;
+   onClose: () => void;
+ }
+ 
++/** 入力された量(g)。正の数でなければ null。 */
++function parseAmount(text: string): number | null {
++  const value = Number(text.trim());
++  return Number.isFinite(value) && value > 0 ? value : null;
++}
++
+ export function AddItemSheet({ existing, onAdd, onClose }: AddItemSheetProps) {
++  const [query, setQuery] = useState('');
++  const [selected, setSelected] = useState<string | null>(null);
++  const [amount, setAmount] = useState('');
++
++  const names =
++    query.trim() === '' ? PANTRY_STAPLES.map((staple) => staple.name) : searchIngredients(query);
++
++  function choose(name: string) {
++    if (ingredientInfo(name).condiment) {
++      onAdd(name, 1);
++    } else {
++      setSelected(name);
++      setAmount('');
++    }
++  }
++
++  const parsed = parseAmount(amount);
++
+   return (
+     <View style={styles.screen}>
+       <View style={styles.header}>
+@@ -32,26 +59,67 @@ export function AddItemSheet({ existing, onAdd, onClose }: AddItemSheetProps) {
+ 
+       <Text style={styles.lead}>買ったものは、買い物リストのしるしから戻ります。</Text>
+ 
+-      <ScrollView contentContainerStyle={styles.chips}>
+-        {PANTRY_STAPLES.map((staple) => {
+-          const added = existing.includes(staple.name);
++      <TextInput
++        accessibilityLabel="食材を検索"
++        placeholder="食材を検索"
++        placeholderTextColor={colors.textMuted}
++        value={query}
++        onChangeText={setQuery}
++        style={styles.input}
++      />
++
++      {selected !== null ? (
++        <View style={styles.amountRow}>
++          <Text style={styles.amountName}>{selected}</Text>
++          <TextInput
++            accessibilityLabel={`${selected}の量(g)`}
++            placeholder="量"
++            placeholderTextColor={colors.textMuted}
++            keyboardType="numeric"
++            value={amount}
++            onChangeText={setAmount}
++            style={[styles.input, styles.amountInput]}
++          />
++          <Text style={styles.unit}>g</Text>
++          <Pressable
++            accessibilityRole="button"
++            accessibilityState={{ disabled: parsed === null }}
++            disabled={parsed === null}
++            onPress={() => parsed !== null && onAdd(selected, parsed)}
++            style={({ pressed }) => [
++              styles.chip,
++              parsed === null && styles.chipAdded,
++              pressed && styles.pressed,
++            ]}
++          >
++            <Text style={styles.chipText}>追加</Text>
++          </Pressable>
++        </View>
++      ) : null}
++
++      <ScrollView contentContainerStyle={styles.chips} keyboardShouldPersistTaps="handled">
++        {names.map((name) => {
++          const added = ingredientInfo(name).condiment && existing.includes(name);
+           return (
+             <Pressable
+-              key={staple.name}
++              key={name}
+               accessibilityRole="button"
+               accessibilityState={{ disabled: added }}
+               disabled={added}
+-              onPress={() => onAdd(staple.name)}
++              onPress={() => choose(name)}
+               style={({ pressed }) => [
+                 styles.chip,
+                 added && styles.chipAdded,
+                 pressed && styles.pressed,
+               ]}
+             >
+-              <Text style={[styles.chipText, added && styles.chipTextAdded]}>{staple.name}</Text>
++              <Text style={[styles.chipText, added && styles.chipTextAdded]}>{name}</Text>
+             </Pressable>
+           );
+         })}
++        {query.trim() !== '' && names.length === 0 ? (
++          <Text style={styles.lead}>見つかりません。</Text>
++        ) : null}
+       </ScrollView>
+     </View>
+   );
+@@ -112,6 +180,34 @@ const styles = StyleSheet.create({
+   chipTextAdded: {
+     color: colors.accent,
+   },
++  input: {
++    marginTop: spacing.md,
++    paddingVertical: spacing.sm,
++    paddingHorizontal: spacing.lg,
++    borderRadius: radius.md,
++    backgroundColor: colors.surface,
++    borderWidth: 1,
++    borderColor: colors.border,
++    fontSize: typography.size.body,
++    color: colors.text,
++  },
++  amountRow: {
++    flexDirection: 'row',
++    alignItems: 'center',
++    gap: spacing.sm,
++  },
++  amountName: {
++    fontSize: typography.size.body,
++    lineHeight: typography.lineHeight.body,
++    color: colors.text,
++  },
++  amountInput: {
++    flex: 1,
++  },
++  unit: {
++    fontSize: typography.size.body,
++    color: colors.textMuted,
++  },
+   pressed: {
+     opacity: 0.6,
+   },
+diff --git a/src/screens/pantry/PantryScreen.tsx b/src/screens/pantry/PantryScreen.tsx
+index 91f93bc3..9beeacbe 100644
+--- a/src/screens/pantry/PantryScreen.tsx
++++ b/src/screens/pantry/PantryScreen.tsx
+@@ -8,7 +8,8 @@
+ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+ 
+ import type { PantryItem } from '../../data';
+-import { quantityStep } from '../../pantry/items';
++import { isOut, quantityStep } from '../../pantry/items';
++import { ingredientInfo } from '../../pantry/master';
+ import type { PantryGroup } from '../../pantry/view';
+ import { colors, radius, spacing, typography } from '../../theme';
+ 
+@@ -17,6 +18,8 @@ export interface PantryScreenProps {
+   editing: boolean;
+   onToggleEdit: () => void;
+   onStep: (item: PantryItem, direction: 1 | -1) => void;
++  /** 調味料の「ある／切れた」を入れ替える。 */
++  onToggleHave: (item: PantryItem) => void;
+   onRemove: (item: PantryItem) => void;
+   onAdd: () => void;
+   onBack: () => void;
+@@ -27,11 +30,12 @@ export function PantryScreen({
+   editing,
+   onToggleEdit,
+   onStep,
++  onToggleHave,
+   onRemove,
+   onAdd,
+   onBack,
+ }: PantryScreenProps) {
+-  // 何も入っていないときは、直す量の例を出さない(刻みが1つも無い)。
++  // 量を直す品(調味料以外)が無いときは、直す量の例を出さない。
+   const hint = editing ? stepHint(groups) : null;
+ 
+   return (
+@@ -57,7 +61,7 @@ export function PantryScreen({
+ 
+       <View style={styles.lead}>
+         <Text style={styles.leadText}>期限が近い順に並びます。</Text>
+-        <Text style={styles.leadNote}>残りは推定。少なくなった調味料は、買い物リストに出ます。</Text>
++        <Text style={styles.leadNote}>調味料は「ある／切れた」を押して切り替えます。切れたものは買い物リストに出ます。</Text>
+       </View>
+ 
+       {groups.map((group) => (
+@@ -79,7 +83,22 @@ export function PantryScreen({
+                   </View>
+                 </View>
+ 
+-                {editing ? (
++                {condiment(row.item) ? (
++                  <Pressable
++                    accessibilityRole="button"
++                    accessibilityLabel={`${row.item.name}を${isOut(row.item) ? 'ある' : '切れた'}にする`}
++                    onPress={() => onToggleHave(row.item)}
++                    style={({ pressed }) => [
++                      styles.have,
++                      isOut(row.item) && styles.haveOut,
++                      pressed && styles.pressed,
++                    ]}
++                  >
++                    <Text style={[styles.haveText, isOut(row.item) && styles.haveTextOut]}>
++                      {row.remaining}
++                    </Text>
++                  </Pressable>
++                ) : editing ? (
+                   <View style={styles.stepper}>
+                     <Pressable
+                       accessibilityRole="button"
+@@ -110,7 +129,7 @@ export function PantryScreen({
+                   >
+                     <Text style={styles.removeText}>削除</Text>
+                   </Pressable>
+-                ) : (
++                ) : condiment(row.item) ? null : (
+                   <Text style={styles.remaining}>{row.remaining}</Text>
+                 )}
+               </View>
+@@ -138,9 +157,15 @@ export function PantryScreen({
+   );
+ }
+ 
++function condiment(item: PantryItem): boolean {
++  return ingredientInfo(item.name).condiment;
++}
++
+ /** 直す量が何g かは品ごとに違う。編集中だけ、いちばん小さい刻みを例に出す。 */
+ function stepHint(groups: PantryGroup<PantryItem>[]): string | null {
+-  const steps = groups.flatMap((group) => group.rows.map((row) => quantityStep(row.item)));
++  const steps = groups.flatMap((group) =>
++    group.rows.filter((row) => !condiment(row.item)).map((row) => quantityStep(row.item)),
++  );
+   if (steps.length === 0) return null;
+   return `残りは1割ずつ動きます。1品あたり ${Math.min(...steps)} g まで。`;
+ }
+@@ -255,6 +280,23 @@ const styles = StyleSheet.create({
+     alignItems: 'center',
+     gap: spacing.sm,
+   },
++  have: {
++    paddingVertical: spacing.xs,
++    paddingHorizontal: spacing.md,
++    borderRadius: radius.full,
++    backgroundColor: colors.accentSoft,
++  },
++  haveOut: {
++    backgroundColor: colors.noticeSoft,
++  },
++  haveText: {
++    fontSize: typography.size.caption,
++    lineHeight: typography.lineHeight.caption,
++    color: colors.accent,
++  },
++  haveTextOut: {
++    color: colors.notice,
++  },
+   remove: {
+     paddingLeft: spacing.md,
+   },
+diff --git a/src/screens/shopping/ShoppingScreen.tsx b/src/screens/shopping/ShoppingScreen.tsx
+index 3f66c434..bac4d094 100644
+--- a/src/screens/shopping/ShoppingScreen.tsx
++++ b/src/screens/shopping/ShoppingScreen.tsx
+@@ -9,7 +9,6 @@
+ import { useState } from 'react';
+ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+ 
+-import type { LowCondiment } from '../../shopping/view';
+ import type { AisleGroup } from '../../shopping/aisles';
+ import type { Purchase } from '../../shopping/buy';
+ import { colors, radius, spacing, typography } from '../../theme';
+@@ -19,7 +18,6 @@ export interface ShoppingScreenProps {
+   rangeLabel: string;
+   /** 「3日分 ・ 18品 ・ 調味料を除く」。 */
+   summary: string;
+-  low: LowCondiment | null;
+   usePantry: boolean;
+   onTogglePantry: () => void;
+   onChangeRange: () => void;
+@@ -36,7 +34,6 @@ export interface ShoppingScreenProps {
+ export function ShoppingScreen({
+   rangeLabel,
+   summary,
+-  low,
+   usePantry,
+   onTogglePantry,
+   onChangeRange,
+@@ -77,7 +74,6 @@ export function ShoppingScreen({
+         </Pressable>
+       </View>
+ 
+-      {low ? <LowLine condiment={low} /> : null}
+ 
+       <Pressable
+         accessibilityRole="switch"
+@@ -140,17 +136,6 @@ export function ShoppingScreen({
+   );
+ }
+ 
+-/** 買い物リストの上に出す1行。いちばん残りが少ない調味料だけ。 */
+-function LowLine({ condiment }: { condiment: LowCondiment }) {
+-  return (
+-    <View style={styles.low}>
+-      <View style={styles.lowDot} />
+-      <Text style={styles.lowText}>{condiment.name}が、そろそろ切れます</Text>
+-      <Text style={styles.lowPercent}>残り {condiment.percent}%</Text>
+-    </View>
+-  );
+-}
+-
+ /** 買うもの1品。丸いしるしを押すと買ったものになる(パントリーに戻す)。 */
+ function Row({
+   item,
+@@ -238,33 +223,6 @@ const styles = StyleSheet.create({
+     fontWeight: typography.weight.semibold,
+     color: colors.accent,
+   },
+-  low: {
+-    flexDirection: 'row',
+-    alignItems: 'center',
+-    gap: spacing.sm,
+-    paddingVertical: spacing.sm,
+-    paddingHorizontal: spacing.md,
+-    borderRadius: radius.md,
+-    backgroundColor: colors.noticeSoft,
+-  },
+-  lowDot: {
+-    width: 8,
+-    height: 8,
+-    borderRadius: radius.full,
+-    backgroundColor: colors.notice,
+-  },
+-  lowText: {
+-    flex: 1,
+-    fontSize: typography.size.caption,
+-    lineHeight: typography.lineHeight.caption,
+-    fontWeight: typography.weight.medium,
+-    color: colors.notice,
+-  },
+-  lowPercent: {
+-    fontSize: typography.size.caption,
+-    lineHeight: typography.lineHeight.caption,
+-    color: colors.notice,
+-  },
+   toggleRow: {
+     flexDirection: 'row',
+     alignItems: 'center',
+diff --git a/src/shopping/buy.test.ts b/src/shopping/buy.test.ts
+index 7b807cf7..cc7dbb24 100644
+--- a/src/shopping/buy.test.ts
++++ b/src/shopping/buy.test.ts
+@@ -42,6 +42,15 @@ describe('planPurchase', () => {
+     expect(plan.groups[0].items).toEqual([{ name: '玉ねぎ', g: 400 }]);
+   });
+ 
++  it('調味料は「ある」なら量が少なくても出さず、「切れた」なら必要量を出す', () => {
++    const plan = planPurchase({
++      items: ITEMS,
++      pantry: [pantryItem('しょうゆ', 1), pantryItem('塩', 0)],
++      usePantry: true,
++    });
++    expect(plan.condiments).toEqual([{ name: '塩', g: 4 }]);
++  });
++
+   it('買わないもの(水)は出さない', () => {
+     const plan = planPurchase({ items: [{ name: '水', g: 200 }], pantry: [], usePantry: true });
+     expect(plan).toEqual({ groups: [], condiments: [] });
+diff --git a/src/shopping/buy.ts b/src/shopping/buy.ts
+index 31722972..5f5479a9 100644
+--- a/src/shopping/buy.ts
++++ b/src/shopping/buy.ts
+@@ -49,6 +49,12 @@ export function planPurchase({ items, pantry, usePantry }: BuyRequest): BuyPlan
+     if (!info.buyable) continue;
+ 
+     const have = stock.get(item.name) ?? 0;
++    // 調味料は量でなく「ある／切れた」。ある(量が1以上の行がある)なら買わず、
++    // 切れたものは、レシピの量をそのまま買い物に上げる。
++    if (info.condiment) {
++      if (have <= 0) purchases.push({ name: item.name, g: roundUpWithMargin(item.g, info.margin) });
++      continue;
++    }
+     // 家にある量が、丸めてよい幅の中に入っていれば買わない。300g あれば 320g の
+     // レシピはそのまま作れる、という判断がこれ。
+     if (have >= item.g * (1 - info.margin)) continue;
+diff --git a/src/shopping/summary.test.ts b/src/shopping/summary.test.ts
+index 0295105b..d11fffa0 100644
+--- a/src/shopping/summary.test.ts
++++ b/src/shopping/summary.test.ts
+@@ -19,7 +19,6 @@ const ITEMS: ShoppingView = {
+     { name: 'しょうゆ', g: 18 },
+     { name: '塩', g: 4 },
+   ],
+-  low: null,
+ };
+ 
+ describe('shoppingSummary', () => {
+@@ -56,7 +55,6 @@ describe('shoppingSummary', () => {
+         kind: 'items',
+         groups: [{ aisle: '肉・魚', items: [{ name: '鶏むね肉', g: 400 }] }],
+         condiments: [],
+-        low: null,
+       },
+     );
+     expect(summary.more).toBe('');
+diff --git a/src/shopping/view.test.ts b/src/shopping/view.test.ts
+index 0a23eb2a..89f266a1 100644
+--- a/src/shopping/view.test.ts
++++ b/src/shopping/view.test.ts
+@@ -46,20 +46,16 @@ describe('shoppingView', () => {
+       kind: 'items',
+       groups: [{ aisle: '野菜', items: [{ name: '玉ねぎ', g: 200 }] }],
+       condiments: [{ name: 'しょうゆ', g: 20 }],
+-      low: null,
+     });
+   });
+ 
+-  it('少なくなった調味料があれば、上に出す1行を添える', () => {
+-    const view = shoppingView(
+-      request({
+-        meals: [{ date: '2026-01-05', recipeId: 'stew' }],
+-        pantry: [pantryItem('しょうゆ', 90, 500)],
+-      }),
+-    );
++  it('「ある」調味料は出さず、「切れた」調味料は出す', () => {
++    const meals = [{ date: '2026-01-05', recipeId: 'stew' }];
++    const have = shoppingView(request({ meals, pantry: [pantryItem('しょうゆ', 5, 500)] }));
++    const out = shoppingView(request({ meals, pantry: [pantryItem('しょうゆ', 0, 500)] }));
+ 
+-    expect(view.kind).toBe('items');
+-    expect(view.kind === 'items' && view.low).toEqual({ name: 'しょうゆ', percent: 18 });
++    expect(have.kind === 'items' && have.condiments).toEqual([]);
++    expect(out.kind === 'items' && out.condiments).toEqual([{ name: 'しょうゆ', g: 10 }]);
+   });
+ 
+   it('範囲内に食事が無ければ空(献立がまだ無いときも同じ)', () => {
+diff --git a/src/shopping/view.ts b/src/shopping/view.ts
+index 66047272..2dffc690 100644
+--- a/src/shopping/view.ts
++++ b/src/shopping/view.ts
+@@ -2,15 +2,13 @@
+  * 買い物リスト画面に何を出すかの決定(親 Issue §3.4)。
+  *
+  * 一覧そのものは `buildShoppingList` が作り(`list.ts`)、何をどれだけ買うかは
+- * `planPurchase` が決める(`buy.ts`)。ここが決めるのは、画面が描く3つの形と、
+- * 上に1行だけ出す「そろそろ切れます」。
++ * `planPurchase` が決める(`buy.ts`)。ここが決めるのは、画面が描く3つの形。
+  *
+  * - 範囲内に食事が無い・家にあるもので足りる → 空の案内。
+  * - 献立のレシピがレシピデータに無い(`ShoppingInputError`) → 空と同じ淡い案内。
+  *   買い忘れとして黙って落とすより、作り直せることを伝えるほうがよい。
+  */
+ import type { PantryItem } from '../pantry/items';
+-import { lowestCondiment, remainingRatio } from '../pantry/remaining';
+ import type { AisleGroup } from './aisles';
+ import { planPurchase, type Purchase } from './buy';
+ import {
+@@ -19,16 +17,9 @@ import {
+   type ShoppingListRequest,
+ } from './list';
+ 
+-/** 買い物リストの上に出す1行。少なくなった調味料が無ければ null。 */
+-export interface LowCondiment {
+-  name: string;
+-  /** 残量の割合(%)。 */
+-  percent: number;
+-}
+-
+ export type ShoppingView =
+   /** 買うものがあった。 */
+-  | { kind: 'items'; groups: AisleGroup<Purchase>[]; condiments: Purchase[]; low: LowCondiment | null }
++  | { kind: 'items'; groups: AisleGroup<Purchase>[]; condiments: Purchase[] }
+   /** この範囲で買うものは無い。 */
+   | { kind: 'empty' }
+   /** 献立とレシピデータが食い違っていて集計できない。 */
+@@ -56,11 +47,5 @@ export function shoppingView(request: ShoppingViewRequest): ShoppingView {
+ 
+   if (plan.groups.length === 0 && plan.condiments.length === 0) return { kind: 'empty' };
+ 
+-  const low = lowestCondiment(pantry);
+-  return {
+-    kind: 'items',
+-    groups: plan.groups,
+-    condiments: plan.condiments,
+-    low: low ? { name: low.name, percent: Math.round(remainingRatio(low) * 100) } : null,
+-  };
++  return { kind: 'items', groups: plan.groups, condiments: plan.condiments };
+ }
