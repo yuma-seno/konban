@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-17T04:20:36.408Z",
+  "generatedAt": "2026-12-17T04:21:48.370Z",
   "runNumber": "464",
   "issues": [
     {
       "number": 223,
       "title": "実際に使えるレベルにブラッシュアップして",
       "url": "https://github.com/yuma-seno/konban/issues/223",
-      "state": "running",
+      "state": "needs",
       "parent": null,
       "children": [
         {
@@ -145,7 +145,7 @@
         "done": 5,
         "total": 5
       },
-      "updatedAt": "2026-12-17T04:20:35Z",
+      "updatedAt": "2026-12-17T04:21:47Z",
       "prs": [
         {
           "number": 238,
