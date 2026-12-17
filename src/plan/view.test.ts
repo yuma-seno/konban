@@ -80,6 +80,20 @@ describe('dayCells', () => {
   });
 });
 
+describe('dayCells の食事ごとの状態', () => {
+  it('朝・昼・夕を、無い/献立/申告に分ける', () => {
+    const [cell] = dayCells(
+      plan([
+        slot('2026-01-05', 'breakfast', 'oats', 400),
+        slot('2026-01-05', 'dinner', null, 1000, '牛丼'),
+      ]),
+      TARGETS,
+    );
+
+    expect(cell.meals).toEqual({ breakfast: 'planned', lunch: 'none', dinner: 'declared' });
+  });
+});
+
 describe('monthWeeks', () => {
   it('月の1日から末日までを日曜始まりで並べ、献立の無い日は印を持たない', () => {
     // 2026年2月1日は日曜。28日まで。
