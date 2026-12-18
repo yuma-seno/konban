@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-18T01:57:02.714Z",
+  "generatedAt": "2026-12-18T01:58:21.336Z",
   "runNumber": "20",
   "issues": [
     {
@@ -15,8 +15,18 @@
         "done": 0,
         "total": 0
       },
-      "updatedAt": "2026-12-18T01:57:02Z",
-      "prs": []
+      "updatedAt": "2026-12-18T01:58:20Z",
+      "prs": [
+        {
+          "number": 257,
+          "title": "Google の所有権確認ファイルをホームのルートに配置",
+          "url": "https://github.com/yuma-seno/konban/pull/257",
+          "state": "OPEN",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-18T01:57:44Z"
+        }
+      ]
     },
     {
       "number": 253,
