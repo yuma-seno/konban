@@ -1,8 +1,23 @@
 {
   "schemaVersion": 1,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-17T22:01:20.980Z",
+  "generatedAt": "2026-12-18T01:57:02.714Z",
+  "runNumber": "20",
   "issues": [
+    {
+      "number": 256,
+      "title": "ホームページのルートに Google の所有権確認ファイルを配置する",
+      "url": "https://github.com/yuma-seno/konban/issues/256",
+      "state": "running",
+      "parent": null,
+      "children": [],
+      "progress": {
+        "done": 0,
+        "total": 0
+      },
+      "updatedAt": "2026-12-18T01:57:02Z",
+      "prs": []
+    },
     {
       "number": 253,
       "title": "アニメーションの不具合（#223 から分離。症状の確認待ち）",
