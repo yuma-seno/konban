@@ -39,6 +39,13 @@ describe("ストア公開用ページ", () => {
     expect(existsSync(join(siteDir, file))).toBe(true);
   });
 
+  it("Google の所有権確認ファイルがルートに、中身そのままで置かれている", () => {
+    const name = "google440b69c03358345b.html";
+    expect(readFileSync(join(siteDir, name), "utf8").trim()).toBe(
+      `google-site-verification: ${name}`,
+    );
+  });
+
   it("ホームはリダイレクトではなくページそのもの", () => {
     expect(readFileSync(join(siteDir, "index.html"), "utf8")).not.toContain(
       'http-equiv="refresh"',
