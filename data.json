@@ -1,21 +1,21 @@
 {
   "schemaVersion": 1,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-18T02:02:38.992Z",
+  "generatedAt": "2026-12-18T02:04:00.826Z",
   "runNumber": "481",
   "issues": [
     {
       "number": 256,
       "title": "ホームページのルートに Google の所有権確認ファイルを配置する",
       "url": "https://github.com/yuma-seno/konban/issues/256",
-      "state": "running",
+      "state": "needs",
       "parent": null,
       "children": [],
       "progress": {
         "done": 0,
         "total": 0
       },
-      "updatedAt": "2026-12-18T02:02:38Z",
+      "updatedAt": "2026-12-18T02:03:59Z",
       "prs": [
         {
           "number": 257,
