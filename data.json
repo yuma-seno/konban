@@ -1,21 +1,21 @@
 {
   "schemaVersion": 1,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-19T16:18:41.605Z",
-  "runNumber": "482",
+  "generatedAt": "2026-12-19T16:19:58.078Z",
+  "runNumber": "483",
   "issues": [
     {
       "number": 264,
       "title": "Atomaton 動作確認（全リポ入れ替え後）",
       "url": "https://github.com/yuma-seno/konban/issues/264",
-      "state": "running",
+      "state": "needs",
       "parent": null,
       "children": [],
       "progress": {
         "done": 0,
         "total": 0
       },
-      "updatedAt": "2026-12-19T16:18:22Z",
+      "updatedAt": "2026-12-19T16:19:57Z",
       "prs": [
         {
           "number": 265,
