@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-19T16:19:58.078Z",
-  "runNumber": "483",
+  "generatedAt": "2026-12-19T17:48:34.346Z",
+  "runNumber": "22",
   "issues": [
     {
       "number": 264,
@@ -27,6 +27,20 @@
           "updatedAt": "2026-12-19T16:18:37Z"
         }
       ]
+    },
+    {
+      "number": 266,
+      "title": "Atomaton 動作確認（v0.45.10 入れ替え後）",
+      "url": "https://github.com/yuma-seno/konban/issues/266",
+      "state": "running",
+      "parent": null,
+      "children": [],
+      "progress": {
+        "done": 0,
+        "total": 0
+      },
+      "updatedAt": "2026-12-19T17:48:33Z",
+      "prs": []
     },
     {
       "number": 253,
