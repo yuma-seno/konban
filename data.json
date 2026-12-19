@@ -1,21 +1,20 @@
 {
   "schemaVersion": 1,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-19T19:23:52.832Z",
-  "runNumber": "23",
+  "generatedAt": "2026-12-19T23:03:04.021Z",
   "issues": [
     {
       "number": 267,
       "title": "v0.45.11 入れ替え後の動作確認",
       "url": "https://github.com/yuma-seno/konban/issues/267",
-      "state": "needs",
+      "state": "done",
       "parent": null,
       "children": [],
       "progress": {
         "done": 0,
         "total": 0
       },
-      "updatedAt": "2026-12-19T19:23:51Z",
+      "updatedAt": "2026-12-19T23:02:18Z",
       "prs": []
     },
     {
