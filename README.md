@@ -8,6 +8,8 @@
 
 <p align="center">1 か月の献立を栄養の制約から組み、崩れた日は残りの日程で帳尻を合わせる食事アプリ(iOS / Android)</p>
 
+<p align="center">リポジトリ名: <code>konban</code></p>
+
 <table>
   <tr>
     <td><img src="store-assets/appstore-61-1-home.png" alt="今日" width="200"></td>
