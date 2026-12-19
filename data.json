@@ -1,8 +1,32 @@
 {
   "schemaVersion": 1,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-19T17:55:13.335Z",
+  "generatedAt": "2026-12-19T17:56:43.779Z",
   "issues": [
+    {
+      "number": 264,
+      "title": "Atomaton 動作確認（全リポ入れ替え後）",
+      "url": "https://github.com/yuma-seno/konban/issues/264",
+      "state": "done",
+      "parent": null,
+      "children": [],
+      "progress": {
+        "done": 0,
+        "total": 0
+      },
+      "updatedAt": "2026-12-19T17:56:06Z",
+      "prs": [
+        {
+          "number": 265,
+          "title": "README.md にリポジトリ名 konban を追記（#264 動作確認）",
+          "url": "https://github.com/yuma-seno/konban/pull/265",
+          "state": "MERGED",
+          "draft": false,
+          "checks": "PENDING",
+          "updatedAt": "2026-12-19T16:18:37Z"
+        }
+      ]
+    },
     {
       "number": 266,
       "title": "Atomaton 動作確認（v0.45.10 入れ替え後）",
@@ -16,30 +40,6 @@
       },
       "updatedAt": "2026-12-19T17:54:28Z",
       "prs": []
-    },
-    {
-      "number": 264,
-      "title": "Atomaton 動作確認（全リポ入れ替え後）",
-      "url": "https://github.com/yuma-seno/konban/issues/264",
-      "state": "done",
-      "parent": null,
-      "children": [],
-      "progress": {
-        "done": 0,
-        "total": 0
-      },
-      "updatedAt": "2026-12-19T17:54:09Z",
-      "prs": [
-        {
-          "number": 265,
-          "title": "README.md にリポジトリ名 konban を追記（#264 動作確認）",
-          "url": "https://github.com/yuma-seno/konban/pull/265",
-          "state": "MERGED",
-          "draft": false,
-          "checks": "PENDING",
-          "updatedAt": "2026-12-19T16:18:37Z"
-        }
-      ]
     },
     {
       "number": 253,
