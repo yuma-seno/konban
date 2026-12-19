@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-19T16:16:17.676Z",
-  "runNumber": "482",
+  "generatedAt": "2026-12-19T16:18:23.085Z",
+  "runNumber": "483",
   "issues": [
     {
       "number": 264,
@@ -15,16 +15,16 @@
         "done": 0,
         "total": 0
       },
-      "updatedAt": "2026-12-19T16:11:18Z",
+      "updatedAt": "2026-12-19T16:18:22Z",
       "prs": [
         {
           "number": 265,
           "title": "README.md にリポジトリ名 konban を追記（#264 動作確認）",
           "url": "https://github.com/yuma-seno/konban/pull/265",
-          "state": "OPEN",
+          "state": "MERGED",
           "draft": false,
           "checks": "PENDING",
-          "updatedAt": "2026-12-19T16:16:15Z"
+          "updatedAt": "2026-12-19T16:17:59Z"
         }
       ]
     },
