@@ -1,8 +1,23 @@
 {
   "schemaVersion": 1,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-18T02:15:39.866Z",
+  "generatedAt": "2026-12-19T16:09:17.205Z",
+  "runNumber": "21",
   "issues": [
+    {
+      "number": 264,
+      "title": "Atomaton 動作確認（全リポ入れ替え後）",
+      "url": "https://github.com/yuma-seno/konban/issues/264",
+      "state": "running",
+      "parent": null,
+      "children": [],
+      "progress": {
+        "done": 0,
+        "total": 0
+      },
+      "updatedAt": "2026-12-19T16:09:16Z",
+      "prs": []
+    },
     {
       "number": 253,
       "title": "アニメーションの不具合（#223 から分離。症状の確認待ち）",
