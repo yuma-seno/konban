@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-24T05:05:18.661Z",
-  "fullReadAt": "2026-12-24T05:05:18.661Z",
+  "generatedAt": "2026-12-24T06:07:47.874Z",
+  "fullReadAt": "2026-12-24T06:07:47.874Z",
   "truncated": [],
   "issues": [
     {
@@ -5118,6 +5118,45 @@
     }
   ],
   "unlinkedPrs": [
+    {
+      "number": 291,
+      "title": "Release を版上げの PR を作るだけにする（マージと公開は機械に任せる）",
+      "url": "https://github.com/yuma-seno/konban/pull/291",
+      "state": "OPEN",
+      "turnState": "open",
+      "draft": false,
+      "checks": "SUCCESS",
+      "labels": [],
+      "updatedAt": "2026-12-24T06:03:06Z",
+      "author": {
+        "login": "yuma-seno",
+        "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
+      },
+      "commenters": [
+        {
+          "login": "github-actions",
+          "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
+        }
+      ],
+      "issues": []
+    },
+    {
+      "number": 290,
+      "title": "Take Atomaton v0.45.33 onto this tree",
+      "url": "https://github.com/yuma-seno/konban/pull/290",
+      "state": "MERGED",
+      "turnState": "done",
+      "draft": false,
+      "checks": "SUCCESS",
+      "labels": [],
+      "updatedAt": "2026-12-24T05:13:25Z",
+      "author": {
+        "login": "github-actions",
+        "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
+      },
+      "commenters": [],
+      "issues": []
+    },
     {
       "number": 289,
       "title": "Take Atomaton v0.45.32 onto this tree",
