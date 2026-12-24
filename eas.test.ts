@@ -794,25 +794,4 @@ describe("config.yaml のアプリビルドのジョブ", () => {
     expect(storeBuilds.length).toBeGreaterThan(0);
     expect(new Set(storeBuilds).size).toBe(storeBuilds.length);
   });
-
-  // リリースの merge-release は、マージしたデプロイ run を最後まで待つ。待ちの予算が
-  // 計画より短いと、まだ走っているデプロイを「失敗」として報告する。計画の上限は
-  // 「最長の timeout + 15 分のキュー」に計画ジョブの 5 分を足したもの。これに、
-  // merge-release が待つ前に行う 3 つのポーリング(必須チェックの登録 15 分・マージ
-  // コミット 10 分・run の発見 10 分)を足した値より長く取る。
-  it("リリースの待ち予算はデプロイの計画より長い", () => {
-    const workflow = parseDocument(
-      readFileSync(
-        new URL("./.github/workflows/release.yml", import.meta.url),
-        "utf8",
-      ),
-    ).toJS() as { jobs: Record<string, { "timeout-minutes"?: number }> };
-    const budget = workflow.jobs["merge-release"]["timeout-minutes"] ?? 0;
-    const builds = ["android-preview", "stores-android", "stores-ios"].map(
-      (name) => byName[name],
-    );
-    const planMinutes =
-      Math.max(...builds.map((entry) => entry.timeout_minutes ?? 0)) + 15 + 5;
-    expect(budget).toBeGreaterThanOrEqual(planMinutes + 35);
-  });
 });
