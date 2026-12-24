@@ -1,9 +1,8 @@
 {
   "schemaVersion": 2,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-24T10:46:04.716Z",
-  "fullReadAt": "2026-12-24T10:05:17.287Z",
-  "runNumber": "488",
+  "generatedAt": "2026-12-24T11:04:11.953Z",
+  "fullReadAt": "2026-12-24T11:04:11.953Z",
   "truncated": [],
   "issues": [
     {
@@ -5350,14 +5349,12 @@
       "number": 294,
       "title": "定義の複製を配布版 v0.45.36 にそろえる（6 ファイル）",
       "url": "https://github.com/yuma-seno/konban/pull/294",
-      "state": "OPEN",
-      "turnState": "needs",
+      "state": "MERGED",
+      "turnState": "done",
       "draft": false,
       "checks": "SUCCESS",
-      "labels": [
-        "atomaton/waiting-for-person"
-      ],
-      "updatedAt": "2026-12-24T10:45:59Z",
+      "labels": [],
+      "updatedAt": "2026-12-24T10:46:54Z",
       "author": {
         "login": "yuma-seno",
         "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
