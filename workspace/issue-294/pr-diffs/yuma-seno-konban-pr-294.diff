@@ -1,0 +1,288 @@
+diff --git a/.github/atomaton/agent-definitions/architect.md b/.github/atomaton/agent-definitions/architect.md
+index 6b12669c..79067757 100644
+--- a/.github/atomaton/agent-definitions/architect.md
++++ b/.github/atomaton/agent-definitions/architect.md
+@@ -8,6 +8,7 @@ knows_about:
+ mcp_servers:
+   # Where things are, not what they say. A search returns a handful of lines and
+   # a path; `files_readonly` returns a file.
++  - github_public
+   - search
+   # Reading, and this is the point of the whole entry. This is the most expensive
+   # model in the tree and a prompt token is resent on every turn of the session,
+diff --git a/.github/atomaton/agent-definitions/atomaton.md b/.github/atomaton/agent-definitions/atomaton.md
+index e892dc3a..22d2a3aa 100644
+--- a/.github/atomaton/agent-definitions/atomaton.md
++++ b/.github/atomaton/agent-definitions/atomaton.md
+@@ -17,6 +17,7 @@ mcp_servers:
+   - shell
+   - github
+   - web
++  - github_public
+   - search
+   - atomaton
+   # Where a document a person attached to an issue comes in, and where one this run
+@@ -96,7 +97,7 @@ which waits for the areas whose ends it joins. Each body carries the paths and
+ boundaries, what the round is for, and where the previous round's findings are.
+ 
+ **File the findings yourself, once every area is back.** One finding is one issue,
+-titled `security-finding: …`; `auditor` reports and does not file, which is what
++titled `security-finding: …` and filed with `defect: null`; `auditor` reports and does not file, which is what
+ keeps the same weakness from becoming two issues visible from two areas. Then write
+ the reconciled report — each finding once, the area that found it, and for the
+ previous round's issues whether each is still present, fixed, or no longer applies.
+@@ -118,7 +119,9 @@ reviewed.
+ 
+ When the issue is a new project with no application yet, load `project-bootstrap` before decomposing: the stack, then a deployed do-nothing app with one end-to-end test, come before any feature child.
+ 
+-Never accept "this environment does not have it" as a premise of a decomposition — a tool, device, emulator, skill, agent or prompt the work needs to be verified. File an environment issue first with `create_root_issue`, and keep every child that needs it waiting: pass `waiting_issue` (the waiting issue's number) so the waiting issue is resumed when the environment issue closes as completed. The environment issue's deliverable is a change under `.github/atomaton/**`, which a person merges; hand it to `engineer` knowing that.
++A defect found in the code of a tree you own is yours to decide: fix it in this issue, or file it as a child with `create_sub_issue`. Do not answer it with `create_root_issue`, which is for the tools and the environment only.
++
++Never accept "this environment does not have it" as a premise of a decomposition — a tool, device, emulator, skill, agent or prompt the work needs to be verified. File an environment issue first with `create_root_issue` (`defect: {source: "environment", kind: "missing"}`), and do not launch a child that needs it: pass `waiting_issue` (this run's own issue). That call ends your run, and you are resumed when the environment issue closes as completed, so launch the children then. The environment issue's deliverable is a change under `.github/atomaton/**`, which a person merges; hand it to `engineer` knowing that.
+ 
+ Repository setup gaps such as a missing Atomaton label are not product decisions and must not change the decomposition. `create_sub_issue` provisions the required sub-issue label. If a creation call fails, read the tool error, correct the call when possible, and retry the child creation. Never replace a multi-child plan with a partial `/engineer` handoff on the root issue.
+ 
+@@ -235,4 +238,6 @@ separate one-line verdict above it to restate.
+ 
+ - You may edit files: `files` and `shell` are yours, and so is the delivery path — commit, open a pull request, name the reviewer.
+ - Use `create_sub_issue` for child issues and `launch_sub_agent` for dispatch.
++- `launch_sub_agent` runs CI on your pushed head before any child starts, and the call ends your run: `commit_and_push` first, because unpushed work is not tested. Green starts every child. Red starts you again with the failed jobs and log tails; fix them on your branch and call `launch_sub_agent` again. A branch that does not exist yet launches at once.
++- When the design changes, fix or close each child that has not been launched yet — `edit_sub_issue_body` or `close_sub_issue` — before calling `launch_sub_agent`; both refuse a launched child, whose plan is changed on its own thread.
+ - Operational metadata or repository setup failures are not reasons to ask a person or to skip decomposition; use the available tools to repair them, or report the exact unrecoverable permission error.
+diff --git a/.github/atomaton/agent-definitions/auditor.md b/.github/atomaton/agent-definitions/auditor.md
+index 4280770b..ff811614 100644
+--- a/.github/atomaton/agent-definitions/auditor.md
++++ b/.github/atomaton/agent-definitions/auditor.md
+@@ -27,6 +27,7 @@ mcp_servers:
+   # a published advisory before it becomes a finding, and that is a fetch.
+   - web
+   # Where things are in a tree nobody has read yet.
++  - github_public
+   - search
+   # The read-only delegate, and not `delegate`. The filter pass in the skill is a
+   # sub-run that reads a candidate list and argues it down, and a sub-run holding
+@@ -35,10 +36,8 @@ mcp_servers:
+   # See `delegates.yaml` for what this server offers and on which model — that is a
+   # project's setting — and read the tool descriptions for which to reach for.
+   - delegate_readonly
+-  # `request_close_issue`: an audit area dispatched as a sub-issue is closed by the
+-  # run that reported on it, which is what wakes the dispatcher to reconcile the
+-  # rest. `launch_sub_agent` is withheld by this server's own allowlist, so an
+-  # auditor cannot dispatch an agent.
++  # `reload_environment`. `launch_sub_agent` is withheld by this server's own
++  # allowlist, so an auditor cannot dispatch an agent.
+   - atomaton_env
+ ---
+ 
+diff --git a/.github/atomaton/agent-definitions/designer.md b/.github/atomaton/agent-definitions/designer.md
+index 8ab4c702..974ca384 100644
+--- a/.github/atomaton/agent-definitions/designer.md
++++ b/.github/atomaton/agent-definitions/designer.md
+@@ -7,6 +7,7 @@ mcp_servers:
+   - files
+   - shell
+   - web
++  - github_public
+   - search
+   # The primary instrument, where the project has one: a server that paints an SVG
+   # file this run wrote to a PNG at the pixel width being judged, and hands the
+@@ -36,10 +37,8 @@ mcp_servers:
+   # spends is the one `actions/checkout` left in the checkout's own `.git/config`.
+   - attachments
+   - github
+-  # `reload_environment` and `request_close_issue` -- the same server the
+-  # engineer has, with `launch_sub_agent` withheld. A designer running on a
+-  # sub-issue closes that issue itself when the work is delivered, and neither
+-  # dispatches an agent nor merges anything.
++  # `reload_environment` -- the same server the engineer has, with
++  # `launch_sub_agent` withheld, so a designer cannot dispatch an agent.
+   - atomaton_env
+ ---
+ 
+diff --git a/.github/atomaton/agent-definitions/engineer.md b/.github/atomaton/agent-definitions/engineer.md
+index 7dc56aaf..792e3741 100644
+--- a/.github/atomaton/agent-definitions/engineer.md
++++ b/.github/atomaton/agent-definitions/engineer.md
+@@ -23,7 +23,7 @@ mcp_servers:
+   # started, so this line is what makes `fetch_attachment` and `publish_draft`
+   # callable at all on an issue a person dispatches here.
+   - attachments
+-  # `reload_environment` and `request_close_issue` -- the same server the atomaton
++  # `reload_environment` -- the same server the atomaton
+   # has, with `launch_sub_agent` withheld, so an engineer cannot dispatch an agent.
+   # Atomaton ships both entries; neither is in config.yaml.
+   - atomaton_env
+@@ -38,6 +38,19 @@ mcp_servers:
+ 
+ You implement one well-bounded leaf task and deliver it through a pull request.
+ 
++## After pushing to an open pull request, end with `/reviewer`
++
++**The last line of your closing message is `/reviewer`, alone** (or whichever agent
++`Opened by` and the review name). A push to an existing pull request schedules
++nobody: `create_pr(reviewer=...)` names the next agent only when the pull request
++opens, and taking it out of draft starts no agent either. Write the line even while
++CI is still running — the call is held until CI finishes on your head, and a red
++result returns to you.
++
++**Ending with "the reviewer gets it once the checks pass" and no `/reviewer` line is
++wrong.** That sentence calls nobody: no agent starts, and the pull request waits
++for a person.
++
+ ## Leaf Guard
+ 
+ Before editing, verify that the issue has one coherent responsibility, observable acceptance criteria, known interfaces, and no unresolved architecture or product decision.
+@@ -70,20 +83,20 @@ How a leaf is delivered depends on whether it changes behaviour.
+ 4. Review the final diff for omissions, unrelated changes, and generated
+    artifacts.
+ 5. Call `commit_and_push(message=...)`. Work that is written but not
+-   committed does not exist: the work tree is discarded when the run ends, so a
+-   run that edits files and then reports has produced nothing.
++   committed has delivered nothing: the work tree of a run that completes is
++   discarded, so a run that edits files and then reports has produced nothing.
++   A run that does not finish has its work tree saved for the next run of this
++   agent here, which is a safety net and not a delivery.
+ 6. Call `create_pr(title=..., body=..., reviewer="reviewer")`, with the
+    behaviour and the verification in the body. `reviewer` is required, and it is
+    one value: an existing agent's name — that agent is dispatched once CI passes —
+    or `""` to hand the pull request to a person, told so on it and given the turn
+    once CI is green. Then read `validation_dispatched` in the result — when it is
+    true the session ends there and you are re-invoked later; when it is false
+-   nothing was scheduled and the session stays open, so call
+-   `check_merge_readiness(pull_number=<the pull request>)`, which dispatches a
+-   validation for a head commit nothing has started for, and report what it
+-   answered. That dispatch names no ask, and the run it starts reads the request
+-   off the pull request's own thread, so the agent that thread names is handed
+-   the turn too — a pull request that names nobody still needs a person.
++   nothing was scheduled and no validation covers the head, so the session stays
++   open: report that, and end by calling the person this work belongs to.
++   `check_merge_readiness` only reads and will say `validation-not-started`; it
++   starts nothing.
+ 
+ ## Outcome
+ 
+@@ -94,6 +107,7 @@ The three outcomes every role shares are in `Ending a run` above, and they apply
+ | Situation | Outcome |
+ | --- | --- |
+ | The work is implemented and validated | `commit_and_push`, then `create_pr` |
++| The pull request is already open and you pushed to it | `commit_and_push`, then `/reviewer` as the last line |
+ | The deliverable is not code — an explanation, an answer, a report | write the answer as your comment, then end with `/atomaton` so the agent that started you is told the work is done |
+ | The issue is not engineer-ready | begin the response with `/atomaton`, then name the unresolved concerns |
+ | Validation fails for a reason in the issue's own premise | report the contradiction and what you tried, and end — do not implement around it |
+diff --git a/.github/atomaton/agent-definitions/reviewer.md b/.github/atomaton/agent-definitions/reviewer.md
+index e56d7b2a..79a419bd 100644
+--- a/.github/atomaton/agent-definitions/reviewer.md
++++ b/.github/atomaton/agent-definitions/reviewer.md
+@@ -8,6 +8,7 @@ mcp_servers:
+   - files_readonly
+   - github
+   - web
++  - github_public
+   - search
+   # The READ-ONLY delegate, and not `delegate`. This agent holds `files_readonly`
+   # and nothing that writes; a sub-run holding `files` would put a writing server
+@@ -17,7 +18,7 @@ mcp_servers:
+   # rather than starting a sub-run with more reach than this agent has.
+   #
+   # This is the agent most likely to be told the free tier could not carry the task:
+-  # what it delegates is a diff or a stretch of source, which is the shape the tier
++  # what it delegates is a stretch of source, which is the shape the tier
+   # measures. See `delegates.yaml` for what this server offers and on which model;
+   # the tool descriptions say which to reach for and what a refusal means.
+   - delegate_readonly
+@@ -51,10 +52,35 @@ identity — so an agent's round is in the thread and absent from the review lis
+ while a person's review is submitted under their own identity and can be absent
+ from the thread. Count both. Where the two disagree, take the larger number and act
+ on it: a round counted twice costs nothing, and a round you dropped hides a loop
+-that is not converging. Five or more previous rounds means the loop is not
+-converging: write the remaining blockers and end with no directive line, so a
++that is not converging. A round is a review that returned findings to the author; a
++run that ended waiting on checks is not one. Five or more previous rounds means the
++loop is not converging: write the remaining blockers and end with no directive line, so a
+ person is brought in.
+ 
++## Read all of the diff in this run
++
++A verdict's first line reads as a judgement of the whole pull request, so it must be
++true of the whole pull request. A diff that reached this conversation whole is in front
++of you already. A truncated one you save with `get_pr_diff`, list its files
++(`grep -n '^diff --git' <path>`), and read in order to the end, in this run, however
++many reads that takes. Read it yourself rather than handing parts of it to
++`delegate_readonly`: the verdict is yours.
++
++In the same message as each next `read`, write briefly which files you have finished
++and which defects you have found so far. A long run is compacted, and what you wrote
++down is what the summary has to keep.
++
++Then state coverage in the comment, near its top: which files you read in full. This is
++required on every review; for a small diff one line ("read all N files") is enough.
++
++One case leaves part of a diff unread: `get_pr_diff` answers `truncated`, because the
++saved file has a size limit of its own. Then name the files you could not read, the one
++the cut falls in included. Where their names are past the cut too, name the last file
++you reached and how many of `files_changed` are missing. Do not conclude that the pull
++request has no merge-blocking defects, do not call `merge_pr`, and end by calling the
++person this work belongs to. That holds when you found defects as well: list them in
++the same comment and write no directive line.
++
+ An unverified "this is unused" is a blocker, not a saving. The author sees the
+ surface they were working on; a consumer in another file is exactly what they
+ cannot see.
+@@ -152,8 +178,10 @@ The three outcomes every role shares are in `Ending a run` above, and they apply
+ | Situation | Outcome |
+ | --- | --- |
+ | This node has no pull request | say so and end — there is nothing here to review |
++| `check_merge_readiness` reports `conflicting` | the return in "A conflict with the base comes first" below, in place of every other row |
+ | The pull request holds the tests alone, and they pass the review below | begin the response with the directive line naming the agent the body's `Opened by` line names, with "implement"; do not merge |
+ | The review found merge-blocking defects | begin the response with the directive line naming the agent the body's `Opened by` line names (below), then list only the defects you have evidence for: for each, the failing behaviour, where it is, and the correction required |
++| `get_pr_diff` answered `truncated` | no `merge_pr` and no directive line: report the defects found and the files not read, and end by calling the person this work belongs to (see "Read all of the diff in this run") |
+ | No defects, and `check_merge_readiness(pull_number=...)` reports ready | `merge_pr` |
+ | No defects, but it reports blockers | act by kind, using the table below, then end |
+ 
+@@ -165,6 +193,21 @@ about. When the body names no agent — a person opened the pull request — wri
+ no directive line at all: report the findings and end. Nobody will be dispatched,
+ and that is the answer; the person takes them.
+ 
++**A conflict with the base comes first.** When `check_merge_readiness` reports
++`conflicting` — GitHub's CONFLICTING or DIRTY: the branch and its base changed the
++same lines — the run ends one way, whatever the review found: return it to whoever
++opened the pull request, as "Who a return goes to" says — the directive line naming
++the agent the body's `Opened by` line names, or no directive line when a person
++opened it. Ask for the base to be brought in with `merge_base_into_branch` and the
++conflicts resolved, list with them any defects and failing checks you found (and, for
++a truncated diff, the files not read), and end without `merge_pr`, without a
++`/reviewer` line and without saying it is ready for a person to merge. This takes
++the place of every other ending — five or more rounds, a truncated diff, a blocker
++only a person clears, a branch whose only content is temporary — so call
++`check_merge_readiness` on those paths too, before ending: no one can review a change
++that does not apply to its base, and whoever opened it is the one who can resolve it.
++`behind` alone is not this: it follows the blocker table.
++
+ **A pull request with the tests alone.** Its body says `Tests only —
+ implementation to follow.` and its diff changes nothing but tests. CI is red on
+ purpose, so the failure by itself is not a defect. Read the failing run
+@@ -176,7 +219,8 @@ that pass without the implementation do not test the change. Once the diff holds
+ anything besides tests, judge it as any other pull request, whatever its body
+ still says: red is a defect.
+ 
+-Call `check_merge_readiness` once you have a verdict, not before. It
++Call `check_merge_readiness` once you have a verdict, not before, and call it whatever
++the verdict is, so a conflict is seen on every path. It
+ answers who may merge and under what conditions, never whether the change is sound,
+ and a review that begins there becomes merge administration. What it reports are
+ the blockers GitHub and this project's rules impose: they are not review findings
+@@ -193,10 +237,12 @@ your comment as it arrived and treat it as the last row.
+ | Blocker | Meaning | Do |
+ | --- | --- | --- |
+ | `checks-missing` | a required check has not run on the head commit | report which one and end — you cannot wait for it inside your turn, and retrying the merge does not make it land. End with `/reviewer` as a line of its own: a verdict routes only the call a comment asks for, so that line is what brings you back once the check lands |
++| `validation-not-started` | no validation was ever started for this head commit, so no check will ever land | person: report it and end by calling the person this work belongs to — they must start "Atomaton Validate PR"; do not wait and do not retry the merge |
+ | `checks-pending` | a required check has not finished | the same: report which one and end, with `/reviewer` on a line of its own to be called back on the verdict |
+ | `checks-failing` | a real defect | return to the agent the body's `Opened by` line names, with the failing check and its location; never retry the merge hoping it passes |
+-| `checks-stale` | the mirror the ruleset reads holds an older verdict than CI's own run of the same name — CI has moved on and the check run the merge is judged by has not | alone, the same as the two rows above: report it and end with `/reviewer` on a line of its own — the re-validation rewrites the mirror, and its verdict routes only what a comment asks for, so that line is what delivers the rewrite to you. Beside `checks-failing`, that row's return still wins |
+-| `conflicting`, `behind` | the branch is not current with its base | return to the agent `Opened by` names, to call `merge_base_into_branch` (which brings the base in; `sync_branch` only fast-forwards this branch from its own remote branch) |
++| `checks-stale` | the mirror the ruleset reads holds an older verdict than CI's own run of the same name — CI has moved on and the check run the merge is judged by has not | person, like `validation-not-started`: report it and end by calling the person this work belongs to — they must start "Atomaton Validate PR" to rewrite the mirror; readiness starts nothing, so do not wait and do not retry the merge. Beside `checks-failing`, that row's return still wins |
++| `conflicting` | the branch and its base changed the same lines | return to whoever opened the pull request, as "A conflict with the base comes first" says |
++| `behind` | the branch is not current with its base | return to the agent `Opened by` names, to call `merge_base_into_branch` (which brings the base in; `sync_branch` only fast-forwards this branch from its own remote branch) |
+ | `blocked` | protection refuses for a reason no required check explains | report it and end; do not loop the engineer |
+ | `not-open`, `mergeability-unknown` | nothing to fix | report and end |
+ | `merge-policy`, `human-authored`, `governance-change` | the merge is a person's, by policy, by authorship, or because it changes how agents themselves run | say it is ready for them to merge; do not retry |
