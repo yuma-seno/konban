@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-24T06:07:47.874Z",
-  "fullReadAt": "2026-12-24T06:07:47.874Z",
+  "generatedAt": "2026-12-24T07:05:29.996Z",
+  "fullReadAt": "2026-12-24T07:05:29.996Z",
   "truncated": [],
   "issues": [
     {
@@ -5122,12 +5122,12 @@
       "number": 291,
       "title": "Release を版上げの PR を作るだけにする（マージと公開は機械に任せる）",
       "url": "https://github.com/yuma-seno/konban/pull/291",
-      "state": "OPEN",
-      "turnState": "open",
+      "state": "MERGED",
+      "turnState": "done",
       "draft": false,
       "checks": "SUCCESS",
       "labels": [],
-      "updatedAt": "2026-12-24T06:03:06Z",
+      "updatedAt": "2026-12-24T06:07:54Z",
       "author": {
         "login": "yuma-seno",
         "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
