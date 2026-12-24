@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-24T09:05:20.046Z",
-  "fullReadAt": "2026-12-24T09:05:20.046Z",
+  "generatedAt": "2026-12-24T10:05:17.287Z",
+  "fullReadAt": "2026-12-24T10:05:17.287Z",
   "truncated": [],
   "issues": [
     {
@@ -22,6 +22,10 @@
           "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
         }
       ],
+      "lastHumanComment": {
+        "login": "yuma-seno",
+        "at": "2026-12-19T23:02:02Z"
+      },
       "agent": "atomaton",
       "parent": null,
       "children": [],
@@ -49,6 +53,10 @@
           "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
         }
       ],
+      "lastHumanComment": {
+        "login": "yuma-seno",
+        "at": "2026-12-19T17:54:08Z"
+      },
       "agent": "atomaton",
       "parent": null,
       "children": [],
@@ -97,6 +105,10 @@
           "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
         }
       ],
+      "lastHumanComment": {
+        "login": "yuma-seno",
+        "at": "2026-12-19T17:54:06Z"
+      },
       "agent": "atomaton",
       "parent": null,
       "children": [],
@@ -119,6 +131,10 @@
         "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
       },
       "commenters": [],
+      "lastHumanComment": {
+        "login": "yuma-seno",
+        "at": "2026-12-18T02:15:31Z"
+      },
       "parent": null,
       "children": [],
       "progress": {
@@ -145,6 +161,10 @@
           "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
         }
       ],
+      "lastHumanComment": {
+        "login": "yuma-seno",
+        "at": "2026-12-18T02:04:45Z"
+      },
       "agent": "engineer",
       "parent": null,
       "children": [],
@@ -193,6 +213,10 @@
           "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
         }
       ],
+      "lastHumanComment": {
+        "login": "yuma-seno",
+        "at": "2026-12-17T22:00:57Z"
+      },
       "parent": null,
       "children": [],
       "progress": {
@@ -219,6 +243,10 @@
           "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
         }
       ],
+      "lastHumanComment": {
+        "login": "yuma-seno",
+        "at": "2026-12-17T11:52:43Z"
+      },
       "agent": "atomaton",
       "parent": null,
       "children": [
@@ -237,6 +265,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 223,
           "children": [],
@@ -283,6 +312,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 223,
           "children": [],
@@ -349,6 +379,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 223,
           "children": [],
@@ -395,6 +426,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 223,
           "children": [],
@@ -441,6 +473,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 223,
           "children": [],
@@ -518,6 +551,10 @@
           "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
         }
       ],
+      "lastHumanComment": {
+        "login": "yuma-seno",
+        "at": "2026-12-17T11:49:06Z"
+      },
       "agent": "atomaton",
       "parent": null,
       "children": [
@@ -536,6 +573,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 247,
           "children": [],
@@ -582,6 +620,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 247,
           "children": [],
@@ -659,6 +698,10 @@
           "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
         }
       ],
+      "lastHumanComment": {
+        "login": "yuma-seno",
+        "at": "2026-12-17T09:00:44Z"
+      },
       "parent": null,
       "children": [],
       "progress": {
@@ -685,6 +728,10 @@
           "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
         }
       ],
+      "lastHumanComment": {
+        "login": "yuma-seno",
+        "at": "2026-12-17T08:34:22Z"
+      },
       "agent": "designer",
       "parent": null,
       "children": [],
@@ -733,6 +780,10 @@
           "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
         }
       ],
+      "lastHumanComment": {
+        "login": "yuma-seno",
+        "at": "2026-12-17T08:17:08Z"
+      },
       "agent": "engineer",
       "parent": null,
       "children": [],
@@ -781,6 +832,10 @@
           "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
         }
       ],
+      "lastHumanComment": {
+        "login": "yuma-seno",
+        "at": "2026-12-17T04:38:09Z"
+      },
       "parent": null,
       "children": [],
       "progress": {
@@ -807,6 +862,10 @@
           "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
         }
       ],
+      "lastHumanComment": {
+        "login": "yuma-seno",
+        "at": "2026-12-17T04:38:07Z"
+      },
       "parent": null,
       "children": [],
       "progress": {
@@ -833,6 +892,10 @@
           "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
         }
       ],
+      "lastHumanComment": {
+        "login": "yuma-seno",
+        "at": "2026-12-15T11:29:59Z"
+      },
       "agent": "atomaton",
       "parent": null,
       "children": [],
@@ -881,6 +944,10 @@
           "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
         }
       ],
+      "lastHumanComment": {
+        "login": "yuma-seno",
+        "at": "2026-12-16T09:44:01Z"
+      },
       "agent": "atomaton",
       "parent": null,
       "children": [
@@ -899,6 +966,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 215,
           "children": [],
@@ -945,6 +1013,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 215,
           "children": [],
@@ -991,6 +1060,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 215,
           "children": [],
@@ -1063,6 +1133,7 @@
         "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
       },
       "commenters": [],
+      "lastHumanComment": null,
       "parent": null,
       "children": [],
       "progress": {
@@ -1089,6 +1160,10 @@
           "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
         }
       ],
+      "lastHumanComment": {
+        "login": "yuma-seno",
+        "at": "2026-12-15T11:24:39Z"
+      },
       "agent": "atomaton",
       "parent": null,
       "children": [
@@ -1107,6 +1182,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 197,
           "children": [],
@@ -1153,6 +1229,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 197,
           "children": [],
@@ -1199,6 +1276,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 197,
           "children": [],
@@ -1300,6 +1378,10 @@
           "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
         }
       ],
+      "lastHumanComment": {
+        "login": "yuma-seno",
+        "at": "2026-12-15T11:28:49Z"
+      },
       "agent": "engineer",
       "parent": null,
       "children": [],
@@ -1363,6 +1445,7 @@
         "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
       },
       "commenters": [],
+      "lastHumanComment": null,
       "parent": null,
       "children": [],
       "progress": {
@@ -1389,6 +1472,10 @@
           "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
         }
       ],
+      "lastHumanComment": {
+        "login": "yuma-seno",
+        "at": "2026-12-14T04:04:54Z"
+      },
       "agent": "engineer",
       "parent": null,
       "children": [],
@@ -1462,6 +1549,7 @@
           "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
         }
       ],
+      "lastHumanComment": null,
       "agent": "engineer",
       "parent": null,
       "children": [],
@@ -1510,6 +1598,7 @@
           "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
         }
       ],
+      "lastHumanComment": null,
       "agent": "atomaton",
       "parent": null,
       "children": [
@@ -1528,6 +1617,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 170,
           "children": [],
@@ -1574,6 +1664,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 170,
           "children": [],
@@ -1620,6 +1711,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 170,
           "children": [],
@@ -1697,6 +1789,10 @@
           "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
         }
       ],
+      "lastHumanComment": {
+        "login": "yuma-seno",
+        "at": "2026-12-13T07:05:25Z"
+      },
       "agent": "atomaton",
       "parent": null,
       "children": [
@@ -1715,6 +1811,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "atomaton",
           "parent": 165,
           "children": [],
@@ -1761,6 +1858,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 165,
           "children": [],
@@ -1807,6 +1905,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "atomaton",
           "parent": 165,
           "children": [],
@@ -1903,6 +2002,10 @@
           "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
         }
       ],
+      "lastHumanComment": {
+        "login": "yuma-seno",
+        "at": "2026-12-13T05:34:21Z"
+      },
       "agent": "atomaton",
       "parent": null,
       "children": [
@@ -1921,6 +2024,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "designer",
           "parent": 130,
           "children": [],
@@ -1967,6 +2071,10 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": {
+            "login": "yuma-seno",
+            "at": "2026-12-13T04:50:31Z"
+          },
           "agent": "atomaton",
           "parent": 130,
           "children": [],
@@ -1992,6 +2100,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "designer",
           "parent": 130,
           "children": [],
@@ -2017,6 +2126,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 130,
           "children": [],
@@ -2063,6 +2173,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 130,
           "children": [],
@@ -2129,6 +2240,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 130,
           "children": [],
@@ -2175,6 +2287,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 130,
           "children": [],
@@ -2221,6 +2334,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 130,
           "children": [],
@@ -2353,6 +2467,7 @@
         "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
       },
       "commenters": [],
+      "lastHumanComment": null,
       "agent": "atomaton",
       "parent": null,
       "children": [
@@ -2371,6 +2486,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 148,
           "children": [],
@@ -2417,6 +2533,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 148,
           "children": [],
@@ -2463,6 +2580,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 148,
           "children": [],
@@ -2509,6 +2627,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "atomaton",
           "parent": 148,
           "children": [],
@@ -2586,6 +2705,10 @@
           "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
         }
       ],
+      "lastHumanComment": {
+        "login": "yuma-seno",
+        "at": "2026-12-13T02:44:27Z"
+      },
       "agent": "atomaton",
       "parent": null,
       "children": [],
@@ -2629,6 +2752,10 @@
         "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
       },
       "commenters": [],
+      "lastHumanComment": {
+        "login": "yuma-seno",
+        "at": "2026-12-13T02:40:29Z"
+      },
       "agent": "engineer",
       "parent": null,
       "children": [],
@@ -2676,6 +2803,7 @@
           "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
         }
       ],
+      "lastHumanComment": null,
       "agent": "atomaton",
       "parent": null,
       "children": [],
@@ -2724,6 +2852,10 @@
           "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
         }
       ],
+      "lastHumanComment": {
+        "login": "yuma-seno",
+        "at": "2026-12-12T08:31:57Z"
+      },
       "agent": "engineer",
       "parent": null,
       "children": [
@@ -2742,6 +2874,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "atomaton",
           "parent": 1,
           "children": [],
@@ -2788,6 +2921,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 1,
           "children": [],
@@ -2834,6 +2968,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 1,
           "children": [],
@@ -2880,6 +3015,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 1,
           "children": [],
@@ -2931,6 +3067,10 @@
               "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
             }
           ],
+          "lastHumanComment": {
+            "login": "yuma-seno",
+            "at": "2026-12-09T05:37:34Z"
+          },
           "agent": "atomaton",
           "parent": 1,
           "children": [],
@@ -2997,6 +3137,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "atomaton",
           "parent": 1,
           "children": [
@@ -3015,6 +3156,7 @@
                 "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
               },
               "commenters": [],
+              "lastHumanComment": null,
               "agent": "engineer",
               "parent": 80,
               "children": [],
@@ -3061,6 +3203,7 @@
                 "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
               },
               "commenters": [],
+              "lastHumanComment": null,
               "agent": "engineer",
               "parent": 80,
               "children": [],
@@ -3141,6 +3284,10 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": {
+            "login": "yuma-seno",
+            "at": "2026-12-08T13:51:30Z"
+          },
           "agent": "atomaton",
           "parent": 1,
           "children": [],
@@ -3171,6 +3318,10 @@
               "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
             }
           ],
+          "lastHumanComment": {
+            "login": "yuma-seno",
+            "at": "2026-12-08T12:56:26Z"
+          },
           "parent": 1,
           "children": [],
           "progress": {
@@ -3195,6 +3346,10 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": {
+            "login": "yuma-seno",
+            "at": "2026-12-07T15:28:25Z"
+          },
           "agent": "engineer",
           "parent": 1,
           "children": [],
@@ -3241,6 +3396,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "designer",
           "parent": 1,
           "children": [],
@@ -3266,6 +3422,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 1,
           "children": [],
@@ -3312,6 +3469,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "atomaton",
           "parent": 1,
           "children": [
@@ -3330,6 +3488,7 @@
                 "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
               },
               "commenters": [],
+              "lastHumanComment": null,
               "agent": "engineer",
               "parent": 35,
               "children": [],
@@ -3376,6 +3535,7 @@
                 "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
               },
               "commenters": [],
+              "lastHumanComment": null,
               "agent": "engineer",
               "parent": 35,
               "children": [],
@@ -3422,6 +3582,7 @@
                 "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
               },
               "commenters": [],
+              "lastHumanComment": null,
               "agent": "engineer",
               "parent": 35,
               "children": [],
@@ -3468,6 +3629,7 @@
                 "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
               },
               "commenters": [],
+              "lastHumanComment": null,
               "agent": "engineer",
               "parent": 35,
               "children": [],
@@ -3514,6 +3676,7 @@
                 "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
               },
               "commenters": [],
+              "lastHumanComment": null,
               "agent": "engineer",
               "parent": 35,
               "children": [],
@@ -3560,6 +3723,7 @@
                 "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
               },
               "commenters": [],
+              "lastHumanComment": null,
               "agent": "engineer",
               "parent": 35,
               "children": [],
@@ -3606,6 +3770,7 @@
                 "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
               },
               "commenters": [],
+              "lastHumanComment": null,
               "agent": "engineer",
               "parent": 35,
               "children": [],
@@ -3652,6 +3817,7 @@
                 "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
               },
               "commenters": [],
+              "lastHumanComment": null,
               "agent": "engineer",
               "parent": 35,
               "children": [],
@@ -3727,6 +3893,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 1,
           "children": [],
@@ -3773,6 +3940,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 1,
           "children": [],
@@ -3819,6 +3987,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 1,
           "children": [],
@@ -3870,6 +4039,10 @@
               "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
             }
           ],
+          "lastHumanComment": {
+            "login": "yuma-seno",
+            "at": "2026-12-06T12:19:33Z"
+          },
           "agent": "atomaton",
           "parent": 1,
           "children": [
@@ -3888,6 +4061,10 @@
                 "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
               },
               "commenters": [],
+              "lastHumanComment": {
+                "login": "yuma-seno",
+                "at": "2026-12-06T02:56:05Z"
+              },
               "agent": "atomaton",
               "parent": 14,
               "children": [
@@ -3906,6 +4083,10 @@
                     "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
                   },
                   "commenters": [],
+                  "lastHumanComment": {
+                    "login": "yuma-seno",
+                    "at": "2026-12-06T10:44:35Z"
+                  },
                   "agent": "engineer",
                   "parent": 16,
                   "children": [],
@@ -4015,6 +4196,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 1,
           "children": [],
@@ -4061,6 +4243,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 1,
           "children": [],
@@ -4107,6 +4290,10 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": {
+            "login": "yuma-seno",
+            "at": "2026-12-04T23:08:27Z"
+          },
           "agent": "engineer",
           "parent": 1,
           "children": [],
@@ -4153,6 +4340,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "atomaton",
           "parent": 1,
           "children": [],
@@ -4203,6 +4391,10 @@
               "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
             }
           ],
+          "lastHumanComment": {
+            "login": "yuma-seno",
+            "at": "2026-12-04T14:08:49Z"
+          },
           "parent": 1,
           "children": [],
           "progress": {
@@ -4227,6 +4419,7 @@
             "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
           },
           "commenters": [],
+          "lastHumanComment": null,
           "agent": "engineer",
           "parent": 1,
           "children": [],
@@ -4749,6 +4942,10 @@
           "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
         }
       ],
+      "lastHumanComment": {
+        "login": "yuma-seno",
+        "at": "2026-12-11T18:14:54Z"
+      },
       "agent": "engineer",
       "parent": null,
       "children": [],
@@ -4794,6 +4991,10 @@
         "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
       },
       "commenters": [],
+      "lastHumanComment": {
+        "login": "yuma-seno",
+        "at": "2026-12-08T15:59:29Z"
+      },
       "agent": "atomaton",
       "parent": null,
       "children": [],
@@ -4841,6 +5042,10 @@
           "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
         }
       ],
+      "lastHumanComment": {
+        "login": "yuma-seno",
+        "at": "2026-12-08T13:16:56Z"
+      },
       "agent": "atomaton",
       "parent": null,
       "children": [],
@@ -4868,6 +5073,10 @@
           "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
         }
       ],
+      "lastHumanComment": {
+        "login": "yuma-seno",
+        "at": "2026-12-08T13:07:31Z"
+      },
       "parent": null,
       "children": [],
       "progress": {
@@ -4919,6 +5128,10 @@
           "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
         }
       ],
+      "lastHumanComment": {
+        "login": "yuma-seno",
+        "at": "2026-12-07T06:59:01Z"
+      },
       "agent": "atomaton",
       "parent": null,
       "children": [],
@@ -4967,6 +5180,10 @@
           "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
         }
       ],
+      "lastHumanComment": {
+        "login": "yuma-seno",
+        "at": "2026-12-07T06:13:57Z"
+      },
       "agent": "atomaton",
       "parent": null,
       "children": [],
@@ -4989,6 +5206,7 @@
         "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
       },
       "commenters": [],
+      "lastHumanComment": null,
       "agent": "engineer",
       "parent": null,
       "children": [],
@@ -5037,6 +5255,10 @@
           "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
         }
       ],
+      "lastHumanComment": {
+        "login": "yuma-seno",
+        "at": "2026-12-06T14:20:50Z"
+      },
       "agent": "atomaton",
       "parent": null,
       "children": [],
@@ -5064,6 +5286,10 @@
           "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
         }
       ],
+      "lastHumanComment": {
+        "login": "yuma-seno",
+        "at": "2026-12-06T12:36:48Z"
+      },
       "agent": "atomaton",
       "parent": null,
       "children": [],
@@ -5086,6 +5312,7 @@
         "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
       },
       "commenters": [],
+      "lastHumanComment": null,
       "agent": "atomaton",
       "parent": null,
       "children": [],
@@ -5118,6 +5345,45 @@
     }
   ],
   "unlinkedPrs": [
+    {
+      "number": 294,
+      "title": "定義の複製を配布版 v0.45.35 にそろえる（atomaton・designer・engineer・reviewer）",
+      "url": "https://github.com/yuma-seno/konban/pull/294",
+      "state": "OPEN",
+      "turnState": "open",
+      "draft": false,
+      "checks": "SUCCESS",
+      "labels": [],
+      "updatedAt": "2026-12-24T10:05:00Z",
+      "author": {
+        "login": "yuma-seno",
+        "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
+      },
+      "commenters": [
+        {
+          "login": "github-actions",
+          "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
+        }
+      ],
+      "issues": []
+    },
+    {
+      "number": 293,
+      "title": "Take Atomaton v0.45.35 onto this tree",
+      "url": "https://github.com/yuma-seno/konban/pull/293",
+      "state": "MERGED",
+      "turnState": "done",
+      "draft": false,
+      "checks": "SUCCESS",
+      "labels": [],
+      "updatedAt": "2026-12-24T09:11:33Z",
+      "author": {
+        "login": "github-actions",
+        "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
+      },
+      "commenters": [],
+      "issues": []
+    },
     {
       "number": 292,
       "title": "Take Atomaton v0.45.34 onto this tree",
