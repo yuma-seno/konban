@@ -40,6 +40,6 @@ CI は EAS のクラウドビルドを使わない。`.github/atomaton/config.ya
 - **いつ走るか(`android-preview`)**: `scripts/gate-range.sh` が決めた 2 点の間で `app.json` の `expo.version` が上がっていたときだけ。上がっていなければ何もしない。APK は Releases のページから落として実機に入れる(`--local` のビルドは URL を出さない)。
 - **いつ走るか(`stores-*`)**: その版が提出済みでないとき。判定は git のタグ `store-<platform>-v<版>` で、提出の登録が済んだあとにだけ付く。詳細は [store-submission.md](store-submission.md)。
 - **versionCode**: `production` だけが `autoIncrement` を持つ。カウンタはプラットフォームごとに別なので、Android と iOS が並列でも競合しない。同じプラットフォームの production ビルドを 2 本同時に走らせると同じ値を読んで片方がストアに弾かれるので、増やすときは wave を分ける。
-- **timeout の上限**: 120 分。`.github/workflows/release.yml` がデプロイ run を 180 分までしか待たないため、これより長くするとリリースがまだ走っているデプロイを失敗と報告する。
+- **timeout の上限**: 1 wave の待ち(最長の timeout + 15 分)が、デプロイの待ちの上限 330 分に収まること。超えると設定が拒否される。
 - **iOS のランナーが `xcode-27` の理由**: Expo SDK 58 の Swift パッケージが Swift 6.2(Xcode 26 以上)を要し、`macos-15` の既定の Xcode 16.4 では依存解決で落ちるため。
 - **eas-cli の版**: スクリプトは `eas-cli@28.2.0` に固定している。
