@@ -1,1 +1,0 @@
-{"runId":"51561696812","attempt":"1","workflow":"Atomaton Patrol","job":"dashboard","at":"2026-12-24T10:05:34.839Z","counts":{"api rate_limit":2,"api graphql":12},"coreUsed":{"start":86,"end":88},"graphqlUsed":{"start":21,"end":23}}
