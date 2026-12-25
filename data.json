@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-25T17:04:17.820Z",
-  "fullReadAt": "2026-12-25T17:04:17.820Z",
+  "generatedAt": "2026-12-25T18:05:16.555Z",
+  "fullReadAt": "2026-12-25T18:05:16.555Z",
   "truncated": [],
   "issues": [
     {
@@ -5490,20 +5490,66 @@
   ],
   "unlinkedPrs": [
     {
-      "number": 304,
-      "title": "Atomaton の models.yaml を役割別の形にそろえる",
-      "url": "https://github.com/yuma-seno/konban/pull/304",
-      "state": "OPEN",
-      "turnState": "open",
+      "number": 306,
+      "title": "models.yaml：delegate も vision を有効にする",
+      "url": "https://github.com/yuma-seno/konban/pull/306",
+      "state": "MERGED",
+      "turnState": "done",
       "draft": false,
-      "checks": "PENDING",
+      "checks": "SUCCESS",
       "labels": [],
-      "updatedAt": "2026-12-25T17:03:37Z",
+      "updatedAt": "2026-12-25T17:42:57Z",
       "author": {
         "login": "yuma-seno",
         "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
       },
+      "commenters": [
+        {
+          "login": "github-actions",
+          "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
+        }
+      ],
+      "lastHumanComment": null,
+      "issues": []
+    },
+    {
+      "number": 305,
+      "title": "Take Atomaton v0.45.45 onto this tree",
+      "url": "https://github.com/yuma-seno/konban/pull/305",
+      "state": "MERGED",
+      "turnState": "done",
+      "draft": false,
+      "checks": "SUCCESS",
+      "labels": [],
+      "updatedAt": "2026-12-25T17:22:44Z",
+      "author": {
+        "login": "github-actions",
+        "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
+      },
       "commenters": [],
+      "lastHumanComment": null,
+      "issues": []
+    },
+    {
+      "number": 304,
+      "title": "Atomaton の models.yaml を役割別の形にそろえる",
+      "url": "https://github.com/yuma-seno/konban/pull/304",
+      "state": "MERGED",
+      "turnState": "done",
+      "draft": false,
+      "checks": "SUCCESS",
+      "labels": [],
+      "updatedAt": "2026-12-25T17:13:25Z",
+      "author": {
+        "login": "yuma-seno",
+        "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
+      },
+      "commenters": [
+        {
+          "login": "github-actions",
+          "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
+        }
+      ],
       "lastHumanComment": null,
       "issues": []
     },
