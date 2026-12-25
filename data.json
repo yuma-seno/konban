@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-25T16:05:24.469Z",
-  "fullReadAt": "2026-12-25T16:05:24.469Z",
+  "generatedAt": "2026-12-25T17:04:17.820Z",
+  "fullReadAt": "2026-12-25T17:04:17.820Z",
   "truncated": [],
   "issues": [
     {
@@ -5489,6 +5489,24 @@
     }
   ],
   "unlinkedPrs": [
+    {
+      "number": 304,
+      "title": "Atomaton の models.yaml を役割別の形にそろえる",
+      "url": "https://github.com/yuma-seno/konban/pull/304",
+      "state": "OPEN",
+      "turnState": "open",
+      "draft": false,
+      "checks": "PENDING",
+      "labels": [],
+      "updatedAt": "2026-12-25T17:03:37Z",
+      "author": {
+        "login": "yuma-seno",
+        "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
+      },
+      "commenters": [],
+      "lastHumanComment": null,
+      "issues": []
+    },
     {
       "number": 303,
       "title": "Take Atomaton v0.45.44 onto this tree",
