@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-25T07:04:56.357Z",
-  "fullReadAt": "2026-12-25T07:04:56.357Z",
+  "generatedAt": "2026-12-25T08:05:42.091Z",
+  "fullReadAt": "2026-12-25T08:05:42.091Z",
   "truncated": [],
   "issues": [
     {
@@ -5489,6 +5489,24 @@
     }
   ],
   "unlinkedPrs": [
+    {
+      "number": 300,
+      "title": "Take Atomaton v0.45.40 onto this tree",
+      "url": "https://github.com/yuma-seno/konban/pull/300",
+      "state": "MERGED",
+      "turnState": "done",
+      "draft": false,
+      "checks": "SUCCESS",
+      "labels": [],
+      "updatedAt": "2026-12-25T07:10:45Z",
+      "author": {
+        "login": "github-actions",
+        "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
+      },
+      "commenters": [],
+      "lastHumanComment": null,
+      "issues": []
+    },
     {
       "number": 299,
       "title": "Atomaton の実行体を Antigravity に切り替える",
