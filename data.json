@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-26T04:05:32.024Z",
-  "fullReadAt": "2026-12-26T04:05:32.024Z",
+  "generatedAt": "2026-12-26T05:04:23.083Z",
+  "fullReadAt": "2026-12-26T05:04:23.083Z",
   "truncated": [],
   "issues": [
     {
@@ -5489,6 +5489,24 @@
     }
   ],
   "unlinkedPrs": [
+    {
+      "number": 310,
+      "title": "Take Atomaton v0.45.47 onto this tree",
+      "url": "https://github.com/yuma-seno/konban/pull/310",
+      "state": "MERGED",
+      "turnState": "done",
+      "draft": false,
+      "checks": "SUCCESS",
+      "labels": [],
+      "updatedAt": "2026-12-26T04:45:05Z",
+      "author": {
+        "login": "github-actions",
+        "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
+      },
+      "commenters": [],
+      "lastHumanComment": null,
+      "issues": []
+    },
     {
       "number": 309,
       "title": "reviewer と engineer を Claude 先頭にする",
