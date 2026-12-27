@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-27T02:05:50.749Z",
-  "fullReadAt": "2026-12-27T02:05:50.749Z",
+  "generatedAt": "2026-12-27T03:05:37.224Z",
+  "fullReadAt": "2026-12-27T03:05:37.224Z",
   "truncated": [],
   "issues": [
     {
@@ -2744,106 +2744,6 @@
           "agent": "reviewer",
           "issues": [
             148
-          ]
-        }
-      ]
-    },
-    {
-      "number": 140,
-      "title": "fetch が保存する大きいファイルを 500 文字ごとに改行し、中身を黙って壊す",
-      "url": "https://github.com/yuma-seno/konban/issues/140",
-      "state": "done",
-      "subtreeState": "done",
-      "labels": [],
-      "author": {
-        "login": "github-actions",
-        "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-      },
-      "commenters": [
-        {
-          "login": "yuma-seno",
-          "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
-        }
-      ],
-      "lastHumanComment": {
-        "login": "yuma-seno",
-        "at": "2026-12-13T02:44:27Z"
-      },
-      "agent": "atomaton",
-      "parent": null,
-      "children": [],
-      "progress": {
-        "done": 0,
-        "total": 0
-      },
-      "updatedAt": "2026-12-13T02:45:36Z",
-      "prs": [
-        {
-          "number": 144,
-          "title": "fetch: 保存ファイルを 500 文字で折り返さず元のバイト列のまま保存する",
-          "url": "https://github.com/yuma-seno/konban/pull/144",
-          "state": "CLOSED",
-          "turnState": "done",
-          "draft": false,
-          "checks": "SUCCESS",
-          "labels": [],
-          "updatedAt": "2026-12-13T02:44:25Z",
-          "author": {
-            "login": "github-actions",
-            "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-          },
-          "commenters": [],
-          "lastHumanComment": null,
-          "agent": "atomaton",
-          "issues": [
-            140
-          ]
-        }
-      ]
-    },
-    {
-      "number": 143,
-      "title": "fetch-body: 保存時に 500 文字折り返しで本文を黙って壊す( upstream fetch-body.ts への修正が必要)",
-      "url": "https://github.com/yuma-seno/konban/issues/143",
-      "state": "done",
-      "subtreeState": "done",
-      "labels": [],
-      "author": {
-        "login": "github-actions",
-        "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-      },
-      "commenters": [],
-      "lastHumanComment": {
-        "login": "yuma-seno",
-        "at": "2026-12-13T02:40:29Z"
-      },
-      "agent": "engineer",
-      "parent": null,
-      "children": [],
-      "progress": {
-        "done": 0,
-        "total": 0
-      },
-      "updatedAt": "2026-12-13T02:44:58Z",
-      "prs": [
-        {
-          "number": 146,
-          "title": "fetch-body: save the response, not a 500-character-wrapped copy of it",
-          "url": "https://github.com/yuma-seno/konban/pull/146",
-          "state": "CLOSED",
-          "turnState": "done",
-          "draft": false,
-          "checks": "SUCCESS",
-          "labels": [],
-          "updatedAt": "2026-12-13T02:45:21Z",
-          "author": {
-            "login": "github-actions",
-            "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-          },
-          "commenters": [],
-          "lastHumanComment": null,
-          "issues": [
-            143
           ]
         }
       ]
