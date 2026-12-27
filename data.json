@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-27T12:06:17.328Z",
-  "fullReadAt": "2026-12-27T12:06:17.328Z",
+  "generatedAt": "2026-12-27T13:03:58.336Z",
+  "fullReadAt": "2026-12-27T13:03:58.336Z",
   "truncated": [],
   "issues": [
     {
@@ -1559,56 +1559,6 @@
           "agent": "reviewer",
           "issues": [
             187
-          ]
-        }
-      ]
-    },
-    {
-      "number": 184,
-      "title": "Androidでインストールしたら、アイコンの周りに白い余白ができる",
-      "url": "https://github.com/yuma-seno/konban/issues/184",
-      "state": "done",
-      "subtreeState": "done",
-      "labels": [],
-      "author": {
-        "login": "yuma-seno",
-        "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
-      },
-      "commenters": [
-        {
-          "login": "github-actions",
-          "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-        }
-      ],
-      "lastHumanComment": null,
-      "agent": "engineer",
-      "parent": null,
-      "children": [],
-      "progress": {
-        "done": 0,
-        "total": 0
-      },
-      "updatedAt": "2026-12-13T12:33:10Z",
-      "prs": [
-        {
-          "number": 185,
-          "title": "Android のアダプティブアイコンを設定して白い余白をなくす",
-          "url": "https://github.com/yuma-seno/konban/pull/185",
-          "state": "MERGED",
-          "turnState": "done",
-          "draft": false,
-          "checks": "SUCCESS",
-          "labels": [],
-          "updatedAt": "2026-12-13T12:05:29Z",
-          "author": {
-            "login": "github-actions",
-            "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-          },
-          "commenters": [],
-          "lastHumanComment": null,
-          "agent": "reviewer",
-          "issues": [
-            184
           ]
         }
       ]
