@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-27T00:10:51.136Z",
-  "fullReadAt": "2026-12-27T00:10:51.136Z",
+  "generatedAt": "2026-12-27T01:05:20.885Z",
+  "fullReadAt": "2026-12-27T01:05:20.885Z",
   "truncated": [],
   "issues": [
     {
@@ -2849,56 +2849,6 @@
       ]
     },
     {
-      "number": 127,
-      "title": "iOSの輸出コンプライアンスをapp.jsonで申告する",
-      "url": "https://github.com/yuma-seno/konban/issues/127",
-      "state": "done",
-      "subtreeState": "done",
-      "labels": [],
-      "author": {
-        "login": "yuma-seno",
-        "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
-      },
-      "commenters": [
-        {
-          "login": "github-actions",
-          "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-        }
-      ],
-      "lastHumanComment": null,
-      "agent": "atomaton",
-      "parent": null,
-      "children": [],
-      "progress": {
-        "done": 0,
-        "total": 0
-      },
-      "updatedAt": "2026-12-12T09:48:48Z",
-      "prs": [
-        {
-          "number": 128,
-          "title": "iOS輸出コンプライアンス申告をapp.jsonに追加",
-          "url": "https://github.com/yuma-seno/konban/pull/128",
-          "state": "MERGED",
-          "turnState": "done",
-          "draft": false,
-          "checks": "SUCCESS",
-          "labels": [],
-          "updatedAt": "2026-12-12T09:42:37Z",
-          "author": {
-            "login": "github-actions",
-            "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-          },
-          "commenters": [],
-          "lastHumanComment": null,
-          "agent": "reviewer",
-          "issues": [
-            127
-          ]
-        }
-      ]
-    },
-    {
       "number": 1,
       "title": "環境構築・初期実装",
       "url": "https://github.com/yuma-seno/konban/issues/1",
@@ -5061,59 +5011,6 @@
       ]
     },
     {
-      "number": 117,
-      "title": "ストア公開に必要なページを作成",
-      "url": "https://github.com/yuma-seno/konban/issues/117",
-      "state": "done",
-      "subtreeState": "done",
-      "labels": [],
-      "author": {
-        "login": "yuma-seno",
-        "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
-      },
-      "commenters": [
-        {
-          "login": "github-actions",
-          "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-        }
-      ],
-      "lastHumanComment": {
-        "login": "yuma-seno",
-        "at": "2026-12-11T18:14:54Z"
-      },
-      "agent": "engineer",
-      "parent": null,
-      "children": [],
-      "progress": {
-        "done": 0,
-        "total": 0
-      },
-      "updatedAt": "2026-12-11T18:15:42Z",
-      "prs": [
-        {
-          "number": 119,
-          "title": "ストア公開用のページ(サポート・プライバシーポリシー・利用規約)を追加",
-          "url": "https://github.com/yuma-seno/konban/pull/119",
-          "state": "MERGED",
-          "turnState": "done",
-          "draft": false,
-          "checks": "SUCCESS",
-          "labels": [],
-          "updatedAt": "2026-12-11T18:12:41Z",
-          "author": {
-            "login": "github-actions",
-            "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-          },
-          "commenters": [],
-          "lastHumanComment": null,
-          "agent": "reviewer",
-          "issues": [
-            117
-          ]
-        }
-      ]
-    },
-    {
       "number": 85,
       "title": "エージェントの資格情報では .github/workflows/** を push できない(workflows permission が必要)",
       "url": "https://github.com/yuma-seno/konban/issues/85",
@@ -5161,37 +5058,6 @@
           ]
         }
       ]
-    },
-    {
-      "number": 65,
-      "title": "tool: delegate_large が upstream_unavailable で継続的に失敗する(無料 delegate も枠切れ)",
-      "url": "https://github.com/yuma-seno/konban/issues/65",
-      "state": "done",
-      "subtreeState": "done",
-      "labels": [],
-      "author": {
-        "login": "github-actions",
-        "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-      },
-      "commenters": [
-        {
-          "login": "yuma-seno",
-          "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
-        }
-      ],
-      "lastHumanComment": {
-        "login": "yuma-seno",
-        "at": "2026-12-08T13:16:56Z"
-      },
-      "agent": "atomaton",
-      "parent": null,
-      "children": [],
-      "progress": {
-        "done": 0,
-        "total": 0
-      },
-      "updatedAt": "2026-12-08T13:17:09Z",
-      "prs": []
     },
     {
       "number": 61,
@@ -5306,37 +5172,6 @@
       ]
     },
     {
-      "number": 70,
-      "title": "grep ignores its `path` argument and always searches the working directory",
-      "url": "https://github.com/yuma-seno/konban/issues/70",
-      "state": "done",
-      "subtreeState": "done",
-      "labels": [],
-      "author": {
-        "login": "github-actions",
-        "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-      },
-      "commenters": [
-        {
-          "login": "yuma-seno",
-          "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
-        }
-      ],
-      "lastHumanComment": {
-        "login": "yuma-seno",
-        "at": "2026-12-07T06:13:57Z"
-      },
-      "agent": "atomaton",
-      "parent": null,
-      "children": [],
-      "progress": {
-        "done": 0,
-        "total": 0
-      },
-      "updatedAt": "2026-12-07T06:14:09Z",
-      "prs": []
-    },
-    {
       "number": 67,
       "title": "designer の run に SVG→PNG の描き出しが無く、毎回 /tmp に入れ直している",
       "url": "https://github.com/yuma-seno/konban/issues/67",
@@ -5380,68 +5215,6 @@
           ]
         }
       ]
-    },
-    {
-      "number": 48,
-      "title": "プロフィール保存後に献立画面へ進めない(アプリを起動し直すまで /profile に留まる)",
-      "url": "https://github.com/yuma-seno/konban/issues/48",
-      "state": "done",
-      "subtreeState": "done",
-      "labels": [],
-      "author": {
-        "login": "github-actions",
-        "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-      },
-      "commenters": [
-        {
-          "login": "yuma-seno",
-          "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
-        }
-      ],
-      "lastHumanComment": {
-        "login": "yuma-seno",
-        "at": "2026-12-06T14:20:50Z"
-      },
-      "agent": "atomaton",
-      "parent": null,
-      "children": [],
-      "progress": {
-        "done": 0,
-        "total": 0
-      },
-      "updatedAt": "2026-12-06T14:21:01Z",
-      "prs": []
-    },
-    {
-      "number": 17,
-      "title": "fetch: 8000文字を超える応答の続きを読む手段がない",
-      "url": "https://github.com/yuma-seno/konban/issues/17",
-      "state": "done",
-      "subtreeState": "done",
-      "labels": [],
-      "author": {
-        "login": "github-actions",
-        "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-      },
-      "commenters": [
-        {
-          "login": "yuma-seno",
-          "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
-        }
-      ],
-      "lastHumanComment": {
-        "login": "yuma-seno",
-        "at": "2026-12-06T12:36:48Z"
-      },
-      "agent": "atomaton",
-      "parent": null,
-      "children": [],
-      "progress": {
-        "done": 0,
-        "total": 0
-      },
-      "updatedAt": "2026-12-06T12:37:01Z",
-      "prs": []
     },
     {
       "number": 5,
@@ -5489,6 +5262,24 @@
     }
   ],
   "unlinkedPrs": [
+    {
+      "number": 314,
+      "title": "Take Atomaton v0.45.51 onto this tree",
+      "url": "https://github.com/yuma-seno/konban/pull/314",
+      "state": "MERGED",
+      "turnState": "done",
+      "draft": false,
+      "checks": "SUCCESS",
+      "labels": [],
+      "updatedAt": "2026-12-27T00:18:56Z",
+      "author": {
+        "login": "github-actions",
+        "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
+      },
+      "commenters": [],
+      "lastHumanComment": null,
+      "issues": []
+    },
     {
       "number": 313,
       "title": "Take Atomaton v0.45.50 onto this tree",
@@ -7164,293 +6955,6 @@
       "lastHumanComment": {
         "login": "yuma-seno",
         "at": "2026-12-13T08:44:35Z"
-      },
-      "agent": "reviewer",
-      "issues": []
-    },
-    {
-      "number": 131,
-      "title": "Take Atomaton v0.41.0 onto this tree",
-      "url": "https://github.com/yuma-seno/konban/pull/131",
-      "state": "MERGED",
-      "turnState": "done",
-      "draft": false,
-      "checks": "SUCCESS",
-      "labels": [],
-      "updatedAt": "2026-12-12T20:09:45Z",
-      "author": {
-        "login": "yuma-seno",
-        "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
-      },
-      "commenters": [
-        {
-          "login": "github-actions",
-          "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-        }
-      ],
-      "lastHumanComment": null,
-      "issues": []
-    },
-    {
-      "number": 126,
-      "title": "Take Atomaton v0.40.2 onto this tree",
-      "url": "https://github.com/yuma-seno/konban/pull/126",
-      "state": "MERGED",
-      "turnState": "done",
-      "draft": false,
-      "checks": "SUCCESS",
-      "labels": [],
-      "updatedAt": "2026-12-12T09:10:58Z",
-      "author": {
-        "login": "yuma-seno",
-        "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
-      },
-      "commenters": [
-        {
-          "login": "github-actions",
-          "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-        }
-      ],
-      "lastHumanComment": null,
-      "issues": []
-    },
-    {
-      "number": 124,
-      "title": "config: ストア提出 gate のコメントを現行の判定に合わせる",
-      "url": "https://github.com/yuma-seno/konban/pull/124",
-      "state": "MERGED",
-      "turnState": "done",
-      "draft": false,
-      "checks": "SUCCESS",
-      "labels": [],
-      "updatedAt": "2026-12-12T02:54:02Z",
-      "author": {
-        "login": "yuma-seno",
-        "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
-      },
-      "commenters": [
-        {
-          "login": "github-actions",
-          "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-        }
-      ],
-      "lastHumanComment": null,
-      "issues": []
-    },
-    {
-      "number": 121,
-      "title": "Take Atomaton v0.40.1 onto this tree",
-      "url": "https://github.com/yuma-seno/konban/pull/121",
-      "state": "MERGED",
-      "turnState": "done",
-      "draft": false,
-      "checks": "SUCCESS",
-      "labels": [],
-      "updatedAt": "2026-12-11T18:12:05Z",
-      "author": {
-        "login": "yuma-seno",
-        "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
-      },
-      "commenters": [
-        {
-          "login": "github-actions",
-          "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-        }
-      ],
-      "lastHumanComment": null,
-      "issues": []
-    },
-    {
-      "number": 116,
-      "title": "Take Atomaton v0.40.0 onto this tree",
-      "url": "https://github.com/yuma-seno/konban/pull/116",
-      "state": "MERGED",
-      "turnState": "done",
-      "draft": false,
-      "checks": "SUCCESS",
-      "labels": [],
-      "updatedAt": "2026-12-11T16:21:00Z",
-      "author": {
-        "login": "yuma-seno",
-        "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
-      },
-      "commenters": [
-        {
-          "login": "github-actions",
-          "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-        }
-      ],
-      "lastHumanComment": null,
-      "agent": "reviewer",
-      "issues": []
-    },
-    {
-      "number": 112,
-      "title": "Take Atomaton v0.39.0 onto this tree",
-      "url": "https://github.com/yuma-seno/konban/pull/112",
-      "state": "MERGED",
-      "turnState": "done",
-      "draft": false,
-      "checks": "SUCCESS",
-      "labels": [],
-      "updatedAt": "2026-12-11T03:13:01Z",
-      "author": {
-        "login": "yuma-seno",
-        "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
-      },
-      "commenters": [
-        {
-          "login": "github-actions",
-          "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-        }
-      ],
-      "lastHumanComment": null,
-      "issues": []
-    },
-    {
-      "number": 108,
-      "title": "Take Atomaton v0.38.4 onto this tree",
-      "url": "https://github.com/yuma-seno/konban/pull/108",
-      "state": "MERGED",
-      "turnState": "done",
-      "draft": false,
-      "checks": "SUCCESS",
-      "labels": [],
-      "updatedAt": "2026-12-10T14:12:06Z",
-      "author": {
-        "login": "yuma-seno",
-        "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
-      },
-      "commenters": [
-        {
-          "login": "github-actions",
-          "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-        }
-      ],
-      "lastHumanComment": null,
-      "issues": []
-    },
-    {
-      "number": 105,
-      "title": "Take Atomaton v0.38.1 onto this tree",
-      "url": "https://github.com/yuma-seno/konban/pull/105",
-      "state": "CLOSED",
-      "turnState": "done",
-      "draft": false,
-      "checks": "FAILURE",
-      "labels": [],
-      "updatedAt": "2026-12-10T13:57:29Z",
-      "author": {
-        "login": "yuma-seno",
-        "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
-      },
-      "commenters": [
-        {
-          "login": "github-actions",
-          "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-        }
-      ],
-      "lastHumanComment": {
-        "login": "yuma-seno",
-        "at": "2026-12-10T13:57:28Z"
-      },
-      "issues": []
-    },
-    {
-      "number": 101,
-      "title": "Take Atomaton v0.38.0 onto this tree",
-      "url": "https://github.com/yuma-seno/konban/pull/101",
-      "state": "CLOSED",
-      "turnState": "done",
-      "draft": false,
-      "checks": "FAILURE",
-      "labels": [],
-      "updatedAt": "2026-12-10T13:57:25Z",
-      "author": {
-        "login": "yuma-seno",
-        "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
-      },
-      "commenters": [
-        {
-          "login": "github-actions",
-          "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-        }
-      ],
-      "lastHumanComment": {
-        "login": "yuma-seno",
-        "at": "2026-12-10T13:57:24Z"
-      },
-      "issues": []
-    },
-    {
-      "number": 107,
-      "title": "Take Atomaton v0.38.3 onto this tree",
-      "url": "https://github.com/yuma-seno/konban/pull/107",
-      "state": "MERGED",
-      "turnState": "done",
-      "draft": false,
-      "checks": "SUCCESS",
-      "labels": [],
-      "updatedAt": "2026-12-10T12:14:38Z",
-      "author": {
-        "login": "yuma-seno",
-        "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
-      },
-      "commenters": [
-        {
-          "login": "github-actions",
-          "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-        }
-      ],
-      "lastHumanComment": null,
-      "issues": []
-    },
-    {
-      "number": 106,
-      "title": "Take Atomaton v0.38.2 onto this tree",
-      "url": "https://github.com/yuma-seno/konban/pull/106",
-      "state": "MERGED",
-      "turnState": "done",
-      "draft": false,
-      "checks": "FAILURE",
-      "labels": [],
-      "updatedAt": "2026-12-10T10:21:55Z",
-      "author": {
-        "login": "yuma-seno",
-        "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
-      },
-      "commenters": [
-        {
-          "login": "github-actions",
-          "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-        }
-      ],
-      "lastHumanComment": null,
-      "issues": []
-    },
-    {
-      "number": 69,
-      "title": "Take Atomaton v0.36.1 onto this tree",
-      "url": "https://github.com/yuma-seno/konban/pull/69",
-      "state": "MERGED",
-      "turnState": "done",
-      "draft": false,
-      "checks": "SUCCESS",
-      "labels": [],
-      "updatedAt": "2026-12-07T06:13:17Z",
-      "author": {
-        "login": "yuma-seno",
-        "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
-      },
-      "commenters": [
-        {
-          "login": "github-actions",
-          "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-        }
-      ],
-      "lastHumanComment": {
-        "login": "yuma-seno",
-        "at": "2026-12-07T05:54:10Z"
       },
       "agent": "reviewer",
       "issues": []
