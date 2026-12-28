@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-28T17:04:07.870Z",
-  "fullReadAt": "2026-12-28T17:04:07.870Z",
+  "generatedAt": "2026-12-28T18:05:24.270Z",
+  "fullReadAt": "2026-12-28T18:05:24.270Z",
   "truncated": [],
   "issues": [
     {
@@ -1480,88 +1480,6 @@
       },
       "updatedAt": "2026-12-15T01:46:31Z",
       "prs": []
-    },
-    {
-      "number": 187,
-      "title": "デプロイをEASローカルビルドに移行する",
-      "url": "https://github.com/yuma-seno/konban/issues/187",
-      "state": "done",
-      "subtreeState": "done",
-      "labels": [],
-      "author": {
-        "login": "yuma-seno",
-        "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
-      },
-      "commenters": [
-        {
-          "login": "github-actions",
-          "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-        }
-      ],
-      "lastHumanComment": {
-        "login": "yuma-seno",
-        "at": "2026-12-14T04:04:54Z"
-      },
-      "agent": "engineer",
-      "parent": null,
-      "children": [],
-      "progress": {
-        "done": 0,
-        "total": 0
-      },
-      "updatedAt": "2026-12-14T17:43:56Z",
-      "prs": [
-        {
-          "number": 190,
-          "title": "iOS のランナーを macos-26 にし、Xcode 26(Swift 6.2)を要する依存を解決できるようにする",
-          "url": "https://github.com/yuma-seno/konban/pull/190",
-          "state": "MERGED",
-          "turnState": "done",
-          "draft": false,
-          "checks": "SUCCESS",
-          "labels": [],
-          "updatedAt": "2026-12-14T03:41:08Z",
-          "author": {
-            "login": "github-actions",
-            "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-          },
-          "commenters": [],
-          "lastHumanComment": null,
-          "agent": "reviewer",
-          "issues": [
-            187
-          ]
-        },
-        {
-          "number": 189,
-          "title": "デプロイをランナー上のローカルビルドに移し、EAS のクラウドビルド枠を使わない",
-          "url": "https://github.com/yuma-seno/konban/pull/189",
-          "state": "MERGED",
-          "turnState": "done",
-          "draft": false,
-          "checks": "SUCCESS",
-          "labels": [],
-          "updatedAt": "2026-12-14T03:17:48Z",
-          "author": {
-            "login": "github-actions",
-            "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-          },
-          "commenters": [
-            {
-              "login": "yuma-seno",
-              "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
-            }
-          ],
-          "lastHumanComment": {
-            "login": "yuma-seno",
-            "at": "2026-12-14T03:04:16Z"
-          },
-          "agent": "reviewer",
-          "issues": [
-            187
-          ]
-        }
-      ]
     },
     {
       "number": 1,
