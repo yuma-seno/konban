@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-29T12:05:59.482Z",
-  "fullReadAt": "2026-12-29T12:05:59.482Z",
+  "generatedAt": "2026-12-29T13:04:59.117Z",
+  "fullReadAt": "2026-12-29T13:04:59.117Z",
   "truncated": [],
   "issues": [
     {
@@ -1381,80 +1381,6 @@
           "agent": "reviewer",
           "issues": [
             197
-          ]
-        }
-      ]
-    },
-    {
-      "number": 192,
-      "title": "ストア用のページをCloudflareに移す",
-      "url": "https://github.com/yuma-seno/konban/issues/192",
-      "state": "done",
-      "subtreeState": "done",
-      "labels": [],
-      "author": {
-        "login": "yuma-seno",
-        "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
-      },
-      "commenters": [
-        {
-          "login": "github-actions",
-          "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-        }
-      ],
-      "lastHumanComment": {
-        "login": "yuma-seno",
-        "at": "2026-12-15T11:28:49Z"
-      },
-      "agent": "engineer",
-      "parent": null,
-      "children": [],
-      "progress": {
-        "done": 0,
-        "total": 0
-      },
-      "updatedAt": "2026-12-15T12:19:55Z",
-      "prs": [
-        {
-          "number": 209,
-          "title": "store の配信 gate に wrangler.jsonc を加え、初回の配信を走らせる",
-          "url": "https://github.com/yuma-seno/konban/pull/209",
-          "state": "MERGED",
-          "turnState": "done",
-          "draft": false,
-          "checks": "SUCCESS",
-          "labels": [],
-          "updatedAt": "2026-12-15T11:36:01Z",
-          "author": {
-            "login": "github-actions",
-            "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-          },
-          "commenters": [],
-          "lastHumanComment": null,
-          "agent": "reviewer",
-          "issues": [
-            192
-          ]
-        },
-        {
-          "number": 193,
-          "title": "ストア用ページを Cloudflare Workers の静的アセットで配る",
-          "url": "https://github.com/yuma-seno/konban/pull/193",
-          "state": "MERGED",
-          "turnState": "done",
-          "draft": false,
-          "checks": "SUCCESS",
-          "labels": [],
-          "updatedAt": "2026-12-14T16:50:41Z",
-          "author": {
-            "login": "github-actions",
-            "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-          },
-          "commenters": [],
-          "lastHumanComment": null,
-          "agent": "reviewer",
-          "issues": [
-            192
           ]
         }
       ]
