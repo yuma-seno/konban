@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-29T01:09:49.334Z",
-  "fullReadAt": "2026-12-29T01:09:49.334Z",
+  "generatedAt": "2026-12-29T02:11:09.009Z",
+  "fullReadAt": "2026-12-29T02:11:09.009Z",
   "truncated": [],
   "issues": [
     {
@@ -1458,28 +1458,6 @@
           ]
         }
       ]
-    },
-    {
-      "number": 196,
-      "title": "Restore the local changes v0.44.0 overwrote",
-      "url": "https://github.com/yuma-seno/konban/issues/196",
-      "state": "done",
-      "subtreeState": "done",
-      "labels": [],
-      "author": {
-        "login": "github-actions",
-        "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-      },
-      "commenters": [],
-      "lastHumanComment": null,
-      "parent": null,
-      "children": [],
-      "progress": {
-        "done": 0,
-        "total": 0
-      },
-      "updatedAt": "2026-12-15T01:46:31Z",
-      "prs": []
     },
     {
       "number": 1,
@@ -5452,30 +5430,6 @@
       },
       "commenters": [],
       "lastHumanComment": null,
-      "issues": []
-    },
-    {
-      "number": 195,
-      "title": "Take Atomaton v0.44.0 onto this tree",
-      "url": "https://github.com/yuma-seno/konban/pull/195",
-      "state": "MERGED",
-      "turnState": "done",
-      "draft": false,
-      "checks": "SUCCESS",
-      "labels": [],
-      "updatedAt": "2026-12-15T01:37:43Z",
-      "author": {
-        "login": "yuma-seno",
-        "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
-      },
-      "commenters": [
-        {
-          "login": "github-actions",
-          "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-        }
-      ],
-      "lastHumanComment": null,
-      "agent": "reviewer",
       "issues": []
     }
   ]
