@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-31T04:05:26.455Z",
-  "fullReadAt": "2026-12-31T04:05:26.455Z",
+  "generatedAt": "2026-12-31T05:05:07.861Z",
+  "fullReadAt": "2026-12-31T05:05:07.861Z",
   "truncated": [],
   "issues": [
     {
@@ -828,66 +828,6 @@
           ]
         }
       ]
-    },
-    {
-      "number": 225,
-      "title": "Restore the local changes v0.45.0 overwrote",
-      "url": "https://github.com/yuma-seno/konban/issues/225",
-      "state": "done",
-      "subtreeState": "done",
-      "labels": [],
-      "author": {
-        "login": "github-actions",
-        "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-      },
-      "commenters": [
-        {
-          "login": "yuma-seno",
-          "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
-        }
-      ],
-      "lastHumanComment": {
-        "login": "yuma-seno",
-        "at": "2026-12-17T04:38:09Z"
-      },
-      "parent": null,
-      "children": [],
-      "progress": {
-        "done": 0,
-        "total": 0
-      },
-      "updatedAt": "2026-12-17T04:38:09Z",
-      "prs": []
-    },
-    {
-      "number": 239,
-      "title": "Restore the local changes v0.45.1 overwrote",
-      "url": "https://github.com/yuma-seno/konban/issues/239",
-      "state": "done",
-      "subtreeState": "done",
-      "labels": [],
-      "author": {
-        "login": "github-actions",
-        "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-      },
-      "commenters": [
-        {
-          "login": "yuma-seno",
-          "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
-        }
-      ],
-      "lastHumanComment": {
-        "login": "yuma-seno",
-        "at": "2026-12-17T04:38:07Z"
-      },
-      "parent": null,
-      "children": [],
-      "progress": {
-        "done": 0,
-        "total": 0
-      },
-      "updatedAt": "2026-12-17T04:38:07Z",
-      "prs": []
     },
     {
       "number": 1,
