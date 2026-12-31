@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-31T08:05:54.226Z",
-  "fullReadAt": "2026-12-31T08:05:54.226Z",
+  "generatedAt": "2026-12-31T09:05:11.518Z",
+  "fullReadAt": "2026-12-31T09:05:11.518Z",
   "truncated": [],
   "issues": [
     {
@@ -689,142 +689,6 @@
           "agent": "reviewer",
           "issues": [
             247
-          ]
-        }
-      ]
-    },
-    {
-      "number": 243,
-      "title": "Restore the local changes v0.45.2 overwrote",
-      "url": "https://github.com/yuma-seno/konban/issues/243",
-      "state": "done",
-      "subtreeState": "done",
-      "labels": [],
-      "author": {
-        "login": "github-actions",
-        "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-      },
-      "commenters": [
-        {
-          "login": "yuma-seno",
-          "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
-        }
-      ],
-      "lastHumanComment": {
-        "login": "yuma-seno",
-        "at": "2026-12-17T09:00:44Z"
-      },
-      "parent": null,
-      "children": [],
-      "progress": {
-        "done": 0,
-        "total": 0
-      },
-      "updatedAt": "2026-12-17T09:00:45Z",
-      "prs": []
-    },
-    {
-      "number": 245,
-      "title": "公開ページ（konban-store）を、きちんとしたアプリのホームページに作り直す",
-      "url": "https://github.com/yuma-seno/konban/issues/245",
-      "state": "done",
-      "subtreeState": "done",
-      "labels": [],
-      "author": {
-        "login": "yuma-seno",
-        "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
-      },
-      "commenters": [
-        {
-          "login": "github-actions",
-          "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-        }
-      ],
-      "lastHumanComment": {
-        "login": "yuma-seno",
-        "at": "2026-12-17T08:34:22Z"
-      },
-      "agent": "designer",
-      "parent": null,
-      "children": [],
-      "progress": {
-        "done": 0,
-        "total": 0
-      },
-      "updatedAt": "2026-12-17T08:34:26Z",
-      "prs": [
-        {
-          "number": 246,
-          "title": "公開ページ(konban-store)をアプリの紹介ページに作り直す",
-          "url": "https://github.com/yuma-seno/konban/pull/246",
-          "state": "MERGED",
-          "turnState": "done",
-          "draft": false,
-          "checks": "SUCCESS",
-          "labels": [],
-          "updatedAt": "2026-12-17T08:32:45Z",
-          "author": {
-            "login": "github-actions",
-            "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-          },
-          "commenters": [],
-          "lastHumanComment": null,
-          "agent": "reviewer",
-          "issues": [
-            245
-          ]
-        }
-      ]
-    },
-    {
-      "number": 241,
-      "title": "公開ページの URL をきれいな形に整える（ホーム・サポート・プライバシー・利用規約）",
-      "url": "https://github.com/yuma-seno/konban/issues/241",
-      "state": "done",
-      "subtreeState": "done",
-      "labels": [],
-      "author": {
-        "login": "yuma-seno",
-        "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
-      },
-      "commenters": [
-        {
-          "login": "github-actions",
-          "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-        }
-      ],
-      "lastHumanComment": {
-        "login": "yuma-seno",
-        "at": "2026-12-17T08:17:08Z"
-      },
-      "agent": "engineer",
-      "parent": null,
-      "children": [],
-      "progress": {
-        "done": 0,
-        "total": 0
-      },
-      "updatedAt": "2026-12-17T08:17:18Z",
-      "prs": [
-        {
-          "number": 244,
-          "title": "公開ページの URL を /, /support/, /privacy/, /terms/ に整える",
-          "url": "https://github.com/yuma-seno/konban/pull/244",
-          "state": "MERGED",
-          "turnState": "done",
-          "draft": false,
-          "checks": "SUCCESS",
-          "labels": [],
-          "updatedAt": "2026-12-17T08:15:41Z",
-          "author": {
-            "login": "github-actions",
-            "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-          },
-          "commenters": [],
-          "lastHumanComment": null,
-          "agent": "reviewer",
-          "issues": [
-            241
           ]
         }
       ]
