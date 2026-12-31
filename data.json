@@ -1,9 +1,8 @@
 {
   "schemaVersion": 2,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2026-12-31T17:21:15.539Z",
-  "fullReadAt": "2026-12-31T17:04:05.207Z",
-  "runNumber": "492",
+  "generatedAt": "2026-12-31T18:05:09.952Z",
+  "fullReadAt": "2026-12-31T18:05:09.952Z",
   "truncated": [],
   "issues": [
     {
@@ -2647,14 +2646,12 @@
       "number": 318,
       "title": "Take Atomaton v0.45.55 onto this tree",
       "url": "https://github.com/yuma-seno/konban/pull/318",
-      "state": "OPEN",
-      "turnState": "needs",
+      "state": "MERGED",
+      "turnState": "done",
       "draft": false,
       "checks": "SUCCESS",
-      "labels": [
-        "atomaton/waiting-for-person"
-      ],
-      "updatedAt": "2026-12-31T17:21:13Z",
+      "labels": [],
+      "updatedAt": "2026-12-31T17:23:48Z",
       "author": {
         "login": "github-actions",
         "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
