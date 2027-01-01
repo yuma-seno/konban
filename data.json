@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2027-01-01T02:06:02.373Z",
-  "fullReadAt": "2027-01-01T02:06:02.373Z",
+  "generatedAt": "2027-01-01T03:05:45.894Z",
+  "fullReadAt": "2027-01-01T03:05:45.894Z",
   "truncated": [],
   "issues": [
     {
@@ -118,31 +118,6 @@
         "total": 0
       },
       "updatedAt": "2026-12-19T17:54:28Z",
-      "prs": []
-    },
-    {
-      "number": 253,
-      "title": "アニメーションの不具合（#223 から分離。症状の確認待ち）",
-      "url": "https://github.com/yuma-seno/konban/issues/253",
-      "state": "done",
-      "subtreeState": "done",
-      "labels": [],
-      "author": {
-        "login": "yuma-seno",
-        "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
-      },
-      "commenters": [],
-      "lastHumanComment": {
-        "login": "yuma-seno",
-        "at": "2026-12-18T02:15:31Z"
-      },
-      "parent": null,
-      "children": [],
-      "progress": {
-        "done": 0,
-        "total": 0
-      },
-      "updatedAt": "2026-12-18T02:15:32Z",
       "prs": []
     },
     {
