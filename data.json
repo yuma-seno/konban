@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2027-01-01T05:10:55.755Z",
+  "generatedAt": "2027-01-01T05:16:59.615Z",
   "fullReadAt": "2027-01-01T05:05:30.235Z",
   "runNumber": "493",
   "truncated": [],
@@ -2542,17 +2542,18 @@
       "state": "OPEN",
       "turnState": "running",
       "draft": false,
-      "checks": "SUCCESS",
+      "checks": "PENDING",
       "labels": [
         "atomaton/in-progress"
       ],
-      "updatedAt": "2027-01-01T05:10:51Z",
+      "updatedAt": "2027-01-01T05:16:10Z",
       "author": {
         "login": "github-actions",
         "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
       },
       "commenters": [],
       "lastHumanComment": null,
+      "agent": "engineer",
       "issues": []
     },
     {
