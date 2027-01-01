@@ -1,0 +1,220 @@
+HEAD:
+HEAD:.github/atomaton-runtime/local-scripts/update.ts:2076:) answers=(\d+) run=(\d+)(?: to=(agent|person|subtree))?(?: when=checks@([0-9a-f]{7,64}))?`, (match) => {
+HEAD:.github/atomaton-runtime/local-scripts/update.ts:2083:  const checksSha = match[5];
+HEAD:.github/atomaton-runtime/local-scripts/update.ts:2089:    ...checksSha === undefined ? {} : { checksSha }
+HEAD:.github/atomaton-runtime/local-scripts/update.ts:2091:}, ({ verb, answers, run, to, checksSha }) => `${verb} answers=${answers} run=${run}${to === undefi
+HEAD:.github/atomaton-runtime/local-scripts/update.ts:2091:ned ? "" : ` to=${to}`}${checksSha === undefined ? "" : ` when=checks@${checksSha}`}`, ({ verb }) => `atomaton:ended=${verb}`);
+HEAD:.github/atomaton-runtime/local-scripts/update.ts:2147:var HOLD_TAG = makeCompoundTag("hold", String.raw`validation(?: head=(\S
+HEAD:.github/atomaton-runtime/local-scripts/update.ts:2166:].filter((part) => part !== "").join(" "), () => "atomaton:hold=validation");
+HEAD:.github/atomaton-runtime/local-scripts/update.ts:2237:    when: ended?.checksSha === undefined ? { kind: "none" } : { kind: "checks", sha: e
+HEAD:.github/atomaton-runtime/local-scripts/update.ts:2237:nded.checksSha },
+HEAD:.github/atomaton-runtime/local-scripts/update.ts:2713:  const hold = HOLD_TAG.readProse(body);
+HEAD:.github/atomaton-runtime/local-scripts/update.ts:2715:!== undefined ? { verb: "waiting", answers: 0, to: "agent", checksSha: hold.head } : undefined;
+HEAD:.github/atomaton-runtime/local-scripts/update.ts:2727:        ...ended.checksSha === undefined ? {} : { checksSha: ended.checksSha }
+HEAD:.github/atomaton-runtime/local-scripts/update.ts:3205:  isMachineryHold: (body) => HOLD_TAG.hasProse(body),
+HEAD:.github/atomaton-runtime/local-scripts/update.ts:3207:    const hold = HOLD_TAG.readProse(body);
+HEAD:.github/atomaton-runtime/local-scripts/update.ts:3610:    if (!HOLD_TAG.hasProse(body))
+HEAD:.github/atomaton-runtime/local-scripts/update.ts:3612:    if (HOLD_TAG.readProse(body)?.head !== head)
+HEAD:.github/atomaton-runtime/scripts/aggregate-sub-issues.ts:1073:) answers=(\d+) run=(\d+)(?: to=(agent|person|subtree))?(?: when=checks@([0-9a-f]{7,64}))?`, (match) => {
+HEAD:.github/atomaton-runtime/scripts/aggregate-sub-issues.ts:1080:  const checksSha = match[5];
+HEAD:.github/atomaton-runtime/scripts/aggregate-sub-issues.ts:1086:    ...checksSha === undefined ? {} : { checksSha }
+HEAD:.github/atomaton-runtime/scripts/aggregate-sub-issues.ts:1088:}, ({ verb, answers, run, to, checksSha }) => `${verb} answers=${answers} run=${run}${to === undefi
+HEAD:.github/atomaton-runtime/scripts/aggregate-sub-issues.ts:1088:ned ? "" : ` to=${to}`}${checksSha === undefined ? "" : ` when=checks@${checksSha}`}`, ({ verb }) => `atomaton:ended=${verb}`);
+HEAD:.github/atomaton-runtime/scripts/aggregate-sub-issues.ts:1144:var HOLD_TAG = makeCompoundTag("hold", String.raw`validation(?: head=(\S
+HEAD:.github/atomaton-runtime/scripts/aggregate-sub-issues.ts:1163:].filter((part) => part !== "").join(" "), () => "atomaton:hold=validation");
+HEAD:.github/atomaton-runtime/scripts/aggregate-sub-issues.ts:1908:  const hold = HOLD_TAG.readProse(body);
+HEAD:.github/atomaton-runtime/scripts/aggregate-sub-issues.ts:1910:!== undefined ? { verb: "waiting", answers: 0, to: "agent", checksSha: hold.head } : undefined;
+HEAD:.github/atomaton-runtime/scripts/aggregate-sub-issues.ts:1922:        ...ended.checksSha === undefined ? {} : { checksSha: ended.checksSha }
+HEAD:.github/atomaton-runtime/scripts/aggregate-sub-issues.ts:3276:    when: ended?.checksSha === undefined ? { kind: "none" } : { kind: "checks", sha: e
+HEAD:.github/atomaton-runtime/scripts/aggregate-sub-issues.ts:3276:nded.checksSha },
+HEAD:.github/atomaton-runtime/scripts/aggregate-sub-issues.ts:3573:  isMachineryHold: (body) => HOLD_TAG.hasProse(body),
+HEAD:.github/atomaton-runtime/scripts/aggregate-sub-issues.ts:3575:    const hold = HOLD_TAG.readProse(body);
+HEAD:.github/atomaton-runtime/scripts/aggregate-sub-issues.ts:3657: return isResultComment(body) || ENDED_TAG.readProse(body)?.checksSha !== undefined;
+HEAD:.github/atomaton-runtime/scripts/auto-merge.ts:1282:) answers=(\d+) run=(\d+)(?: to=(agent|person|subtree))?(?: when=checks@([0-9a-f]{7,64}))?`, (match) => {
+HEAD:.github/atomaton-runtime/scripts/auto-merge.ts:1289:  const checksSha = match[5];
+HEAD:.github/atomaton-runtime/scripts/auto-merge.ts:1295:    ...checksSha === undefined ? {} : { checksSha }
+HEAD:.github/atomaton-runtime/scripts/auto-merge.ts:1297:}, ({ verb, answers, run, to, checksSha }) => `${verb} answers=${answers} run=${run}${to === undefi
+HEAD:.github/atomaton-runtime/scripts/auto-merge.ts:1297:ned ? "" : ` to=${to}`}${checksSha === undefined ? "" : ` when=checks@${checksSha}`}`, ({ verb }) => `atomaton:ended=${verb}`);
+HEAD:.github/atomaton-runtime/scripts/auto-merge.ts:1353:var HOLD_TAG = makeCompoundTag("hold", String.raw`validation(?: head=(\S
+HEAD:.github/atomaton-runtime/scripts/auto-merge.ts:1372:].filter((part) => part !== "").join(" "), () => "atomaton:hold=validation");
+HEAD:.github/atomaton-runtime/scripts/auto-merge.ts:1430:  const hold = HOLD_TAG.readProse(body);
+HEAD:.github/atomaton-runtime/scripts/auto-merge.ts:1432:!== undefined ? { verb: "waiting", answers: 0, to: "agent", checksSha: hold.head } : undefined;
+HEAD:.github/atomaton-runtime/scripts/auto-merge.ts:1444:        ...ended.checksSha === undefined ? {} : { checksSha: ended.checksSha }
+HEAD:.github/atomaton-runtime/scripts/auto-merge.ts:3113:    when: ended?.checksSha === undefined ? { kind: "none" } : { kind: "checks", sha: e
+HEAD:.github/atomaton-runtime/scripts/auto-merge.ts:3113:nded.checksSha },
+HEAD:.github/atomaton-runtime/scripts/auto-merge.ts:3244:  isMachineryHold: (body) => HOLD_TAG.hasProse(body),
+HEAD:.github/atomaton-runtime/scripts/auto-merge.ts:3246:    const hold = HOLD_TAG.readProse(body);
+HEAD:.github/atomaton-runtime/scripts/auto-merge.ts:3803:    if (!HOLD_TAG.hasProse(body))
+HEAD:.github/atomaton-runtime/scripts/auto-merge.ts:3805:    if (HOLD_TAG.readProse(body)?.head !== head)
+HEAD:.github/atomaton-runtime/scripts/auto-merge.ts:4139:    if (!HOLD_TAG.hasProse(comment.body ?? ""))
+HEAD:.github/atomaton-runtime/scripts/check-sub-issue-closure.ts:793:) answers=(\d+) run=(\d+)(?: to=(agent|person|subtree))?(?: when=checks@([0-9a-f]{7,64}))?`, (match) => {
+HEAD:.github/atomaton-runtime/scripts/check-sub-issue-closure.ts:800:  const checksSha = match[5];
+HEAD:.github/atomaton-runtime/scripts/check-sub-issue-closure.ts:806:    ...checksSha === undefined ? {} : { checksSha }
+HEAD:.github/atomaton-runtime/scripts/check-sub-issue-closure.ts:808:}, ({ verb, answers, run, to, checksSha }) => `${verb} answers=${answers} run=${run}${to === undefi
+HEAD:.github/atomaton-runtime/scripts/check-sub-issue-closure.ts:808:ned ? "" : ` to=${to}`}${checksSha === undefined ? "" : ` when=checks@${checksSha}`}`, ({ verb }) => `atomaton:ended=${verb}`);
+HEAD:.github/atomaton-runtime/scripts/check-sub-issue-closure.ts:864:var HOLD_TAG = makeCompoundTag("hold", String.raw`validation(?: head=(\S
+HEAD:.github/atomaton-runtime/scripts/check-sub-issue-closure.ts:883:].filter((part) => part !== "").join(" "), () => "atomaton:hold=validation");
+HEAD:.github/atomaton-runtime/scripts/claim-turn.ts:885:) answers=(\d+) run=(\d+)(?: to=(agent|person|subtree))?(?: when=checks@([0-9a-f]{7,64}))?`, (match) => {
+HEAD:.github/atomaton-runtime/scripts/claim-turn.ts:892:  const checksSha = match[5];
+HEAD:.github/atomaton-runtime/scripts/claim-turn.ts:898:    ...checksSha === undefined ? {} : { checksSha }
+HEAD:.github/atomaton-runtime/scripts/claim-turn.ts:900:}, ({ verb, answers, run, to, checksSha }) => `${verb} answers=${answers} run=${run}${to === undefi
+HEAD:.github/atomaton-runtime/scripts/claim-turn.ts:900:ned ? "" : ` to=${to}`}${checksSha === undefined ? "" : ` when=checks@${checksSha}`}`, ({ verb }) => `atomaton:ended=${verb}`);
+HEAD:.github/atomaton-runtime/scripts/claim-turn.ts:956:var HOLD_TAG = makeCompoundTag("hold", String.raw`validation(?: head=(\S
+HEAD:.github/atomaton-runtime/scripts/claim-turn.ts:975:].filter((part) => part !== "").join(" "), () => "atomaton:hold=validation");
+HEAD:.github/atomaton-runtime/scripts/claim-turn.ts:1255:  const hold = HOLD_TAG.readProse(body);
+HEAD:.github/atomaton-runtime/scripts/claim-turn.ts:1257:!== undefined ? { verb: "waiting", answers: 0, to: "agent", checksSha: hold.head } : undefined;
+HEAD:.github/atomaton-runtime/scripts/claim-turn.ts:1269:        ...ended.checksSha === undefined ? {} : { checksSha: ended.checksSha }
+HEAD:.github/atomaton-runtime/scripts/claim-turn.ts:3078:    when: ended?.checksSha === undefined ? { kind: "none" } : { kind: "checks", sha: e
+HEAD:.github/atomaton-runtime/scripts/claim-turn.ts:3078:nded.checksSha },
+HEAD:.github/atomaton-runtime/scripts/claim-turn.ts:3282:  isMachineryHold: (body) => HOLD_TAG.hasProse(body),
+HEAD:.github/atomaton-runtime/scripts/claim-turn.ts:3284:    const hold = HOLD_TAG.readProse(body);
+HEAD:.github/atomaton-runtime/scripts/claim-turn.ts:3353: return isResultComment(body) || ENDED_TAG.readProse(body)?.checksSha !== undefined;
+
+MAIN-files:
+origin/main:.github/atomaton-runtime/local-scripts/update.ts
+origin/main:.github/atomaton-runtime/scripts/aggregate-sub-issues.ts
+origin/main:.github/atomaton-runtime/scripts/auto-merge.ts
+origin/main:.github/atomaton-runtime/scripts/check-sub-issue-closure.ts
+origin/main:.github/atomaton-runtime/scripts/claim-turn.ts
+origin/main:.github/atomaton-runtime/scripts/close-with-remove-branch.ts
+origin/main:.github/atomaton-runtime/scripts/decide-reask.ts
+origin/main:.github/atomaton-runtime/scripts/decide-turn-ending.ts
+origin/main:.github/atomaton-runtime/scripts/dispatch-agent.ts
+origin/main:.github/atomaton-runtime/scripts/dispatch-ci.ts
+origin/main:.github/atomaton-runtime/scripts/dispatch-deploy-entry.ts
+origin/main:.github/atomaton-runtime/scripts/dispatch-if-siblings-done.ts
+origin/main:.github/atomaton-runtime/scripts/dispatch-new-tags.ts
+origin/main:.github/atomaton-runtime/scripts/dispatch-post-merge.ts
+origin/main:.github/atomaton-runtime/scripts/dispatch-pr-validation.ts
+origin/main:.github/atomaton-runtime/scripts/dispatch-update.ts
+origin/main:.github/atomaton-runtime/scripts/expire-checks-wait.ts
+origin/main:.github/atomaton-runtime/scripts/fetch-events.ts
+origin/main:.github/atomaton-runtime/scripts/freeze-guard.ts
+origin/main:.github/atomaton-runtime/scripts/freeze-tree.ts
+origin/main:.github/atomaton-runtime/scripts/guard-command-on-closed.ts
+origin/main:.github/atomaton-runtime/scripts/guard-comment-during-run.ts
+origin/main:.github/atomaton-runtime/scripts/launch-gate-waiting.ts
+origin/main:.github/atomaton-runtime/scripts/launch-gate.ts
+origin/main:.github/atomaton-runtime/scripts/manage-dispatch-loop.ts
+origin/main:.github/atomaton-runtime/scripts/manage-turn-labels.ts
+origin/main:.github/atomaton-runtime/scripts/merge-queue.ts
+origin/main:.github/atomaton-runtime/scripts/notify-limit-reached.ts
+origin/main:.github/atomaton-runtime/scripts/notify-new-release.ts
+origin/main:.github/atomaton-runtime/scripts/notify-pr-rejected.ts
+origin/main:.github/atomaton-runtime/scripts/parse-comment-command.ts
+origin/main:.github/atomaton-runtime/scripts/parse-pr-metadata.ts
+origin/main:.github/atomaton-runtime/scripts/patrol-runner-health.ts
+origin/main:.github/atomaton-runtime/scripts/patrol-turns.ts
+origin/main:.github/atomaton-runtime/scripts/post-loop-limit-notice.ts
+origin/main:.github/atomaton-runtime/scripts/post-notice-comment.ts
+origin/main:.github/atomaton-runtime/scripts/post-result-comment.ts
+origin/main:.github/atomaton-runtime/scripts/prune-atomaton-data.ts
+origin/main:.github/atomaton-runtime/scripts/prune-rescue-branches.ts
+origin/main:.github/atomaton-runtime/scripts/read-callees.ts
+origin/main:.github/atomaton-runtime/scripts/reconcile-run-ending.ts
+origin/main:.github/atomaton-runtime/scripts/reopen-if-branch-remains.ts
+origin/main:.github/atomaton-runtime/scripts/report-cancelled-run.ts
+origin/main:.github/atomaton-runtime/scripts/report-config-findings.ts
+origin/main:.github/atomaton-runtime/scripts/report-pre-claim-failure.ts
+origin/main:.github/atomaton-runtime/scripts/report-validation-failure.ts
+origin/main:.github/atomaton-runtime/scripts/request-stop.ts
+origin/main:.github/atomaton-runtime/scripts/resolve-entry-agent.ts
+origin/main:.github/atomaton-runtime/scripts/resolve-issue-branch.ts
+origin/main:.github/atomaton-runtime/scripts/resolve-notify.ts
+origin/main:.github/atomaton-runtime/scripts/resolve-orchestrator-parent.ts
+origin/main:.github/atomaton-runtime/scripts/resolve-resume-agent.ts
+origin/main:.github/atomaton-runtime/scripts/restore-workspace.ts
+origin/main:.github/atomaton-runtime/scripts/resume-subtree.ts
+origin/main:.github/atomaton-runtime/scripts/resume-waiting-issue.ts
+origin/main:.github/atomaton-runtime/scripts/save-agent-session.ts
+origin/main:.github/atomaton-runtime/scripts/signal-validation.ts
+origin/main:.github/atomaton-runtime/scripts/stop-on-close.ts
+origin/main:.github/atomaton-runtime/scripts/stop-on-pr-close.ts
+origin/main:.github/atomaton-runtime/scripts/unfreeze-tree.ts
+origin/main:.github/atomaton-runtime/scripts/update-atomaton.ts
+origin/main:.github/atomaton-runtime/scripts/validate-pull-request.ts
+origin/main:.github/atomaton-runtime/scripts/watch-for-stop.ts
+origin/main:.github/atomaton-runtime/scripts/write-issue-tree-dashboard.ts
+origin/main:.github/atomaton-runtime/tools/mcp/atomaton.ts
+origin/main:.github/atomaton-runtime/tools/mcp/attachments.ts
+origin/main:.github/atomaton-runtime/tools/mcp/delegate.ts
+origin/main:.github/atomaton-runtime/tools/mcp/files.ts
+origin/main:.github/atomaton-runtime/tools/mcp/github-public.ts
+origin/main:.github/atomaton-runtime/tools/mcp/github.ts
+origin/main:.github/atomaton-runtime/tools/mcp/search.ts
+origin/main:.github/atomaton-runtime/tools/mcp/shell.ts
+origin/main:.github/atomaton-runtime/tools/mcp/web.ts
+HEAD-files:
+HEAD:.github/atomaton-runtime/local-scripts/update.ts
+HEAD:.github/atomaton-runtime/scripts/aggregate-sub-issues.ts
+HEAD:.github/atomaton-runtime/scripts/auto-merge.ts
+HEAD:.github/atomaton-runtime/scripts/check-sub-issue-closure.ts
+HEAD:.github/atomaton-runtime/scripts/claim-turn.ts
+HEAD:.github/atomaton-runtime/scripts/close-with-remove-branch.ts
+HEAD:.github/atomaton-runtime/scripts/decide-reask.ts
+HEAD:.github/atomaton-runtime/scripts/decide-turn-ending.ts
+HEAD:.github/atomaton-runtime/scripts/dispatch-agent.ts
+HEAD:.github/atomaton-runtime/scripts/dispatch-ci.ts
+HEAD:.github/atomaton-runtime/scripts/dispatch-deploy-entry.ts
+HEAD:.github/atomaton-runtime/scripts/dispatch-if-siblings-done.ts
+HEAD:.github/atomaton-runtime/scripts/dispatch-new-tags.ts
+HEAD:.github/atomaton-runtime/scripts/dispatch-post-merge.ts
+HEAD:.github/atomaton-runtime/scripts/dispatch-pr-validation.ts
+HEAD:.github/atomaton-runtime/scripts/dispatch-update.ts
+HEAD:.github/atomaton-runtime/scripts/expire-checks-wait.ts
+HEAD:.github/atomaton-runtime/scripts/fetch-events.ts
+HEAD:.github/atomaton-runtime/scripts/freeze-guard.ts
+HEAD:.github/atomaton-runtime/scripts/freeze-tree.ts
+HEAD:.github/atomaton-runtime/scripts/guard-command-on-closed.ts
+HEAD:.github/atomaton-runtime/scripts/guard-comment-during-run.ts
+HEAD:.github/atomaton-runtime/scripts/launch-gate-waiting.ts
+HEAD:.github/atomaton-runtime/scripts/launch-gate.ts
+HEAD:.github/atomaton-runtime/scripts/manage-dispatch-loop.ts
+HEAD:.github/atomaton-runtime/scripts/manage-turn-labels.ts
+HEAD:.github/atomaton-runtime/scripts/merge-queue.ts
+HEAD:.github/atomaton-runtime/scripts/notify-limit-reached.ts
+HEAD:.github/atomaton-runtime/scripts/notify-new-release.ts
+HEAD:.github/atomaton-runtime/scripts/notify-pr-rejected.ts
+HEAD:.github/atomaton-runtime/scripts/parse-comment-command.ts
+HEAD:.github/atomaton-runtime/scripts/parse-pr-metadata.ts
+HEAD:.github/atomaton-runtime/scripts/patrol-runner-health.ts
+HEAD:.github/atomaton-runtime/scripts/patrol-turns.ts
+HEAD:.github/atomaton-runtime/scripts/post-loop-limit-notice.ts
+HEAD:.github/atomaton-runtime/scripts/post-notice-comment.ts
+HEAD:.github/atomaton-runtime/scripts/post-result-comment.ts
+HEAD:.github/atomaton-runtime/scripts/prune-atomaton-data.ts
+HEAD:.github/atomaton-runtime/scripts/prune-rescue-branches.ts
+HEAD:.github/atomaton-runtime/scripts/read-callees.ts
+HEAD:.github/atomaton-runtime/scripts/reconcile-run-ending.ts
+HEAD:.github/atomaton-runtime/scripts/reopen-if-branch-remains.ts
+HEAD:.github/atomaton-runtime/scripts/report-cancelled-run.ts
+HEAD:.github/atomaton-runtime/scripts/report-config-findings.ts
+HEAD:.github/atomaton-runtime/scripts/report-pre-claim-failure.ts
+HEAD:.github/atomaton-runtime/scripts/report-validation-failure.ts
+HEAD:.github/atomaton-runtime/scripts/request-stop.ts
+HEAD:.github/atomaton-runtime/scripts/resolve-entry-agent.ts
+HEAD:.github/atomaton-runtime/scripts/resolve-issue-branch.ts
+HEAD:.github/atomaton-runtime/scripts/resolve-notify.ts
+HEAD:.github/atomaton-runtime/scripts/resolve-orchestrator-parent.ts
+HEAD:.github/atomaton-runtime/scripts/resolve-resume-agent.ts
+HEAD:.github/atomaton-runtime/scripts/restore-workspace.ts
+HEAD:.github/atomaton-runtime/scripts/resume-subtree.ts
+HEAD:.github/atomaton-runtime/scripts/resume-waiting-issue.ts
+HEAD:.github/atomaton-runtime/scripts/save-agent-session.ts
+HEAD:.github/atomaton-runtime/scripts/signal-validation.ts
+HEAD:.github/atomaton-runtime/scripts/stop-on-close.ts
+HEAD:.github/atomaton-runtime/scripts/stop-on-pr-close.ts
+HEAD:.github/atomaton-runtime/scripts/unfreeze-tree.ts
+HEAD:.github/atomaton-runtime/scripts/update-atomaton.ts
+HEAD:.github/atomaton-runtime/scripts/validate-pull-request.ts
+HEAD:.github/atomaton-runtime/scripts/watch-for-stop.ts
+HEAD:.github/atomaton-runtime/scripts/write-issue-tree-dashboard.ts
+HEAD:.github/atomaton-runtime/tools/mcp/atomaton.ts
+HEAD:.github/atomaton-runtime/tools/mcp/attachments.ts
+HEAD:.github/atomaton-runtime/tools/mcp/delegate.ts
+HEAD:.github/atomaton-runtime/tools/mcp/files.ts
+HEAD:.github/atomaton-runtime/tools/mcp/github-public.ts
+HEAD:.github/atomaton-runtime/tools/mcp/github.ts
+HEAD:.github/atomaton-runtime/tools/mcp/search.ts
+HEAD:.github/atomaton-runtime/tools/mcp/shell.ts
+HEAD:.github/atomaton-runtime/tools/mcp/web.ts

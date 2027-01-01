@@ -1,0 +1,35 @@
+208-| A child came back unfinished, needing another issue | follow `A child that came back unfinished` |
+209-| Children remain pending on unmet dependencies | launch the ones now satisfied; if none are, report which dependency is outstanding and end |
+210:| Every child is done and their work needs delivering | `create_pr` for this issue's branch, or `/engineer` when it needs work first |
+211-| A security audit was asked for | cut the areas the way `on-demand-audit` says, then `create_sub_issue` and `launch_sub_agent` for **every** area including a lone one — a direct handoff reports to no run, so nothing files the findings. No branch and no pull request; when the children are back, file the findings and write the reconciled report |
+212-| That pull request has merged and what merged satisfies the issue | `request_close_issue` |
+213-| That pull request has merged and the issue is not satisfied | name what is still missing and dispatch or decompose the remainder |
+--
+224-3. If no pending work remains, inspect completed results and verify they satisfy the parent outcome.
+225-4. If integration gaps remain, create narrowly scoped follow-up children and dispatch them under the same policy.
+226:5. Deliver the accumulated work. Each child merged into this issue's own branch rather than into the base, so the base has none of it yet — call `create_pr(title=..., body=..., reviewer=...)` to open that branch's pull request, or hand the delivery to `/engineer` when it needs work first. `reviewer` is required and is one value: an existing agent's name, which is dispatched once CI passes, or `""` to make the pull request a person's — they are told on it and get the turn once CI is green. Skip this only when no child produced code.
+227-6. Once that pull request has merged, judge what merged against what this issue asked for, and take whichever of the two post-merge outcomes above that judgement reaches.
+228-
+229-### A child that came back unfinished
+230-
+231-A child that called `return_to_parent` is closed, and its work is not done: its report
+232:names the issue it needs, #X. `request_close_issue` and `create_pr` are refused on
+233-your issue while it stands. Take the first that applies:
+234-
+235-- **The child is no longer needed:** `close_sub_issue` with the reason.
+504:**After a pull request you opened has merged**, you are started again on the issue,
+519:**After a pull request you opened was closed without merging**, the machinery
+532:error instead of on your report. After a tool error, read what came back — it is a
+skills/security/gh-actions-surface/SKILL.md:3:description: Load when a security audit covers CI and workflow files — how a GitHub Actions workflow is reached from outside, which values it trusts, what
+skills/security/on-demand-audit/SKILL.md:45:  deployment and CI definitions, and any place a credential is routed. That list is
+skills/security/on-demand-audit/SKILL.md:97:   `requirements.txt`/`poetry.lock`, `Gemfile.lock`, `pom.xml`), and the CI
+skills/docs/customer-doc/SKILL.md:68:ordinal in a heading (`1.`), an agenda's `01`..`04`, the bullet glyph, an ASCII
+skills/docs/customer-doc/assets/templates/report.fodt:16:  file's. The ordinal in a heading ("1.") and an ASCII separator between two
+skills/delivery/pipeline-setup/SKILL.md:46:shell then has the dependencies and CI installs them again, or the reverse, and the
+skills/delivery/pipeline-setup/SKILL.md:47:two environments drift. A test that passes for the agent and fails in CI comes back
+skills/delivery/pipeline-setup/SKILL.md:87:repository with its own CI has it for reasons that are not in front of you. Leave
+skills/engineering/environment/SKILL.md:36:The thing to fix is not only CI — prompts, agent definitions and skills under
+skills/engineering/environment/SKILL.md:58:made on your branch is not in the environment you, your siblings or CI will get.
+skills/engineering/environment/SKILL.md:102:and for nobody afterwards, including CI. The check job runs
+skills/engineering/environment/SKILL.md:104:a failing one in CI is exactly what that produces — and the failure comes back to
+README.md:64:| `gh-actions-surface` | `security/` | An audit covers CI and workflow files. |

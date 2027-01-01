@@ -1,0 +1,41 @@
+.github/atomaton-runtime/scripts/request-stop.ts:4766:  if (treeHold([own, ...reads.hold.above()]).kind === "none")
+.github/atomaton-runtime/scripts/decide-reask.ts:4017:  if (treeHold([own, ...reads.hold.above()]).kind === "none")
+.github/atomaton-runtime/scripts/post-result-comment.ts:4005:  if (treeHold([own, ...reads.hold.above()]).kind === "none")
+.github/atomaton-runtime/scripts/manage-turn-labels.ts:3629:  if (treeHold([own, ...reads.hold.above()]).kind === "none")
+.github/atomaton-runtime/scripts/validate-pull-request.ts:4192:  if (treeHold([own, ...reads.hold.above()]).kind === "none")
+.github/atomaton-runtime/scripts/validate-pull-request.ts:7234:  const waitsElsewhere = asked?.state === "waiting" && asked.when.kind === "checks" && waiting === undefined;
+.github/atomaton-runtime/scripts/validate-pull-request.ts:7240:  const stale = waiting === undefined && asked?.state === "waiting" && asked.when.kind === "checks" && asked.to === "agent" && stillTheHe
+.github/atomaton-runtime/scripts/unfreeze-tree.ts:1699:  if (treeHold([own, ...reads.hold.above()]).kind === "none")
+.github/atomaton-runtime/scripts/unfreeze-tree.ts:5581:      return request.when.kind === "none" ? request.addressee : undefined;
+.github/atomaton-runtime/scripts/unfreeze-tree.ts:6715:  if (request?.state === "waiting" && request.when.kind === "checks") {
+.github/atomaton-runtime/scripts/close-with-remove-branch.ts:2421:  if (treeHold([own, ...reads.hold.above()]).kind === "none")
+.github/atomaton-runtime/scripts/merge-queue.ts:4639:  if (treeHold([own, ...reads.hold.above()]).kind === "none")
+.github/atomaton-runtime/scripts/resume-waiting-issue.ts:3924:  if (treeHold([own, ...reads.hold.above()]).kind === "none")
+.github/atomaton-runtime/scripts/guard-comment-during-run.ts:1407:  if (treeHold([own, ...reads.hold.above()]).kind === "none")
+.github/atomaton-runtime/scripts/patrol-turns.ts:5213:  if (treeHold([own, ...reads.hold.above()]).kind === "none")
+.github/atomaton-runtime/scripts/patrol-turns.ts:9058:  if (hold.kind === "none")
+.github/atomaton-runtime/scripts/patrol-turns.ts:10563:  const checks = waiting?.when.kind === "checks" ? waiting.when.sha : undefined;
+.github/atomaton-runtime/scripts/expire-checks-wait.ts:1385:  if (treeHold([own, ...reads.hold.above()]).kind === "none")
+.github/atomaton-runtime/scripts/report-pre-claim-failure.ts:3803:  if (treeHold([own, ...reads.hold.above()]).kind === "none")
+.github/atomaton-runtime/scripts/report-config-findings.ts:3906:  if (treeHold([own, ...reads.hold.above()]).kind === "none")
+.github/atomaton-runtime/scripts/resume-subtree.ts:1301:  if (treeHold([own, ...reads.hold.above()]).kind === "none")
+.github/atomaton-runtime/scripts/prune-rescue-branches.ts:1565:  if (treeHold([own, ...reads.hold.above()]).kind === "none")
+.github/atomaton-runtime/scripts/dispatch-pr-validation.ts:2409:  if (treeHold([own, ...reads.hold.above()]).kind === "none")
+.github/atomaton-runtime/scripts/dispatch-agent.ts:1516:  if (treeHold([own, ...reads.hold.above()]).kind === "none")
+.github/atomaton-runtime/scripts/notify-pr-rejected.ts:3843:  if (treeHold([own, ...reads.hold.above()]).kind === "none")
+.github/atomaton-runtime/scripts/notify-limit-reached.ts:3776:  if (treeHold([own, ...reads.hold.above()]).kind === "none")
+.github/atomaton-runtime/scripts/report-validation-failure.ts:3586:  if (treeHold([own, ...reads.hold.above()]).kind === "none")
+.github/atomaton-runtime/scripts/report-cancelled-run.ts:4186:  if (treeHold([own, ...reads.hold.above()]).kind === "none")
+.github/atomaton-runtime/scripts/freeze-guard.ts:1246:  if (treeHold([own, ...reads.hold.above()]).kind === "none")
+.github/atomaton-runtime/scripts/dispatch-if-siblings-done.ts:4101:  if (treeHold([own, ...reads.hold.above()]).kind === "none")
+---
+.github/atomaton-runtime/scripts/dispatch-deploy-entry.ts:1792:    const declared = entry.when;
+.github/atomaton-runtime/scripts/request-stop.ts:2863:    const declared = entry.when;
+.github/atomaton-runtime/scripts/decide-reask.ts:2776:    const declared = entry.when;
+.github/atomaton-runtime/scripts/post-result-comment.ts:2688:    const declared = entry.when;
+.github/atomaton-runtime/scripts/validate-deliverable.ts:606:    const declared = entry.when;
+.github/atomaton-runtime/scripts/manage-turn-labels.ts:1481:    const declared = entry.when;
+.github/atomaton-runtime/scripts/validate-pull-request.ts:928:  if (request === undefined || request.state !== "waiting" || request.when.kind !== "checks")
+.github/atomaton-runtime/scripts/validate-pull-request.ts:930:  const { sha } = request.when;
+.github/atomaton-runtime/scripts/validate-pull-request.ts:3331:    const declared = entry.when;
+.github/atomaton-runtime/scripts/validate-pull-request.ts:7234:  const waitsElsewhere = asked?.state === "waiting" && asked.when.kind === "checks" && waiting ==

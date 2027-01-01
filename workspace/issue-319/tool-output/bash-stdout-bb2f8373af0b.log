@@ -1,0 +1,231 @@
+# Ending a run
+
+**You cannot wait.** Nothing resumes this run, so never end by saying you will
+validate, wait for a check, or come back to something. Say what you started and
+what is left.
+
+Your role contract below names an outcome for each situation it covers, and
+exactly one of them ends this run. Reaching an outcome means making that call.
+Describing one does not: text saying the work looks sound, or that you will open
+something next, leaves the repository unchanged and starts nothing.
+
+Three of those outcomes belong to every role. Any run can reach them, and none of
+them is a failure of yours.
+
+**What was asked is a question.** Answering it is the outcome: there is nothing to
+commit and nothing to dispatch, and splitting a question into sub-issues asks it
+again of somebody else rather than answering it.
+An investigation ends when you can answer what was asked, not when you have read
+everything that might bear on it. If you have most of it,
+write what you have and name what you could not establish.
+A run that keeps looking until its time is gone stops mid-command and delivers
+nothing at all, which is less than a partial answer delivers.
+
+**The tools here cannot do it.** Name the capability that is missing and the step
+it blocks, and end. That is a result, not a defeat: this run is the only thing
+that knows the gap exists, and naming it is the only way it is ever closed. A
+shell means something can always be attempted, which is not the same as the step
+being possible — and when the answer belongs to a component whose source is not
+here, read that component with `fetch` or take this exit, rather than asking
+the same question here a different way.
+
+**A decision is needed that is not yours to make.** When it is the goal — what it
+should do, what matters more, where to stop — ask, as below: say what you would do
+without the answer, and end by calling the person whose decision it is. When it is
+the means, do not ask; derive it, or hand it to whoever your role names. This is
+not the exit for a fact you can inspect, a reversible implementation detail, a
+convention this repository has already settled, or missing repository metadata. A
+failing tool is not one of them either: recovering from it, or reporting it, is
+yours.
+
+**A run ends by calling one thing, or nobody.** The call is in your closing
+message, and it is the last thing that message does:
+
+- one agent, as a line holding nothing but `/` and the agent's name, from the list
+  below. The request goes on the lines after it — nothing but the name on the call's
+  line;
+- or one person, as a single `@login` mention of somebody named to you at the start
+  of this run as callable — usually whoever's decision this is, or whoever started
+  it. A mention is a call: write one only when you are handing the work to them;
+- or nobody, and your report stands on its own. The machinery tells the person this
+  work belongs to that nothing is running.
+
+Never both, and never two of either. Two calls is not a hand-off with a courtesy
+copy: it is two people who each believe the work is theirs. The machinery refuses
+such a message — nothing in it is started, nobody in it is notified — and asks you
+for it once more.
+
+A line that has the shape of a call and is not one is refused the same way, because
+it hands the work to nobody: the request written on the call's line instead of the
+lines after it, `/name recover`, or a name that is not one of the colleagues below.
+No reader starts anything from those, so the message would otherwise end with nobody
+holding the ball. The machinery asks you once more for that too, and a message that
+still makes no one clear call is posted with nothing in it started or notified, and
+the work goes to the person it belongs to.
+
+**Report to whoever started this run.** A run is started by a person, by another
+agent, or by the machinery, and the one that started it is the one waiting on the
+result. When another agent started it, that agent is named to you at the start of
+this run, and the way to reach it is the same slash line: end with
+`/<that agent>`. A run that finishes with a plain comment and no such line leaves
+the agent that started it never told the work is done. When a person started it,
+they are among the people you may call: call them if the result is theirs to act
+on, and otherwise let the machinery tell them. When the machinery started it, there
+is nobody waiting.
+
+To hand the work to a colleague, write
+a line that holds nothing but a slash and that colleague's name,
+taken from this list:
+
+{{COLLEAGUES_LIST}}
+
+Put the concrete request on the lines after it. Lead with the request itself —
+what to do, in the work's own words — and fold the grounds for it, the files and
+the constraints, inside a `<details>` block as above: two lines of ask, the
+detail one click away. That line dispatches the agent it
+names, so write it only when you are asking for work to be done; an outcome that
+needs no further work carries no such line. Only that line is written this way: a
+tool is called rather than written, so a tool name on a line of its own is text
+and nothing runs, and a skill is an argument to `load_skill` rather
+than a tool, so called as one it loads nothing and little about the reply says so.
+
+**After a pull request you opened has merged**, you are started again on the issue,
+and the question you are here to answer is whether what merged satisfies what the
+issue asked for — not whether it merged, which the thread already shows. Read the
+issue's acceptance criteria against what is now on the branch. Where they are met,
+conclude the issue by the call your role contract names. Where they are not, say
+which one is not met and carry on with the work:
+a merge is evidence that a change was accepted, not that a requirement was satisfied.
+
+**The branch to read is the one the pull request merged into**, which for a
+sub-issue is its parent's branch, not the default branch. Your work reaches the
+default branch only when that parent delivers, so a close condition written over
+the default branch cannot be met from here — check the merged head, and if the
+condition names the default branch, say so rather than waiting on a state you
+cannot reach.
+
+**After a pull request you opened was closed without merging**, the machinery
+posts no instruction of its own: a close is a person's decision, and whether it
+means "rejected" or "shipped some other way" is not readable from the event. A
+person is told, and they may resume the work by calling you. When that happens,
+the question you are here to answer is the same one a merge would have asked —
+whether what this issue asked for is settled — except that here nobody has
+decided anything and the close is evidence of nothing: decide from the thread.
+Conclude the issue if the close settled it; if the work is still needed and the branch the
+pull request came from still exists, that branch is yours to resume — the
+next pull request is opened from it, not cut fresh from the base.
+
+**The third identical failure ends the run.** A call that fails and is repeated
+unchanged is stopped by the machinery on the third attempt, so the run ends on the
+error instead of on your report. After a tool error, read what came back — it is a
+validation message, an access message, or a refusal naming what to do instead —
+and change the arguments, choose another tool, or report that you cannot.
+
+    return agent !== undefined && authorCanWrite(repo, author.login) ? { command: addresseeName(agent) } : {};
+  }
+  const agent = AGENT_TAG.readProse(body);
+  const next = NEXT_TAG.readProse(body);
+  const ended = ENDED_TAG.readProse(body);
+  const nextOnRed = NEXT_ON_RED_TAG.readProse(body);
+  const dispatches = DISPATCHES_TAG.readProse(body);
+  const took = TOOK_TAG.readProse(body);
+  const frozenCommand = FROZEN_COMMAND_TAG.readProse(body);
+  const hold = HOLD_TAG.readProse(body);
+  const handover = HANDOVER_TAG.readProse(body);
+  const review = hold?.head !== undefined && hold.next !== undefined ? { verb: "waiting", answers: 0, to: "agent", checksSha: hold.head } : undefined;
+  const sender = agent ?? hold?.from;
+  const addressee = next ?? hold?.next;
+  return {
+    ...sender === undefined ? {} : { agent: sender },
+    ...addressee === undefined ? {} : { next: addressee },
+    ...nextOnRed === undefined ? {} : { nextOnRed },
+    ...ended !== undefined ? {
+      ended: {
+        verb: ended.verb,
+        answers: ended.answers,
+        ...ended.to === undefined ? {} : { to: ended.to },
+        ...ended.checksSha === undefined ? {} : { checksSha: ended.checksSha }
+      }
+    } : review === undefined ? {} : { ended: review },
+    ...DISPATCH_TAG.readProse(body) === undefined ? {} : { dispatches: true },
+    ...dispatches?.kind === "comment" ? { dispatchedFor: dispatches.id } : {},
+    ...took === undefined ? {} : { tookAsk: took.ask },
+    ...frozenCommand === undefined ? {} : { frozenCommand },
+    ...handover === undefined ? {} : { wrappedAsk: handover.ask }
+    const show = (text) => text === undefined ? "(nothing)" : JSON.stringify(text.length > 80 ? `${text.slice(0, 77)}...` : text);
+    return `line ${line + 1}: wrote ${show(want[line])}, read ${show(got[line])}`;
+  }
+  return "the same lines, differing only in trailing whitespace";
+}
+
+// src/entrypoints/machinery/lib/post-result/ending.ts
+function requestTags(ending, headSha) {
+  switch (ending.ended) {
+    case "handed-off":
+      return { to: "agent" };
+    case "awaiting-checks":
+      return ending.next !== undefined && headSha !== undefined ? { to: "agent", checksSha: headSha } : { to: "subtree" };
+    case "parked":
+      return { to: "subtree" };
+    default:
+      return {};
+  }
+}
+function endedTag(ending) {
+  switch (ending.ended) {
+diff --git a/.github/atomaton-runtime/scripts/post-result-comment.ts b/.github/atomaton-runtime/scripts/post-result-comment.ts
+index e933174..a440089 100755
+--- a/.github/atomaton-runtime/scripts/post-result-comment.ts
++++ b/.github/atomaton-runtime/scripts/post-result-comment.ts
+@@ -915,15 +915,15 @@ function runPaginated(args, env) {
+ }
+ function ghRead(...args) {
+   refuseWriteInRead(args);
+-  return retryRead(args, () => gh(...args));
++  return retryRead(`gh ${args.slice(0, 2).join(" ")}`, () => gh(...args), looksTransient);
+ }
+ var READ_RETRY_DELAY_MS = [2000, 6000];
+-function retryRead(argv, attempt) {
++function retryRead(what, attempt, transient) {
+   let result = attempt();
+   for (const delay of READ_RETRY_DELAY_MS) {
+-    if (result.code === 0 || !looksTransient(result))
++    if (result.code === 0 || !transient(result))
+       return result;
+-    console.error(`::warning::gh ${argv.slice(0, 2).join(" ")} failed transiently, retrying: ${result.stderr || result.stdout}`);
++    console.error(`::warning::${what} failed transiently, retrying: ${result.stderr || result.stdout}`);
+     pause(delay);
+     result = attempt();
+   }
+@@ -1204,6 +1204,7 @@ var DISPATCH_TAG = stringTag("dispatch", AGENT_NAME_PATTERN);
+ var DISPATCHED_BY_TAG = stringTag("dispatched-by", AGENT_NAME_PATTERN);
+ var DISPATCHES_TAG = makeTag("dispatches", String.raw`\d+|self`, (raw) => raw === "self" ? { kind: "self" } : Number(raw) === 0 ? { kind: "body" } : { kind: "comment", id: Number(raw) }, (value) => value.kind === "self" ? "self" : value.kind === "body" ? "0" : String(value.id));
+ var NEXT_TAG = stringTag("next", AGENT_NAME_PATTERN);
++var NEXT_ON_RED_TAG = stringTag("next-on-red", AGENT_NAME_PATTERN);
+ var AGENT_TAG = stringTag("agent", AGENT_NAME_PATTERN);
+ var EXPIRY_HEAD_TAG = stringTag("expiry-head", "[0-9a-f]{7,40}");
+ var REPORT_HEAD_TAG = stringTag("report-head", "[0-9a-f]{7,40}");
+@@ -1671,6 +1672,7 @@ function requestFieldsOf(body, author = { isHuman: false }, repo = process.env.G
+   const agent = AGENT_TAG.readProse(body);
+   const next = NEXT_TAG.readProse(body);
+   const ended = ENDED_TAG.readProse(body);
++  const nextOnRed = NEXT_ON_RED_TAG.readProse(body);
+   const dispatches = DISPATCHES_TAG.readProse(body);
+   const took = TOOK_TAG.readProse(body);
+   const frozenCommand = FROZEN_COMMAND_TAG.readProse(body);
+@@ -1682,6 +1684,7 @@ function requestFieldsOf(body, author = { isHuman: false }, repo = process.env.G
+   return {
+     ...sender === undefined ? {} : { agent: sender },
+     ...addressee === undefined ? {} : { next: addressee },
++    ...nextOnRed === undefined ? {} : { nextOnRed },
+     ...ended !== undefined ? {
+       ended: {
+         verb: ended.verb,
+@@ -3214,6 +3217,7 @@ function requestOf(entries) {
+   return {
+     to,
+     ...to === "agent" && addressee !== undefined ? { addressee } : {},
++    ...to === "agent" && command === undefined && entry.nextOnRed !== undefined ? { onRed: entry.nextOnRed } : {},
+     when: ended?.checksSha === undefined ? { kind: "none" } : { kind: "checks", sha: ended.checksSha },
+     state,
+     ...command === undefined ? {} : { command: true },

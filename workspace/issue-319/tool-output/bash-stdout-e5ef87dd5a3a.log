@@ -1,0 +1,60 @@
+.github/atomaton-runtime/scripts/aggregate-sub-issues.ts:1086:    ...checksSha === undefined ? {} : { checksSha }
+.github/atomaton-runtime/scripts/aggregate-sub-issues.ts:1088:}, ({ verb, answers, run, to, checksSha }) => `${verb} answers=${answers} run=${run}${to === undefined ? "" : ` to=${to}`}${checksSha === undefined ? "" : ` w
+.github/atomaton-runtime/scripts/aggregate-sub-issues.ts:1910:  const review = hold?.head !== undefined && hold.next !== undefined ? { verb: "waiting", answers: 0, to: "agent", checksSha: hold.head } : undefined;
+.github/atomaton-runtime/scripts/aggregate-sub-issues.ts:1922:        ...ended.checksSha === undefined ? {} : { checksSha: ended.checksSha }
+.github/atomaton-runtime/scripts/aggregate-sub-issues.ts:3276:    when: ended?.checksSha === undefined ? { kind: "none" } : { kind: "checks", sha: ended.checksSha },
+.github/atomaton-runtime/scripts/auto-merge.ts:1295:    ...checksSha === undefined ? {} : { checksSha }
+.github/atomaton-runtime/scripts/auto-merge.ts:1297:}, ({ verb, answers, run, to, checksSha }) => `${verb} answers=${answers} run=${run}${to === undefined ? "" : ` to=${to}`}${checksSha === undefined ? "" : ` when=checks
+.github/atomaton-runtime/scripts/auto-merge.ts:1432:  const review = hold?.head !== undefined && hold.next !== undefined ? { verb: "waiting", answers: 0, to: "agent", checksSha: hold.head } : undefined;
+.github/atomaton-runtime/scripts/auto-merge.ts:1444:        ...ended.checksSha === undefined ? {} : { checksSha: ended.checksSha }
+.github/atomaton-runtime/scripts/auto-merge.ts:3113:    when: ended?.checksSha === undefined ? { kind: "none" } : { kind: "checks", sha: ended.checksSha },
+.github/atomaton-runtime/scripts/check-sub-issue-closure.ts:806:    ...checksSha === undefined ? {} : { checksSha }
+.github/atomaton-runtime/scripts/check-sub-issue-closure.ts:808:}, ({ verb, answers, run, to, checksSha }) => `${verb} answers=${answers} run=${run}${to === undefined ? "" : ` to=${to}`}${checksSha === undefined ? "" : `
+.github/atomaton-runtime/scripts/claim-turn.ts:898:    ...checksSha === undefined ? {} : { checksSha }
+.github/atomaton-runtime/scripts/claim-turn.ts:900:}, ({ verb, answers, run, to, checksSha }) => `${verb} answers=${answers} run=${run}${to === undefined ? "" : ` to=${to}`}${checksSha === undefined ? "" : ` when=checks@
+.github/atomaton-runtime/scripts/claim-turn.ts:1257:  const review = hold?.head !== undefined && hold.next !== undefined ? { verb: "waiting", answers: 0, to: "agent", checksSha: hold.head } : undefined;
+.github/atomaton-runtime/scripts/claim-turn.ts:1269:        ...ended.checksSha === undefined ? {} : { checksSha: ended.checksSha }
+.github/atomaton-runtime/scripts/claim-turn.ts:3078:    when: ended?.checksSha === undefined ? { kind: "none" } : { kind: "checks", sha: ended.checksSha },
+.github/atomaton-runtime/scripts/close-with-remove-branch.ts:878:    ...checksSha === undefined ? {} : { checksSha }
+.github/atomaton-runtime/scripts/close-with-remove-branch.ts:880:}, ({ verb, answers, run, to, checksSha }) => `${verb} answers=${answers} run=${run}${to === undefined ? "" : ` to=${to}`}${checksSha === undefined ? "" : 
+.github/atomaton-runtime/scripts/close-with-remove-branch.ts:1663:  const review = hold?.head !== undefined && hold.next !== undefined ? { verb: "waiting", answers: 0, to: "agent", checksSha: hold.head } : undefined;
+.github/atomaton-runtime/scripts/close-with-remove-branch.ts:1675:        ...ended.checksSha === undefined ? {} : { checksSha: ended.checksSha }
+.github/atomaton-runtime/scripts/close-with-remove-branch.ts:2058:    when: ended?.checksSha === undefined ? { kind: "none" } : { kind: "checks", sha: ended.checksSha },
+.github/atomaton-runtime/scripts/decide-reask.ts:1383:    ...checksSha === undefined ? {} : { checksSha }
+.github/atomaton-runtime/scripts/decide-reask.ts:1385:}, ({ verb, answers, run, to, checksSha }) => `${verb} answers=${answers} run=${run}${to === undefined ? "" : ` to=${to}`}${checksSha === undefined ? "" : ` when=chec
+.github/atomaton-runtime/scripts/decide-reask.ts:1940:  const review = hold?.head !== undefined && hold.next !== undefined ? { verb: "waiting", answers: 0, to: "agent", checksSha: hold.head } : undefined;
+.github/atomaton-runtime/scripts/decide-reask.ts:1952:        ...ended.checksSha === undefined ? {} : { checksSha: ended.checksSha }
+.github/atomaton-runtime/scripts/decide-reask.ts:3301:    when: ended?.checksSha === undefined ? { kind: "none" } : { kind: "checks", sha: ended.checksSha },
+.github/atomaton-runtime/scripts/decide-turn-ending.ts:262:    ...checksSha === undefined ? {} : { checksSha }
+.github/atomaton-runtime/scripts/decide-turn-ending.ts:264:}, ({ verb, answers, run, to, checksSha }) => `${verb} answers=${answers} run=${run}${to === undefined ? "" : ` to=${to}`}${checksSha === undefined ? "" : ` when
+.github/atomaton-runtime/scripts/decide-turn-ending.ts:414:    when: ended?.checksSha === undefined ? { kind: "none" } : { kind: "checks", sha: ended.checksSha },
+.github/atomaton-runtime/scripts/decide-turn-ending.ts:2083:  const review = hold?.head !== undefined && hold.next !== undefined ? { verb: "waiting", answers: 0, to: "agent", checksSha: hold.head } : undefined;
+.github/atomaton-runtime/scripts/decide-turn-ending.ts:2095:        ...ended.checksSha === undefined ? {} : { checksSha: ended.checksSha }
+.github/atomaton-runtime/scripts/decide-turn-ending.ts:4118:    return named === undefined ? {} : { directive: addresseeOf(agentResolver()(named)), heldForChecks: ended.checksSha !== undefined };
+.github/atomaton-runtime/scripts/dispatch-agent.ts:1032:    when: ended?.checksSha === undefined ? { kind: "none" } : { kind: "checks", sha: ended.checksSha },
+.github/atomaton-runtime/scripts/dispatch-agent.ts:1648:    ...checksSha === undefined ? {} : { checksSha }
+.github/atomaton-runtime/scripts/dispatch-agent.ts:1650:}, ({ verb, answers, run, to, checksSha }) => `${verb} answers=${answers} run=${run}${to === undefined ? "" : ` to=${to}`}${checksSha === undefined ? "" : ` when=ch
+.github/atomaton-runtime/scripts/dispatch-agent.ts:2244:  const review = hold?.head !== undefined && hold.next !== undefined ? { verb: "waiting", answers: 0, to: "agent", checksSha: hold.head } : undefined;
+.github/atomaton-runtime/scripts/dispatch-agent.ts:2256:        ...ended.checksSha === undefined ? {} : { checksSha: ended.checksSha }
+.github/atomaton-runtime/scripts/dispatch-ci.ts:1023:    ...checksSha === undefined ? {} : { checksSha }
+.github/atomaton-runtime/scripts/dispatch-ci.ts:1025:}, ({ verb, answers, run, to, checksSha }) => `${verb} answers=${answers} run=${run}${to === undefined ? "" : ` to=${to}`}${checksSha === undefined ? "" : ` when=check
+.github/atomaton-runtime/scripts/dispatch-ci.ts:1148:  const review = hold?.head !== undefined && hold.next !== undefined ? { verb: "waiting", answers: 0, to: "agent", checksSha: hold.head } : undefined;
+.github/atomaton-runtime/scripts/dispatch-ci.ts:1160:        ...ended.checksSha === undefined ? {} : { checksSha: ended.checksSha }
+.github/atomaton-runtime/scripts/dispatch-deploy-entry.ts:1023:    ...checksSha === undefined ? {} : { checksSha }
+.github/atomaton-runtime/scripts/dispatch-deploy-entry.ts:1025:}, ({ verb, answers, run, to, checksSha }) => `${verb} answers=${answers} run=${run}${to === undefined ? "" : ` to=${to}`}${checksSha === undefined ? "" : ` 
+.github/atomaton-runtime/scripts/dispatch-deploy-entry.ts:1148:  const review = hold?.head !== undefined && hold.next !== undefined ? { verb: "waiting", answers: 0, to: "agent", checksSha: hold.head } : undefined;
+.github/atomaton-runtime/scripts/dispatch-deploy-entry.ts:1160:        ...ended.checksSha === undefined ? {} : { checksSha: ended.checksSha }
+.github/atomaton-runtime/scripts/dispatch-if-siblings-done.ts:1086:    ...checksSha === undefined ? {} : { checksSha }
+.github/atomaton-runtime/scripts/dispatch-if-siblings-done.ts:1088:}, ({ verb, answers, run, to, checksSha }) => `${verb} answers=${answers} run=${run}${to === undefined ? "" : ` to=${to}`}${checksSha === undefined ? "" 
+.github/atomaton-runtime/scripts/dispatch-if-siblings-done.ts:1910:  const review = hold?.head !== undefined && hold.next !== undefined ? { verb: "waiting", answers: 0, to: "agent", checksSha: hold.head } : undefined;
+.github/atomaton-runtime/scripts/dispatch-if-siblings-done.ts:1922:        ...ended.checksSha === undefined ? {} : { checksSha: ended.checksSha }
+.github/atomaton-runtime/scripts/dispatch-if-siblings-done.ts:3276:    when: ended?.checksSha === undefined ? { kind: "none" } : { kind: "checks", sha: ended.checksSha },
+.github/atomaton-runtime/scripts/dispatch-new-tags.ts:1023:    ...checksSha === undefined ? {} : { checksSha }
+.github/atomaton-runtime/scripts/dispatch-new-tags.ts:1025:}, ({ verb, answers, run, to, checksSha }) => `${verb} answers=${answers} run=${run}${to === undefined ? "" : ` to=${to}`}${checksSha === undefined ? "" : ` when
+.github/atomaton-runtime/scripts/dispatch-new-tags.ts:1148:  const review = hold?.head !== undefined && hold.next !== undefined ? { verb: "waiting", answers: 0, to: "agent", checksSha: hold.head } : undefined;
+.github/atomaton-runtime/scripts/dispatch-new-tags.ts:1160:        ...ended.checksSha === undefined ? {} : { checksSha: ended.checksSha }
+.github/atomaton-runtime/scripts/dispatch-post-merge.ts:1465:    ...checksSha === undefined ? {} : { checksSha }
+.github/atomaton-runtime/scripts/dispatch-post-merge.ts:1467:}, ({ verb, answers, run, to, checksSha }) => `${verb} answers=${answers} run=${run}${to === undefined ? "" : ` to=${to}`}${checksSha === undefined ? "" : ` wh
+.github/atomaton-runtime/scripts/dispatch-post-merge.ts:1611:  const review = hold?.head !== undefined && hold.next !== undefined ? { verb: "waiting", answers: 0, to: "agent", checksSha: hold.head } : undefined;
+.github/atomaton-runtime/scripts/dispatch-post-merge.ts:1623:        ...ended.checksSha === undefined ? {} : { checksSha: ended.checksSha }
+.github/atomaton-runtime/scripts/dispatch-post-merge.ts:3225:    when: ended?.checksSha === undefined ? { kind: "none" } : { kind: "checks", sha: ended.checksSha },

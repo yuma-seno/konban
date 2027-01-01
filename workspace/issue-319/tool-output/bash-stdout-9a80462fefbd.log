@@ -1,0 +1,35 @@
+HEAD:.github/atomaton-runtime/tools/mcp/github.ts:27410:    mcpFail("hand_off_after_ci works on a pull request run. To open a pull request, call create_pr with `reviewer` and `on_red`.");
+HEAD:.github/atomaton-runtime/tools/mcp/github.ts:27448:  logOp("hand_off_after_ci", { number, onGreen, onRed });
+HEAD:.github/atomaton-runtime/tools/mcp/github.ts:29265:    name: "hand_off_after_ci",
+
+HEAD:.github/atomaton-runtime/tools/mcp/github.ts:17718:var ENDED_TAG = makeCompoundTag("ended", String.raw`(stopped|limit|done|handoff|waiting|refused) answers=(\d+) run=(\d+)(?: to=(agent|person|subtree))?(?: when=checks@([0-9a-f]{7,64}))?`, (match) => {
+HEAD:.github/atomaton-runtime/tools/mcp/github.ts:17725:  const checksSha = match[5];
+HEAD:.github/atomaton-runtime/tools/mcp/github.ts:17731:    ...checksSha === undefined ? {} : { checksSha }
+HEAD:.github/atomaton-runtime/tools/mcp/github.ts:17733:}, ({ verb, answers, run, to, checksSha }) => `${verb} answers=${answers} run=${run}${to === undefined ? "" : ` to=${to}`}${checksSha === undefined ? "" : ` when=checks@${checksSha}`}`, ({ verb }) => `atomaton:ended=${verb}`);
+HEAD:.github/atomaton-runtime/tools/mcp/github.ts:17808:].filter((part) => part !== "").join(" "), () => "atomaton:hold=validation");
+HEAD:.github/atomaton-runtime/tools/mcp/github.ts:18996:    when: ended?.checksSha === undefined ? { kind: "none" } : { kind: "checks", sha: ended.checksSha },
+HEAD:.github/atomaton-runtime/tools/mcp/github.ts:20074:  const review = hold?.head !== undefined && hold.next !== undefined ? { verb: "waiting", answers: 0, to: "agent", checksSha: hold.head } : undefined;
+HEAD:.github/atomaton-runtime/tools/mcp/github.ts:20086:        ...ended.checksSha === undefined ? {} : { checksSha: ended.checksSha }
+HEAD:.github/atomaton-runtime/tools/mcp/github.ts:22186:  return isResultComment(body) || ENDED_TAG.readProse(body)?.checksSha !== undefined;
+HEAD:.github/atomaton-runtime/tools/mcp/github.ts:27247:      ENDED_TAG.write({ verb: "waiting", answers: 0, run: 0, to: "agent", checksSha: headSha })
+HEAD:.github/atomaton-runtime/tools/mcp/github.ts:27437:    ENDED_TAG.write({ verb: "waiting", answers, run, to: "agent", checksSha: head }),
+---MAIN-github
+origin/main:.github/atomaton-runtime/tools/mcp/github.ts:17718:var ENDED_TAG = makeCompoundTag("ended", String.raw`(stopped|limit|done|handoff|waiting|refused) answers=(\d+) run=(\d+)(?: to=(agent|person|subtree))?(?: when=checks@([0-9a-f]{7,64}))?`, (match) => {
+origin/main:.github/atomaton-runtime/tools/mcp/github.ts:17725:  const checksSha = match[5];
+origin/main:.github/atomaton-runtime/tools/mcp/github.ts:17731:    ...checksSha === undefined ? {} : { checksSha }
+origin/main:.github/atomaton-runtime/tools/mcp/github.ts:17733:}, ({ verb, answers, run, to, checksSha }) => `${verb} answers=${answers} run=${run}${to === undefined ? "" : ` to=${to}`}${checksSha === undefined ? "" : ` when=checks@${checksSha}`}`, ({ verb }) => `atomaton:ended=${verb}`);
+origin/main:.github/atomaton-runtime/tools/mcp/github.ts:17788:var HOLD_TAG = makeCompoundTag("hold", String.raw`validation(?: head=(\S+))?(?: ask=(\d+) run=(\d+))?(?: next=([\w.-]+)(?: from=([\w.-]+))?)?`, (match) => {
+origin/main:.github/atomaton-runtime/tools/mcp/github.ts:17807:].filter((part) => part !== "").join(" "), () => "atomaton:hold=validation");
+origin/main:.github/atomaton-runtime/tools/mcp/github.ts:18991:    when: ended?.checksSha === undefined ? { kind: "none" } : { kind: "checks", sha: ended.checksSha },
+origin/main:.github/atomaton-runtime/tools/mcp/github.ts:20066:  const hold = HOLD_TAG.readProse(body);
+origin/main:.github/atomaton-runtime/tools/mcp/github.ts:20068:  const review = hold?.head !== undefined && hold.next !== undefined ? { verb: "waiting", answers: 0, to: "agent", checksSha: hold.head } : undefined;
+origin/main:.github/atomaton-runtime/tools/mcp/github.ts:20079:        ...ended.checksSha === undefined ? {} : { checksSha: ended.checksSha }
+origin/main:.github/atomaton-runtime/tools/mcp/github.ts:22095:  isMachineryHold: (body) => HOLD_TAG.hasProse(body),
+origin/main:.github/atomaton-runtime/tools/mcp/github.ts:22097:    const hold = HOLD_TAG.readProse(body);
+origin/main:.github/atomaton-runtime/tools/mcp/github.ts:22179:  return isResultComment(body) || ENDED_TAG.readProse(body)?.checksSha !== undefined;
+origin/main:.github/atomaton-runtime/tools/mcp/github.ts:24944:    if (!HOLD_TAG.hasProse(body))
+origin/main:.github/atomaton-runtime/tools/mcp/github.ts:24946:    if (HOLD_TAG.readProse(body)?.head !== head)
+origin/main:.github/atomaton-runtime/tools/mcp/github.ts:27204:      ENDED_TAG.write({ verb: "waiting", answers: 0, run: 0, to: "agent", checksSha: headSha })
+origin/main:.github/atomaton-runtime/tools/mcp/github.ts:27207:      HOLD_TAG.write({ ...headSha === "" ? {} : { head: headSha }, ask: run.answers, run: run.run }),
+origin/main:.github/atomaton-runtime/tools/mcp/github.ts:27454:        pushHold = HOLD_TAG.write({ ...head === "" ? {} : { head }, ask: run.answers, run: run.run });
+origin/main:.github/atomaton-runtime/tools/mcp/github.ts:28012:    if (!HOLD_TAG.hasProse(comment.body ?? ""))

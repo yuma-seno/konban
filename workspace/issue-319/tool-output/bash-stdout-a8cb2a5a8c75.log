@@ -1,0 +1,111 @@
+  if (noticeProblem !== undefined)
+    mcpFail(noticeProblem);
+  return JSON.stringify({
+    number,
+    url: created.stdout.trim(),
+    base: tip.base,
+    branch,
+    commit,
+    staged: staged.map((file) => file.path),
+    validation_dispatched: validationDispatched,
+    ...validationDispatched ? {} : {
+      note: "The pull request and its commit exist, but CI could not be started, so no required check will appear " + "and no agent is scheduled. Run /reviewer on the pull request, or report this so a person can start it."
+    }
+  });
+}
+
+// src/entrypoints/tools/mcp/lib/github/hand-off.ts
+function handOffAfterCi(a) {
+  const number = nodeNumber();
+  if (!isPrRun() || number === undefined) {
+    mcpFail("hand_off_after_ci works on a pull request run. To open a pull request, call create_pr with `reviewer` and `on_red`.");
+  }
+  const onGreen = agentArgument("on_green", a.on_green);
+  const onRed = agentArgument("on_red", a.on_red);
+  const report = withoutTags(a.report).trim();
+  if (!report)
+    mcpFail("`report` must be a non-empty string.");
+  const worktree = gitRun("status", "--porcelain");
+  if (worktree.code)
+    mcpFail(worktree.stderr || worktree.stdout);
+  if (worktree.stdout.trim())
+    mcpFail("The worktree has uncommitted changes, which CI would not judge. Call commit_and_push first.");
+  const local = gitRun("rev-parse", "HEAD");
+  if (local.code)
+    mcpFail(`Cannot resolve local HEAD: ${local.stderr || local.stdout}`);
+  const head = local.stdout.trim();
+  const pull = readPullRequestOrThrow(REPO, number, ["headRefOid", "state"]);
+  if (pull.state !== "OPEN")
+    mcpFail(`Pull request #${number} is not open, so there is nothing to hand on.`);
+  if (pull.headRefOid !== head) {
+    mcpFail(`Local HEAD ${head.slice(0, 7)} is not the head of #${number} (${pull.headRefOid.slice(0, 7)}). ` + "Call sync_branch and inspect its status; if it reports 'ahead', call commit_and_push first.");
+  }
+  const agent = (process.env.AGENT ?? "").trim();
+  const { answers = 0, run = 0 } = endingIdentity();
+  const body = withLLMContext("include", [
+    ...agent === "" ? [] : [AGENT_TAG.write(agent)],
+    CHANGED_TAG.write(changedSoFar(OPS_LOG_PATH) ? "yes" : "no"),
+    ENDED_TAG.write({ verb: "waiting", answers, run, to: "agent", checksSha: head }),
+    NEXT_TAG.write(onGreen),
+    NEXT_ON_RED_TAG.write(onRed),
+    report,
+    "",
+    `Atomaton: waiting for CI on ${head.slice(0, 7)}. \`${onGreen}\` follows if it passes, \`${onRed}\` if it does not.`
+  ].join(`
+`));
+  const posted = postTurnCommentDetailed({ number: String(number), repo: REPO, body, sessionEnds: true });
+  if (!posted.ok)
+    mcpFail(`The comment could not be posted, so nothing waits on CI: ${posted.error}. Call this again.`);
+  logOp("hand_off_after_ci", { number, onGreen, onRed });
+  return {
+    text: `#${number} waits for CI on ${head.slice(0, 7)}: this session ends here.`,
+    meta: { session_ends: true }
+  };
+}
+
+// src/entrypoints/tools/mcp/lib/github/git.ts
+import { readFileSync as readFileSync9 } from "fs";
+import { join as join4 } from "path";
+function mergeMessage() {
+  const dir = gitRun("rev-parse", "--git-dir");
+  if (dir.code)
+    return "";
+  try {
+    const text = readFileSync9(join4(dir.stdout.trim(), "MERGE_MSG"), "utf8");
+    return text.split(`
+`).map((line) => line.trim()).find((line) => line && !line.startsWith("#")) ?? "";
+  } catch {
+    return "";
+  }
+}
+function unresolvedConflictPaths() {
+  const unmerged = gitRun("diff", "--name-only", "--diff-filter=U");
+  if (unmerged.code)
+    return [];
+  return unmerged.stdout.split(`
+`).map((line) => line.trim()).filter(Boolean);
+----TOOLDEF
+    guidance: (args) => ("reviewer" in args) ? undefined : "create_pr needs `reviewer`: name the pull request's next holder with one value -- an " + `existing agent's name (for example "reviewer") to have that agent dispatched once CI ` + 'passes, or "" to hand the pull request to a person. There is no default and no way to ' + "leave it unnamed; call it again with one of those."
+  }),
+  defineMcpTool({
+    name: "hand_off_after_ci",
+    description: "End this pull request run by handing the pull request on once CI has judged its head: `on_green` is dispatched when CI passes and `on_red` when it does not. Call commit_and_push first: local HEAD must be the pull request's head, with a clean worktree. CI that already finished is used as it stands. CI cancelled or never concluding, or a newer commit arriving first, starts nobody and tells a person. Use a `/<agent>` line in your closing message instead when the next agent should start at once. THE SESSION ENDS: pass `report`, your closing report.",
+    schema: HAND_OFF_AFTER_CI_SCHEMA,
+    handler: handOffAfterCi
+  }),
+  defineMcpTool({
+    name: "update_pr",
+    description: "Replace one pull request's body, keeping the parts of it the machinery wrote. Use this after a review round " + "or a conflict resolution has changed what the pull request does: its body is what a later reader reads " + "first, and this is the only tool that writes one. `pull_number` is required \u2014 the target is never inferred " + "from this run. The text you pass replaces the prose, and these are kept from the body being replaced and " + "written around it: the `/<agent>` reviewer line, the parent-issue, notify and origin-agent tags, the " + "`Part of #N` line and the `Opened by` footnote. None of those may appear in the body you pass \u2014 the call is " + "refused rather than duplicating one \u2014 and neither may a closing keyword (`Closes #N`) or a command on a " + "line of its own. The title is not changed. Returns {number, url}.",
+    schema: UPDATE_PR_SCHEMA,
+    handler: updatePr
+  }),
+  defineMcpTool({
+    name: "get_issue_family",
+    description: "See the current state of this run's issue and its relatives in one call: the parent, the siblings, this issue and " + "its children, each with whose turn it is and how many of its own children are done, and each pull request with " + "OPEN/MERGED/CLOSED, draft, CI and whose turn. Takes no arguments; on a pull request run it starts from the issue " + "that pull request delivers. Turn words: needs (a person's), running (an agent run holds it), open (neither), done. " + "Makes no GitHub API call: it reads the dashboard's data.json over git, a snapshot, not live. The writes at the start and " + "end of agent runs and when an issue closes re-read only around their own issue and the recently updated items; the " + "patrol re-reads everything about once an hour. So an item, such as a sibling's CI result, can be older than the last " + "write, and the answer gives both the last write and the last read of everything. Something missing " + "from the data is not proof that it does not exist. To read one of them in detail or live, open it with get_issue, " + "get_issue_comments, get_pr, get_pr_diff, get_pr_reviews or list_pr_review_comments. Does not mutate GitHub.",
+    schema: objectType({}),
+    handler: getIssueFamily
+  }),
+  defineMcpTool({ name: "get_pr", description: "Retrieve one pull request's metadata, including state and base/head branches. Use this for PR status and identity; use get_pr_diff or review tools for code and review details. Returns a JSON object and does not mutate GitHub.", schema: PR_CONTEXT_NUMBER_ARG_SCHEMA, handler: getPr }),
+  defineMcpTool({ name: "get_pr_diff", description: "Retrieve one pull request's unified diff, saved to a file rather than returned as text: the result is that path and a summary, never the diff itself. The file holds the whole diff when it fits; past that it holds the first part, with a note where the cut falls and `truncated` plus `dropped` saying how much is missing, so read it as partial rather than as all of it. Read the part you need from that path with the `read` tool and a line range, and `grep -n '^diff --git' <path>` shows where each file's section starts. Calling it again for the same pull request overwrites the file with the diff as it is at that call. Returns {saved_to, files_changed, insertions, deletions, truncated, dropped} and does not change GitHub.", schema: PR_CONTEXT_NUMBER_ARG_SCHEMA, handler: getPrDiff }),
+  defineMcpTool({ name: "list_prs", description: "List pull request summaries in the current repository, optionally filtered by state. Use this to discover PRs; use get_pr for full metadata. Returns {state, limit, returned, total, pull_requests} and does not mutate GitHub: `state` and `limit` are the values actually applied, defaults included, `returned` is how many `pull_requests` holds, and `total` is how many match the same filter on GitHub -- a `total` above `returned` means this answer is one page of them. (`total_unavailable` says why instead, when the count could not be read.)", schema: LIST_PRS_SCHEMA, handler: listPrs }),
+  defineMcpTool({ name: "search_remote_code", description: "Search code through GitHub within the current repository. Use this for remote repository text or symbol discovery when local filesystem search is unavailable; do not use it for uncommitted changes. Returns GitHub CLI search text; a long result is truncated and says so where the cut falls.", schema: SEARCH_CODE_SCHEMA, handler: searchCode }),
