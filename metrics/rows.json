@@ -52714,6 +52714,71 @@
       ]
     },
     {
+      "path": "sessions/pr-320/archive/reviewer-1.json",
+      "agent": "reviewer",
+      "messages": 5,
+      "calls": 0,
+      "failed": 0,
+      "refused": 0,
+      "skills": [],
+      "reported": false,
+      "tools": {},
+      "acts": {},
+      "runs": []
+    },
+    {
+      "path": "sessions/pr-320/archive/reviewer-2.json",
+      "agent": "reviewer",
+      "messages": 5,
+      "calls": 0,
+      "failed": 0,
+      "refused": 0,
+      "skills": [],
+      "reported": false,
+      "tools": {},
+      "acts": {},
+      "runs": []
+    },
+    {
+      "path": "sessions/pr-320/archive/reviewer-3.json",
+      "agent": "reviewer",
+      "messages": 5,
+      "calls": 0,
+      "failed": 0,
+      "refused": 0,
+      "skills": [],
+      "reported": false,
+      "tools": {},
+      "acts": {},
+      "runs": []
+    },
+    {
+      "path": "sessions/pr-320/archive/reviewer-4.json",
+      "agent": "reviewer",
+      "messages": 5,
+      "calls": 0,
+      "failed": 0,
+      "refused": 0,
+      "skills": [],
+      "reported": false,
+      "tools": {},
+      "acts": {},
+      "runs": []
+    },
+    {
+      "path": "sessions/pr-320/archive/reviewer-5.json",
+      "agent": "reviewer",
+      "messages": 5,
+      "calls": 0,
+      "failed": 0,
+      "refused": 0,
+      "skills": [],
+      "reported": false,
+      "tools": {},
+      "acts": {},
+      "runs": []
+    },
+    {
       "path": "sessions/pr-320/engineer.json",
       "agent": "engineer",
       "messages": 53,
@@ -52768,6 +52833,53 @@
             },
             "shell": {
               "bash": 13
+            }
+          },
+          "loop_recoveries": 0
+        }
+      ]
+    },
+    {
+      "path": "sessions/pr-320/reviewer.json",
+      "agent": "reviewer",
+      "messages": 81,
+      "calls": 39,
+      "failed": 0,
+      "refused": 0,
+      "skills": [
+        "japanese"
+      ],
+      "reported": true,
+      "tools": {
+        "load_skill": 1,
+        "read": 36,
+        "check_merge_readiness": 1,
+        "grep": 1
+      },
+      "acts": {},
+      "runs": [
+        {
+          "started": "2027-01-01T12:18:28Z",
+          "ended": "2027-01-01T12:24:54Z",
+          "seconds": 386,
+          "ended_because": "completed",
+          "messages": 81,
+          "compactions": 5,
+          "iterations": 39,
+          "server_calls": {
+            "files_readonly": {
+              "grep": 9,
+              "list": 1,
+              "read": 169
+            },
+            "github": {
+              "check_merge_readiness": 2,
+              "get_pr": 1,
+              "get_pr_diff": 1,
+              "get_pr_reviews": 1
+            },
+            "search": {
+              "search_issues": 1
             }
           },
           "loop_recoveries": 0
