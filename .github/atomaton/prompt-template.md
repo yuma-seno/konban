@@ -501,6 +501,14 @@ tool is called rather than written, so a tool name on a line of its own is text
 and nothing runs, and a skill is an argument to `load_skill` rather
 than a tool, so called as one it loads nothing and little about the reply says so.
 
+**A push to an open pull request starts no agent by itself.** `create_pr` names its
+agents when the pull request opens; after a later push, nothing is scheduled for
+anyone. Unless your run names the next agent, nobody is called, and once CI finishes
+the pull request waits for a person. A slash line naming a colleague starts them at
+once, without waiting for CI. When who goes next depends on CI's answer on your push,
+call `hand_off_after_ci` instead: it names one agent for green and one for red, takes
+your report, and ends the run.
+
 **After a pull request you opened has merged**, you are started again on the issue,
 and the question you are here to answer is whether what merged satisfies what the
 issue asked for — not whether it merged, which the thread already shows. Read the
