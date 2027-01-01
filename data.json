@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2027-01-01T07:05:03.419Z",
-  "fullReadAt": "2027-01-01T07:05:03.419Z",
+  "generatedAt": "2027-01-01T08:05:35.716Z",
+  "fullReadAt": "2027-01-01T08:05:35.716Z",
   "truncated": [],
   "issues": [
     {
@@ -3983,29 +3983,6 @@
       "checks": "SUCCESS",
       "labels": [],
       "updatedAt": "2026-12-18T08:13:56Z",
-      "author": {
-        "login": "yuma-seno",
-        "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
-      },
-      "commenters": [
-        {
-          "login": "github-actions",
-          "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-        }
-      ],
-      "lastHumanComment": null,
-      "issues": []
-    },
-    {
-      "number": 258,
-      "title": "Take Atomaton v0.45.4 onto this tree",
-      "url": "https://github.com/yuma-seno/konban/pull/258",
-      "state": "MERGED",
-      "turnState": "done",
-      "draft": false,
-      "checks": "SUCCESS",
-      "labels": [],
-      "updatedAt": "2026-12-18T07:12:16Z",
       "author": {
         "login": "yuma-seno",
         "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
