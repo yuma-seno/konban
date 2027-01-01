@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "repo": "yuma-seno/konban",
-  "generatedAt": "2027-01-01T01:05:19.146Z",
-  "fullReadAt": "2027-01-01T01:05:19.146Z",
+  "generatedAt": "2027-01-01T02:06:02.373Z",
+  "fullReadAt": "2027-01-01T02:06:02.373Z",
   "truncated": [],
   "issues": [
     {
@@ -144,59 +144,6 @@
       },
       "updatedAt": "2026-12-18T02:15:32Z",
       "prs": []
-    },
-    {
-      "number": 256,
-      "title": "ホームページのルートに Google の所有権確認ファイルを配置する",
-      "url": "https://github.com/yuma-seno/konban/issues/256",
-      "state": "done",
-      "subtreeState": "done",
-      "labels": [],
-      "author": {
-        "login": "yuma-seno",
-        "avatarUrl": "https://avatars.githubusercontent.com/u/118330057?u=21aaa84b2d2c2c5de74ac83557d30c7a94fff204&v=4"
-      },
-      "commenters": [
-        {
-          "login": "github-actions",
-          "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-        }
-      ],
-      "lastHumanComment": {
-        "login": "yuma-seno",
-        "at": "2026-12-18T02:04:45Z"
-      },
-      "agent": "engineer",
-      "parent": null,
-      "children": [],
-      "progress": {
-        "done": 0,
-        "total": 0
-      },
-      "updatedAt": "2026-12-18T02:04:58Z",
-      "prs": [
-        {
-          "number": 257,
-          "title": "Google の所有権確認ファイルをホームのルートに配置",
-          "url": "https://github.com/yuma-seno/konban/pull/257",
-          "state": "MERGED",
-          "turnState": "done",
-          "draft": false,
-          "checks": "SUCCESS",
-          "labels": [],
-          "updatedAt": "2026-12-18T02:01:53Z",
-          "author": {
-            "login": "github-actions",
-            "avatarUrl": "https://avatars.githubusercontent.com/in/15368?v=4"
-          },
-          "commenters": [],
-          "lastHumanComment": null,
-          "agent": "reviewer",
-          "issues": [
-            256
-          ]
-        }
-      ]
     },
     {
       "number": 1,
