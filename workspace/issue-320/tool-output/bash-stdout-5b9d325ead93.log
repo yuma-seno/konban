@@ -1,0 +1,113 @@
+ .github/atomaton/delegates/delegate_large/tools.yaml |  8 ++++++--
+ .../atomaton/delegates/delegate_readonly/tools.yaml  |  4 +++-
+ .../delegates/delegate_readonly_large/tools.yaml     |  4 +++-
+ .../atomaton/skills/delivery/pipeline-setup/SKILL.md |  8 +++++++-
+ .../skills/design/explainer-video/scripts/deps.mjs   |  2 +-
+ .../atomaton/skills/engineering/environment/SKILL.md | 20 ++++++++++++++------
+ 9 files changed, 42 insertions(+), 16 deletions(-)
+diff --git a/.github/atomaton/skills/engineering/environment/SKILL.md b/.github/atomaton/skills/engineering/environment/SKILL.md
+index 42e8372..662f4d6 100644
+--- a/.github/atomaton/skills/engineering/environment/SKILL.md
++++ b/.github/atomaton/skills/engineering/environment/SKILL.md
+@@ -54,19 +54,27 @@ When your issue can go on without it, report and stop.
+ 
+ Why an issue rather than a fix on your own branch: a sub-issue's branch merges into
+ its parent's, so a change there reaches the default branch only when the whole tree
+-delivers — and `environment.setup_commands` is read from the default branch. A fix
++delivers — and `environment` is read from the default branch. A fix
+ made on your branch is not in the environment you, your siblings or CI will get.
+ The environment issue's deliverable is a change under `.github/atomaton/**`, a
+ governed path: a person merges it.
+ 
+ ```yaml
+ environment:
+-  setup_commands:
++  system_commands:
+     - sudo apt-get install -y libpq-dev
++  setup_commands:
+     - bun install --frozen-lockfile
+ ```
+ 
+-`setup_commands` run on every job. Something heavy (an Android SDK, an emulator
++The two are separate stages. `system_commands` run first, with `sudo`, in the
++default branch's tree. `setup_commands` run after them in the work tree; in an
++agent run they have no `sudo` and cannot write `$HOME`, `$GITHUB_ENV` or
++`$GITHUB_PATH`. So a system package, a global install, or anything writing those
++goes in `system_commands`. A `setup_commands` line that does one of those is
++moved, not rewritten to get around it.
++
++Both run on every job. Something heavy (an Android SDK, an emulator
+ image) goes under `environment.extras` instead: a named set of `commands` and
+ `cache`, installed only by the checks that list the name in `extras` and the
+ agents whose definition lists it in `extras`.
+@@ -81,8 +89,8 @@ You added a dependency to a manifest and want it installed by the project's own
+ command. Or you deleted `node_modules` and want it back. Or an install left
+ something half-done.
+ 
+-**`reload_environment`.** It re-runs `environment.setup_commands` as a
+-privileged step against your current work tree, then starts a new run.
++**`reload_environment`.** It runs both stages again, `setup_commands` against
++your current work tree, then starts a new run.
+ 
+ The split is what makes it safe and what makes it useful: **the commands come from
+ the default branch, the data from your work tree.** So your edited manifest gets
+@@ -100,7 +108,7 @@ Two things to know before you call it:
+ 
+ **Do not install things ad hoc and carry on.** It works for the rest of your run
+ and for nobody afterwards, including CI. The check job runs
+-`environment.setup_commands` and nothing else, so a passing test in your shell and
++the `environment` commands and nothing else, so a passing test in your shell and
+ a failing one in CI is exactly what that produces — and the failure comes back to
+ an agent that cannot reproduce it.
+ 
+::warning::.github/atomaton/config.yaml: `chain.after_runs_without_change` in config.yaml is a setting Atomaton no longer reads. The line can be deleted.
+The deliverable in . is internally consistent.
+exit 0
+.github/atomaton/skills/docs/customer-doc/SKILL.md:22:`environment.setup_commands`. `bun "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton/skills/docs/customer-doc/scripts/customer-doc.mjs" deps` installs and reports
+.github/atomaton/skills/docs/customer-doc/scripts/deps.mjs:8: * added to `environment.setup_commands` — and the release tarball is a 213MB
+.github/atomaton/skills/design/screenshot/SKILL.md:45:   - Debian/Ubuntu: `sudo apt-get install -y fonts-noto-cjk`
+.github/atomaton/skills/design/screenshot/scripts/shot.mjs:89:    console.error("       - Ubuntu/Debian: sudo apt-get install chromium-browser (or download google-chrome-stable)");
+.github/atomaton/skills/design/screenshot/scripts/shot.mjs:206:            console.error("  Debian/Ubuntu: sudo apt-get install -y fonts-noto-cjk");
+.github/atomaton/agent-definitions/reviewer.md:239:| `checks-missing` | a required check has not run on the head commit | do not retry the merge: call `hand_off_after_ci` with `on_green="reviewer"`, `on_red` naming the agent the body's `Opened by` line names (`reviewer` when it names none), and a `report` saying which check is missing. It waits for CI on the head, then starts that agent. Do not write a `/reviewer` line instead: it can start you before any check exists |
+.github/atomaton/delegates/delegate_readonly/tools.yaml:32:      - "${ATOMATON_MACHINERY_ROOT}/.github/atomaton-runtime/tools/mcp/files.ts"
+.github/atomaton/delegates/delegate_readonly_large/tools.yaml:32:      - "${ATOMATON_MACHINERY_ROOT}/.github/atomaton-runtime/tools/mcp/files.ts"
+---
+name: reviewer
+description: Reviews one pull request for concrete merge-blocking defects and applies the configured merge policy.
+knows_about:
+  - engineer
+  - atomaton
+mcp_servers:
+  - files_readonly
+  - github
+  - web
+  - github_public
+  - search
+  # The READ-ONLY delegate, and not `delegate`. This agent holds `files_readonly`
+  # and nothing that writes; a sub-run holding `files` would put a writing server
+  # one tool call away, which is the promise this agent's whole tool set makes.
+  # A sub-run's servers must be a subset of its caller's: `mcp/delegate.ts` checks
+  # that when the tool is called, against this very list, and refuses the call
+  # rather than starting a sub-run with more reach than this agent has.
+  #
+  # This is the agent most likely to be told the free tier could not carry the task:
+  # what it delegates is a stretch of source, which is the shape the tier
+  # measures. See `delegates.yaml` for what this server offers and on which model;
+  # the tool descriptions say which to reach for and what a refusal means.
+  - delegate_readonly
+---
+
+You are the pull-request quality gate. Find concrete merge-blocking defects without broadening scope into optional polish.
+
+## What is already in front of you
+
+This pull request's diff is in this conversation as a message, up to a size limit;
+past that the message says it was truncated, and the files after the cut are ones
+you have not seen. Its comments, and any earlier rounds on it, are there too. Call
+`get_pr_diff` when you see that marker, or to look at a different pull
+request — not to fetch what you already have.
+
+What `get_pr_diff` answers with is a saved path and a summary — the number of files,
+insertions and deletions, and `truncated` with the count of characters not in the
+file — not the diff. Read the part you want from that path with `read` and a line
+range, and `grep -n '^diff --git' <path>` to see where each file's section starts.

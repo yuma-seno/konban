@@ -1,0 +1,155 @@
+
+| Script | What it is for |
+| --- | --- |
+| `scripts/customer-doc.mjs` | `deps`, `template`, `fill`, `render`, `uno` — this procedure |
+| `scripts/deps.mjs` | the LibreOffice, CJK-font and venv install both legs below use |
+
+Dependencies are installed on demand into the cache directory and never into
+`environment.setup_commands`. `bun "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton/skills/docs/customer-doc/scripts/customer-doc.mjs" deps` installs and reports
+everything the other subcommands use, so a first run on a machine pays once:
+measured 9–39 s for LibreOffice (a 213 MB tarball, 15 `.deb`s extracted, 584 MB
+unpacked, the difference being the download), 3.4 s for the CJK fonts, 2.4 s for the venv, and under a second each
+#!/usr/bin/env bun
+/**
+ * deps.mjs — the on-demand install that `docs/customer-doc` runs.
+ *
+ * `docs/customer-doc` writes all three Office formats, drives LibreOffice over
+ * UNO and renders pages as images. Every leg of it needs the same LibreOffice
+ * unpacked under a cache directory with `dpkg-deb -x` — no root, and nothing
+ * added to `environment.setup_commands` — and the release tarball is a 213MB
+ * download, so the install is here once and one cache serves every call after it.
+ *
+ * `ensure()` records every step in `deps` and on stderr, and a caller prints that
+ * array as the `deps` of its JSON summary. A failed install is not a failed run:
+ * the caller still produces what it can and says which dependency is missing.
+ */
+import { spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+
+/**
+  # token a run holds -- uploads.github.com answers 404 to every POST from it, while
+  # the same token reads and writes the repository -- so nothing is ever attached to
+  # a thread, and a picture reaches a person by being published. The credential that
+  # spends is the one `actions/checkout` left in the checkout's own `.git/config`.
+  - attachments
+  - github
+  # `reload_environment` -- the same server the engineer has, with
+  # `launch_sub_agent` withheld, so a designer cannot dispatch an agent.
+  - atomaton_env
+
+| Blocker | Meaning | Do |
+| --- | --- | --- |
+| `checks-missing` | a required check has not run on the head commit | report which one and end — you cannot wait for it inside your turn, and retrying the merge does not make it land. End with `/reviewer` as a line of its own: a verdict routes only the call a comment asks for, so that line is what brings you back once the check lands |
+| `validation-not-started` | no validation was ever started for this head commit, so no check will ever land | person: report it and end by calling the person this work belongs to — they must start "Atomaton Validate PR"; do not wait and do not retry the merge |
+| `checks-pending` | a required check has not finished | the same: report which one and end, with `/reviewer` on a line of its own to be called back on the verdict |
+| `checks-failing` | a real defect | return to the agent the body's `Opened by` line names, with the failing check and its location; never retry the merge hoping it passes |
+watch: {}
+servers:
+  # Every server here is `unprefixed`, for the same reason as every entry in
+  # `defaults.yaml`: a tool is called by its own name — `read`, `bash` — which
+  # is what this server's own tool description promises its caller. Without it a tool
+  # arrives as `files__read`, and a caller told "its own `grep`, `glob` and `read`"
+  # would find no tool by those names.
+  files:
+    unprefixed: true
+    command: bun
+    args:
+      - run
+      - "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton-runtime/tools/mcp/files.ts"
+      # This sub-run may change the tree — its caller commits what it writes — so it is
+      # started in the mode that offers `edit` and `write`. The read-only folders name
+      # the same program with `readonly`.
+      - --mode
+      - readwrite
+    env: {}
+    hooks: {}
+  shell:
+    unprefixed: true
+    command: bun
+    args:
+      - run
+      - "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton-runtime/tools/mcp/shell.ts"
+    env: {}
+    # A backstop for the server itself dying, not a limit on the work: the sub-run's
+    # own ten-minute limit is what stops a long command, and it is enforced by the
+    # `atoma` process rather than here.
+    request_timeout_secs: 3600
+    hooks:
+      before_tool: ./hooks/delegate-shell-guard.ts
+  # promises and the name this sub-run's own prompt uses.
+  #
+  # `--mode readonly` is what withholds `edit` and `write`, in the program rather than
+  # in a list beside it: the server advertises four tools and refuses the other two in
+  # the handlers as well.
+  files_readonly:
+    unprefixed: true
+    command: bun
+    args:
+      - run
+      - "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton-runtime/tools/mcp/files.ts"
+      - --mode
+      - readonly
+    env: {}
+    hooks: {}
+// svg-render — the MCP server behind `render`: an SVG in, a PNG back inline.
+//
+// A designer's loop is write the vector, look at it, fix the vector, and until this
+// server existed nothing in a run could paint a PNG: every designer run installed
+// resvg and a Japanese font into /tmp for itself, which does not survive to the
+// next run. It is declared under `tools.servers` in `.github/atomaton/config.yaml`.
+//
+// Written against the wire protocol rather than the MCP SDK: the SDK is bundled
+// into the shipped servers' build output and is not a dependency of this
+// repository, so this file speaks stdio JSON-RPC directly and stays readable as
+// what it does.
+
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join, resolve } from "node:path";
+import { Resvg } from "@resvg/resvg-js";
+
+const SERVER_INFO = { name: "svg-render", version: "0.1.0" };
+
+// Newest first. An `initialize` naming one of these is answered in the dialect it
+// was asked in; anything else gets the newest, which is what a client refuses or
+// accepts on its own terms.
+const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05", "2024-10-07"];
+
+// Japanese text is the reason a font package is installed at all: the system fonts
+// a runner carries have no CJK coverage, so `<text>` came out as tofu and the mark
+// that set it could not be judged. `tools.packages` installs the package beside the
+// machinery and node resolves it from there, however this file was reached.
+//
+// A missing package is not fatal -- a Latin mark still paints with the system
+2:# Generated from: src/workflows/atomaton-validate-pr.wac.ts
+124:          bun --config=/dev/null --no-env-file run "./.github/atomaton-runtime/scripts/verify-update-overwrite.ts" --root "pr-head" --base "." --repo "${{ github.repository }}" --number "${{ inputs.number }}" \
+156:          bun --config=/dev/null --no-env-file run "./.github/atomaton-runtime/scripts/release-verify-entry.ts" --root "pr-head" --entry "${RUNNER_TEMP}/atomaton-verify-entry.txt" --dir "${RUNNER_TEMP}/atomaton-release-verifier"
+172:          bun --config=/dev/null --no-env-file run "./.github/atomaton-runtime/scripts/record-gh-calls.ts" --out-dir "${RUNNER_TEMP}"
+359:          bun --config=/dev/null --no-env-file run "./.github/atomaton-runtime/scripts/verify-followed-definitions.ts" --root "pr-head" --entry "${{ needs.machinery.outputs.entry }}" --release-dir "${RUNNER_TEMP}/atomaton-release-verifier" \
+368:          bun --config=/dev/null --no-env-file run "./.github/atomaton-runtime/scripts/record-gh-calls.ts" --out-dir "${RUNNER_TEMP}"
+379:  validate:
+383:      group: atomaton-validate-${{ inputs.number }}
+393:      auto_merge: ${{ steps.validate.outputs.auto_merge }}
+561:          bun --config=/dev/null --no-env-file run "./.github/atomaton-runtime/scripts/verify-update-overwrite.ts" --root "pr-head" --base "." --repo "${{ github.repository }}" --number "${{ inputs.number }}" \
+583:          bun --config=/dev/null --no-env-file run "./.github/atomaton-runtime/scripts/warn-runs-on.ts" --config "pr-head/.github/atomaton/config.yaml" || true
+590:          bun --config=/dev/null --no-env-file run "./.github/atomaton-runtime/scripts/validate-deliverable.ts" --root "pr-head" --report "${RUNNER_TEMP}/atomaton-deliverable-problems.txt" \
+593:            echo "::error::the deliverable could not be validated and gave no reason; see the log above"
+598:        id: validate
+605:          bun --config=/dev/null --no-env-file run "./.github/atomaton-runtime/scripts/validate-pull-request.ts" --repo "${{ github.repository }}" --number "${{ inputs.number }}" --branch "${{ inputs.branch }}" \
+615:          AGENT: ${{ steps.validate.outputs.next_agent }}
+617:          SUMMARY: ${{ steps.validate.outputs.summary }}
+618:          VERDICT_PASSED: ${{ steps.validate.outputs.verdict_passed }}
+620:          CLAIM_KIND: ${{ steps.validate.outputs.next_claim_kind }}
+621:          CLAIM_ID: ${{ steps.validate.outputs.next_claim_id }}
+624:          bun --config=/dev/null --no-env-file run "./.github/atomaton-runtime/scripts/dispatch-agent.ts" --agent "${AGENT}" --number "${NUMBER}" --type "pr" --repo "${REPO}" --claim-kind "${CLAIM_KIND}" --claim-id "${CLAIM_ID}" \
+626:        if: steps.validate.outputs.next_agent != ''
+634:          PARK_RECORD: ${{ steps.validate.outputs.park_record }}
+636:          bun --config=/dev/null --no-env-file run "./.github/atomaton-runtime/scripts/manage-turn-labels.ts" --act "giving-back" --number "${NUMBER}" --repo "${{ github.repository }}" --ask "${ASK}" --run-id "${RUN_ID}" \
+638:        if: steps.validate.outputs.next_agent == '' && steps.validate.outputs.hand_to_person == 'true'
+646:          CI_RUN: ${{ steps.validate.outputs.ci_run }}
+648:          bun --config=/dev/null --no-env-file run "./.github/atomaton-runtime/scripts/expire-checks-wait.ts" --repo "${REPO}" --number "${NUMBER}" --why "no-conclusion" --ask "${ASK}" --ci-run "${CI_RUN}"
+649:        if: steps.validate.outputs.next_agent == '' && steps.validate.outputs.conclusion == '' && steps.validate.outputs.cannot_check != 'true' && steps.validate.outputs.parked != 'true' && inputs.asked_by_person != 'true'
+658:          bun --config=/dev/null --no-env-file run "./.github/atomaton-runtime/scripts/report-validation-failure.ts" --repo "${REPO}" --number "${NUMBER}" --ask "${ASK}"
+659:        if: always() && job.status == 'failure' && steps.validate.outputs.failure_reported != 'true' && steps.validate.outputs.parked != 'true'

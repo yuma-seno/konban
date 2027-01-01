@@ -1,0 +1,573 @@
+On branch atomaton/update-v0.46.0
+Your branch is up to date with 'origin/atomaton/update-v0.46.0'.
+
+nothing to commit, working tree clean
+e30556c Take Atomaton v0.46.0 onto this tree
+.github/atomaton:
+README.md
+agent-definitions
+config.yaml
+delegates
+models.yaml
+prompt-template.md
+rulesets
+skills
+tools
+
+.github/atomaton/agent-definitions:
+architect.md
+atomaton.md
+auditor.md
+designer.md
+engineer.md
+reviewer.md
+
+.github/atomaton/delegates:
+delegate
+delegate_large
+delegate_readonly
+delegate_readonly_large
+delegates.yaml
+
+.github/atomaton/delegates/delegate:
+agent.md
+tools.yaml
+
+.github/atomaton/delegates/delegate_large:
+agent.md
+tools.yaml
+
+.github/atomaton/delegates/delegate_readonly:
+agent.md
+tools.yaml
+
+.github/atomaton/delegates/delegate_readonly_large:
+agent.md
+tools.yaml
+
+.github/atomaton/rulesets:
+main.json
+
+.github/atomaton/skills:
+delivery
+design
+docs
+engineering
+research
+security
+writing
+
+.github/atomaton/skills/delivery:
+pipeline-setup
+
+.github/atomaton/skills/delivery/pipeline-setup:
+SKILL.md
+
+.github/atomaton/skills/design:
+diagram
+explainer-video
+screenshot
+vector-design
+visual-design
+
+.github/atomaton/skills/design/diagram:
+LICENSE.txt
+SKILL.md
+scripts
+
+.github/atomaton/skills/design/diagram/scripts:
+render.mjs
+spec.schema.md
+
+.github/atomaton/skills/design/explainer-video:
+LICENSE.txt
+NOTICE.md
+SKILL.md
+scripts
+template.html
+
+.github/atomaton/skills/design/explainer-video/scripts:
+check.mjs
+deps.mjs
+doctor.mjs
+make-video.mjs
+preview-plan.mjs
+
+.github/atomaton/skills/design/screenshot:
+SKILL.md
+scripts
+templates
+
+.github/atomaton/skills/design/screenshot/scripts:
+shot.mjs
+
+.github/atomaton/skills/design/screenshot/templates:
+comparison-table.html
+steps.html
+summary-card.html
+
+.github/atomaton/skills/design/vector-design:
+SKILL.md
+
+.github/atomaton/skills/design/visual-design:
+SKILL.md
+
+.github/atomaton/skills/docs:
+customer-doc
+
+.github/atomaton/skills/docs/customer-doc:
+SKILL.md
+assets
+scripts
+
+.github/atomaton/skills/docs/customer-doc/assets:
+templates
+
+.github/atomaton/skills/docs/customer-doc/assets/templates:
+book.fods
+deck.fodp
+report.fodt
+
+.github/atomaton/skills/docs/customer-doc/scripts:
+customer-doc.mjs
+deps.mjs
+
+.github/atomaton/skills/engineering:
+environment
+invariant-shape
+object-design
+project-bootstrap
+secrets-in-a-check
+testing
+
+.github/atomaton/skills/engineering/environment:
+SKILL.md
+
+.github/atomaton/skills/engineering/invariant-shape:
+SKILL.md
+
+.github/atomaton/skills/engineering/object-design:
+SKILL.md
+
+.github/atomaton/skills/engineering/project-bootstrap:
+SKILL.md
+
+.github/atomaton/skills/engineering/secrets-in-a-check:
+SKILL.md
+
+.github/atomaton/skills/engineering/testing:
+SKILL.md
+
+.github/atomaton/skills/research:
+reference-repos
+web-search
+
+.github/atomaton/skills/research/reference-repos:
+SKILL.md
+
+.github/atomaton/skills/research/web-search:
+SKILL.md
+
+.github/atomaton/skills/security:
+agent-prompt-surface
+gh-actions-surface
+on-demand-audit
+
+.github/atomaton/skills/security/agent-prompt-surface:
+SKILL.md
+
+.github/atomaton/skills/security/gh-actions-surface:
+SKILL.md
+
+.github/atomaton/skills/security/on-demand-audit:
+SKILL.md
+
+.github/atomaton/skills/writing:
+japanese
+
+.github/atomaton/skills/writing/japanese:
+SKILL.md
+
+.github/atomaton/tools:
+svg-render.ts
+# Everything this project declares, in one file.
+#
+# Every setting is explained in docs/, one entry per key. The comments here name
+# what a key is; the entry says why, and where the key goes is indexed here:
+#
+#   https://github.com/yuma-seno/atomaton/blob/main/docs/config/reference.md
+#
+# Grouped by who consumes the value. Nothing here says where a file lives --
+# .github/atomaton/README.md has that, and why.
+#
+# Everything but `tools` is yours. `tools` is the machinery's own.
+
+
+# Where work branches from and merges back to. Empty = the default branch.
+base_branch: ""
+
+
+# Run before checks, before deployments, and before an agent starts.
+environment:
+  setup_commands:
+    - npm ci
+    # 同梱レシピDBは recipes/*.yaml から作る生成物(.gitignore 済み)。
+    - npm run db:recipes
+  # Rebuilds of the environment one piece of work may ask for. The refusal goes
+  # to the agent, which carries on -- unlike the counters under `chain`.
+  max_reloads: 3
+
+
+# How a change is verified. Either let Atomaton run your checks, or name
+# `your_workflow` instead. Both is a configuration error.
+#
+# Every check's commands are read from the DEFAULT BRANCH, so a pull request cannot
+# add a check, rename one, or widen what one reaches, and an entry may name its own
+# secrets.
+checks:
+  # Each entry is its own job: it picks its own runner, they run in parallel, and a
+  # failure names itself. `commands` run in order, stopping at the first failure.
+  #
+  # `wave` groups them: entries in the same wave run at the same time, and a wave
+  # starts when the one before it has finished. Default 1, so a list that never
+  # mentions it is one wave and everything in it runs together. Use it when one
+  # check has to see what another left behind. Number the waves from 1 with no
+  # gaps, and no higher than 5 — the workflow has one job per wave.
+  #
+  # `timeout_minutes` is that entry's own job ceiling, in whole minutes from 1 to
+  # 360. Default 30. Raise it for a check that is slow, not for one that hangs:
+  # the validation waits for the whole plan, and a check whose total would outlast
+  # a waiting job is refused rather than waited for.
+  #
+  # `secrets` is optional, and it decides which tree the commands run in.
+  #
+  # Naming none runs them in the pull request's tree, with no secret slots in the job
+  # at all — where most checks belong, because `bun test` should read the change.
+  jobs:
+    - name: secrets
+      commands:
+        - bun run "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton-runtime/scripts/scan-secrets.ts"
+    # 依存は environment.setup_commands が先に入れる。ここはそれを読むだけ。
+    - name: typecheck
+      commands: ["npm run typecheck"]
+    - name: lint
+      commands: ["npm run lint"]
+    - name: test
+      commands: ["npm test"]
+    # レシピYAMLの破綻チェック。db:recipes(検証つき生成)と同じ検証を名前付きで
+    # 出す。CI はここをデフォルトブランチから読むので、追加は次の PR から効く。
+    - name: recipes
+      commands: ["npm run db:validate"]
+    # - name: test-macos
+    #   runs_on: macos-latest
+    #   commands: ["bun test"]
+    # Naming some runs them in the DEFAULT BRANCH's tree and hands the job those
+    # secrets and no others, so a relative path below is the file that is already
+    # merged. The pull request arrives as a path to read at $ATOMATON_PR_TREE — data,
+    # never something to execute. Add the secret to the repository first.
+    # - name: cloud-names
+    #   secrets: [AWS_ROLE_ARN]
+    #   commands:
+    #     - ./scripts/check-env-names.sh "$ATOMATON_PR_TREE"
+
+  # your_workflow: ci.yml
+
+
+# How a merged change ships. One list per event that ships it, or name
+# `your_workflow` instead. Both is a configuration error.
+#
+# Every entry is a name, the commands that ship it, and — like a check — its own
+# runner, its own `wave` and its own `timeout_minutes` (default 60).
+#
+# Entries in the same wave run at the same time; a wave starts when the one before
+# it has finished, and nothing after a failed wave runs. One failure inside a wave
+# does NOT cancel its siblings: they are different deployments, and half a wave
+# shipped is the state this is arranged to avoid. Wave 1 is the default, so a list
+# that never mentions waves is one wave and everything in it runs together.
+#
+# That is a change from declared order, which is what these lists used to run in.
+# When this release arrives, a list whose order was load-bearing has to say so with
+# `wave` in the same change — see docs/pipeline/reference.md, "Migrating a
+# repository to waves".
+deploy:
+  # Ships when a change lands on a branch. `branches` is how you say which; leave it
+  # out and it means the default branch.
+  #
+  # レシピ配信の CD。main への push ごとに呼ばれるが、`recipes/` が変わったときだけ
+  # 何かする(絞り込みは scripts/recipes-cd.sh。deploy に変更パスでの絞り込みは無い)。
+  # 配信先はバケットの公開ドメイン(R2 の managed domain)を API から取る。バケットが
+  # 無い・トークンの権限が足りないときは失敗する(黙って配信しないより、
+  # 配信できていないことを出す)。
+  on_merge:
+    - name: recipes
+      secrets: [CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID]
+      commands: ["bash scripts/recipes-cd.sh"]
+    # ストア用ページ(docs/)を Cloudflare Workers の静的アセットとして配る。main への
+    # push ごとに呼ばれるが、`docs/` が変わったときだけ何かする(絞り込みは
+    # scripts/store-cd.sh)。配るのは docs/ の中身そのままで、ビルドは無い
+    # (wrangler.jsonc の `assets.directory`)。
+    - name: store
+      secrets: [CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID]
+      commands: ["bash scripts/store-cd.sh"]
+  # staging などの例:
+  # - name: staging
+  #   branches: [develop]
+  #   secrets: [STAGING_TOKEN]
+  #   commands: ["./deploy.sh staging"]
+  #
+  # アプリのビルドは EAS のサーバー(クラウドビルド枠)ではなく、このジョブのランナー上で
+  # `eas build --local` として走らせる(scripts/eas-cd.sh と scripts/eas-store-cd.sh)。
+  # だからランナーにはビルドの道具が要る:
+  #   ubuntu-24.04  Android SDK・NDK・Java 17(GitHub のイメージに同梱)
+  #   xcode-27      Xcode 27(既定 27.1)・CocoaPods・fastlane(iOS は macOS でしかビルドできない)
+  # `-latest` ではなく版を書いているのは、この道具の版がビルドの成否を決めるため。
+  # イメージが上がれば黙って変わる。
+  #
+  # iOS が macos-15 ではなく xcode-27 なのは Xcode の版のため。Expo SDK 58 の Swift
+  # パッケージは swift-tools-version 6.2 を宣言していて(expo-status-bar、expo-asset、
+  # expo-constants、expo-linking、expo-secure-store、expo-modules-macros など)、
+  # これは Swift 6.2 のツールチェーンを要する——expo-modules-macros の README は
+  # 「Xcode 26 以上」と書いている。macos-15 の既定は Xcode 16.4(Swift 6.1)なので、
+  # 依存解決の段(xcodebuild の "Could not resolve package dependencies")で落ちる。
+  # xcode-27 の既定は Xcode 27.1(App Store Connect が 2027 年 4 月から iOS 27 SDK を要求するため 26 系から上げた)。React Native 0.88.1 が要求する Xcode 16.1 以上は
+  # どちらも満たすので、決めているのは Expo 側のほう。
+  #
+  # timeout_minutes はローカルビルド用に大きくとってある: クラウドと違って依存の取得から
+  # やり直すので 1 本 20〜60 分かかる。1 wave の待ちは「その wave の最大 timeout + 15 分」
+  # (3 つとも wave 1 なので 135 分)で、デプロイの待ちの上限 330 分に収める。
+  #
+  # 3 つとも wave 1(既定)で、互いに並列に走る。versionCode の採番が競合しないのは、
+  # カウンタがプラットフォームごとに別だから(Android と iOS は別の値を読む)。
+  # android-preview は preview プロファイルで autoIncrement を持たないので採番しない
+  # ——stores-android と同じ Android でも競合しない。versionCode を上げる production の
+  # ビルドを同じプラットフォームで 2 本同時に走らせると、2 本が同じ値を読んで書き戻し、
+  # 片方がストアに弾かれる——そのときは wave を分ける(理由の全文は
+  # scripts/eas-store-cd.sh の先頭)。
+  #
+  # preview の APK は実機へ持っていけるように GitHub の Release に添える(--local の
+  # ビルドは URL を出さないため)。ストア提出の「もう出した版か」は git のタグ
+  # `store-<platform>-v<version>` で見る(ローカルビルドは EAS にビルドの記録を
+  # 作らないので、build:list では判定できない)。
+    - name: android-preview
+      runs_on: ubuntu-24.04
+      timeout_minutes: 90
+      secrets: [EXPO_TOKEN, GOOGLE_WEB_CLIENT_ID, GOOGLE_IOS_CLIENT_ID]
+      commands: ["bash scripts/eas-cd.sh"]
+    - name: stores-android
+      runs_on: ubuntu-24.04
+      timeout_minutes: 120
+      secrets: [EXPO_TOKEN, GOOGLE_WEB_CLIENT_ID, GOOGLE_IOS_CLIENT_ID]
+      commands: ["EAS_STORE_PLATFORM=android bash scripts/eas-store-cd.sh"]
+    # iOS だけ EXPO_APPLE_TEAM_ID を渡す。eas-cli は ASC キーに Apple チームが
+    # 紐づいていないと「Apple Team ID:」を問い合わせ、非対話の CI ではそこに
+    # 入力が無いので止まる(ビルドの SetUpProvisioningProfile →
+    # tryAuthenticateAppStoreWithEasAscApiKeyAsync → authenticateWithApiKeyAsync →
+    # resolveAppleTeamAsync)。値は Apple Developer の Team ID(10 文字)。
+    - name: stores-ios
+      runs_on: xcode-27
+      timeout_minutes: 120
+      secrets: [EXPO_TOKEN, EXPO_APPLE_TEAM_ID, GOOGLE_WEB_CLIENT_ID, GOOGLE_IOS_CLIENT_ID]
+      commands: ["EAS_STORE_PLATFORM=ios bash scripts/eas-store-cd.sh"]
+
+  # Ships when a matching tag is pushed. A literal tag, or a prefix and a `*`.
+  #
+  # `branches` here says which branch the tag has to point INTO — a tag names a
+  # commit, not a branch, and a commit that is not on your release branch is one
+  # nobody reviewed. Leave it out and it means the default branch, as above.
+  on_tag: []
+  # on_tag:
+  #   - name: production
+  #     tags: ["v*"]
+  #     branches: [main]
+  #     secrets: [PROD_TOKEN]
+  #     commands: ["./deploy.sh production"]
+
+  # Never ships by itself. Run one of these by name from the Actions tab, or with
+  # `gh workflow run atomaton-deploy.yml -f target=rollback`.
+  #
+  # 実アップロードを人が確かめるための入口。`recipes/` の変更も版の比較も見ずに、
+  # いまの main の版をそのまま上げ直す(何度流しても同じものが出る)。
+  #   gh workflow run atomaton-deploy.yml -f target=recipes-republish
+  on_demand:
+    - name: recipes-republish
+      secrets: [CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID]
+      commands: ["bash scripts/recipes-cd.sh --republish"]
+    # ストア用ページの実配信を人が確かめる入口。`docs/` の変更を見ずに、いまの main の
+    # ページをそのまま上げ直す(何度流しても同じものが出る)。初回の配信はここから流すと
+    # 公開 URL がログに出る。
+    #   gh workflow run atomaton-deploy.yml -f target=store-republish
+    - name: store-republish
+      secrets: [CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID]
+      commands: ["bash scripts/store-cd.sh --republish"]
+  # on_demand:
+  #   - name: rollback
+  #     commands: ["./rollback.sh"]
+
+  # your_workflow: cd.yml
+
+
+# When a person, not an agent, performs the merge. Any one of these firing is
+# enough.
+merge:
+  policy: auto                # auto = an agent may merge; manual = an agent never merges
+  governed_paths:             # changes here are a person's to merge
+    - ".github/**"
+  gates: []                   # conditional escalations, each with its reason
+
+
+# What the machinery does when it notices a newer release of the template.
+#
+#   issue    the notice and nothing else: taking the release is your decision, with
+#            `!upgrade` or the Actions button. Also what an unset key means.
+#   pr       the release is taken without a notice: the update starts as soon as the
+#            release is noticed -- it overwrites the delivery tree with the release's
+#            own files and opens its pull request. A path you had written yourself is
+#            overwritten like the rest, and it is not lost: the first-stage check on
+#            that pull request reads the paths back out of the branch's own history and
+#            opens one follow-up issue naming each of them, with its old content and
+#            where it still is. That pull request does not merge itself while the work
+#            is outstanding, so the restoring commits land on it before it lands.
+#
+# `pr` needs the ATOMATON_UPDATE_TOKEN secret, which the update itself
+# needs anyway. Without it nothing is started and the machinery writes the notice
+# after all, headed by a warning that says why: neither that nor a refused dispatch
+# is a reason for the scheduled run to fail.
+#
+# `on_new_release` above decides what happens once a release is noticed; this decides
+# which ones are, and both keys sit under `update`.
+#
+# The template ships `marked`, stated outright rather than left to the machinery's
+# own reading of an absent key. The mark is what the setting is for, and the
+# absent-key reading is older than the key is: a repository set up before this line
+# reached the template notices every release while its config lacks the key. When an
+# update merge brings the line in, the scope becomes `marked` and the repository
+# starts noticing only the releases whose notes carry the mark
+# `<!-- atomaton:adopt -->` -- to keep noticing every release, set this to `all`.
+update:
+  on_new_release: pr
+  detection_scope:
+    # One of `marked` or `all`.
+    #
+    #   marked  only the releases whose own notes carry the mark
+    #           `<!-- atomaton:adopt -->` -- the release's own claim that it should
+    #           be taken promptly. The token `atomaton:adopt` is how prose names
+    #           it, and a body that only mentions the token is not marked: generated
+    #           notes that quote a pull request title or a commit subject carrying it
+    #           write no claim about adopting. How far a version number moves says
+    #           what the change is compatible with, never whether it matters: a
+    #           patch can close a vulnerability, and a minor can be a feature nobody
+    #           is waiting for.
+    #   all     every release newer than yours. Also what an unset key means, and
+    #           what every project noticed before this key existed.
+    #
+    # `marked` reads the release list before it does anything else, so a list that
+    # cannot be read stops the run with an error rather than reading as "nothing is
+    # marked" -- a watch that silently stopped for as long as the API was blipping
+    # would say nothing about having done so.
+    all
+
+
+# When a chain of runs stops and asks a person.
+chain:
+  after_runs_without_change: 2      # runs that pushed, opened and merged nothing
+  # State one run leaves for the next. Change only on a name collision.
+  labels:
+    in_progress: atomaton/in-progress
+    waiting_for_person: atomaton/waiting-for-person
+    sub_issue: atomaton/sub-issue
+    launched: atomaton/launched
+
+
+# The pass that runs every half hour and looks for a turn nobody is taking up: an
+# agent was asked for and started nothing, or a run ended and the next one never
+# began. It re-dispatches the agent the thread asks for, a few times, and then tells
+# a person instead. It never touches a node a person is holding, nor one whose run
+# is queued or running.
+#
+#   on   the pass runs. Also what an unset key means.
+#   off  it reads the threads and starts nothing.
+patrol:
+  # `on` (default) or `off`.
+  mode: on
+
+
+# The agents a workflow starts when no issue or pull request can name one.
+#
+# Almost every run is started by something that already knows who it wants: a
+# person types `/<agent>`, an agent writes a handoff, a pull request carries the
+# agent that opened it, a parent issue carries the agent that was working on it.
+# Those are read from the thread at run time, and naming one here would be a
+# second answer to a question the thread already answers.
+#
+# What is left is the runs with no thread to read -- a workflow reacting to a
+# condition rather than to a request. A key a workflow always starts from is
+# REQUIRED: a default would be this file naming an agent, and a project that
+# renamed its engineer would get a run for an agent that does not exist. A
+# missing key fails the pull request's own check.
+agents:
+  # Started on the issue opened for an `ATOMA_CONFIG_FINDING` line -- atoma's
+  # report that the tools file it was handed has a defect it carried on past.
+  on_config_finding: engineer
+
+  # Started on a root issue an agent files while it works. `create_root_issue` is where
+  # a defect in the machinery and a decision a person has to make both go, and the
+  # issue it makes is created with the run's own token -- so no event starts anything
+  # on it, and the tool dispatches this run itself.
+  #
+  # `off` files the issue and starts nobody. It is the one key in this section with an
+  # off switch, because a report nobody asked to be acted on is a project's call
+  # whether to act on; the rest name a run that always happens.
+  on_agent_issue: atomaton
+
+
+# What an agent can reach, and under what watch.
+#
+# The machinery's own configuration. This project owns the runtime it uses, so it
+# is declared here rather than in a second file; the generator writes the part the
+# core reads. Most projects never edit past this line.
+tools:
+  # Repository secrets the servers may reach. Separate from the ones a check or a
+  # deployment names on its own entry: only these enter an agent's own environment.
+  secrets: []
+
+  # Your own tool servers, and overrides of the ones Atomaton ships.
+  #
+  # A name Atomaton does not ship is added. A name it does ship is overridden field by
+  # field, so raising one timeout does not mean copying an argv. The shipped set is
+  # listed in .github/atomaton/README.md and in docs/tools/reference.md; it is not here
+  # because deleting one breaks a run, and an agent only starts the servers its own
+  # `mcp_servers` names.
+  servers:
+    # `render`: an SVG in, the PNG back inline, so a designer judges the mark it
+    # drew instead of handing over something nobody looked at. The server is this
+    # project's own -- `.github/atomaton/tools/svg-render.ts` -- and `designer.md`
+    # names it, so the two are edited together: a name here that no longer resolves,
+    # or a name there whose entry is gone, stops the run before a single tool starts.
+    svg_render:
+      description: "Paints an SVG to a PNG at the given width and returns the picture inline."
+      unprefixed: true
+      command: bun
+      args:
+        - run
+        - "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton/tools/svg-render.ts"
+      env: {}
+      hooks: {}
+
+  # What a server this project added imports or runs, installed beside the machinery
+  # in the runner's temp directory before the agent starts -- `npm` for a name that
+  # has to be on PATH, `bun` for a library a server imports, `pip` for Python. The
+  # shipped servers' own packages are in `atomaton-runtime/tools/packages.json`, and
+  # are not repeated here.
+  #
+  # `@resvg/resvg-js` paints the PNG. `@expo-google-fonts/noto-sans-jp` is what makes
+  # Japanese text render at all: the runner's system fonts carry no CJK, so `<text>`
+  # came out as tofu. Measured at 55MB together, and none of it lands in the
+  # repository.
+  packages:
+    bun:
+      - "@resvg/resvg-js"
+      - "@expo-google-fonts/noto-sans-jp"
+
+  # Your own hooks, run after Atomaton's on every call to every server.
+  # Added to what Atomaton watches, never replacing it.
+  watch: {}

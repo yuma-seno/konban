@@ -1,0 +1,210 @@
+.github/atomaton/delegates:
+delegate
+delegate_large
+delegate_readonly
+delegate_readonly_large
+delegates.yaml
+
+.github/atomaton/delegates/delegate:
+agent.md
+tools.yaml
+
+.github/atomaton/delegates/delegate_large:
+agent.md
+tools.yaml
+
+.github/atomaton/delegates/delegate_readonly:
+agent.md
+tools.yaml
+
+.github/atomaton/delegates/delegate_readonly_large:
+agent.md
+tools.yaml
+
+.github/atomaton/rulesets:
+main.json
+
+.github/atomaton/skills:
+delivery
+design
+docs
+engineering
+research
+security
+writing
+
+.github/atomaton/skills/delivery:
+pipeline-setup
+
+.github/atomaton/skills/delivery/pipeline-setup:
+SKILL.md
+
+.github/atomaton/skills/design:
+diagram
+explainer-video
+screenshot
+vector-design
+visual-design
+
+.github/atomaton/skills/design/diagram:
+LICENSE.txt
+SKILL.md
+scripts
+
+.github/atomaton/skills/design/diagram/scripts:
+render.mjs
+spec.schema.md
+
+.github/atomaton/skills/design/explainer-video:
+LICENSE.txt
+NOTICE.md
+SKILL.md
+scripts
+template.html
+
+.github/atomaton/skills/design/explainer-video/scripts:
+check.mjs
+deps.mjs
+doctor.mjs
+make-video.mjs
+preview-plan.mjs
+
+.github/atomaton/skills/design/screenshot:
+SKILL.md
+scripts
+templates
+
+.github/atomaton/skills/design/screenshot/scripts:
+shot.mjs
+
+.github/atomaton/skills/design/screenshot/templates:
+comparison-table.html
+steps.html
+summary-card.html
+
+.github/atomaton/skills/design/vector-design:
+SKILL.md
+
+.github/atomaton/skills/design/visual-design:
+SKILL.md
+
+.github/atomaton/skills/docs:
+customer-doc
+
+.github/atomaton/skills/docs/customer-doc:
+SKILL.md
+assets
+scripts
+
+.github/atomaton/skills/docs/customer-doc/assets:
+templates
+
+.github/atomaton/skills/docs/customer-doc/assets/templates:
+book.fods
+deck.fodp
+report.fodt
+
+.github/atomaton/skills/docs/customer-doc/scripts:
+customer-doc.mjs
+deps.mjs
+
+.github/atomaton/skills/engineering:
+environment
+invariant-shape
+object-design
+project-bootstrap
+secrets-in-a-check
+testing
+
+.github/atomaton/skills/engineering/environment:
+SKILL.md
+
+.github/atomaton/skills/engineering/invariant-shape:
+SKILL.md
+
+.github/atomaton/skills/engineering/object-design:
+SKILL.md
+
+.github/atomaton/skills/engineering/project-bootstrap:
+SKILL.md
+
+.github/atomaton/skills/engineering/secrets-in-a-check:
+SKILL.md
+
+.github/atomaton/skills/engineering/testing:
+SKILL.md
+
+.github/atomaton/skills/research:
+reference-repos
+web-search
+
+.github/atomaton/skills/research/reference-repos:
+SKILL.md
+
+.github/atomaton/skills/research/web-search:
+SKILL.md
+
+.github/atomaton/skills/security:
+agent-prompt-surface
+gh-actions-surface
+on-demand-audit
+
+.github/atomaton/skills/security/agent-prompt-surface:
+SKILL.md
+
+.github/atomaton/skills/security/gh-actions-surface:
+SKILL.md
+
+.github/atomaton/skills/security/on-demand-audit:
+SKILL.md
+
+.github/atomaton/skills/writing:
+japanese
+
+.github/atomaton/skills/writing/japanese:
+SKILL.md
+
+.github/atomaton/tools:
+svg-render.ts
+.github/atomaton/agent-definitions/reviewer.md:239:| `checks-missing` | a required check has not run on the head commit | report which one and end — you cannot wait for it inside your turn, and retrying the merge does not make it land. End with `/reviewer` as a line of its own: a verdict routes only the call a comment asks for, so that line is what brings you back once the check lands |
+.github/atomaton/agent-definitions/designer.md:37:  # spends is the one `actions/checkout` left in the checkout's own `.git/config`.
+.github/atomaton/delegates/delegate_readonly/tools.yaml:30:      - "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton-runtime/tools/mcp/files.ts"
+.github/atomaton/delegates/delegate_readonly_large/tools.yaml:30:      - "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton-runtime/tools/mcp/files.ts"
+.github/atomaton/delegates/delegate_large/tools.yaml:52:      - "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton-runtime/tools/mcp/files.ts"
+.github/atomaton/delegates/delegate_large/tools.yaml:65:      - "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton-runtime/tools/mcp/shell.ts"
+.github/atomaton/delegates/delegate/tools.yaml:52:      - "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton-runtime/tools/mcp/files.ts"
+.github/atomaton/delegates/delegate/tools.yaml:65:      - "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton-runtime/tools/mcp/shell.ts"
+.github/atomaton/config.yaml:20:  setup_commands:
+.github/atomaton/config.yaml:57:        - bun run "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton-runtime/scripts/scan-secrets.ts"
+.github/atomaton/config.yaml:58:    # 依存は environment.setup_commands が先に入れる。ここはそれを読むだけ。
+.github/atomaton/config.yaml:360:        - "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton/tools/svg-render.ts"
+.github/atomaton/skills/design/screenshot/SKILL.md:18:   bun "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton/skills/design/screenshot/scripts/shot.mjs" card.html card.png --width 1200 --height 630
+.github/atomaton/skills/design/diagram/SKILL.md:37:   bun "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton/skills/design/diagram/scripts/render.mjs" spec.json -o out.svg
+.github/atomaton/skills/design/diagram/scripts/spec.schema.md:6:bun "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton/skills/design/diagram/scripts/render.mjs" spec.json -o out.svg   # ファイルに書き出す
+.github/atomaton/skills/design/diagram/scripts/spec.schema.md:7:bun "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton/skills/design/diagram/scripts/render.mjs" spec.json              # stdout に出す
+.github/atomaton/skills/design/explainer-video/SKILL.md:106:`${ATOMATON_MACHINERY_ROOT:-.}` is where a run's copy of the machinery lives; the
+.github/atomaton/skills/design/explainer-video/SKILL.md:117:bun "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton/skills/design/explainer-video/scripts/doctor.mjs"
+.github/atomaton/skills/design/explainer-video/SKILL.md:118:bun "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton/skills/design/explainer-video/scripts/check.mjs" out/page.html --sheet
+.github/atomaton/skills/design/explainer-video/SKILL.md:119:bun "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton/skills/design/explainer-video/scripts/make-video.mjs" out/page.html
+.github/atomaton/skills/design/explainer-video/scripts/deps.mjs:31:  const machinery = process.env.ATOMATON_MACHINERY_ROOT;
+.github/atomaton/skills/design/explainer-video/scripts/deps.mjs:118: * environment's decision (`environment.setup_commands` for a run, `pip --target`
+.github/atomaton/skills/docs/customer-doc/SKILL.md:22:`environment.setup_commands`. `bun "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton/skills/docs/customer-doc/scripts/customer-doc.mjs" deps` installs and reports
+.github/atomaton/skills/docs/customer-doc/SKILL.md:37:bun "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton/skills/docs/customer-doc/scripts/customer-doc.mjs" fill --template docx --data data.json --out out/report.docx
+.github/atomaton/skills/docs/customer-doc/SKILL.md:38:bun "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton/skills/docs/customer-doc/scripts/customer-doc.mjs" fill --template /path/to/customer-form.docx --data data.json --out out/form.docx
+.github/atomaton/skills/docs/customer-doc/SKILL.md:39:bun "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton/skills/docs/customer-doc/scripts/customer-doc.mjs" render out/report.docx --outdir out/render --dpi 120
+.github/atomaton/skills/docs/customer-doc/SKILL.md:43:example spells the shipped location — `${ATOMATON_MACHINERY_ROOT:-.}` is where the
+.github/atomaton/skills/docs/customer-doc/SKILL.md:182:bun "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton/skills/docs/customer-doc/scripts/customer-doc.mjs" fill --template customer-form.docx --data data.json --out out/form.docx
+.github/atomaton/skills/docs/customer-doc/SKILL.md:202:`bun "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton/skills/docs/customer-doc/scripts/customer-doc.mjs" uno --script <file.py>` runs any UNO program against the
+.github/atomaton/skills/docs/customer-doc/SKILL.md:208:bun "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton/skills/docs/customer-doc/scripts/customer-doc.mjs" render out/report.docx --outdir out/render --dpi 120   # every page
+.github/atomaton/skills/docs/customer-doc/SKILL.md:209:bun "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton/skills/docs/customer-doc/scripts/customer-doc.mjs" render out/deck.pptx --outdir out/render --dpi 110 --pages 1-3
+.github/atomaton/skills/docs/customer-doc/SKILL.md:261:| dependencies | `bun "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton/skills/docs/customer-doc/scripts/customer-doc.mjs" deps` | 46 s first run, <1 s after | `installed` / `cached` per dependency |
+.github/atomaton/skills/docs/customer-doc/SKILL.md:262:| fill | `bun "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton/skills/docs/customer-doc/scripts/customer-doc.mjs" fill …` | about 0.3 s flat, 0.5–1.5 s UNO | `keysNotInTemplate` / `leftInTemplate` / `unfilled` |
+.github/atomaton/skills/docs/customer-doc/SKILL.md:263:| render | `bun "${ATOMATON_MACHINERY_ROOT:-.}/.github/atomaton/skills/docs/customer-doc/scripts/customer-doc.mjs" render …` | 0.6–0.8 s for 3–4 pages | page count and pixel size per page |
+.github/atomaton/skills/docs/customer-doc/scripts/deps.mjs:8: * added to `environment.setup_commands` — and the release tarball is a 213MB
+.github/atomaton/skills/delivery/pipeline-setup/SKILL.md:39:  setup_commands:
+.github/atomaton/skills/delivery/pipeline-setup/SKILL.md:51:in the pull request's own tree, from the default branch's `setup_commands`, before
+.github/atomaton/skills/engineering/environment/SKILL.md:57:delivers — and `environment.setup_commands` is read from the default branch. A fix
+.github/atomaton/skills/engineering/environment/SKILL.md:64:  setup_commands:
+.github/atomaton/skills/engineering/environment/SKILL.md:69:`setup_commands` run on every job. Something heavy (an Android SDK, an emulator
+.github/atomaton/skills/engineering/environment/SKILL.md:84:**`reload_environment`.** It re-runs `environment.setup_commands` as a
+.github/atomaton/skills/engineering/environment/SKILL.md:103:`environment.setup_commands` and nothing else, so a passing test in your shell and
