@@ -1,0 +1,60 @@
+.github/atomaton-runtime/tools/mcp/attachments.ts:183:    throw new Error(`CodeGen: invalid export name: ${key}, use explicit $id name mapping`);
+.github/atomaton-runtime/tools/mcp/attachments.ts:6337:    hostname: /^(?=.{1,253}\.?$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[-0-9a-z]{0,61}[0-9a-z])?)*\.?$/i,
+.github/atomaton-runtime/tools/mcp/attachments.ts:10416:  name: undefined,
+.github/atomaton-runtime/tools/mcp/attachments.ts:10441:  name: options
+.github/atomaton-runtime/tools/mcp/attachments.ts:15314:  name: string3(),
+.github/atomaton-runtime/tools/mcp/attachments.ts:15569:  name: string3(),
+.github/atomaton-runtime/tools/mcp/attachments.ts:15587:  name: string3(),
+.github/atomaton-runtime/tools/mcp/attachments.ts:15616:  name: string3(),
+.github/atomaton-runtime/tools/mcp/attachments.ts:15692:  name: string3(),
+.github/atomaton-runtime/tools/mcp/attachments.ts:15725:  name: string3().optional()
+.github/atomaton-runtime/tools/mcp/attachments.ts:15900:  name: string3()
+.github/atomaton-runtime/tools/mcp/attachments.ts:15905:    name: string3(),
+.github/atomaton-runtime/tools/mcp/attachments.ts:15925:  name: string3().optional(),
+.github/atomaton-runtime/tools/mcp/attachments.ts:17913:    tool: { name: spec.name, description: spec.description, inputSchema: jsonSchema },
+.github/atomaton-runtime/tools/mcp/attachments.ts:17945:  const server = new Server({ name: options.name, version: options.version }, { capabilities: { tools: {}, logging: {} } });
+.github/atomaton-runtime/tools/mcp/attachments.ts:18780:  filename: stringType().min(1).optional().describe("Output file name only (not a path); defaults to URL's last segment."),
+.github/atomaton-runtime/tools/mcp/attachments.ts:18883:  const dest = attachmentPathFor(url, { filename: a.filename, dir: a.dir });
+.github/atomaton-runtime/tools/mcp/attachments.ts:20885:query($owner:String!, $name:String!, $number:Int!, $limit:Int!, $after:String!) {
+.github/atomaton-runtime/tools/mcp/attachments.ts:20886:  repository(owner:$owner, name:$name) {
+.github/atomaton-runtime/tools/mcp/attachments.ts:20893:query($owner:String!, $name:String!, $number:Int!, $limit:Int!, $after:String!) {
+.github/atomaton-runtime/tools/mcp/attachments.ts:20894:  repository(owner:$owner, name:$name) {
+.github/atomaton-runtime/tools/mcp/attachments.ts:20969:query($owner:String!, $name:String!, $limit:Int!, $labelLimit:Int!) {
+.github/atomaton-runtime/tools/mcp/attachments.ts:20970:  repository(owner:$owner, name:$name) {
+.github/atomaton-runtime/tools/mcp/attachments.ts:21081:      return { kind: "unknown", name: trimmed, known };
+.github/atomaton-runtime/tools/mcp/attachments.ts:21342:query($owner:String!, $name:String!, $cursor:String!) {
+.github/atomaton-runtime/tools/mcp/attachments.ts:21343:  repository(owner:$owner, name:$name) { ${openPrPage(", after:$cursor")} }
+.github/atomaton-runtime/tools/mcp/attachments.ts:21346:query($owner:String!, $name:String!, $number:Int!, $limit:Int!) {
+.github/atomaton-runtime/tools/mcp/attachments.ts:21347:  repository(owner:$owner, name:$name) {
+.github/atomaton-runtime/tools/mcp/attachments.ts:21538:    name: "publish_draft",
+.github/atomaton-runtime/tools/mcp/attachments.ts:21544:    name: "fetch_attachment",
+.github/atomaton-runtime/tools/mcp/attachments.ts:21552:  await serveMcpServer({ name: "atomaton-attachments-mcp", version: "1.0.0", tools, dispatch, log });
+.github/atomaton-runtime/tools/mcp/web.ts:183:    throw new Error(`CodeGen: invalid export name: ${key}, use explicit $id name mapping`);
+.github/atomaton-runtime/tools/mcp/web.ts:6337:    hostname: /^(?=.{1,253}\.?$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[-0-9a-z]{0,61}[0-9a-z])?)*\.?$/i,
+.github/atomaton-runtime/tools/mcp/web.ts:10416:  name: undefined,
+.github/atomaton-runtime/tools/mcp/web.ts:10441:  name: options
+.github/atomaton-runtime/tools/mcp/web.ts:15314:  name: string3(),
+.github/atomaton-runtime/tools/mcp/web.ts:15569:  name: string3(),
+.github/atomaton-runtime/tools/mcp/web.ts:15587:  name: string3(),
+.github/atomaton-runtime/tools/mcp/web.ts:15616:  name: string3(),
+.github/atomaton-runtime/tools/mcp/web.ts:15692:  name: string3(),
+.github/atomaton-runtime/tools/mcp/web.ts:15725:  name: string3().optional()
+.github/atomaton-runtime/tools/mcp/web.ts:15900:  name: string3()
+.github/atomaton-runtime/tools/mcp/web.ts:15905:    name: string3(),
+.github/atomaton-runtime/tools/mcp/web.ts:15925:  name: string3().optional(),
+.github/atomaton-runtime/tools/mcp/web.ts:17883:    tool: { name: spec.name, description: spec.description, inputSchema: jsonSchema },
+.github/atomaton-runtime/tools/mcp/web.ts:17915:  const server = new Server({ name: options.name, version: options.version }, { capabilities: { tools: {}, logging: {} } });
+.github/atomaton-runtime/tools/mcp/web.ts:18412:    name: "fetch",
+.github/atomaton-runtime/tools/mcp/web.ts:18419:  await serveMcpServer({ name: "atomaton-web-mcp", version: "1.0.0", tools, dispatch, log });
+.github/atomaton-runtime/tools/mcp/github-public.ts:183:    throw new Error(`CodeGen: invalid export name: ${key}, use explicit $id name mapping`);
+.github/atomaton-runtime/tools/mcp/github-public.ts:6337:    hostname: /^(?=.{1,253}\.?$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[-0-9a-z]{0,61}[0-9a-z])?)*\.?$/i,
+.github/atomaton-runtime/tools/mcp/github-public.ts:10426:  name: undefined,
+.github/atomaton-runtime/tools/mcp/github-public.ts:10451:  name: options
+.github/atomaton-runtime/tools/mcp/github-public.ts:15324:  name: string3(),
+.github/atomaton-runtime/tools/mcp/github-public.ts:15579:  name: string3(),
+.github/atomaton-runtime/tools/mcp/github-public.ts:15597:  name: string3(),
+.github/atomaton-runtime/tools/mcp/github-public.ts:15626:  name: string3(),
+.github/atomaton-runtime/tools/mcp/github-public.ts:15702:  name: string3(),
+.github/atomaton-runtime/tools/mcp/github-public.ts:15735:  name: string3().optional()
+.github/atomaton-runtime/tools/mcp/github-public.ts:15910:  name: string3()
+.github/atomaton-runtime/tools/mcp/github-public.ts:15915:    name: string3(),
